@@ -8,6 +8,7 @@ import sys
 from types import SimpleNamespace
 
 import pytest
+import yaml
 
 from test_bids_binding import fixture as make_bids
 from test_clinical_validation import fixture as clinical_fixture
@@ -97,6 +98,59 @@ def test_imaging_checks_docker_before_creating_processing_settings(imaging, monk
     with pytest.raises(ValueError, match='Could not start Docker: Docker Desktop is missing'):
         imaging.run_images(args, tmp_path)
     assert not (tmp_path / 'preprocessing.yaml').exists()
+
+
+def test_imaging_persists_allocation_for_both_tools_and_retries(imaging, monkeypatch, tmp_path):
+    resources = imaging.imaging_resources
+    study = tmp_path / 'study'
+    study.mkdir()
+    folder = study / '03-imaging'
+    folder.mkdir()
+    (study / 'license.txt').touch()
+    (study / 'templateflow').mkdir()
+    (study / 'templateflow/template').touch()
+    receipt = study / 'binding.json'
+    receipt.write_text('{}')
+    args = SimpleNamespace(study=study, binding=receipt, templateflow=None, license=None, pairs=None,
+                           bids=None, max_cpus=6, max_memory_gib=20)
+    target = tmp_path / 'prepared' / 'pair'
+    target.mkdir(parents=True)
+    (target / 'archive_ready.json').write_text('{"runs": ["rest"]}')
+    link = folder / 'results' / 'prepared' / 'pair'
+    monkeypatch.setattr(imaging, 'cohort_plans', lambda *a: [{'epi_key': 'test', 'epi_image_id': '1'}])
+    monkeypatch.setattr(imaging, 'ensure_docker_ready', lambda: None)
+    batch = imaging.template('local_batch.seeded.example.json')
+    pairs = dict(zip(batch['preprocessing_template']['images'].values(), batch['pinned_images'].values()))
+    backend = SimpleNamespace(image_record=lambda image: {'resolved': pairs[image]})
+    monkeypatch.setattr(imaging.gate, 'backend', lambda: backend)
+    monkeypatch.setattr(imaging, 'process_pair', lambda *a: target)
+    monkeypatch.setattr(imaging.xcpd, 'Pipeline', lambda *a: SimpleNamespace(
+        pairs=lambda: [link], stage_dir=lambda pair: target, config_id='test', hub=target))
+    monkeypatch.setattr(imaging.subprocess, 'run', lambda *a, **kw: None)
+
+    monkeypatch.setattr(resources, 'docker_capacity', lambda: (24, 64 * resources.GIB))
+    imaging.run_images(args, folder)
+    assert yaml.safe_load((folder / 'preprocessing.yaml').read_text())['resources'] == dict(
+        cpus=6, omp_nthreads=1, docker_memory='20g', workflow_memory_mb=15360)
+    assert json.loads((folder / 'xcpd.json').read_text())['resources'] == dict(
+        cpus=6, omp_nthreads=1, docker_memory='20g', mem_mb=15360)
+    assert link.resolve() == target
+
+    args.max_cpus = args.max_memory_gib = None
+    monkeypatch.setattr(resources, 'docker_capacity', lambda: (12, 32 * resources.GIB))
+    imaging.run_images(args, folder)
+    assert json.loads((folder / 'resources.json').read_text())['cpus_per_job'] == 6
+    monkeypatch.setattr(resources, 'docker_capacity', lambda: (4, 16 * resources.GIB))
+    with pytest.raises(ValueError, match='frozen imaging allocation'):
+        imaging.run_images(args, folder)
+
+
+def test_legacy_study_keeps_fixed_settings(imaging, tmp_path):
+    (tmp_path / 'preprocessing.yaml').touch()
+    assert imaging.imaging_allocation(tmp_path, None, None) is None
+    with pytest.raises(ValueError, match='fixed imaging settings'):
+        imaging.imaging_allocation(tmp_path, 4, None)
+    assert not (tmp_path / 'resources.json').exists()
 
 
 @pytest.mark.parametrize('kernel,endpoint,service', [

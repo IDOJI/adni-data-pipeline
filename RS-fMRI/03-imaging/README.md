@@ -21,6 +21,12 @@ If Docker is unavailable, `run` requests startup for the local engine and waits 
 
 MRIQC measures image quality. fMRIPrep lines up the brain images. XCP-D reduces noise and measures connections between brain regions.
 
+### CPU and memory
+
+New studies use the CPU and memory available to Docker. The script prints its allocation and saves it in `03-imaging/resources.json` under the study folder. It reserves about a quarter of the engine's resources and allocates up to 8 CPUs and 32 GiB per container. Give Docker enough memory for an imaging budget of at least 8 GiB after that reserve. Retries reuse the study's saved allocation. Studies started with fixed settings resume with those settings.
+
+On a shared machine, you can add `--max-cpus 8 --max-memory-gib 24` to honor your assigned share. The regular command processes verified pairs in order. The [Mac batch guide](docs/local_batch.md) covers processing several participants at once.
+
 ### Review the images
 
 When the whole group has finished, calculate its quality flags. This command uses the [study R environment](docs/seed_reproducibility.md).

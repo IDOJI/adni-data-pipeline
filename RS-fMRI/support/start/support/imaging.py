@@ -14,6 +14,7 @@ import yaml
 
 from .study import LAB, PIPELINE, existing, fixed_text, settings, template
 from _shared import read, sha
+import imaging_resources
 from s5d_bids_identity import binding
 from s7b_sessionwise_preprocessing.publish_pairs import publish_verified_pair
 
@@ -159,6 +160,22 @@ def ensure_docker_ready():
     raise ValueError(f'Docker did not become ready within 180 seconds. Check the selected context. {problem}')
 
 
+def imaging_allocation(folder, max_cpus, max_memory_gib):
+    path = folder / 'resources.json'
+    if path.exists():
+        plan = json.loads(path.read_text())
+        imaging_resources.require_capacity(plan, imaging_resources.docker_capacity(), max_cpus, max_memory_gib)
+        return plan
+    if (folder / 'preprocessing.yaml').exists() or (folder / 'xcpd.json').exists():
+        if max_cpus is not None or max_memory_gib is not None:
+            raise ValueError('This study has fixed imaging settings. Use a fresh study to set new resource limits.')
+        return None  # Resume a study created with the original fixed settings.
+    plan = imaging_resources.allocate(imaging_resources.docker_capacity(),
+                                      max_cpus=max_cpus, max_memory_gib=max_memory_gib)
+    settings(path, plan)
+    return plan
+
+
 def run_images(args, folder):
     receipt = existing(args.binding or args.study / '02-bids/binding/07.binding-receipt.json')
     plans = cohort_plans(receipt, args.pairs, args.bids)
@@ -169,12 +186,17 @@ def run_images(args, folder):
     batch = template('local_batch.seeded.example.json')
     ensure_docker_ready()
     prep = batch['preprocessing_template']
-    prep.update(source_templateflow=str(tf), freesurfer_license=str(license_file))
-    prep_path = fixed_text(folder / 'preprocessing.yaml', yaml.safe_dump(prep))
     for stage, expected in batch['pinned_images'].items():
         actual = gate.backend().image_record(prep['images'][stage])
         if actual['resolved'] != expected:
             raise ValueError(f'Load the pinned {stage} image from the installation guide.')
+    allocation = imaging_allocation(folder, args.max_cpus, args.max_memory_gib)
+    if allocation is not None:
+        print(imaging_resources.describe(allocation), flush=True)
+        prep['resources'].update(imaging_resources.tool_resources(allocation, 'workflow_memory_mb'))
+        batch['xcpd_resources'].update(imaging_resources.tool_resources(allocation, 'mem_mb'))
+    prep.update(source_templateflow=str(tf), freesurfer_license=str(license_file))
+    prep_path = fixed_text(folder / 'preprocessing.yaml', yaml.safe_dump(prep))
     settings(folder / 'cohort.json', dict(receipt=receipt, sha256=sha(receipt),
                                           epi_keys=[p['epi_key'] for p in plans]))
     xcfg = template('xcpd_linc.seeded.example.json')

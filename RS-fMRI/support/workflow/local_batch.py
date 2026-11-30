@@ -124,7 +124,7 @@ def normalize_sidecar(meta, modality):
     return result
 
 
-def prepare(path):
+def prepare(path, *, configure_resources=None):
     cfg = config(path)
     root = Path(cfg['root'])
     if root.exists():
@@ -134,10 +134,15 @@ def prepare(path):
     policy = read(cfg['source_review_policy'])
     if sha(cfg['source_review_policy']) != cfg['source_review_policy_sha256']:
         raise ValueError('Source-review catalog changed')
+    if configure_resources is not None:
+        configure_resources(cfg, len(manifest['participants']))
     root.mkdir(parents=True)
     for name in ('config', 'inputs/original', 'inputs/bids', 'validation', 'runs', 'results', 'logs', 'control/jobs', 'continuous5'):
         (root / name).mkdir(parents=True, exist_ok=True)
-    shutil.copy2(path, root / 'config/batch.json')
+    if configure_resources is None:
+        shutil.copy2(path, root / 'config/batch.json')
+    else:
+        save(root / 'config/batch.json', cfg)
     shutil.copytree(source / '_handoff', root / 'inputs/original/_handoff')
     mapping, normalization, cases = [], [], []
     descriptor = {'Name': 'Mac assigned verified ADNI pairs', 'BIDSVersion': '1.10.0', 'DatasetType': 'raw'}
@@ -502,12 +507,12 @@ class Batch:
         done = all(s['status'] in TERMINAL for s in states.values())
         status = {'at': now(), 'batch_id': self.cfg['batch_id'], 'controller_pid': os.getpid(),
                   'status': 'finished_with_holds' if done and any(s['status'].startswith('held') for s in states.values()) else 'finished' if done else 'running',
-                  'max_subjects': 5, 'active_subjects': sorted(busy), 'global_active_subjects': sorted(global_busy),
+                  'max_subjects': self.worker_limit(), 'active_subjects': sorted(busy), 'global_active_subjects': sorted(global_busy),
                   'free_gib': shutil.disk_usage(self.root).free / 2**30, 'counts': counts,
                   'subjects': states, 'error': error, 'LLM_calls': 0, 'results_root': str(self.root / 'results')}
         save(self.root / 'status.json', status)
         body = '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="60"><title>Local ADNI batch</title><h1>Local ADNI batch</h1>'
-        body += '<p>Maximum five subjects; no model/API calls. Final research inclusion remains pending.</p>'
+        body += f'<p>Maximum {self.worker_limit()} concurrent subjects. Final research inclusion remains pending.</p>'
         body += '<p>Updated: ' + html.escape(status['at']) + '; free GiB: ' + str(round(status['free_gib'], 1)) + '</p><table><tr><th>Participant</th><th>Status</th><th>Reason / result</th></tr>'
         for sub, s in states.items():
             reason = s.get('error') or '; '.join(s.get('reasons', [])) or s.get('results', '')
@@ -515,11 +520,21 @@ class Batch:
         (self.root / 'status.html').write_text(body + '</table>')
         return status
 
+    def worker_limit(self):
+        return self.cfg.get('resource_plan', {}).get('concurrent_jobs', self.cfg['max_subjects'])
+
     def watch(self):
         with (self.root / 'control/manager.lock').open('a') as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            plan = self.cfg.get('resource_plan')
+            if plan is not None:
+                import imaging_resources
+
+                imaging_resources.require_capacity(plan, imaging_resources.docker_capacity())
+                print(imaging_resources.describe(plan), flush=True)
             futures = {}
-            with ThreadPoolExecutor(max_workers=5) as pool:
+            limit = self.worker_limit()
+            with ThreadPoolExecutor(max_workers=limit) as pool:
                 while True:
                     for sub, future in list(futures.items()):
                         if future.done():
@@ -530,7 +545,8 @@ class Batch:
                         global_busy = self.slot.running_subjects() | self.slot.live_reservations(self.slot.HERE / 'compute_slots')
                         states = {c['subject']: self.state(c['subject']) for c in self.cases}
                         chosen = select_pending(self.cases, states, futures, shutil.disk_usage(self.root).free / 2**30,
-                                                global_busy, self.cfg.get('disk_floor_gib', 20), self.cfg.get('per_subject_reserve_gib', 12))
+                                                global_busy, self.cfg.get('disk_floor_gib', 20), self.cfg.get('per_subject_reserve_gib', 12),
+                                                limit=limit)
                         for sub in chosen:
                             self.update(sub, status='admitted')
                             futures[sub] = pool.submit(self.process, sub)

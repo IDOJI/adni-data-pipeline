@@ -122,6 +122,47 @@ def test_session_wrapper_and_legacy_builder_stay_separate(tmp_path):
         seeded.command(cfg, 'fmriprep', case, 'example@sha256:test')
 
 
+@pytest.mark.parametrize('cpus,memory,count,expected', [
+    (24, 64, 9, (3, 6, 16)),
+    (24, 64, 2, (2, 8, 24)),
+    (24, 31, 9, (1, 8, 23)),
+    (4, 16, 9, (1, 3, 12)),
+    (128, 256, 9, (5, 8, 32)),
+])
+def test_batch_sizes_slots_and_synchronizes_docker_quota(monkeypatch, cpus, memory, count, expected):
+    batch = load('04_workflow/local_batch_seeded.py', 'seed_test_auto_batch')
+    resources = batch.imaging_resources
+    monkeypatch.setattr(resources, 'docker_capacity', lambda: (cpus, memory * resources.GIB))
+    cfg = dict(auto_resources=True, max_subjects=5, preprocessing_template={'resources': {'omp_nthreads': 1}},
+               xcpd_resources={'omp_nthreads': 1}, cpu_quota=1.5)
+    slots, job_cpus, job_memory = expected
+    batch.configure_resources(cfg, count)
+    assert 'auto_resources' not in cfg
+    assert cfg['cpu_quota'] == cfg['preprocessing_template']['resources']['cpus'] == cfg['xcpd_resources']['cpus'] == job_cpus
+    assert cfg['xcpd_resources']['docker_memory'] == cfg['preprocessing_template']['resources']['docker_memory'] == f'{job_memory}g'
+    controller = object.__new__(batch.Batch)
+    controller.cfg = cfg
+    assert controller.worker_limit() == slots
+    cases = [{'subject': str(i)} for i in range(9)]
+    states = {case['subject']: {'status': 'pending'} for case in cases}
+    assert len(batch.select_pending(cases, states, {}, 200, set(), limit=controller.worker_limit())) == slots
+
+
+def test_resource_probe_rejects_invalid_data_and_refuses_inadequate_memory(monkeypatch):
+    resources = load('04_workflow/imaging_resources.py', 'test_imaging_resources')
+    from subprocess import CompletedProcess
+
+    def docker(command, **kwargs):
+        return CompletedProcess(command, 0, f'linux 2 {8 * resources.GIB}', '')
+
+    monkeypatch.setattr(resources.subprocess, 'run', docker)
+    with pytest.raises(ValueError, match='at least 8 GiB'):
+        resources.allocate(resources.docker_capacity())
+    monkeypatch.setattr(resources.subprocess, 'run', lambda command, **kw: CompletedProcess(command, 0, 'linux unknown', ''))
+    with pytest.raises(ValueError, match='Cannot read Docker'):
+        resources.docker_capacity()
+
+
 def test_batch_rebinds_only_unexecuted_routes_and_selects_seeded_postprocessing(tmp_path):
     batch = load('04_workflow/local_batch_seeded.py', 'seed_test_batch')
     root = tmp_path/'batch'
