@@ -91,6 +91,17 @@ The default profile also produces an ALFF map (strength of slow BOLD fluctuation
 
 **Execution settings.** The manual setup uses the batch resource settings (`--nprocs 2 --omp-nthreads 1 --mem-mb 4000`) with a 16 GiB container limit. `--random-seed 1123` supplies the fixed seed, `--fs-license-file /license.txt` supplies the license, and `--work-dir /job/work` keeps intermediate files with the attempt. `--stop-on-first-crash` and `--notrack` control error handling and telemetry. [Docker and runtime options](../../support/docs/installation.md#read-a-docker-preview)
 
+### Why this profile uses 0.3 mm for frame censoring
+
+The 2024 XCP-D methods paper reported 0.3 mm as the default for censoring individual frames. In XCP-D 26.2.0, omitting `--fd-thresh` selects `auto`. In LINC mode this resolves to 0 and disables FD-based frame censoring. In ABCD and HBCD modes it resolves to 0.3 mm. This repository explicitly passes `--mode linc --fd-thresh 0.3`. [Mehta et al., §2.13](https://doi.org/10.1162/imag_a_00257) · [26.2.0 option reference](https://xcp-d.readthedocs.io/en/26.2.0/usage.html#censoring-and-scrubbing-options) · [26.2.0 mode defaults](https://github.com/PennLINC/xcp_d/blob/26.2.0/xcp_d/cli/parser.py) · [Seeded study profile](../config/xcpd_linc.seeded.example.json)
+
+| Study | Individual frames | Whole scans or participants |
+|---|---|---|
+| Chan et al. (2021), longitudinal aging study at the Knight Alzheimer Disease Research Center | Censored frames with FD >0.3 mm and the frames between two flagged frames fewer than five frames apart. | Used 100 retained frames per session to estimate connectivity. [Methods](https://doi.org/10.1038/s43587-021-00125-4) |
+| Rittmo et al. (2026), ADNI cohort | Censored frames with FD >0.5 mm along with one preceding and two subsequent frames. | Applied mean FD >0.3 mm or maximum FD >3 mm over the scan as participant exclusion criteria. [ADNI imaging methods](https://doi.org/10.1038/s41593-026-02402-0) |
+
+These studies provide precedent for motion censoring. The optimal cutoff for an ADNI group comparison remains an empirical question. A sensitivity analysis can compare 0.3 mm, 0.5 mm and no FD-based censoring with the same nuisance model and temporal filter. For each threshold, report retained duration and participant counts by group alongside the estimated group difference in connectivity. [Stage 10 evidence record](../../support/docs/stage_evidence.md#stage-10)
+
 ## Scientific QC policy and new runtimes
 
 New configurations explicitly identify `qc_policy_version: sessionwise-euler-nss-v1`.

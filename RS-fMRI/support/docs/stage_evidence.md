@@ -1,6 +1,6 @@
 # Evidence by RS-fMRI stage
 
-Reviewed 2026-11-17. Scientific references in this register are restricted to **ADNI official answers** and **research papers**. Software manuals, release notes, repository READMEs and blogs are not used as scientific evidence. The implementation is inspected separately to describe what this repository actually does. Original software attribution and navigation links remain distinct from scientific references.
+Reviewed 2026-11-17. The Stage 10 frame-censoring evidence was updated on 2026-11-30. Scientific references in this register are restricted to **ADNI official answers** and **research papers**. Software manuals, release notes, repository READMEs and blogs are not used as scientific evidence. The implementation is inspected separately to describe what this repository actually does. Original software attribution and navigation links remain distinct from scientific references.
 
 **Evidence categories:** a direct statement/method from a source; a project adaptation requiring study-specific validation; or an engineering control without a claimed biological validation. A citation supports only the stated method or fact, not every surrounding configuration. All papers below are peer-reviewed except P01, explicitly marked as a preprint. Source access date is the review date; it is not a publication date.
 
@@ -182,7 +182,7 @@ The project assigns separate run numbers to same-day repeats and holds ambiguous
 
 **Evidence and location:** P10 §§2.6,2.9–2.14 describes initial-volume removal, denoising/censoring and coverage. P20/P09/P17 evaluate expanded confounds and trade-offs; P16/P21 explain filtering/regression compatibility. [P10](#p10), [P20](#p20), [P09](#p09), [P17](#p17), [P16](#p16), [P21](#p21), [P08](#p08).
 
-**Implementation and limits:** 36P/GSR has empirical support and trade-offs. P10 describes FD 0.3 mm/240 s defaults, not ADNI-specific optimal thresholds. The exact current flags, output-count guard and Euler review policy still require project/cohort validation.
+The Stage 10 profile uses 36P with global signal regression. It explicitly sets frame FD >0.3 mm and requires at least 240 s of retained data, following the defaults reported in the 2024 XCP-D paper. The pinned 26.2.0 LINC mode disables FD censoring when the threshold is omitted. Chan et al. used a 0.3 mm frame threshold in an aging cohort. Rittmo et al. used 0.5 mm for individual frames and 0.3 mm for whole-scan mean FD in ADNI. These studies leave the optimal ADNI frame cutoff open. The output-count guard and Euler review policy also require cohort validation. [Mehta et al., §2.13](#p10) · [Chan et al.](#p23) · [Rittmo et al.](#p24) · [Mode defaults and study comparison](../../03-imaging/xcpd_integrated_qc/README.md#why-this-profile-uses-03-mm-for-frame-censoring)
 
 <a id="stage-11"></a>
 
@@ -218,7 +218,7 @@ Yu et al. evaluated ComBat on multisite FC. Blujus et al. used upper-triangle Fi
 | Stage 5 PercentPhaseFOV > 72 | P01 Table 2 excludes < 72 | Existing implementation differs exactly at 72; this reference update records that discrepancy without changing selection behavior. |
 | Stage 6 robust transformed IQM tails beyond ±4 | P01 Step 6 | A preprint-specific cohort method, not an externally established universal MRIQC threshold. Actual fitting population and uncertainty remain relevant. |
 | Stage 8.A FD > 0.5 mm, ≤30% censored, ≥300 s retained | P01 Step 8 | Protocol-comparison rule. S10 settings differ. |
-| S10 FD 0.3 mm and ≥240 s after censoring | P10 §2.13 final published paper | Published XCP-D defaults adopted here; not evidence of optimality for ADNI. Do not cite the older preprint's duration default. |
+| S10 frame FD >0.3 mm and ≥240 s after censoring | P10 §2.13, final published paper | Stage 10 explicitly sets both values. In XCP-D 26.2.0 LINC mode the default FD threshold is 0 (censoring disabled). P23 and P24 illustrate different study choices. |
 | S10 dummy_scans=auto | P10 §2.6 | Published optional method. Enabling it, rejecting insufficient removal and checking output counts are project safeguards. |
 | S10 36P/GSR; filtering 0.01–0.08 Hz; smoothing 6 mm | P09/P10/P16/P17 | Model/method evidence, with potential signal and degrees-of-freedom trade-offs. Validate QC–FC, distance dependence, retained data and group effects. |
 | Euler per session; participant-balanced site median; threshold 5; minimum 10 subjects | P08 supports Euler as a quality indicator | This exact aggregation/cutoff/reference-size combination is a project adaptation. No cited paper validates minimum 10 as universal. |
@@ -356,3 +356,11 @@ Yu et al. evaluated ComBat on multisite FC. Blujus et al. used upper-triangle Fi
 <a id="p22"></a>
 
 **P22 — [Fischl et al. (2002)](https://pubmed.ncbi.nlm.nih.gov/11832223/).** Whole brain segmentation: automated labeling of neuroanatomical structures in the human brain. Neuron 33, 341–355. DOI: 10.1016/S0896-6273(02)00569-X. Abstract verified: automated anatomical labeling and comparison with manual measurements. Peer-reviewed; motivates segmentation-derived volumes, not the validity of every exported FreeSurfer result.
+
+<a id="p23"></a>
+
+**P23 — Chan et al. (2021).** Long-term prognosis and educational determinants of brain network decline in older adult individuals. Nature Aging 1, 1053–1067. The resting-state fMRI processing methods describe frame censoring at FD >0.3 mm and the retained-frame requirement for the longitudinal Knight ADRC cohort. [Paper](https://doi.org/10.1038/s43587-021-00125-4)
+
+<a id="p24"></a>
+
+**P24 — Rittmo et al. (2026).** Different functional connectivity gradients reflect aging and Alzheimer’s disease. Nature Neuroscience 29, 2835–2847. The ADNI imaging methods give separate cutoffs for censoring frames and excluding participants based on whole-scan motion. [Paper](https://doi.org/10.1038/s41593-026-02402-0)
