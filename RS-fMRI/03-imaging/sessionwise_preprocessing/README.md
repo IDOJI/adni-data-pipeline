@@ -38,7 +38,7 @@ Head-motion estimation and BOLD-to-anatomy registration are part of the workflow
 
 ### Publish the completed pair
 
-For the manual 5.D route, `--root` is the results folder containing `pair/verified-config.yaml`. Run this after MRIQC and fMRIPrep succeed. The [publisher](publish_pairs.py) verifies both runs and their inputs, then writes `results/<PTID>/<scan-date-pair>/pair_metadata.json` and both derivative trees under that root. This is a local copy on the results drive. It requires macOS and a filesystem supporting symbolic links. Keep the original work folders and logs for [10 · XCP-D](../xcpd_integrated_qc/README.md). The [managed batch](../docs/local_batch.md) publishes its own pairs.
+For the manual 5.D route, `--root` is the results folder containing `pair/verified-config.yaml`. Run this after MRIQC and fMRIPrep succeed. The [publisher](publish_pairs.py) verifies both runs and their inputs, then writes `results/<PTID>/<scan-date-pair>/pair_metadata.json` and both derivative trees under that root. It uses clone copy on macOS and copies files on Linux and WSL 2. Use a filesystem supporting symbolic links. Keep the original work folders and logs for [10 · XCP-D](../xcpd_integrated_qc/README.md). The [managed batch](../docs/local_batch.md) publishes its own pairs.
 
 ```sh
 python 03-imaging/sessionwise_preprocessing/publish_pairs.py --root "$RESULTS"

@@ -2,7 +2,10 @@
 import csv
 from io import StringIO
 import json
+import os
 from pathlib import Path
+import platform
+import shutil
 import subprocess
 import sys
 import time
@@ -82,16 +85,46 @@ def process_pair(receipt, plan, case, prep):
 def docker_engine_error(timeout):
     try:
         result = subprocess.run(
-            ['docker', 'info', '--format', '{{.ServerVersion}}'],
+            ['docker', 'info', '--format', '{{.OSType}}'],
             capture_output=True, text=True, timeout=timeout,
         )
-    except FileNotFoundError as exc:
-        raise ValueError('Docker CLI is unavailable. Install Docker Desktop and put docker on PATH.') from exc
+    except FileNotFoundError:
+        return 'Docker CLI is unavailable on PATH'
     except subprocess.TimeoutExpired:
         return 'docker info did not respond'
     if result.returncode == 0:
+        if result.stdout.strip() != 'linux':
+            raise ValueError('Imaging requires a Docker engine running Linux containers.')
         return ''
     return result.stderr.strip() or result.stdout.strip() or f'docker info exited with {result.returncode}'
+
+
+def docker_start_command():
+    if sys.platform == 'darwin':
+        return ['/usr/bin/open', '-g', '-j', '-b', 'com.docker.docker']
+    if sys.platform != 'linux':
+        raise ValueError('Run imaging on macOS, Linux, or in a WSL 2 terminal on Windows.')
+    if 'microsoft' in platform.release().lower() and shutil.which('docker.exe'):
+        return ['docker.exe', 'desktop', 'start', '--detach']
+
+    endpoint = os.environ.get('DOCKER_HOST') if not os.environ.get('DOCKER_CONTEXT') else None
+    if not endpoint:
+        result = subprocess.run(
+            ['docker', 'context', 'inspect', '--format', '{{.Endpoints.docker.Host}}'],
+            capture_output=True, text=True, timeout=5,
+        )
+        if result.returncode:
+            raise ValueError(f'Cannot inspect the selected Docker context. {result.stderr.strip()}')
+        endpoint = result.stdout.strip()
+    if not endpoint.startswith('unix://'):
+        raise ValueError('The selected Docker endpoint is unavailable. Start its engine on the host.')
+
+    command = ['systemctl', '--no-ask-password', '--no-block']
+    if '/.docker/desktop/' in endpoint:
+        return [*command, '--user', 'start', 'docker-desktop']
+    if endpoint.startswith('unix:///run/user/'):
+        return [*command, '--user', 'start', 'docker.service']
+    return [*command, 'start', 'docker.service']
 
 
 def ensure_docker_ready():
@@ -99,17 +132,22 @@ def ensure_docker_ready():
     if not problem:
         return
 
-    print('Starting Docker Desktop in the background. Waiting for the engine...', flush=True)
     try:
-        launch = subprocess.run(
-            ['/usr/bin/open', '-g', '-j', '-b', 'com.docker.docker'],
-            capture_output=True, text=True, timeout=15,
-        )
+        command = docker_start_command()
+    except FileNotFoundError as exc:
+        raise ValueError(f'{problem}. Install Docker and configure it for this terminal.') from exc
     except subprocess.TimeoutExpired as exc:
-        raise ValueError('macOS did not respond to the Docker Desktop launch request.') from exc
+        raise ValueError(f'{problem}. Docker context lookup timed out.') from exc
+    print('Starting Docker in the background. Waiting for the engine...', flush=True)
+    try:
+        launch = subprocess.run(command, capture_output=True, text=True, timeout=15)
+    except FileNotFoundError as exc:
+        raise ValueError(f'{command[0]} is unavailable. Start Docker for this terminal and retry.') from exc
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError(f'Docker startup command timed out: {command[0]}') from exc
     if launch.returncode:
-        detail = launch.stderr.strip() or launch.stdout.strip() or f'open exited with {launch.returncode}'
-        raise ValueError(f'Could not start Docker Desktop: {detail}')
+        detail = launch.stderr.strip() or launch.stdout.strip() or f'{command[0]} exited with {launch.returncode}'
+        raise ValueError(f'Could not start Docker: {detail}')
 
     deadline = time.monotonic() + 180
     while (remaining := deadline - time.monotonic()) > 0:
@@ -118,12 +156,10 @@ def ensure_docker_ready():
             print('Docker is ready.', flush=True)
             return
         time.sleep(min(2, max(0, deadline - time.monotonic())))
-    raise ValueError(f'Docker did not become ready within 180 seconds. Check Docker Desktop and the selected context. {problem}')
+    raise ValueError(f'Docker did not become ready within 180 seconds. Check the selected context. {problem}')
 
 
 def run_images(args, folder):
-    if sys.platform != 'darwin':
-        raise ValueError('The local publisher needs macOS clone-copy support. See 06_docs/platform_execution.md.')
     receipt = existing(args.binding or args.study / '02-bids/binding/07.binding-receipt.json')
     plans = cohort_plans(receipt, args.pairs, args.bids)
     tf = (args.templateflow or args.study / 'templateflow').expanduser().resolve()

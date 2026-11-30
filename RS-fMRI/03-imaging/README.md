@@ -2,7 +2,7 @@
 
 ### Run the tools
 
-Use the verified pairs from step 2. This local route needs Docker, a FreeSurfer license, a populated TemplateFlow cache and a Docker-shared study folder on a compatible Mac volume such as APFS. [Imaging setup](../support/docs/installation.md#paths-for-a-manual-run)
+Use the verified pairs from step 2. Run this on macOS, Linux, or in a WSL 2 terminal on Windows. It needs Docker, a FreeSurfer license, a populated TemplateFlow cache and a study folder that supports symbolic links. [Imaging setup](../support/docs/installation.md#paths-for-a-manual-run) · [Setup by operating system](../support/docs/platform_execution.md)
 
 Set `BIDS` to the same BIDS folder you verified in step 2. If you saved it elsewhere, replace the example value with that path.
 
@@ -17,7 +17,7 @@ python 03-imaging/run.py "$STUDY" run --bids "$BIDS"
 
 The command checks this folder against the step 2 binding receipt before starting Docker. If you used `--binding-dir` in step 2, add `--binding "/path/to/07.binding-receipt.json"` for that receipt.
 
-If the Docker engine is unavailable, `run` starts Docker Desktop in the background on macOS and waits up to 3 minutes. If Docker is already ready, processing starts immediately.
+If Docker is unavailable, `run` requests startup for the local engine and waits up to 3 minutes for it to respond. On Linux, the engine must be startable by your account through systemd for automatic startup. An available engine is used immediately.
 
 MRIQC measures image quality. fMRIPrep lines up the brain images. XCP-D reduces noise and measures connections between brain regions.
 

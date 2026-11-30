@@ -5,6 +5,9 @@ from io import StringIO
 from pathlib import Path
 import sys
 
+if __name__ == '__main__' and sys.platform == 'win32':
+    sys.exit('On Windows, open a WSL 2 terminal and use the Linux setup for RS-fMRI. See support/docs/platform_execution.md.')
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "start"))
 
 from support.study import existing, finalized_master, fixed_text, parser, run, selection_receipt, settings, stage_folder
