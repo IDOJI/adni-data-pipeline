@@ -1,4 +1,4 @@
-"""Preprocess verified pairs, run XCP-D and complete imaging and clinical QC."""
+"""Preprocess verified pairs, run XCP-D, export analysis data and complete QC."""
 from collections import defaultdict
 import csv
 from io import StringIO
@@ -78,9 +78,14 @@ def process(args):
         raise ValueError('--bids is used with the run action.')
     if args.action != 'run' and (args.max_cpus is not None or args.max_memory_gib is not None):
         raise ValueError('Resource limits are used with the run action.')
+    if args.action != 'export' and args.format is not None:
+        raise ValueError('--format is used with the export action.')
     with stage_folder(args.study, '03-imaging') as folder:
         if args.action == 'clinical':
             clinical_qc(args, folder)
+        elif args.action == 'export':
+            from s12_metrics_summary.analysis import export_study
+            export_study(folder, args.format or 'tsv')
         else:
             from support.imaging import run_images, cohort_iqms, finalize
             if args.action == 'run':
@@ -92,7 +97,7 @@ def process(args):
 
 
 if __name__ == '__main__':
-    cli = parser(__doc__, ('run', 'iqms', 'finalize', 'clinical'))
+    cli = parser(__doc__, ('run', 'export', 'iqms', 'finalize', 'clinical'))
     for flag, help_text in (
         ('binding', 'Run from an existing 5.D binding receipt'),
         ('bids', 'BIDS directory verified by the binding receipt'),
@@ -106,4 +111,5 @@ if __name__ == '__main__':
     cli.add_argument('--cohort-complete', action='store_true', help='Confirm the cohort is ready for final QC')
     cli.add_argument('--max-cpus', type=int, help='CPU budget ceiling for automatic allocation')
     cli.add_argument('--max-memory-gib', type=int, help='Memory budget ceiling in GiB for automatic allocation')
+    cli.add_argument('--format', choices=('tsv', 'parquet', 'rds'), help='Analysis export format (default: tsv)')
     run(cli, process)

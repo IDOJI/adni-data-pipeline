@@ -1,10 +1,49 @@
-# Stage 12 — Scalar table and report links
+# Stage 12 — Analysis data and scalar summaries
 
-**What:** Read calculated values from verified S10 archives and export one row per pair/run.
+## Analysis data from a completed study
 
-**Output:** Per-pair `results/metrics.csv`, `metrics.tsv`, `metrics_dictionary.csv`, `export_manifest.json` and `index.html`.
+Run from the `RS-fMRI/` directory after the imaging `run` command completes. The exporter verifies the published MRIQC and fMRIPrep identities, the XCP-D completion and execution records, and the recorded checksums of the XCP-D files it reads. It also checks the volume counts, censor mask, ROI order, and the Pearson matrix against the retained time series.
 
-## Run
+```sh
+python 03-imaging/run.py "$STUDY" export
+python 03-imaging/run.py "$STUDY" export --format parquet
+python 03-imaging/run.py "$STUDY" export --format rds
+```
+
+Choose one format or run the commands for the formats you need. The default TSV export uses the study Python environment. Parquet requires a `pyarrow` version compatible with the installed NumPy (for example, `pyarrow==20.0.0` with NumPy 1.26). RDS requires base R with `Rscript` on `PATH`. Each format has a separate directory under `03-imaging/analysis/<config-id>/<format>/<participant>/<pair>/`. Repeating a command verifies the existing bundle against its manifest. Changed sources or files cause the command to stop and preserve that bundle.
+
+| File | Contents |
+|---|---|
+| `scans.tsv` or `scans.parquet` | One row per run with scan identity, image IDs, processing commit and profile, and processing QC status. Runs that failed pre-QC or had insufficient duration have a status row. |
+| `volume_qc` | One row per acquired volume, with original volume number and elapsed time, dummy and retention flags, motion, DVARS, and the retained-series row number when applicable. |
+| `fmriprep_confounds`, `denoising_design` | fMRIPrep confounds for the original acquisition and the XCP-D design after initial dummy removal, each keyed by the original volume number. |
+| `run_qc`, `mriqc`, `freesurfer` | LINC run QC, numeric MRIQC measures, and structural measurements with units and source files. |
+| `atlas-<atlas>/roi_timeseries` | One row per retained volume, with its original volume and time, followed by BOLD values in matrix column order. |
+| `atlas-<atlas>/roi_features` | One row per ROI in matrix order, with atlas labels, ALFF, ReHo, and the proportion of the parcel covered. |
+| `atlas-<atlas>/fc.tsv` | Original XCP-D Pearson matrix with ROI labels on both axes. The 4S256Parcels matrix is 256×256. |
+| `manifest.json` | Export format and SHA-256 checksums of source and exported files. |
+
+Successful runs have subdirectories named by `run_dir` in the scan table. Volume and retained row numbers are one-based, with time 0 at original volume 1. The censor flags describe each post-dummy volume. Missing values remain missing for excluded volumes or uncovered ROIs as applicable. The scan table records QC at processing time. Use the study's [final imaging and clinical results](../README.md#save-the-decisions) to select runs for research.
+
+For RDS, the run's atlas folder contains `analysis.rds` with each table as a data frame and `fc` as a numeric matrix with dimension names. The scan index for the pair remains `scans.tsv`. From an atlas folder, read the RDS data or load the FC TSV directly in Python.
+
+```r
+result <- readRDS("analysis.rds")
+dim(result$fc)
+head(result$volume_qc)
+```
+
+```python
+import pandas as pd
+
+fc = pd.read_csv("fc.tsv", sep="\t", index_col=0, na_values=["n/a"], float_precision="round_trip")
+# In the Parquet export, from the same atlas folder:
+roi_time_series = pd.read_parquet("roi_timeseries.parquet")
+```
+
+## Scalar summaries from offloaded archives
+
+This command reads verified archives and writes per-pair `results/metrics.csv`, `metrics.tsv`, `metrics_dictionary.csv`, `export_manifest.json` and `index.html`.
 
 From `RS-fMRI/`, after [setup](../../support/docs/installation.md). `--archive-root` is the parent of the participant/pair folders with verified archive receipts. The exporter writes a `results/` subfolder inside each eligible archived pair. `--status` is a separate status file you can keep in your own results directory.
 

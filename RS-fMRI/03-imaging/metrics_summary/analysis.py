@@ -1,0 +1,317 @@
+"""Stage 12 analysis tables from the verified study imaging outputs."""
+import csv
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import numpy as np
+import pandas as pd
+
+from _shared import sha
+from s10_xcpd_integrated_qc import offload_completed, pipeline as s10
+from .run import Row, freesurfer
+
+SCHEMA = 1
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def read_tsv(path, labelled_rows=False):
+    with path.open(newline="", encoding="utf-8") as stream:
+        fields = next(csv.reader(stream, delimiter="\t"), [])
+    require(fields and len(fields) == len(set(fields)), f"Missing or duplicate columns in {path.name}")
+    dtype = {fields[0]: str} if labelled_rows else None
+    return pd.read_csv(path, sep="\t", dtype=dtype, keep_default_na=False,
+                       na_values=["n/a", "NA", "NaN", ""], float_precision="round_trip")
+
+
+def record_source(pair, sources, path, expected=None):
+    require(path.resolve().is_relative_to(pair), f"Source escapes the verified pair: {path}")
+    name = path.relative_to(pair).as_posix()
+    digest = sha(path)
+    require(expected is None or digest == expected, f"Source changed: {name}")
+    require(sources.setdefault(name, digest) == digest, f"Source changed during export: {name}")
+    return path
+
+
+def verify_hashes(root, hashes):
+    for name, digest in hashes.items():
+        path = root / name
+        require(path.resolve().is_relative_to(root) and sha(path) == digest, f"File changed: {path}")
+
+
+def volume_tables(validation, confounds, motion, censor, design):
+    n, dummy, censored, retained = (validation[k] for k in (
+        "n_original_volumes", "n_removed_dummy_volumes", "n_censored_volumes", "n_remaining_volumes"))
+    tr = validation["tr"]
+    require(min(dummy, censored) >= 0 and retained > 0 and dummy + censored + retained == n
+            and np.isfinite(tr) and tr > 0, "Invalid original/dummy/censor/retained counts or TR")
+    require(len(confounds) == n and all(len(table) == n - dummy for table in (motion, censor, design)),
+            "Volume counts differ from the validated XCP-D run")
+    fd = "framewise_displacement"
+    flags = "denoising" if "denoising" in censor else fd
+    require(fd in censor and censor.isin([0, 1]).all().all() and int(censor[flags].sum()) == censored
+            and (censor[flags] >= censor[fd]).all(), "Censor mask differs from the validated XCP-D run")
+    volume = np.arange(1, n + 1)
+    keep = np.r_[np.zeros(dummy, dtype=bool), censor[flags].to_numpy() == 0]
+    frames = pd.DataFrame({"volume_1based": volume, "time_sec": (volume - 1) * tr,
+                           "is_dummy": volume <= dummy, "is_retained": keep,
+                           "retained_row_1based": pd.array(np.where(keep, np.cumsum(keep), np.nan), dtype="Int64"),
+                           "fmriprep_fd_mm": confounds[fd], "dvars": confounds["dvars"],
+                           "std_dvars": confounds["std_dvars"]})
+    post_dummy = pd.DataFrame({"volume_1based": volume[dummy:]})
+    xcpd = pd.concat([post_dummy, motion.add_prefix("xcpd_"), censor.astype("Int64").add_prefix("flag_")], axis=1)
+    tables = {
+        "volume_qc": frames.merge(xcpd, on="volume_1based", how="left", validate="one_to_one"),
+        "fmriprep_confounds": pd.concat([frames[["volume_1based"]], confounds], axis=1),
+        "denoising_design": pd.concat([post_dummy, design], axis=1),
+    }
+    retained_frames = frames.loc[keep, ["volume_1based", "time_sec", "retained_row_1based"]].reset_index(drop=True)
+    return tables, retained_frames
+
+
+def canonical_roi(label):
+    return re.sub(r"_hash-[A-Za-z0-9]+$", "", str(label))
+
+
+def atlas_tables(derivatives, atlas, config, retained, product):
+    prefix = f"*_atlas-{atlas}_stat-"
+    matrix_path = product(prefix + "pearsoncorrelation_relmat.tsv")
+    matrix_raw = read_tsv(matrix_path, labelled_rows=True)
+    matrix = matrix_raw.set_index(matrix_raw.columns[0]).astype(float)
+    labels = matrix.columns.tolist()
+    names = list(map(canonical_roi, labels))
+    size = config["expected_rois"][atlas]
+    ts = read_tsv(product(prefix + "mean_timeseries.tsv")).astype(float)
+    require(matrix.shape == (size, size) and matrix.index.tolist() == labels
+            and len(set(names)) == size and ts.shape == (len(retained), size)
+            and list(map(canonical_roi, ts.columns)) == names, f"ROI labels, order or shape differ for {atlas}")
+    ts.columns = labels
+    expected = ts.corr().to_numpy()
+    require(np.allclose(expected, matrix.to_numpy(), rtol=1e-8, atol=1e-10, equal_nan=True),
+            f"Saved FC differs from the ROI time series for {atlas}")
+    atlas_path = s10.exact_one((p for p in derivatives.glob(f"sourcedata/atlases/**/*_atlas-{atlas}*_dseg.tsv")
+                               if s10.entities(p).get("tpl") == config["space"]), f"{atlas} atlas labels")
+    roi = read_tsv(product(atlas_path))
+    roi["name"] = roi["name"].astype(str)
+    roi = roi.set_index("name", drop=False)
+    require(roi.index.is_unique and set(roi.index) == set(names), f"Atlas metadata labels differ for {atlas}")
+    roi = roi.loc[names].reset_index(drop=True)
+    roi["name"] = labels
+    roi.insert(0, "matrix_position_1based", np.arange(1, size + 1))
+    coverage = read_tsv(product(prefix + "coverage_bold.tsv"), labelled_rows=True)
+    require(list(map(canonical_roi, coverage.iloc[:, 0])) == names, f"Coverage labels differ for {atlas}")
+    roi["coverage"] = coverage["coverage"]
+    for metric in ("alff", "reho"):
+        if metric == "alff" and config.get("bandpass") is False:
+            roi[metric] = np.nan
+            continue
+        values = read_tsv(product(prefix + metric + "_bold.tsv")).astype(float)
+        mapped = list(map(canonical_roi, values.columns))
+        require(values.shape == (1, size) and set(mapped) == set(names), f"{metric} labels differ for {atlas}")
+        values.columns = mapped
+        roi[metric] = values.loc[0, names].to_numpy()
+    return {"roi_timeseries": pd.concat([retained, ts], axis=1), "roi_features": roi}, matrix_path
+
+
+def completed_attempt(pair, stage, row, entry, evidence, sources):
+    old = Path(entry["xcpd_attempt"])
+    run_id = s10.run_key(row)
+    attempt = stage / "runs" / run_id / old.name
+    relative = attempt.relative_to(pair)
+    require(re.fullmatch(r"attempt-[0-9]+", old.name) and old.parts[-5:] == relative.parts,
+            "Completed XCP-D attempt identity differs")
+    extra = "output_manifest.json" if entry["xcpd_status"] == "success" else "duration_gate.json"
+    execution, validation, result = [
+        s10.load(record_source(pair, sources, attempt / name, evidence[(relative / name).as_posix()]))
+        for name in ("execution.json", "output_validation.json", extra)
+    ]
+    status = entry["xcpd_status"]
+    success = status == "success"
+    require(execution["status"] == validation["xcpd_status"] == status
+            and execution["exit_code"] == (0 if success else 42) and execution["input_unchanged"] is True
+            and entry["functional_outputs_valid"] is validation["functional_outputs_valid"] is success
+            and execution["config_id"] == validation["config_id"] == row["config_id"]
+            and s10.key(execution["row"]) == s10.key(validation) == s10.key(row)
+            and execution["row"]["input_files"] == row["input_files"], "Unverified XCP-D execution or input identity")
+    derivatives = attempt / "derivatives"
+
+    def product(item):
+        path = s10.file_for(derivatives, row, item) if isinstance(item, str) else item
+        return record_source(pair, sources, path, result[path.relative_to(derivatives).as_posix()])
+
+    return run_id, validation, derivatives, product
+
+
+def shared_tables(pair, row, validation, product, sources):
+    conf = s10.file_for(pair / "fmriprep", row, "*_desc-confounds_timeseries.tsv")
+    prior = row["source_confounds_file"]
+    require(Path(prior).name == conf.name, "Recorded fMRIPrep confounds identity differs")
+    confounds = read_tsv(record_source(pair, sources, conf, row["input_files"][prior]))
+    motion, censor, design = (read_tsv(product(pattern)) for pattern in (
+        "*_motion.tsv", "*_outliers.tsv", "*_desc-preproc_design.tsv"))
+    tables, retained = volume_tables(validation, confounds, motion, censor, design)
+    qc = read_tsv(product("*_desc-linc_qc.tsv"))
+    require(len(qc) == 1, "Expected one XCP-D QC row")
+    iqms = []
+    for modality, directory in (("T1w", "anat"), ("bold", "func")):
+        base = pair / "mriqc" / row["sub"] / row["ses"] / directory
+        candidates = base.glob("*_" + modality + ".json")
+        path = s10.exact_one((p for p in candidates if modality == "T1w" or s10.same_run(p, row)), f"MRIQC {modality}")
+        values = s10.load(record_source(pair, sources, path))
+        iqms.extend({"modality": modality, "metric": k, "value": v}
+                    for k, v in sorted(values.items()) if type(v) in (int, float) and np.isfinite(v))
+    anatomy = Row(pair)
+    fs_subject = row["freesurfer_subject"]
+    require(fs_subject in {row["sub"], f"{row['sub']}_{row['ses']}"}, "Unexpected FreeSurfer subject")
+    fs_stats = pair / "fmriprep/sourcedata/freesurfer" / fs_subject / "stats"
+    require(fs_stats.resolve().is_relative_to(pair), "FreeSurfer source escapes the pair")
+    for path in sorted(fs_stats.glob("*.stats")):
+        record_source(pair, sources, path)
+    freesurfer(anatomy, fs_stats)
+    morphometry = pd.DataFrame(anatomy.dictionary).rename(columns={"column": "metric"})
+    morphometry["value"] = morphometry.metric.map(anatomy.values)
+    tables.update(run_qc=qc, mriqc=pd.DataFrame(iqms, columns=["modality", "metric", "value"]), freesurfer=morphometry)
+    return tables, retained
+
+
+def write_tables(output, tables, file_format):
+    for name, frame in tables.items():
+        require(frame.columns.is_unique, f"Duplicate output fields in {name}")
+        if file_format == "parquet":
+            file = output / (name + ".parquet")
+            expected = frame.where(frame.notna(), None)
+            expected.to_parquet(file, engine="pyarrow", index=False)
+            restored = pd.read_parquet(file, engine="pyarrow")
+            pd.testing.assert_frame_equal(restored.where(restored.notna(), None), expected)
+        else:
+            frame.to_csv(output / (name + ".tsv"), sep="\t", na_rep="n/a", index=False)
+
+
+def write_atlas(output, common, tables, fc_path, file_format):
+    output.mkdir()
+    matrix = output / "fc.tsv"
+    shutil.copyfile(fc_path, matrix)
+    if file_format != "rds":
+        write_tables(output, tables, file_format)
+        return
+    data = {**common, **tables}
+    with TemporaryDirectory(dir=output) as temporary:
+        directory = Path(temporary)
+        write_tables(directory, data, "tsv")
+        schema = [(table, column, {"b": "logical", "i": "integer", "u": "integer",
+                                  "f": "numeric"}.get(frame[column].dtype.kind, "character"))
+                  for table, frame in data.items() for column in frame]
+        pd.DataFrame(schema, columns=["table", "column", "type"]).to_csv(directory / "schema.tsv", sep="\t", index=False)
+        subprocess.run(["Rscript", "--vanilla", Path(__file__).with_name("analysis_rds.R"),
+                        directory, matrix, output / "analysis.rds"], check=True)
+
+
+def pair_export(pair, config_id, output, file_format):
+    """Stage a pair in one directory and verify provenance before publication."""
+    if output.exists() or output.is_symlink():
+        require(not output.is_symlink(), f"Unexpected export symlink: {output}")
+        artifact = s10.load(output / "manifest.json")
+        require((artifact["schema"], artifact["config_id"], artifact["format"]) == (SCHEMA, config_id, file_format),
+                f"Existing export has different settings: {output}")
+        verify_hashes(pair, artifact["sources_sha256"])
+        verify_hashes(output, artifact["outputs_sha256"])
+        return "already_exported"
+    sources = {}
+    stage = pair / "s10" / config_id
+    metadata = s10.load(record_source(pair, sources, pair / "pair_metadata.json"))
+    config = s10.load(record_source(pair, sources, stage / "configuration.json"))
+    require(config["_config_id"] == config_id == config["run_id"] + "-" + s10.digest(
+        {k: v for k, v in config.items() if k != "_config_id"})[:12], "XCP-D configuration identity differs")
+    provenance = s10.load(record_source(pair, sources, stage / "provenance.json"))
+    ready = s10.load(record_source(pair, sources, stage / "archive_ready.json"))
+    require(ready["status"] == "postprocessing_complete_final_QC_pending" and ready["config_id"] == config_id
+            and ready["subject"] == metadata["subject"], "Invalid XCP-D completion receipt")
+    evidence = ready["evidence"]
+    pre_qc = stage / "pre_qc.json"
+    pre = s10.load(record_source(pair, sources, pre_qc, evidence[pre_qc.relative_to(pair).as_posix()]))
+    s10.unique(pre["rows"], "pre-XCP-D QC")
+    s10.unique(ready["runs"], "completed XCP-D runs")
+    rows = {s10.key(row): row for row in pre["rows"]}
+    require(rows and rows.keys() == {s10.key(entry) for entry in ready["runs"]}, "XCP-D receipt runs differ from pre-QC")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=output.parent, prefix=".analysis-") as temporary:
+        bundle = Path(temporary) / "pair"
+        bundle.mkdir(mode=0o700)
+        scans = []
+        for entry in ready["runs"]:
+            row = rows[s10.key(entry)]
+            require(row["sub"] == "sub-" + metadata["subject"] and row["ses"] == "ses-" + metadata["execution_session_label"]
+                    and all(row[k] == metadata[k] for k in ("ptid", "pair_id", "epi_image_id", "mt1_image_id", "epi_date", "mt1_date"))
+                    and row["config_id"] == config_id, "Scan pair/run identity differs")
+            scan = {k: row[k] for k in (*s10.KEYS, "ptid", "pair_id", "epi_image_id", "mt1_image_id", "epi_date", "mt1_date")}
+            scan.update(config_id=config_id, processing_commit=provenance["repo_commit"],
+                        profile=config["pipeline_version"], fd_threshold_mm=config["fd_threshold"],
+                        pre_xcpd_qc_status=row["pre_xcpd_qc_status"], xcpd_status=entry["xcpd_status"],
+                        euler_mean=row.get("avg_euler"), euler_lh=row.get("lh_euler"), euler_rh=row.get("rh_euler"),
+                        qc_status_at_processing="pending_review")
+            scans.append(scan)
+            if row["pre_xcpd_qc_status"] == "fail" and entry["xcpd_status"] == "skipped_pre_qc_fail":
+                continue
+            require(entry["xcpd_status"] in ("success", "skipped_insufficient_time"), "XCP-D run is incomplete")
+            run_id, validation, derivatives, product = completed_attempt(pair, stage, row, entry, evidence, sources)
+            scan.update({k: validation.get(k, row.get(k)) for k in ("n_original_volumes", "n_removed_dummy_volumes",
+                         "n_censored_volumes", "n_remaining_volumes", "tr", "remaining_duration_sec", "xcpd_qc_status")})
+            if entry["xcpd_status"] == "skipped_insufficient_time":
+                continue
+            scan["run_dir"] = run_id
+            directory = bundle / run_id
+            directory.mkdir()
+            common, retained = shared_tables(pair, row, validation, product, sources)
+            common["scan"] = pd.DataFrame([scan])
+            if file_format != "rds":
+                write_tables(directory, common, file_format)
+            for atlas in config["atlases"]:
+                require(re.fullmatch(r"[A-Za-z0-9]+", atlas), "Invalid atlas identifier")
+                tables, matrix = atlas_tables(derivatives, atlas, config, retained, product)
+                write_atlas(directory / f"atlas-{atlas}", common, tables, matrix, file_format)
+        write_tables(bundle, {"scans": pd.DataFrame(scans)}, file_format)
+        verify_hashes(pair, sources)
+        outputs = {p.relative_to(bundle).as_posix(): sha(p) for p in sorted(bundle.rglob("*")) if p.is_file()}
+        (bundle / "manifest.json").write_text(json.dumps({
+            "schema": SCHEMA, "config_id": config_id, "format": file_format, "sources_sha256": sources,
+            "outputs_sha256": outputs,
+        }, indent=2, sort_keys=True) + "\n")
+        bundle.rename(output)
+    return "exported"
+
+
+def export_study(folder, file_format):
+    processed = s10.load(folder / "processed-pairs.json")
+    config_id, pairs = processed["config_id"], processed["pairs"]
+    require(re.fullmatch(r"[\w.-]+", config_id) and config_id not in {".", ".."}, "Invalid configuration ID")
+    require(pairs and pairs == sorted(str(p.parent) for p in (folder / "results").glob("*/*/pair_metadata.json")),
+            "Published pairs differ from the completed study")
+    out = folder / "analysis" / config_id / file_format
+    require(out.resolve() == out, f"Unexpected export directory symlink: {out}")
+    if file_format == "parquet":
+        try:
+            import pyarrow  # noqa: F401
+        except ImportError as exc:
+            raise ValueError(f"Parquet export requires a compatible pyarrow in the study Python environment: {exc}") from exc
+    if file_format == "rds" and not shutil.which("Rscript"):
+        raise ValueError("Install R and make Rscript available for RDS export")
+    for entry in pairs:
+        link = Path(entry)
+        meta = s10.load(link / "pair_metadata.json")
+        epi = str(meta["epi_image_id"])
+        case = folder / "cases" / ("I" + epi)
+        pair = case / "results" / link.parent.name / link.name
+        require(epi.isdecimal() and link.is_symlink() and link.resolve() == pair and case.resolve() == case,
+                "Published study pair points outside its verified case")
+        offload_completed.verify_completed_pair(case, pair)
+        destination = out / link.parent.name / link.name
+        require(destination.parent.resolve() == destination.parent, f"Unexpected export symlink: {destination.parent}")
+        status = pair_export(pair, config_id, destination, file_format)
+        print(f"{status}: {destination}")
