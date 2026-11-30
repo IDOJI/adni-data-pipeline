@@ -3,6 +3,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import imaging_resources
 import seed_policy
 
 base = seed_policy.load_backend(Path(__file__).with_name('local_batch.py'), 'seeded_local_batch')
@@ -46,10 +47,28 @@ def bind_prepared_routes(root):
     base.save(manifest_path, manifest)
 
 
+def configure_resources(cfg, participant_count):
+    if 'resources' in cfg.get('reference_xcpd', {}):
+        raise ValueError('Remove reference_xcpd.resources to use automatic resource allocation.')
+    plan = imaging_resources.allocate(
+        imaging_resources.docker_capacity(), max_jobs=min(cfg['max_subjects'], participant_count),
+        max_cpus=cfg.get('max_cpus'), max_memory_gib=cfg.get('max_memory_gib'),
+    )
+    cfg.pop('auto_resources')
+    cfg['resource_plan'] = plan
+    cfg['preprocessing_template']['resources'].update(imaging_resources.tool_resources(plan, 'workflow_memory_mb'))
+    cfg['xcpd_resources'].update(imaging_resources.tool_resources(plan, 'mem_mb'))
+    cfg['cpu_quota'] = plan['cpus_per_job']
+
+
 def prepare(path):
     cfg = config(path)
-    result = original_prepare(path)
+    allocator = configure_resources if cfg.get('auto_resources') is True else None
+    result = original_prepare(path, configure_resources=allocator)
     bind_prepared_routes(cfg['root'])
+    if allocator is not None:
+        frozen = base.read(Path(cfg['root']) / 'config/batch.json')
+        result['resource_plan'] = frozen['resource_plan']
     return result
 
 

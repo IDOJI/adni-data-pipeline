@@ -5,6 +5,9 @@ from io import StringIO
 from pathlib import Path
 import sys
 
+if __name__ == '__main__' and sys.platform == 'win32':
+    sys.exit('On Windows, open a WSL 2 terminal and use the Linux setup for RS-fMRI. See support/docs/platform_execution.md.')
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "start"))
 
 from support.study import existing, finalized_master, fixed_text, parser, run, selection_receipt, settings, stage_folder
@@ -73,6 +76,8 @@ def clinical_qc(args, folder):
 def process(args):
     if args.bids is not None and args.action != 'run':
         raise ValueError('--bids is used with the run action.')
+    if args.action != 'run' and (args.max_cpus is not None or args.max_memory_gib is not None):
+        raise ValueError('Resource limits are used with the run action.')
     with stage_folder(args.study, '03-imaging') as folder:
         if args.action == 'clinical':
             clinical_qc(args, folder)
@@ -99,4 +104,6 @@ if __name__ == '__main__':
         ('conversion-failures', 'Reviewed conversion exclusion CSV')):
         cli.add_argument('--' + flag, type=Path, help=help_text)
     cli.add_argument('--cohort-complete', action='store_true', help='Confirm the cohort is ready for final QC')
+    cli.add_argument('--max-cpus', type=int, help='CPU budget ceiling for automatic allocation')
+    cli.add_argument('--max-memory-gib', type=int, help='Memory budget ceiling in GiB for automatic allocation')
     run(cli, process)

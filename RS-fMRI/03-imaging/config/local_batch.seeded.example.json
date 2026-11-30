@@ -4,6 +4,7 @@
   "root": "/ABS/NEW_fixed_seed_runtime",
   "handoff": "/ABS/resident-handoff",
   "max_subjects": 5,
+  "auto_resources": true,
   "shared_compute_root": "/ABS/existing-shared-runtime",
   "source_review_policy": "/ABS/source-review-policy.json",
   "source_review_policy_sha256": "REPLACE_WITH_ACTUAL_SHA256",

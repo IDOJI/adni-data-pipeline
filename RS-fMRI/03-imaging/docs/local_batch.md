@@ -18,6 +18,8 @@ cp config/xcpd_linc.seeded.example.json /ABS/private-config/xcpd.json
 
 Edit the copies: set the handoff/source-review paths and fingerprints, fresh `root`, shared compute settings, image/license/template paths, and `xcpd_template=/ABS/private-config/xcpd.json`. Keep seed **1123** and `omp_nthreads=1` in both stages.
 
+With `auto_resources` enabled, `prepare` reads Docker's CPU and memory capacity. It budgets about three quarters of both and chooses up to five participants based on the handoff size and room for 4 CPUs and 16 GiB per slot. Smaller engines use one slot. It then divides the budget across those slots, with a maximum of 8 CPUs and 32 GiB per container. You can add `max_cpus` and `max_memory_gib` to the private JSON to cap the total budget. Start Docker before preparing the batch.
+
 The current XCP-D template requires `qc_policy_version=sessionwise-euler-nss-v1`, automatic non-steady-state removal and explicit Euler reference settings. The default minimum of 10 independent reference participants is a project safeguard, not a universal published cutoff. Existing frozen runtimes are not migrated in place; missing/old policy versions reject before creating a new S10 runtime.
 
 ```sh
@@ -37,4 +39,4 @@ Use the actual `root` value in place of `/ABS/new-runtime`. Open `<root>/status.
 | `results/<PTID>/<pair>/` | Published preprocessing, XCP-D and QC reports |
 | `control/jobs/`, `control/events.jsonl` | Per-case state and failure/hold records |
 
-The controller permits at most five subjects, subject to available memory/disk reserves. Run one controller per runtime. This integrated publisher is macOS-specific; [Linux requires operational adapters](../../support/docs/platform_execution.md). Existing batches retain their frozen source/configuration; seed 1123 runs need a fresh runtime.
+The allocation and slot count are frozen in `config/batch.json` at preparation. The controller also checks disk space before admission. Run one controller per runtime. Existing frozen batches use their original source version and configuration. The [platform guide](../../support/docs/platform_execution.md) lists the requirements for the Mac batch controller.

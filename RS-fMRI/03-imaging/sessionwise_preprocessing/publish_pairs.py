@@ -1,6 +1,7 @@
 """Publish completed outputs under participant/EPI_YYYYMMDD_MT1_YYYYMMDD."""
-import argparse,datetime,json,os,subprocess,uuid,fcntl
+import argparse,datetime,json,os,shutil,subprocess,sys,fcntl
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from zoneinfo import ZoneInfo
 
 def make_plan(root):
@@ -41,21 +42,34 @@ def _publish(root,plan):
    if any(meta.get(k)!=case[k] for k in ['ptid','pair_id','epi_image_id','mt1_image_id']):raise ValueError('Conflicting pair already occupies target; refusing overwrite')
    if meta.get('execution_identity')!=identity:raise ValueError('Different execution already published; refusing overwrite')
    report.append({**case,'delivery_status':'previously_published'});continue
-  parent=target.parent;parent.mkdir(parents=True,exist_ok=True);staging=parent/('.staging-'+uuid.uuid4().hex);staging.mkdir()
-  counts={}
-  for stage in ['mriqc','fmriprep']:
-   src=root/'runs'/sub/'derivatives'/stage
-   if not src.is_dir() or not any(src.iterdir()):raise ValueError('Missing completed output directory')
-   dst=staging/stage
-   subprocess.run(['/bin/cp','-cR',str(src),str(dst)],check=True)
-   before,after=inventory(src),inventory(dst)
-   if not before or before!=after:raise ValueError('Cloned output inventory does not match source')
-   counts[stage]={'files':len(after),'bytes':sum(after.values())}
-  metadata={**case,'delivery_status':'processing_complete_QC_pending','execution_identity':identity,'output_inventory':counts,'note':'Outer folder identifies the actual EPI/MT1 pair; internal BIDS derivative names and relative report links are preserved.'}
-  (staging/'pair_metadata.json').write_text(json.dumps(metadata,indent=2,ensure_ascii=False))
-  os.rename(staging,target)
+  metadata=publish_outputs(root/'runs'/sub/'derivatives',target,case,identity)
   report.append(metadata)
  return report
+
+def publish_outputs(source, target, case, identity):
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix='.staging-', dir=target.parent) as temporary:
+        staging = Path(temporary) / 'pair'
+        staging.mkdir()
+        counts = {}
+        for stage in ('mriqc', 'fmriprep'):
+            src, dst = source / stage, staging / stage
+            if not src.is_dir() or not any(src.iterdir()):
+                raise ValueError('Missing completed output directory')
+            if sys.platform == 'darwin':
+                subprocess.run(['/bin/cp', '-cR', src, dst], check=True)
+            else:
+                shutil.copytree(src, dst, symlinks=True)
+            before, after = inventory(src), inventory(dst)
+            if not before or before != after:
+                raise ValueError('Published output inventory does not match source')
+            counts[stage] = {'files': len(after), 'bytes': sum(after.values())}
+        metadata = dict(case, delivery_status='processing_complete_QC_pending',
+                        execution_identity=identity, output_inventory=counts,
+                        note='Outer folder identifies the actual EPI/MT1 pair; internal BIDS derivative names and relative report links are preserved.')
+        (staging / 'pair_metadata.json').write_text(json.dumps(metadata, indent=2, ensure_ascii=False))
+        staging.rename(target)
+    return metadata
 
 
 def publish_verified_pair(root):

@@ -8,6 +8,7 @@ import sys
 from types import SimpleNamespace
 
 import pytest
+import yaml
 
 from test_bids_binding import fixture as make_bids
 from test_clinical_validation import fixture as clinical_fixture
@@ -34,12 +35,13 @@ def test_docker_readiness_only_launches_when_needed(imaging, monkeypatch, alread
 
     def command(argv, **kwargs):
         calls.append(argv)
-        return subprocess.CompletedProcess(argv, results.pop(0), '', '')
+        return subprocess.CompletedProcess(argv, results.pop(0), 'linux' if argv[0] == 'docker' else '', '')
 
     monkeypatch.setattr(imaging.subprocess, 'run', command)
+    monkeypatch.setattr(imaging, 'sys', SimpleNamespace(platform='darwin'))
     monkeypatch.setattr(imaging, 'time', SimpleNamespace(monotonic=lambda: 0, sleep=lambda delay: None))
     imaging.ensure_docker_ready()
-    probe = ['docker', 'info', '--format', '{{.ServerVersion}}']
+    probe = ['docker', 'info', '--format', '{{.OSType}}']
     launch = ['/usr/bin/open', '-g', '-j', '-b', 'com.docker.docker']
     assert calls == ([probe] if already_running else [probe, launch, probe, probe])
 
@@ -57,10 +59,21 @@ def test_docker_start_times_out_and_reports_last_engine_error(imaging, monkeypat
         return subprocess.CompletedProcess(argv, 0, '', '')
 
     monkeypatch.setattr(imaging.subprocess, 'run', command)
+    monkeypatch.setattr(imaging, 'sys', SimpleNamespace(platform='darwin'))
     monkeypatch.setattr(imaging, 'time', SimpleNamespace(monotonic=lambda: clock, sleep=sleep))
     with pytest.raises(ValueError, match='180 seconds.*Docker engine is unavailable'):
         imaging.ensure_docker_ready()
     assert clock == 180
+
+
+def test_imaging_requires_linux_containers(imaging, monkeypatch):
+    def command(argv, **kwargs):
+        assert argv[:2] == ['docker', 'info']
+        return subprocess.CompletedProcess(argv, 0, 'windows', '')
+
+    monkeypatch.setattr(imaging.subprocess, 'run', command)
+    with pytest.raises(ValueError, match='running Linux containers'):
+        imaging.ensure_docker_ready()
 
 
 def test_imaging_checks_docker_before_creating_processing_settings(imaging, monkeypatch, tmp_path):
@@ -82,9 +95,118 @@ def test_imaging_checks_docker_before_creating_processing_settings(imaging, monk
         return subprocess.CompletedProcess(argv, 1, '', 'Docker Desktop is missing')
 
     monkeypatch.setattr(imaging.subprocess, 'run', command)
-    with pytest.raises(ValueError, match='Could not start Docker Desktop: Docker Desktop is missing'):
+    with pytest.raises(ValueError, match='Could not start Docker: Docker Desktop is missing'):
         imaging.run_images(args, tmp_path)
     assert not (tmp_path / 'preprocessing.yaml').exists()
+
+
+def test_imaging_persists_allocation_for_both_tools_and_retries(imaging, monkeypatch, tmp_path):
+    resources = imaging.imaging_resources
+    study = tmp_path / 'study'
+    study.mkdir()
+    folder = study / '03-imaging'
+    folder.mkdir()
+    (study / 'license.txt').touch()
+    (study / 'templateflow').mkdir()
+    (study / 'templateflow/template').touch()
+    receipt = study / 'binding.json'
+    receipt.write_text('{}')
+    args = SimpleNamespace(study=study, binding=receipt, templateflow=None, license=None, pairs=None,
+                           bids=None, max_cpus=6, max_memory_gib=20)
+    target = tmp_path / 'prepared' / 'pair'
+    target.mkdir(parents=True)
+    (target / 'archive_ready.json').write_text('{"runs": ["rest"]}')
+    link = folder / 'results' / 'prepared' / 'pair'
+    monkeypatch.setattr(imaging, 'cohort_plans', lambda *a: [{'epi_key': 'test', 'epi_image_id': '1'}])
+    monkeypatch.setattr(imaging, 'ensure_docker_ready', lambda: None)
+    batch = imaging.template('local_batch.seeded.example.json')
+    pairs = dict(zip(batch['preprocessing_template']['images'].values(), batch['pinned_images'].values()))
+    backend = SimpleNamespace(image_record=lambda image: {'resolved': pairs[image]})
+    monkeypatch.setattr(imaging.gate, 'backend', lambda: backend)
+    monkeypatch.setattr(imaging, 'process_pair', lambda *a: target)
+    monkeypatch.setattr(imaging.xcpd, 'Pipeline', lambda *a: SimpleNamespace(
+        pairs=lambda: [link], stage_dir=lambda pair: target, config_id='test', hub=target))
+    monkeypatch.setattr(imaging.subprocess, 'run', lambda *a, **kw: None)
+
+    monkeypatch.setattr(resources, 'docker_capacity', lambda: (24, 64 * resources.GIB))
+    imaging.run_images(args, folder)
+    assert yaml.safe_load((folder / 'preprocessing.yaml').read_text())['resources'] == dict(
+        cpus=6, omp_nthreads=1, docker_memory='20g', workflow_memory_mb=15360)
+    assert json.loads((folder / 'xcpd.json').read_text())['resources'] == dict(
+        cpus=6, omp_nthreads=1, docker_memory='20g', mem_mb=15360)
+    assert link.resolve() == target
+
+    args.max_cpus = args.max_memory_gib = None
+    monkeypatch.setattr(resources, 'docker_capacity', lambda: (12, 32 * resources.GIB))
+    imaging.run_images(args, folder)
+    assert json.loads((folder / 'resources.json').read_text())['cpus_per_job'] == 6
+    monkeypatch.setattr(resources, 'docker_capacity', lambda: (4, 16 * resources.GIB))
+    with pytest.raises(ValueError, match='frozen imaging allocation'):
+        imaging.run_images(args, folder)
+
+
+def test_legacy_study_keeps_fixed_settings(imaging, tmp_path):
+    (tmp_path / 'preprocessing.yaml').touch()
+    assert imaging.imaging_allocation(tmp_path, None, None) is None
+    with pytest.raises(ValueError, match='fixed imaging settings'):
+        imaging.imaging_allocation(tmp_path, 4, None)
+    assert not (tmp_path / 'resources.json').exists()
+
+
+@pytest.mark.parametrize('kernel,endpoint,service', [
+    ('linux', 'unix:///var/run/docker.sock', ['start', 'docker.service']),
+    ('linux', 'unix:///run/user/1000/docker.sock', ['--user', 'start', 'docker.service']),
+    ('linux', 'unix:///home/user/.docker/desktop/docker.sock', ['--user', 'start', 'docker-desktop']),
+    ('microsoft-standard-WSL2', None, None),
+])
+def test_docker_launch_selects_engine_for_linux_or_wsl(imaging, monkeypatch, kernel, endpoint, service):
+    monkeypatch.setattr(imaging, 'sys', SimpleNamespace(platform='linux'))
+    monkeypatch.setattr(imaging.platform, 'release', lambda: kernel)
+    monkeypatch.setattr(imaging.shutil, 'which', lambda name: name)
+    monkeypatch.delenv('DOCKER_HOST', raising=False)
+    monkeypatch.delenv('DOCKER_CONTEXT', raising=False)
+
+    def inspect(argv, **kwargs):
+        assert argv[:3] == ['docker', 'context', 'inspect'] and endpoint is not None
+        return subprocess.CompletedProcess(argv, 0, endpoint, '')
+
+    monkeypatch.setattr(imaging.subprocess, 'run', inspect)
+    expected = (['docker.exe', 'desktop', 'start', '--detach'] if service is None else
+                ['systemctl', '--no-ask-password', '--no-block', *service])
+    assert imaging.docker_start_command() == expected
+
+
+def test_linux_publishes_complete_pair_and_preserves_internal_links(tmp_path, monkeypatch, imaging):
+    from s7b_sessionwise_preprocessing import publish_pairs
+
+    monkeypatch.setattr(publish_pairs, 'sys', SimpleNamespace(platform='linux'))
+    sub = 'ADNI999S9999'
+    attempt = tmp_path / 'runs' / sub
+    metadata = dict(status='execution_completed_QC_required', exit_code=0, input_unchanged=True,
+                    started_at='2020-01-01', runner_sha256='synthetic')
+    case = dict(subject=sub, ptid='999_S_9999', pair_id='EPI_20200101_MT1_20200101',
+                epi_image_id='200', mt1_image_id='100', target=str(tmp_path / 'results' / 'pair'))
+    target = Path(case['target'])
+    for stage in ('mriqc', 'fmriprep'):
+        logs = attempt / 'logs' / f'20200101_{stage}_sub-{sub}_ses-20200101'
+        logs.mkdir(parents=True)
+        (logs / 'run.json').write_text(json.dumps(metadata))
+    source = attempt / 'derivatives'
+    (source / 'mriqc').mkdir(parents=True)
+    (source / 'mriqc' / 'report.html').write_text('mriqc')
+    with pytest.raises(ValueError, match='Missing completed output directory'):
+        publish_pairs.publish(tmp_path, [case])
+    assert not target.exists() and not list(target.parent.glob('.staging-*'))
+
+    (source / 'fmriprep').mkdir()
+    (source / 'fmriprep' / 'asset.txt').write_text('figure')
+    (source / 'fmriprep' / 'report-link').symlink_to('asset.txt')
+    result, = publish_pairs.publish(tmp_path, [case])
+    assert result['delivery_status'] == 'processing_complete_QC_pending'
+    assert (target / 'fmriprep' / 'report-link').readlink() == Path('asset.txt')
+    assert (target / 'fmriprep' / 'report-link').read_text() == 'figure'
+    result, = publish_pairs.publish(tmp_path, [case])
+    assert result['delivery_status'] == 'previously_published'
 
 
 def cli(script, study, *args, success=True, env=None):
