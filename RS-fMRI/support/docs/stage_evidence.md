@@ -198,7 +198,7 @@ The Stage 10 profile uses 36P with global signal regression. It explicitly sets 
 
 **Evidence and location:** P22 describes anatomical segmentation/volumetry; P15 describes cortical thickness; P13 defines ReHo; P14 describes ALFF; P10 describes derivative production. [P22](#p22), [P15](#p15), [P13](#p13), [P14](#p14), [P10](#p10).
 
-**Implementation and limits:** This stage exports already calculated archive values and their provenance; it does not compute those methods again. A populated scalar or report link is not proof of biological validity. Retain NA and source units.
+**Implementation and limits:** This stage exports calculated values, original volume indices, labelled FC matrices and provenance from completed imaging. It verifies the stored Pearson matrix against the retained ROI time series and preserves missing values and source units. Cohort inclusion follows final imaging and clinical review.
 
 <a id="stage-14"></a>
 

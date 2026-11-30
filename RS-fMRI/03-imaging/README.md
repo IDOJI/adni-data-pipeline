@@ -27,6 +27,16 @@ New studies use the CPU and memory available to Docker. The script prints its al
 
 On a shared machine, you can add `--max-cpus 8 --max-memory-gib 24` to honor your assigned share. The regular command processes verified pairs in order. The [Mac batch guide](docs/local_batch.md) covers processing several participants at once.
 
+### Export analysis data
+
+After `run` completes, export the verified XCP-D outputs and source quality measures.
+
+```sh
+python 03-imaging/run.py "$STUDY" export
+```
+
+Open `03-imaging/analysis/` in the study folder. The export includes volume-level motion and censoring, retained ROI time series, regional ALFF, ReHo and coverage, FreeSurfer statistics, and a labelled ROI-by-ROI Pearson FC matrix. Add `--format parquet` or `--format rds` for typed data frames. Cohort QC and research inclusion are decided in the review steps below. [File layout, validation, and loading examples](metrics_summary/README.md#analysis-data-from-a-completed-study)
+
 ### Review the images
 
 When the whole group has finished, calculate its quality flags. This command uses the [study R environment](docs/seed_reproducibility.md).

@@ -38,7 +38,7 @@ Click the code name for its inputs, outputs and execution command. Run commands 
 | 9.B | Combine source and clinical eligibility | Retained, held and excluded tables | [run.py](../../03-imaging/validate_inclusion/README.md) |
 | 10 | Denoise BOLD and review imaging QC | Denoised BOLD, ROI/FC, ReHo/ALFF and QC | [pipeline_seeded.py](../../03-imaging/xcpd_integrated_qc/README.md) |
 | 11 | Extract BOLD means with a selected atlas | timeseries.tsv and ROI coverage | [run.py](../../03-imaging/atlas_bold/README.md) |
-| 12 | Collect scalar metrics and report links | metrics.csv, dictionary and index.html | [lab.py export-results](../../03-imaging/metrics_summary/README.md) |
+| 12 | Export analysis tables, FC matrices and archive summaries | Volume and ROI data frames, labelled FC matrix, manifest and archive metrics | [Imaging export and lab.py export-results](../../03-imaging/metrics_summary/README.md) |
 | 13 | Compare isolated OMP/ITK thread trials against frozen repeat-run tolerances | Actual execution evidence, stage timings, comparison policies and HTML/JSON reports | [run.py](../../03-imaging/reproducibility/README.md) |
 | 14 | Audit the cross-sectional cohort and fit scanner ComBat on verified XCP-D FC | Original and adjusted edges, design, attrition, estimates and diagnostics | [lab.py harmonize-fc](../../04-harmonization/fc_harmonization/README.md) |
 
