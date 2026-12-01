@@ -34,6 +34,16 @@ def local_links(markdown):
             yield Path(os.path.normpath(markdown.parent / relative))
 
 
+def assert_index_table(index, header, files):
+    _, found, table = index.read_text().partition(header + '\n')
+    assert found, index
+    rows = table.split('\n\n', 1)[0].splitlines()[1:]
+    assert len(rows) == len(files), index
+    for row, target in zip(rows, sorted(files, key=lambda p: p.name)):
+        link, description = (cell.strip() for cell in row.strip('|').split('|'))
+        assert link == f'[{target.name}]({target.relative_to(index.parent).as_posix()})' and description, row
+
+
 def test_reader_guides_have_visible_github_outlines():
     support = ROOT / 'support'
     guides = {REPO / 'README.md', ROOT / 'README.md', support / 'README.md',
@@ -224,13 +234,7 @@ def test_stage_readmes_credit_the_pinned_protocol_and_tables_list_only_script_ro
         directory = ROOT / stage
         code = directory / 'code'
         tracked = {p for p in tracked_paths(code) if re.match(r'^\d\d_\d\d_', p.name)}
-        index = code / 'README.md'
-        table = index.read_text().split('| Script | Role |\n', 1)[1].split('\n\n', 1)[0]
-        rows = table.splitlines()[1:]
-        assert len(rows) == len(tracked), index
-        for row, source in zip(rows, sorted(tracked, key=lambda p: p.name)):
-            link, role = (cell.strip() for cell in row.strip('|').split('|'))
-            assert link == f'[{source.name}]({source.relative_to(code).as_posix()})' and role, row
+        assert_index_table(code / 'README.md', '| Script | Role |', tracked)
         if any(names.get(path) in baseline['files'] for path in tracked):
             credited.add(stage)
             assert upstream in (directory / 'README.md').read_text(), stage
@@ -253,6 +257,16 @@ def test_stage_readmes_credit_the_pinned_protocol_and_tables_list_only_script_ro
     assert credited == {'02-bids', '03-preprocessing', '06-quality-control'}
 
 
+def test_docs_folder_indexes_cover_every_guide():
+    tracked = tracked_paths(REPO)
+    docs_folders = [ROOT / stage / 'docs' for stage in STAGES] + [ROOT / 'support/docs', REPO / 'SNP/06_docs']
+    for folder in docs_folders:
+        index = folder / 'README.md'
+        guides = {p for p in tracked if p.parent == folder and p.suffix == '.md' and p != index}
+        assert index in tracked and not index.is_symlink(), index
+        assert_index_table(index, '| Document | Contents |', guides)
+
+
 def test_numbered_markdown_and_github_stage_indexes():
     tracked = tracked_paths(ROOT)
     for stage, entry in STAGES.items():
@@ -260,7 +274,8 @@ def test_numbered_markdown_and_github_stage_indexes():
         landing = directory / 'README.md'
         primary = (directory / 'docs' / entry).with_suffix('.md')
         assert landing in tracked and not landing.is_symlink()
-        docs = {p for p in tracked if p.is_relative_to(directory / 'docs') and p.suffix == '.md'}
+        docs = {p for p in tracked if p.is_relative_to(directory / 'docs') and p.suffix == '.md'
+                and p.name != 'README.md'}
         assert primary in docs
         numbers = []
         for doc in docs:
