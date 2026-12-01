@@ -2,6 +2,14 @@
 
 [Run the scanner audit](../README.md#audit-the-scanner-groups)
 
+## 🟩 Code relationships
+
+Both commands check the cohort and model design. Only `fit` calls the ComBat fitting function.
+
+[![07_00 delegates to 07_01, which reads verified FC through 07_02 and checks the design and conditionally fits ComBat through 07_03.](../../../.github/diagrams/07_00_code_harmonization.png)](../../../.github/diagrams/07_00_code_harmonization.png)
+
+[Mermaid source](../../../.github/diagrams/07_00_code_harmonization.mmd)
+
 ## 🟩 Scripts
 
 | Script | Role |

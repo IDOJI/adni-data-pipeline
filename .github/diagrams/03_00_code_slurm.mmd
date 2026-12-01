@@ -1,0 +1,39 @@
+---
+config:
+  theme: default
+  themeVariables:
+    fontFamily: Arial, sans-serif
+    fontSize: "18px"
+  flowchart:
+    diagramPadding: 8
+    nodeSpacing: 10
+    rankSpacing: 30
+    padding: 7
+    wrappingWidth: 112
+---
+flowchart TB
+    participant["03_07<br/>MRIQC arrays"]
+    group["03_08<br/>Group report"]
+    outliers["03_09<br/>Outlier flags"]
+    filter["03_10<br/>BIDS filters"]
+    jobs["03_11<br/>fMRIPrep arrays"]
+    errors["03_12<br/>Classify failures"]
+    retry["03_13<br/>List BOLD retries"]
+    syn["03_14<br/>Retry with SyN"]
+    nosyn["03_15<br/>Retry without SyN"]
+
+    participant -. results .-> group
+    participant -. pooled IQMs .-> outliers
+    filter -. filters .-> jobs
+    jobs -. job logs .-> errors
+    errors -. failure report .-> retry
+    retry -. split retry list .-> syn
+    retry -. split retry list .-> nosyn
+
+    classDef input fill:#C9E5FF,stroke:#356B9A,color:#15334D,stroke-width:2px
+    classDef process fill:#E6D8FA,stroke:#76549B,color:#39234D,stroke-width:2px
+    classDef review fill:#FFE1A3,stroke:#8A6019,color:#472F08,stroke-width:2px
+    classDef output fill:#ABE5CF,stroke:#2A745E,color:#123E32,stroke-width:2px
+    class participant,filter input
+    class group,outliers,errors review
+    class jobs,retry,syn,nosyn process

@@ -6,6 +6,34 @@
 
 [Sessionwise preprocessing](sessionwise_preprocessing/) is the default. [Slurm jobs](slurm/), [diagnostics](diagnostics/) and the [volume-only workflow](volume_workflow/) are optional.
 
+## 🟩 Code relationships
+
+Solid arrows show calls and code dependencies. Dotted arrows show files or configuration passed between tools. Script numbers match the table below.
+
+### 🟨 Default session workflow
+
+[![03_00 starts the dispatcher. The shared coordinator schedules verified pairs, runs MRIQC and fMRIPrep through the seeded session runner, and calls the publisher.](../../../.github/diagrams/03_00_code_session.png)](../../../.github/diagrams/03_00_code_session.png)
+
+[Mermaid source](../../../.github/diagrams/03_00_code_session.mmd) · [Shared coordinator](../../support/start/support/imaging.py) · [Pair preparation](../../02-bids/code/README.md#stage-03-pair-preparation)
+
+### 🟨 Optional Slurm jobs
+
+[![MRIQC group reports consume participant results. fMRIPrep jobs use BIDS filters, and their failure reports guide retries.](../../../.github/diagrams/03_00_code_slurm.png)](../../../.github/diagrams/03_00_code_slurm.png)
+
+Submit the generated arrays separately and split retry candidates by SyN eligibility. Stage 06 also calls 03_09 for cohort MRIQC flags. [Mermaid source](../../../.github/diagrams/03_00_code_slurm.mmd)
+
+### 🟨 Optional session tools
+
+[![Session tools log registration, recover interrupted jobs and summarize timing.](../../../.github/diagrams/03_00_code_tools.png)](../../../.github/diagrams/03_00_code_tools.png)
+
+[Mermaid source](../../../.github/diagrams/03_00_code_tools.mmd)
+
+### 🟨 Optional volume workflow
+
+[![The seeded volume runner produces derivatives for QC mosaics, header repair and output audits.](../../../.github/diagrams/03_00_code_volume.png)](../../../.github/diagrams/03_00_code_volume.png)
+
+[Mermaid source](../../../.github/diagrams/03_00_code_volume.mmd)
+
 ## 🟩 Scripts
 
 | Script | Role |

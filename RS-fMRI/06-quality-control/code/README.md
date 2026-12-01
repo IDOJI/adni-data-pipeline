@@ -2,6 +2,24 @@
 
 [Run cohort quality control](../README.md#compute-cohort-mriqc-flags)
 
+## 🟩 Code relationships
+
+### 🟨 Cohort review commands
+
+The entry point dispatches one requested action. Finalization uses the cohort IQM flags and visual review. The clinical action reads the finalized cohort.
+
+[![The cohort review entry dispatches iqms, finalize or clinical. The clinical validators exchange the matched visit table.](../../../.github/diagrams/06_00_code_commands.png)](../../../.github/diagrams/06_00_code_commands.png)
+
+[Mermaid source](../../../.github/diagrams/06_00_code_commands.mmd) · [Dispatcher](../../03-preprocessing/code/sessionwise_preprocessing/03_01_imaging.py) · [Shared coordinator](../../support/start/support/imaging.py)
+
+### 🟨 Standalone QC and reporting tools
+
+Dotted arrows show files passed between commands. The stage 04 backend also calls functions from `06_02` and `06_03` to measure motion and Euler numbers.
+
+[![Motion and Euler summaries feed standalone inclusion decisions. Included sessions feed clinical timelines and stage counts. A separate utility checks usable duration.](../../../.github/diagrams/06_00_code_utilities.png)](../../../.github/diagrams/06_00_code_utilities.png)
+
+[Mermaid source](../../../.github/diagrams/06_00_code_utilities.mmd)
+
 ## 🟩 Scripts
 
 | Script | Role |

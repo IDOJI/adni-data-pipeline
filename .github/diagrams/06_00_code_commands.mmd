@@ -1,0 +1,36 @@
+---
+config:
+  theme: default
+  themeVariables:
+    fontFamily: Arial, sans-serif
+    fontSize: "18px"
+  flowchart:
+    diagramPadding: 8
+    nodeSpacing: 10
+    rankSpacing: 26
+    padding: 7
+    wrappingWidth: 105
+---
+flowchart TB
+    A["06_00<br/>Review cohort"] --> B["03_01<br/>Dispatch"]
+    B -->|iqms| IQ["imaging.py<br/>cohort_iqms"]
+    B -->|finalize| FI["imaging.py<br/>finalize"]
+    B -->|clinical| CL["03_01<br/>clinical_qc"]
+    IQ --> SE["00_19<br/>IQM runner"]
+    SE --> R["03_09<br/>MRIQC flags"]
+    FI --> S["04_01<br/>Load QC backend"]
+    S --> P["04_02<br/>Aggregate"]
+    P -->|Euler QC| EU["06_04<br/>Euler flags"]
+    CL --> V["06_06<br/>Match visits"]
+    CL --> U["06_07<br/>Audit cohort"]
+    V -. matches .-> U
+
+    classDef entry fill:#C9E5FF,stroke:#356B9A,color:#15334D,stroke-width:2px
+    classDef process fill:#E6D8FA,stroke:#76549B,color:#39234D,stroke-width:2px
+    classDef review fill:#FFE1A3,stroke:#8A6019,color:#472F08,stroke-width:2px
+    classDef output fill:#ABE5CF,stroke:#2A745E,color:#123E32,stroke-width:2px
+
+    class A entry
+    class B,IQ,FI,CL,SE,S,P process
+    class R,EU,V review
+    class U output

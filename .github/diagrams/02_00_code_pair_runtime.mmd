@@ -1,0 +1,33 @@
+---
+config:
+  theme: default
+  themeVariables:
+    fontFamily: Arial, sans-serif
+    fontSize: "18px"
+  flowchart:
+    diagramPadding: 8
+    nodeSpacing: 10
+    rankSpacing: 25
+    padding: 7
+    wrappingWidth: 112
+---
+flowchart TB
+    stage["Stage 03<br/>imaging.py"]
+    stage -->|prepare| seed["02_22<br/>Fix seeds"]
+    seed --> gate["02_21<br/>Isolate pair"]
+    stage -->|records| resume["02_23<br/>Check<br/>continuation"]
+    batch["Optional<br/>batch worker"] -->|route| resume
+    resume -->|session ID| gate
+    resume -->|retry| review["02_24<br/>Check retry"]
+    resume -->|standard| bind["02_20<br/>Verify pairs"]
+    review --> bind
+    gate --> bind
+
+    classDef entry fill:#C9E5FF,stroke:#356B9A,color:#15334D,stroke-width:2px
+    class stage,batch entry
+    classDef worker fill:#E6D8FA,stroke:#76549B,color:#39234D,stroke-width:2px
+    class seed,gate,resume worker
+    classDef helper fill:#ABE5CF,stroke:#2A745E,color:#123E32,stroke-width:2px
+    class bind helper
+    classDef optional fill:#FFE1A3,stroke:#8A6019,color:#472F08,stroke-width:2px
+    class review optional

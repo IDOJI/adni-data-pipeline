@@ -1,0 +1,27 @@
+---
+config:
+  theme: default
+  themeVariables:
+    fontFamily: Arial, sans-serif
+    fontSize: "18px"
+  flowchart:
+    diagramPadding: 8
+    nodeSpacing: 10
+    rankSpacing: 25
+    padding: 7
+    wrappingWidth: 112
+---
+flowchart TB
+    table["02_05<br/>Build<br/>mastersheet"]
+    table --> anchors["02_07<br/>Visit records"]
+    anchors --> layout["02_09 Shared<br/>root (default)<br/>02_10 Root per<br/>participant"]
+    layout -->|implements| base["02_08<br/>Path strategy"]
+    table --> dicom["02_06 Tag list<br/>02_11 DICOM<br/>headers"]
+    table --> images["02_12 NIfTI<br/>and JSON<br/>02_13 Structural<br/>images"]
+
+    classDef optional fill:#FFE1A3,stroke:#8A6019,color:#472F08,stroke-width:2px
+    class table optional
+    classDef worker fill:#E6D8FA,stroke:#76549B,color:#39234D,stroke-width:2px
+    class anchors worker
+    classDef helper fill:#ABE5CF,stroke:#2A745E,color:#123E32,stroke-width:2px
+    class layout,base,dicom,images helper

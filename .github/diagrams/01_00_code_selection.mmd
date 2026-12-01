@@ -1,0 +1,34 @@
+---
+config:
+  theme: default
+  themeVariables:
+    fontFamily: Arial, sans-serif
+    fontSize: "18px"
+  flowchart:
+    diagramPadding: 8
+    nodeSpacing: 10
+    rankSpacing: 25
+    padding: 7
+    wrappingWidth: 112
+---
+flowchart TB
+    select["01_00<br/>Select scans"]
+    select -->|1 · audit| audit["01_01<br/>Audit QC"]
+    select -->|2 · select| images["01_04<br/>Select images"]
+    audit --> nfq["01_03<br/>NFQ grades"]
+    audit --> registry["01_02<br/>QC registry"]
+    nfq --> registry
+    audit -.->|"QC table"| images
+    images --> helpers["01_06 Series<br/>classification<br/>01_07 EPI–T1w<br/>pairing"]
+    images --> identity["01_05<br/>IDs and dates"]
+    images -. files .-> legacy["01_08<br/>Compare<br/>legacy lists"]
+    legacy --> identity
+
+    classDef entry fill:#C9E5FF,stroke:#356B9A,color:#15334D,stroke-width:2px
+    class select entry
+    classDef worker fill:#E6D8FA,stroke:#76549B,color:#39234D,stroke-width:2px
+    class audit,images worker
+    classDef helper fill:#ABE5CF,stroke:#2A745E,color:#123E32,stroke-width:2px
+    class nfq,registry,helpers,identity helper
+    classDef optional fill:#FFE1A3,stroke:#8A6019,color:#472F08,stroke-width:2px
+    class legacy optional

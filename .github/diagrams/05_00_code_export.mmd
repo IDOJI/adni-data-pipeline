@@ -1,0 +1,25 @@
+---
+config:
+  theme: default
+  themeVariables:
+    fontFamily: Arial, sans-serif
+    fontSize: "18px"
+  flowchart:
+    diagramPadding: 12
+    nodeSpacing: 14
+    rankSpacing: 30
+    padding: 10
+    wrappingWidth: 155
+---
+flowchart TB
+    entry["05_00 · Export study"] --> dispatcher["03_01 · Imaging dispatcher"]
+    dispatcher -->|export| tables["05_01 · Analysis tables"]
+    tables -->|FreeSurfer helpers| stats["05_03 · Row and freesurfer"]
+    tables -->|RDS format only| rds["05_02 · R serializer"]
+
+    classDef input fill:#C9E5FF,stroke:#356B9A,color:#15334D,stroke-width:2px
+    classDef process fill:#E6D8FA,stroke:#76549B,color:#39234D,stroke-width:2px
+    classDef review fill:#FFE1A3,stroke:#8A6019,color:#472F08,stroke-width:2px
+    class entry input
+    class dispatcher,tables,stats process
+    class rds review

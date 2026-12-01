@@ -1,0 +1,34 @@
+---
+config:
+  theme: default
+  themeVariables:
+    fontFamily: Arial, sans-serif
+    fontSize: "18px"
+  flowchart:
+    diagramPadding: 8
+    nodeSpacing: 10
+    rankSpacing: 26
+    padding: 7
+    wrappingWidth: 105
+---
+flowchart TB
+    A["04_00<br/>Postprocess"] --> B["03_01<br/>Dispatch"]
+    B --> C["imaging.py<br/>postprocess"]
+    C --> S["04_01<br/>Seeded XCP-D"]
+    S -->|loads| P["04_02<br/>Run XCP-D"]
+    P -->|checks| V["04_06<br/>Pair checks"]
+    P -->|Docker| X["04_03<br/>Container<br/>entry"]
+    P -->|reports| Q["04_05<br/>Pair QC"]
+    X --> D["XCP-D"]
+    H["04_04<br/>Manual<br/>Slurm task"] -->|uses helpers| P
+    H -->|Apptainer| X
+
+    classDef entry fill:#C9E5FF,stroke:#356B9A,color:#15334D,stroke-width:2px
+    classDef process fill:#E6D8FA,stroke:#76549B,color:#39234D,stroke-width:2px
+    classDef review fill:#FFE1A3,stroke:#8A6019,color:#472F08,stroke-width:2px
+    classDef output fill:#ABE5CF,stroke:#2A745E,color:#123E32,stroke-width:2px
+
+    class A,H entry
+    class B,C,S,P,X process
+    class V review
+    class D,Q output

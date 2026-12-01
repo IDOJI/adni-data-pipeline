@@ -1,0 +1,32 @@
+---
+config:
+  theme: default
+  themeVariables:
+    fontFamily: Arial, sans-serif
+    fontSize: "18px"
+  flowchart:
+    diagramPadding: 8
+    nodeSpacing: 10
+    rankSpacing: 25
+    padding: 7
+    wrappingWidth: 112
+---
+flowchart TB
+    bids["02_00<br/>Prepare BIDS"]
+    bids -->|convert| convert["02_03<br/>Convert<br/>DICOMs"]
+    bids -->|bind| bind["02_20<br/>Verify pairs"]
+    convert -->|runs| dcm["dcm2niix"]
+    convert -->|check receipt| bind
+    files["Downloaded<br/>DICOMs"] -. input .-> convert
+    files -. input .-> lists["02_01 List<br/>directories<br/>02_02 List<br/>participants"]
+    convert -. sidecars .-> timing["02_04<br/>Philips slice<br/>timing"]
+    bind -. writes .-> receipt["Binding receipt<br/>for stage 03"]
+
+    classDef entry fill:#C9E5FF,stroke:#356B9A,color:#15334D,stroke-width:2px
+    class bids entry
+    classDef worker fill:#E6D8FA,stroke:#76549B,color:#39234D,stroke-width:2px
+    class convert,bind worker
+    classDef helper fill:#ABE5CF,stroke:#2A745E,color:#123E32,stroke-width:2px
+    class dcm,files,receipt helper
+    classDef optional fill:#FFE1A3,stroke:#8A6019,color:#472F08,stroke-width:2px
+    class lists,timing optional
