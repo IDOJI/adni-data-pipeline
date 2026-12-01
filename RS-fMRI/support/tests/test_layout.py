@@ -34,13 +34,16 @@ def local_links(markdown):
             yield Path(os.path.normpath(markdown.parent / relative))
 
 
-def assert_index_table(index, header, files):
+def assert_index_table(index, header, files, *, origins=None):
     _, found, table = index.read_text().partition(header + '\n')
     assert found, index
     rows = table.split('\n\n', 1)[0].splitlines()[1:]
     assert len(rows) == len(files), index
     for row, target in zip(rows, sorted(files, key=lambda p: p.name)):
-        link, description = (cell.strip() for cell in row.strip('|').split('|'))
+        cells = [cell.strip() for cell in row.strip('|').split('|')]
+        if origins is not None:
+            assert cells.pop(0) == origins[target], (index, row)
+        link, description = cells
         assert link == f'[{target.name}]({target.relative_to(index.parent).as_posix()})' and description, row
 
 
@@ -221,7 +224,7 @@ def test_stage_layout_and_compatibility_paths():
     assert len(module.sections()) == 5  # SNP and the four optional atlas sources remain submodules.
 
 
-def test_stage_readmes_credit_the_pinned_protocol_and_tables_list_only_script_roles():
+def test_stage_readmes_credit_the_pinned_protocol_and_identify_script_origins():
     config = ROOT / 'support/config'
     baseline = json.loads((config / 'protocol_sources.json').read_text())
     stages = json.loads((config / 'stage-paths.json').read_text())
@@ -234,8 +237,9 @@ def test_stage_readmes_credit_the_pinned_protocol_and_tables_list_only_script_ro
         directory = ROOT / stage
         code = directory / 'code'
         tracked = {p for p in tracked_paths(code) if re.match(r'^\d\d_\d\d_', p.name)}
-        assert_index_table(code / 'README.md', '| Script | Role |', tracked)
-        if any(names.get(path) in baseline['files'] for path in tracked):
+        origins = {path: '🟢' if names.get(path) in baseline['files'] else '🟡' for path in tracked}
+        assert_index_table(code / 'README.md', '| Origin | Script | Role |', tracked, origins=origins)
+        if '🟢' in origins.values():
             credited.add(stage)
             assert upstream in (directory / 'README.md').read_text(), stage
         guide = directory / 'docs' / ('03_12_script_reference.md' if stage == '03-preprocessing'

@@ -12,9 +12,11 @@ The shared imaging dispatcher runs the export. The exporter reuses two helpers f
 
 ## 🟩 Scripts
 
-| Script | Role |
-|---|---|
-| [05_00_export.py](05_00_export.py) | Start the study export from the BIDS path. |
-| [05_01_analysis_tables.py](05_01_analysis_tables.py) | Extract motion and ROI tables and verify each labelled Pearson FC matrix against its time series. |
-| [05_02_analysis_rds.R](05_02_analysis_rds.R) | Save R data frames and a numeric FC matrix with ROI names on both axes. |
-| [05_03_summarize_scans.py](05_03_summarize_scans.py) | Summarize each archived run and link its imaging reports. |
+🟢 [statMIND](https://github.com/statMINDlab/ADNI_fMRI_protocol/tree/e8ed72ce1bd4e471a422ec4886ea536f5bb6f5c3) (including adaptations) · 🟡 This project
+
+| Origin | Script | Role |
+|:---:|---|---|
+| 🟡 | [05_00_export.py](05_00_export.py) | Start the study export from the BIDS path. |
+| 🟡 | [05_01_analysis_tables.py](05_01_analysis_tables.py) | Extract motion and ROI tables and verify each labelled Pearson FC matrix against its time series. |
+| 🟡 | [05_02_analysis_rds.R](05_02_analysis_rds.R) | Save R data frames and a numeric FC matrix with ROI names on both axes. |
+| 🟡 | [05_03_summarize_scans.py](05_03_summarize_scans.py) | Summarize each archived run and link its imaging reports. |
