@@ -8,7 +8,7 @@ cd adni-data-pipeline/RS-fMRI
 python3 -m venv .venv
 source .venv/bin/activate
 python support/00_00_setup.py
-python -m pip install -r requirements.txt -r 02-bids/post_clinica_qc/requirements.txt -r 07-harmonization/fc_harmonization/requirements.txt
+python -m pip install -r requirements.txt -r 02-bids/code/statmind/post_clinica_qc/requirements.txt -r 07-harmonization/code/fc_harmonization/requirements.txt
 python support/workflow/00_03_inspect_pipeline.py doctor
 ```
 
@@ -49,7 +49,7 @@ Load the pinned Docker images once. This block reads their digests from the repo
 python - <<'PY'
 import json, subprocess
 from pathlib import Path
-batch = json.loads(Path("03-preprocessing/local_batch.seeded.example.json").read_text())
+batch = json.loads(Path("03-preprocessing/code/local_batch.seeded.example.json").read_text())
 for reference in batch["pinned_images"].values():
     subprocess.run(["docker", "pull", "--platform", "linux/amd64", reference], check=True)
 for stage, reference in batch["pinned_images"].items():
@@ -76,7 +76,7 @@ import json
 from pathlib import Path
 import subprocess
 
-profile = json.loads(Path("04-postprocessing/xcpd_linc.seeded.example.json").read_text())
+profile = json.loads(Path("04-postprocessing/code/xcpd_linc.seeded.example.json").read_text())
 subprocess.run(["docker", "pull", "--platform", "linux/amd64", profile["image"]], check=True)
 PYTHON
 ```
@@ -116,4 +116,4 @@ export PIPELINE_CONFIG="$DATA/config/run-001/pipeline.yaml"
 export ADNI_CONFIG="$PIPELINE_CONFIG"
 ```
 
-This YAML supplies paths to the optional utilities. The stage 02 conversion command reads its inputs from your study folder. Local Docker imaging uses the separate [batch JSON](../../03-preprocessing/03_09_run_local_batch.md). See [host requirements](00_02_platform_execution.md) and [seed settings](../../03-preprocessing/03_01_fixed_seed_settings.md).
+This YAML supplies paths to the optional utilities. The stage 02 conversion command reads its inputs from your study folder. Local Docker imaging uses the separate [batch JSON](../../03-preprocessing/docs/03_09_run_local_batch.md). See [host requirements](00_02_platform_execution.md) and [seed settings](../../03-preprocessing/docs/03_01_fixed_seed_settings.md).

@@ -4,7 +4,7 @@
 
 ## Why two pipeline names appeared
 
-The sibling `adni-rsfmri-pipeline` was a symbolic link created during the 2026-11-01 consolidation. It pointed to `adni-data-pipeline/RS-fMRI/pipeline/s7a_volume_workflow`, not a separate copy or Git repository. The compatibility link was removed on 2026-11-13. Use [Custom Step 7.A](../../03-preprocessing/volume_workflow/03_06_run_volume_profile.md) directly when that distinct aCompCor volume profile is required.
+The sibling `adni-rsfmri-pipeline` was a symbolic link created during the 2026-11-01 consolidation. It pointed to `adni-data-pipeline/RS-fMRI/pipeline/s7a_volume_workflow`, not a separate copy or Git repository. The compatibility link was removed on 2026-11-13. Use [Custom Step 7.A](../../03-preprocessing/docs/03_06_run_volume_profile.md) directly when that distinct aCompCor volume profile is required.
 
 The standalone `ADNI_fMRI_protocol` checkout was the original statMIND source plus local installation tools and environments. It is no longer required by the integrated runtime. Its local directory was removed after source comparison, a complete verified backup, and checks with both retired paths inaccessible. The original remote repository was not changed.
 

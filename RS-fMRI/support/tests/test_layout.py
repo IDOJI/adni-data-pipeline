@@ -61,24 +61,31 @@ def test_stage_layout_and_compatibility_paths():
     # Dedicated directories are reserved for multi-file implementations and dependencies.
     method_directories = {
         '01-selection': {'image_selection', 'source_qc'},
-        '02-bids': {'bids_identity', 'post_clinica_qc'},
-        '03-preprocessing': {'sessionwise_preprocessing', 'volume_workflow'},
+        '02-bids': {'bids_identity', 'statmind'},
+        '03-preprocessing': {'sessionwise_preprocessing', 'volume_workflow', 'statmind'},
         '04-postprocessing': {'atlas_bold', 'reproducibility', 'xcpd_integrated_qc'},
-        '05-export': set(), '06-quality-control': set(),
+        '05-export': set(), '06-quality-control': {'statmind'},
         '07-harmonization': {'fc_harmonization'},
     }
     for name, script in STAGES.items():
         directory = ROOT / name
         members = {p for p in tracked if p.is_relative_to(directory)}
-        assert {p.relative_to(directory).parts[0] for p in members if p.parent != directory} == method_directories[name]
-        assert (directory / script).is_file() and not (directory / script).is_symlink()
+        assert {p.relative_to(directory).parts[0] for p in members} == {'code', 'docs', 'README.md'}
+        code, docs = directory / 'code', directory / 'docs'
+        assert {p.relative_to(code).parts[0] for p in members
+                if p.is_relative_to(code) and p.parent != code} == method_directories[name]
+        entry = code / script
+        assert entry in members and entry.is_file() and not entry.is_symlink()
+        code_guides = {p for p in members if p.is_relative_to(code) and p.suffix == '.md'}
+        assert code_guides == ({code / 'README.md'} if name == '03-preprocessing' else set())
+        assert all(p.parent == docs and p.suffix == '.md' for p in members if p.is_relative_to(docs))
         # Check the committed study sources; optional atlas repositories have
         # their own numbering and are outside the study script inventory.
-        guide = (directory / script).with_suffix('.md')
+        guide = docs / entry.with_suffix('.md').name
         assert guide in tracked
         inventory = set(local_links(guide))
         if name == '03-preprocessing':
-            reference = directory / '03_12_script_reference.md'
+            reference = docs / '03_12_script_reference.md'
             assert reference in tracked and reference in inventory
             inventory.update(local_links(reference))
             for document in (directory / 'README.md', guide):
@@ -104,7 +111,7 @@ def test_stage_layout_and_compatibility_paths():
     assert 'submodule "upstream/ADNI_fMRI_protocol"' not in module
     assert lock['distribution'] == 'integrated-source'
     entries = subprocess.check_output(['git', '-C', str(REPO), 'ls-files', '--stage', '--',
-                                      'RS-fMRI/support/' + lock['path'], 'RS-fMRI/04-postprocessing/atlas_bold'], text=True).splitlines()
+                                      'RS-fMRI/support/' + lock['path'], 'RS-fMRI/04-postprocessing/code/atlas_bold'], text=True).splitlines()
     assert len(entries) > 1
     gitlinks = [entry for entry in entries if entry.startswith('160000 ')]
     assert len(gitlinks) == 4
@@ -112,14 +119,51 @@ def test_stage_layout_and_compatibility_paths():
     assert len(module.sections()) == 5  # SNP and the four optional atlas sources remain submodules.
 
 
+def test_script_origins_match_the_pinned_sources():
+    config = ROOT / 'support/config'
+    baseline = json.loads((config / 'protocol_sources.json').read_text())
+    aliases = json.loads((config / 'legacy-paths.json').read_text())
+    stages = json.loads((config / 'stage-paths.json').read_text())
+    source_layout = runpy.run_path(str(ROOT / 'support/workflow/protocol_source.py'))['source_layout']
+    _, _, names = source_layout(ROOT, ROOT / 'support/pipeline', stages, aliases)
+    local = set()
+    for group in json.loads((config / 'imported_sources.json').read_text()).values():
+        for entry in [group, *group.get('files', [])]:
+            if entry.get('destination', '').startswith('pipeline/'):
+                local.add(entry['destination'].removeprefix('pipeline/'))
+    upstream = baseline['upstream_repository'].removesuffix('.git') + '/blob/' + baseline['upstream_commit'] + '/'
+    for stage, script in STAGES.items():
+        directory = ROOT / stage
+        guide = directory / 'docs' / ('03_12_script_reference.md' if stage == '03-preprocessing'
+                                      else Path(script).with_suffix('.md').name)
+        rows = guide.read_text().partition('<!-- scripts -->')[2].partition('<!-- /scripts -->')[0]
+        checked = set()
+        for target, origin in re.findall(r'^\| \d\d\.\d\d \| \[[^\]]+\]\(([^)]+)\).*\| ([^|]+?) \|$', rows, re.M):
+            path = (guide.parent / target).resolve()
+            name = names.get(path)
+            imported = name in baseline['files']
+            assert path.is_relative_to(directory / 'code/statmind') == imported, path
+            if imported:
+                identical = hashlib.sha256(path.read_bytes()).hexdigest() == baseline['files'][name]['sha256']
+                label = 'statMIND original' if identical else 'statMIND adapted'
+                assert origin == f'[{label}]({upstream}{name})', path
+            elif name in local:
+                assert origin == '[Local import](../../support/config/imported_sources.json)', path
+            else:
+                assert origin == 'Project', path
+            checked.add(path)
+        tracked = {p for p in tracked_paths(directory / 'code') if re.match(r'^\d\d_\d\d_', p.name)}
+        assert checked == tracked, stage
+
+
 def test_numbered_markdown_and_github_stage_indexes():
     tracked = tracked_paths(ROOT)
     for stage, entry in STAGES.items():
         directory = ROOT / stage
         landing = directory / 'README.md'
-        primary = (directory / entry).with_suffix('.md')
+        primary = (directory / 'docs' / entry).with_suffix('.md')
         assert landing in tracked and not landing.is_symlink()
-        docs = {p for p in tracked if p.is_relative_to(directory) and p.suffix == '.md' and p != landing}
+        docs = {p for p in tracked if p.is_relative_to(directory / 'docs') and p.suffix == '.md'}
         assert primary in docs
         numbers = []
         for doc in docs:
@@ -127,11 +171,9 @@ def test_numbered_markdown_and_github_stage_indexes():
             assert match and doc.is_file() and not doc.is_symlink(), doc
             numbers.append(match[1])
         assert len(set(numbers)) == len(numbers), f'Duplicate document number in {stage}'
-        # Every guide, including guides inside method directories, appears in a table row.
-        table_rows = [line for line in landing.read_text().splitlines() if line.strip().startswith('|')]
-        targets = {Path(os.path.normpath(directory / target.partition('#')[0].strip('<>')))
-                   for line in table_rows for target in re.findall(r'\]\(([^)]+)\)', line)}
-        assert docs <= targets, sorted(docs - targets)
+        targets = set(local_links(landing))
+        assert directory / 'code' in targets, landing
+        assert targets.intersection({directory / 'docs', primary}), landing
 
     support = ROOT / 'support'
     common = {p for p in tracked if p.is_relative_to(support) and p.suffix == '.md'

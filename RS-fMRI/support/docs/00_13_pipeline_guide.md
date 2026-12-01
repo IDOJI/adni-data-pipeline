@@ -1,10 +1,9 @@
 # Adding or updating a stage
 
-1. Place code in `pipeline/s<step>_<name>/`.
-2. Keep the stage README to **What**, **Output** and **Run**: describe the input/action, name the output files, then give the shortest complete command.
-3. State the working directory and required configuration. Label commands that preview, execute imaging, run continuously or modify inputs.
-4. Update the [step table](../../README.md#steps-and-commands). Link to one command source instead of copying it into several guides.
-5. Preserve input/output contracts and relevant QC conditions. Keep private data, configuration and results outside Git.
+1. Place numbered scripts and example configurations in the stage’s `code/` folder. Keep modules that share imports or an execution profile together.
+2. Put numbered guides in `docs/`. Start `SS_00` with the input, command and expected output. Include each script’s role in the stage inventory.
+3. Keep the stage `README.md` to one sentence and links to the code folder and main guide. Update the [study stage table](../../README.md#steps-and-commands).
+4. Preserve input, output and QC contracts. Keep private configurations and study results outside Git.
 
 New local imaging examples use the seeded entry points. Keep the distinct 7.A aCompCor and S10 36P/GSR profiles explicit. Do not present planned features as runnable commands.
 

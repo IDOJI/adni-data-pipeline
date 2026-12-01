@@ -12,7 +12,7 @@ import tempfile
 LAB = Path(__file__).resolve().parents[3]
 PIPELINE = LAB / 'pipeline'
 sys.path.insert(0, str(PIPELINE))
-sys.path.insert(0, str(LAB / '04_workflow'))
+sys.path.insert(0, str(LAB / 'support/workflow'))
 
 
 def parser(description, actions=()):
