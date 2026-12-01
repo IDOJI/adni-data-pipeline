@@ -11,4 +11,4 @@ For the copy-and-paste commands, start with the [seven-stage study guide](../../
 
 The [full index](../docs/00_01_protocol_index.md#steps-and-commands) also covers the volume-only profile, atlas extraction, scalar export and reproducibility experiments. For sources and assumptions, see the [stage evidence register](../docs/00_09_stage_evidence.md).
 
-Adapted and modified from [statMINDlab/ADNI_fMRI_protocol](https://github.com/statMINDlab/ADNI_fMRI_protocol). The original [GPL license](LICENSE) and [citation](CITATION.cff) are retained.
+Adapted and modified from [statMINDlab/ADNI_fMRI_protocol](https://github.com/statMINDlab/ADNI_fMRI_protocol/tree/e8ed72ce1bd4e471a422ec4886ea536f5bb6f5c3). The original [GPL license](LICENSE) and [citation](CITATION.cff) are retained.

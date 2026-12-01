@@ -1,6 +1,6 @@
 # Source and attribution
 
-All maintained stages are in `pipeline/`. The skeleton was adapted and modified from [statMINDlab/ADNI_fMRI_protocol](https://github.com/statMINDlab/ADNI_fMRI_protocol/tree/e8ed72ce1bd4e471a422ec4886ea536f5bb6f5c3); a separate original checkout is unnecessary.
+Each [study stage](../../README.md) contains its own code. The [pipeline README](../pipeline/README.md) credits the original protocol.
 
 Original [GPL license](../pipeline/LICENSE), [citation](../pipeline/CITATION.cff) and [NOTICE](../NOTICE.md) are retained.
 

@@ -42,7 +42,7 @@
 | [test_thread_reproducibility.py](test_thread_reproducibility.py) | Thread trials, resource reservations and numerical comparisons. | [04 · reproducibility](../../04-postprocessing/code/reproducibility/04_13_test_threads.py) |
 | [test_analysis_export.py](test_analysis_export.py) | Frame identity, missing values, FC matrix shape and source hashes. | [05 · analysis tables](../../05-export/code/05_01_analysis_tables.py) |
 | [test_metrics_summary.py](test_metrics_summary.py) | Per-scan metrics, HTML reports and incomplete archives. | [05 · scan summary](../../05-export/code/05_03_summarize_scans.py) |
-| [test_mriqc_nonfinite.py](test_mriqc_nonfinite.py) | Missing or nonfinite IQMs and invalid cohort thresholds. | [06 · cohort IQM review](../../03-preprocessing/code/statmind/03_09_mriqc_outliers.R) |
+| [test_mriqc_nonfinite.py](test_mriqc_nonfinite.py) | Missing or nonfinite IQMs and invalid cohort thresholds. | [06 · cohort IQM review](../../03-preprocessing/code/03_09_mriqc_outliers.R) |
 | [test_motion_duration.py](test_motion_duration.py) | Motion thresholds, retained time and overlapping excluded frames. | [06 · motion review](../../06-quality-control/code/06_01_motion_duration.py) |
 | [test_clinical_validation.py](test_clinical_validation.py) | Visit ties, conflicting diagnoses and longitudinal matches. | [06 · clinical validation](../../06-quality-control/code/06_06_validate_clinical.py) |
 | [test_final_inclusion.py](test_final_inclusion.py) | Source QC, clinical evidence and confirmed exclusions. | [06 · final inclusion](../../06-quality-control/code/06_07_validate_inclusion.py) |
@@ -58,13 +58,13 @@
 | Test | Checks | Method |
 |---|---|---|
 | [test_config_tools.py](../pipeline/utils/tests/test_config_tools.py) | YAML loading and nested settings. | [Setup · configuration](../pipeline/utils/00_02_config_tools.py) |
-| [test_create_dicom_dir_csv.py](../pipeline/utils/tests/test_create_dicom_dir_csv.py) | DICOM inventory rows and missing configuration. | [02 · DICOM inventory](../../02-bids/code/statmind/02_01_create_dicom_dir_csv.sh) |
+| [test_create_dicom_dir_csv.py](../pipeline/utils/tests/test_create_dicom_dir_csv.py) | DICOM inventory rows and missing configuration. | [02 · DICOM inventory](../../02-bids/code/02_01_create_dicom_dir_csv.sh) |
 | [test_clinica_scripts.py](../pipeline/utils/tests/test_clinica_scripts.py) | Archived Clinica job creation and participant merges. | [02 · historical conversion](../provenance/legacy_clinica/s4_clinica/README.md) |
-| [test_insert_philips_slicetiming.py](../pipeline/utils/tests/test_insert_philips_slicetiming.py) | Philips slice timing, matching and sidecars. | [02 · slice timing](../../02-bids/code/statmind/02_04_insert_philips_slicetiming.py) |
-| [test_create_mastersheet_main.py](../pipeline/utils/tests/test_create_mastersheet_main.py) | Metadata table orchestration and missing paths. | [02 · metadata table](../../02-bids/code/statmind/post_clinica_qc/create_mastersheet/02_05_build_mastersheet.py) |
-| [test_run_session_heuristics.py](../pipeline/utils/tests/test_run_session_heuristics.py) | Expected session QC report outputs. | [02 · session QC](../../02-bids/code/statmind/post_clinica_qc/create_report/02_14_run_session_heuristics.py) |
-| [test_mriqc_scripts.py](../pipeline/utils/tests/test_mriqc_scripts.py) | MRIQC Slurm settings, inputs and job commands. | [03 · MRIQC Slurm](../../03-preprocessing/code/statmind/03_07_mriqc_participant.slurm) |
-| [test_fmriprep_scripts.py](../pipeline/utils/tests/test_fmriprep_scripts.py) | Filtered fMRIPrep Slurm jobs and required inputs. | [03 · fMRIPrep Slurm](../../03-preprocessing/code/statmind/03_11_run_fmriprep_bids_filter_array_all.sh) |
-| [test_finalize_inclusion.py](../pipeline/utils/tests/test_finalize_inclusion.py) | MRIQC flags and sitewise Euler QC. | [06 · imaging inclusion](../../06-quality-control/code/statmind/06_04_finalize_inclusion.py) |
-| [test_collect_sample_sizes.py](../pipeline/utils/tests/test_collect_sample_sizes.py) | Participant and session counts and per-stage attrition. | [06 · sample counts](../../06-quality-control/code/statmind/06_08_collect_sample_sizes.py) |
-| [test_make_sample_size_table.py](../pipeline/utils/tests/test_make_sample_size_table.py) | Manual counts, derived attrition and table rendering. | [06 · sample-size table](../../06-quality-control/code/statmind/06_09_make_sample_size_table.py) |
+| [test_insert_philips_slicetiming.py](../pipeline/utils/tests/test_insert_philips_slicetiming.py) | Philips slice timing, matching and sidecars. | [02 · slice timing](../../02-bids/code/02_04_insert_philips_slicetiming.py) |
+| [test_create_mastersheet_main.py](../pipeline/utils/tests/test_create_mastersheet_main.py) | Metadata table orchestration and missing paths. | [02 · metadata table](../../02-bids/code/post_clinica_qc/create_mastersheet/02_05_build_mastersheet.py) |
+| [test_run_session_heuristics.py](../pipeline/utils/tests/test_run_session_heuristics.py) | Expected session QC report outputs. | [02 · session QC](../../02-bids/code/post_clinica_qc/create_report/02_14_run_session_heuristics.py) |
+| [test_mriqc_scripts.py](../pipeline/utils/tests/test_mriqc_scripts.py) | MRIQC Slurm settings, inputs and job commands. | [03 · MRIQC Slurm](../../03-preprocessing/code/03_07_mriqc_participant.slurm) |
+| [test_fmriprep_scripts.py](../pipeline/utils/tests/test_fmriprep_scripts.py) | Filtered fMRIPrep Slurm jobs and required inputs. | [03 · fMRIPrep Slurm](../../03-preprocessing/code/03_11_run_fmriprep_bids_filter_array_all.sh) |
+| [test_finalize_inclusion.py](../pipeline/utils/tests/test_finalize_inclusion.py) | MRIQC flags and sitewise Euler QC. | [06 · imaging inclusion](../../06-quality-control/code/06_04_finalize_inclusion.py) |
+| [test_collect_sample_sizes.py](../pipeline/utils/tests/test_collect_sample_sizes.py) | Participant and session counts and per-stage attrition. | [06 · sample counts](../../06-quality-control/code/06_08_collect_sample_sizes.py) |
+| [test_make_sample_size_table.py](../pipeline/utils/tests/test_make_sample_size_table.py) | Manual counts, derived attrition and table rendering. | [06 · sample-size table](../../06-quality-control/code/06_09_make_sample_size_table.py) |

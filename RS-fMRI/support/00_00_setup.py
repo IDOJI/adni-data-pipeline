@@ -1,10 +1,52 @@
 """Create local links for the earlier RS-fMRI command paths."""
+import errno
 import hashlib
 import json
 import os
 from pathlib import Path
 import sys
-from tempfile import NamedTemporaryFile
+from tempfile import NamedTemporaryFile, TemporaryDirectory
+
+RETIRED_SCRIPT_NUMBERS = {
+    '02-bids': {'02_01', '02_02', '02_04'},
+    '03-preprocessing': {f'03_{n:02d}' for n in range(7, 16)},
+    '06-quality-control': {f'06_{n:02d}' for n in (2, 3, 4, 5, 8, 9, 10)},
+}
+
+
+def retired_path(root, relative):
+    """Return the former source-folder path for an existing code path."""
+    parts = relative.parts
+    if (relative.is_relative_to('02-bids/code/post_clinica_qc') or
+            (len(parts) == 3 and parts[1] == 'code' and parts[2][:5] in RETIRED_SCRIPT_NUMBERS.get(parts[0], ()))):
+        return root.joinpath(*parts[:2], 'statmind', *parts[2:])
+
+
+def retire_package_aliases(root, links):
+    """Remove previously generated import aliases, preserving other local files."""
+    package = Path('02-bids/code/post_clinica_qc')
+    directories = {root / stage / 'code/statmind' for stage in RETIRED_SCRIPT_NUMBERS}
+    for old, new in links.items():
+        alias, target = Path(old), Path(new)
+        if not alias.is_relative_to(package) or target.parent != alias.parent:
+            continue
+        previous = retired_path(root, alias)
+        if previous.parent.resolve() != previous.parent:
+            continue
+        if previous.is_symlink() and previous.readlink() == Path(target.name):
+            previous.unlink()
+        parent = previous.parent
+        while parent.name != 'statmind':
+            directories.add(parent)
+            parent = parent.parent
+    for directory in sorted(directories, key=lambda d: len(d.parts), reverse=True):
+        if directory.resolve() != directory or not directory.is_dir():
+            continue
+        try:
+            directory.rmdir()
+        except OSError as error:
+            if error.errno not in (errno.ENOTEMPTY, errno.EEXIST):
+                raise
 
 
 def reuse_atlas_cache(root: Path) -> None:
@@ -55,6 +97,7 @@ def setup(root: Path) -> int:
         directory.mkdir(exist_ok=True)
 
     pending = []
+    replacements = []
     for legacy, current in links.items():
         link, target = root / legacy, root / current
         if (link.parent.resolve() != link.parent or not link.parent.is_relative_to(root)
@@ -65,7 +108,13 @@ def setup(root: Path) -> int:
                 continue
             # Previously installed aliases can still name a path which this run
             # will create, e.g. start/01_select.py -> 01-selection/run.py.
-            previous = Path(os.path.normpath(link.parent / link.readlink()))
+            old_target = link.readlink()
+            previous = Path(os.path.normpath(link.parent / old_target))
+            if previous == retired_path(root, Path(current)):
+                if previous.parent.resolve() != previous.parent or previous.exists() or previous.is_symlink():
+                    raise ValueError(f'Unexpected compatibility link: {link}')
+                replacements.append((link, target, old_target))
+                continue
             seen = set()
             while previous != target:
                 if previous in seen or not previous.is_relative_to(root):
@@ -81,11 +130,19 @@ def setup(root: Path) -> int:
             raise ValueError(f'Move the existing path before setting up compatibility: {link}')
         pending.append((link, target))
 
+    for link, target, old_target in replacements:
+        if not link.is_symlink() or link.readlink() != old_target:
+            raise ValueError(f'Compatibility link changed during setup: {link}')
+        with TemporaryDirectory(dir=link.parent) as directory:
+            replacement = Path(directory) / 'link'
+            replacement.symlink_to(os.path.relpath(target, link.parent))
+            replacement.replace(link)
     for link, target in pending:
         link.parent.mkdir(parents=True, exist_ok=True)
         link.symlink_to(os.path.relpath(target, link.parent))
+    retire_package_aliases(root, links)
     reuse_atlas_cache(root)
-    return len(pending)
+    return len(pending) + len(replacements)
 
 
 def main():
@@ -93,7 +150,7 @@ def main():
         count = setup(Path(__file__).resolve().parents[1])
     except (OSError, ValueError) as error:
         sys.exit(f'RS-fMRI setup: {error}')
-    print(f'RS-fMRI command paths ready ({count} links created).')
+    print(f'RS-fMRI command paths ready ({count} links created or updated).')
 
 
 if __name__ == '__main__':

@@ -14,7 +14,7 @@ import pandas as pd
 import sys
 
 # Ensure repo root (so we can import utils.config_tools) is on sys.path
-REPO_ROOT = Path(__file__).resolve().parents[5] / 'pipeline'
+REPO_ROOT = Path(__file__).resolve().parents[4] / 'support/pipeline'
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 

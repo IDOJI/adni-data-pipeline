@@ -5,7 +5,7 @@ The motion script reads framewise displacement (FD) and DVARS from fMRIPrep conf
 **Motion.** `--derivatives-dir` is the fMRIPrep dataset root containing `sub-*/ses-*/func/`. `--output-dir` receives the summary and per-frame table. The paths below follow the [manual run layout](../../support/docs/00_03_installation.md#paths-for-a-manual-run).
 
 ```sh
-python 06-quality-control/code/statmind/06_02_summarize_motion_from_confounds.py \
+python 06-quality-control/code/06_02_summarize_motion_from_confounds.py \
   --derivatives-dir "$CASE/derivatives/fmriprep" --output-dir "$RESULTS/qc/step8"
 ```
 
@@ -14,7 +14,7 @@ python 06-quality-control/code/statmind/06_02_summarize_motion_from_confounds.py
 ```sh
 (
   cd "$RESULTS/qc/step8" &&
-  python "$RSFMRI_ROOT/06-quality-control/code/statmind/06_03_extract_euler_from_freesurfer.py" \
+  python "$RSFMRI_ROOT/06-quality-control/code/06_03_extract_euler_from_freesurfer.py" \
     --freesurfer-dir "$CASE/derivatives/fmriprep/sourcedata/freesurfer" \
     --output-tsv "$RESULTS/qc/step8/euler_summary.tsv"
 )

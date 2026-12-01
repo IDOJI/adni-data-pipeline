@@ -18,7 +18,7 @@
 set -euo pipefail
 
 stage_dir="$(python -c 'from pathlib import Path; import sys; print(Path(sys.argv[1]).resolve().parent)' "${BASH_SOURCE[0]}")"
-export PYTHONPATH="$stage_dir/../../../support/pipeline${PYTHONPATH:+:$PYTHONPATH}"
+export PYTHONPATH="$stage_dir/../../support/pipeline${PYTHONPATH:+:$PYTHONPATH}"
 
 CONFIG_PATH=""
 DRY_RUN=0

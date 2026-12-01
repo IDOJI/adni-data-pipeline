@@ -8,15 +8,13 @@ Read `$STUDY/03-imaging/analysis/<config-id>/tsv/`. Each pair has a scan index. 
 
 ## Scripts
 
-<a id="script-origins"></a>
-
 <!-- scripts -->
-| Order | Code | Task | Input | Output | Source |
-|---|---|---|---|---|---|
-| 05.00 | [05_00_export.py](../code/05_00_export.py) | Export verified analysis tables and labelled FC matrices. | Completed XCP-D study | Analysis tables and FC | Project |
-| 05.01 | [05_01_analysis_tables.py](../code/05_01_analysis_tables.py) | Extract motion, ROI, FC and FreeSurfer data. | Verified runs and derivatives | Labelled tables and matrices | Project |
-| 05.02 | [05_02_analysis_rds.R](../code/05_02_analysis_rds.R) | Serialize tables and labelled FC matrices for R. | Extracted tables and FC | R data frames and matrix | Project |
-| 05.03 | [05_03_summarize_scans.py](../code/05_03_summarize_scans.py) | Summarize archived scans and link their reports. | Completed archives | Metrics and report index | Project |
+| Order | Code | Task | Input | Output |
+|---|---|---|---|---|
+| 05.00 | [05_00_export.py](../code/05_00_export.py) | Export verified analysis tables and labelled FC matrices. | Completed XCP-D study | Analysis tables and FC |
+| 05.01 | [05_01_analysis_tables.py](../code/05_01_analysis_tables.py) | Extract motion, ROI, FC and FreeSurfer data. | Verified runs and derivatives | Labelled tables and matrices |
+| 05.02 | [05_02_analysis_rds.R](../code/05_02_analysis_rds.R) | Serialize tables and labelled FC matrices for R. | Extracted tables and FC | R data frames and matrix |
+| 05.03 | [05_03_summarize_scans.py](../code/05_03_summarize_scans.py) | Summarize archived scans and link their reports. | Completed archives | Metrics and report index |
 <!-- /scripts -->
 
 [All stage guides](./)

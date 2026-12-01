@@ -8,6 +8,7 @@ import re
 import runpy
 import subprocess
 
+import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -53,6 +54,56 @@ def test_setup_migrates_links_from_an_existing_checkout(tmp_path):
     assert (config / 'old.json').resolve() == settings
 
 
+def test_setup_migrates_the_retired_source_directory(tmp_path):
+    setup = runpy.run_path(str(ROOT / 'support/setup.py'))['setup']
+    root = tmp_path / 'RS-fMRI'
+    config = root / 'support/config'
+    config.mkdir(parents=True)
+    package = Path('02-bids/code/post_clinica_qc/create_report/scripts')
+    target = package / '02_15_report_config.py'
+    current = root / target
+    current.parent.mkdir(parents=True)
+    current.write_text('setting = 1\n')
+    historical = Path('02-bids/post_clinica_qc/config.py')
+    import_name = package / 'config.py'
+    chain = Path('02-bids/old_script.py')
+    links = {str(name): str(target) for name in (historical, import_name, chain)}
+    (config / 'stage-paths.json').write_text('{}')
+    (config / 'legacy-paths.json').write_text(json.dumps(links))
+    assert setup(root) == 3
+    retired = root / '02-bids/code/statmind'
+    assert not retired.exists()
+    old_directory = retired / 'post_clinica_qc/create_report/scripts'
+    old_directory.mkdir(parents=True)
+    old_target = old_directory / current.name
+    old_import = old_directory / import_name.name
+    old_import.symlink_to(old_target.name)
+    (root / import_name).unlink()
+    direct = root / historical
+    direct.unlink()
+    direct.symlink_to(os.path.relpath(old_target, direct.parent))
+    indirect = root / chain
+    indirect.unlink()
+    indirect.symlink_to(os.path.relpath(direct, indirect.parent))
+    # Local edits under the old path and unrelated redirects are never overwritten.
+    old_target.write_text('local edit\n')
+    with pytest.raises(ValueError, match='Unexpected compatibility link'):
+        setup(root)
+    assert old_target.read_text() == 'local edit\n'
+    old_target.unlink()
+    keep = old_directory / 'notes.txt'
+    keep.write_text('private note\n')
+    assert setup(root) == 2
+    assert not old_import.is_symlink()
+    assert keep.read_text() == 'private note\n'
+    assert all((root / name).resolve() == current for name in links)
+    old_import.symlink_to('my_config.py')
+    assert setup(root) == 0 and old_import.readlink() == Path('my_config.py')
+    old_import.unlink()
+    keep.unlink()
+    assert setup(root) == 0 and not retired.exists()
+
+
 def test_stage_layout_and_compatibility_paths():
     assert (ROOT / 'pipeline').is_dir()
     assert (ROOT / 'provenance').is_dir()
@@ -61,10 +112,10 @@ def test_stage_layout_and_compatibility_paths():
     # Dedicated directories are reserved for multi-file implementations and dependencies.
     method_directories = {
         '01-selection': {'image_selection', 'source_qc'},
-        '02-bids': {'bids_identity', 'statmind'},
-        '03-preprocessing': {'sessionwise_preprocessing', 'volume_workflow', 'statmind'},
+        '02-bids': {'bids_identity', 'post_clinica_qc'},
+        '03-preprocessing': {'sessionwise_preprocessing', 'volume_workflow'},
         '04-postprocessing': {'atlas_bold', 'reproducibility', 'xcpd_integrated_qc'},
-        '05-export': set(), '06-quality-control': {'statmind'},
+        '05-export': set(), '06-quality-control': set(),
         '07-harmonization': {'fc_harmonization'},
     }
     for name, script in STAGES.items():
@@ -119,41 +170,38 @@ def test_stage_layout_and_compatibility_paths():
     assert len(module.sections()) == 5  # SNP and the four optional atlas sources remain submodules.
 
 
-def test_script_origins_match_the_pinned_sources():
+def test_stage_readmes_credit_the_pinned_protocol_and_tables_list_only_script_roles():
     config = ROOT / 'support/config'
     baseline = json.loads((config / 'protocol_sources.json').read_text())
-    aliases = json.loads((config / 'legacy-paths.json').read_text())
     stages = json.loads((config / 'stage-paths.json').read_text())
+    aliases = json.loads((config / 'legacy-paths.json').read_text())
     source_layout = runpy.run_path(str(ROOT / 'support/workflow/protocol_source.py'))['source_layout']
     _, _, names = source_layout(ROOT, ROOT / 'support/pipeline', stages, aliases)
-    local = set()
-    for group in json.loads((config / 'imported_sources.json').read_text()).values():
-        for entry in [group, *group.get('files', [])]:
-            if entry.get('destination', '').startswith('pipeline/'):
-                local.add(entry['destination'].removeprefix('pipeline/'))
-    upstream = baseline['upstream_repository'].removesuffix('.git') + '/blob/' + baseline['upstream_commit'] + '/'
+    upstream = baseline['upstream_repository'].removesuffix('.git') + '/tree/' + baseline['upstream_commit']
+    credited = set()
     for stage, script in STAGES.items():
         directory = ROOT / stage
+        code = directory / 'code'
+        tracked = {p for p in tracked_paths(code) if re.match(r'^\d\d_\d\d_', p.name)}
+        if any(names.get(path) in baseline['files'] for path in tracked):
+            credited.add(stage)
+            assert upstream in (directory / 'README.md').read_text(), stage
         guide = directory / 'docs' / ('03_12_script_reference.md' if stage == '03-preprocessing'
                                       else Path(script).with_suffix('.md').name)
-        rows = guide.read_text().partition('<!-- scripts -->')[2].partition('<!-- /scripts -->')[0]
+        rows = guide.read_text().split('<!-- scripts -->')[1].split('<!-- /scripts -->')[0].strip().splitlines()
+        expected = ['Order', 'Code', 'Task', 'Input', 'Output']
+        assert [cell.strip() for cell in rows[0].strip('|').split('|')] == expected
         checked = set()
-        for target, origin in re.findall(r'^\| \d\d\.\d\d \| \[[^\]]+\]\(([^)]+)\).*\| ([^|]+?) \|$', rows, re.M):
-            path = (guide.parent / target).resolve()
-            name = names.get(path)
-            imported = name in baseline['files']
-            assert path.is_relative_to(directory / 'code/statmind') == imported, path
-            if imported:
-                identical = hashlib.sha256(path.read_bytes()).hexdigest() == baseline['files'][name]['sha256']
-                label = 'statMIND original' if identical else 'statMIND adapted'
-                assert origin == f'[{label}]({upstream}{name})', path
-            elif name in local:
-                assert origin == '[Local import](../../support/config/imported_sources.json)', path
-            else:
-                assert origin == 'Project', path
+        for line in rows[2:]:
+            cells = [cell.strip() for cell in line.strip('|').split('|')]
+            assert len(cells) == len(expected) and all(cells), (guide, line)
+            link = re.fullmatch(r'\[[^\]]+\]\(([^)]+)\)', cells[1])
+            assert link, cells[1]
+            path = Path(os.path.normpath(guide.parent / link[1]))
+            assert path not in checked and cells[0] == path.name[:5].replace('_', '.'), line
             checked.add(path)
-        tracked = {p for p in tracked_paths(directory / 'code') if re.match(r'^\d\d_\d\d_', p.name)}
         assert checked == tracked, stage
+    assert credited == {'02-bids', '03-preprocessing', '06-quality-control'}
 
 
 def test_numbered_markdown_and_github_stage_indexes():
