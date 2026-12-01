@@ -1,6 +1,12 @@
 # 02 · Prepare BIDS
 
-Convert the selected DICOM series and verify each BOLD–T1w pair against its source image IDs. From `RS-fMRI/` after [setup](../support/docs/00_04_setup.md), replace the study folder in the BIDS path below.
+## Overview
+
+Convert the selected DICOM series and verify each BOLD–T1w pair against its source image IDs.
+
+## Set the BIDS path
+
+From `RS-fMRI/` after [setup](../support/docs/00_04_setup.md), replace the study folder in the BIDS path below.
 
 ```sh
 BIDS="/absolute/path/to/my ADNI study/02-bids/rawdata"

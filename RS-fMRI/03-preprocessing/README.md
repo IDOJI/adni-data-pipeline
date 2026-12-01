@@ -1,5 +1,7 @@
 # 03 · Preprocess with fMRIPrep
 
+## Overview
+
 MRIQC checks each verified BOLD–T1w pair from stage 02. fMRIPrep writes preprocessed images, confounds and an HTML report.
 
 ## Run preprocessing
