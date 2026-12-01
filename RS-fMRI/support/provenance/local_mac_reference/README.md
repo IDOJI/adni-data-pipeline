@@ -1,4 +1,4 @@
-# Historical local Mac source reference
+# 🟥 Historical local Mac source reference
 
 This directory preserves the additional `local_mac/` source from the retired standalone protocol checkout. It is a source reference, not another installed pipeline or an active execution entry point. The supported workflow remains [the integrated RS-fMRI guide](../../README.md); use [7.B](../../../03-preprocessing/docs/03_04_process_sessionwise.md) for current sessionwise execution, [8.A](../../../06-quality-control/docs/06_01_check_retained_duration.md) for motion duration and [10](../../../04-postprocessing/docs/04_01_denoise_and_check_results.md) for integrated postprocessing.
 

@@ -1,10 +1,10 @@
-# 02 · Prepare BIDS
+# 🟥 02 · Prepare BIDS
 
-## Overview
+## 🟩 Overview
 
 Convert the selected DICOM series and verify each BOLD–T1w pair against its source image IDs.
 
-## Set the BIDS path
+## 🟩 Set the BIDS path
 
 From `RS-fMRI/` after [setup](../support/docs/00_04_setup.md), replace the study folder in the BIDS path below.
 
@@ -12,7 +12,7 @@ From `RS-fMRI/` after [setup](../support/docs/00_04_setup.md), replace the study
 BIDS="/absolute/path/to/my ADNI study/02-bids/rawdata"
 ```
 
-## Convert new DICOMs
+## 🟩 Convert new DICOMs
 
 For new downloads, extract the DICOMs under `LONI_download/sourcedata/` in your study and run the conversion.
 
@@ -20,7 +20,7 @@ For new downloads, extract the DICOMs under `LONI_download/sourcedata/` in your 
 .venv/bin/python 02-bids/code/02_00_prepare_bids.py "$BIDS" convert
 ```
 
-## Verify the BOLD–T1w pairs
+## 🟩 Verify the BOLD–T1w pairs
 
 Review `sourcedata/conversion/conversion-audit.tsv` inside BIDS, then verify the pairs. For an existing BIDS conversion, start here with the [conversion evidence](docs/02_08_verify_image_pairs.md).
 

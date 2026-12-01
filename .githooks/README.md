@@ -1,4 +1,4 @@
-# Codex co-author attribution
+# 🟥 Codex co-author attribution
 
 Commits with Codex contributions in this repository use the following Git trailer.
 

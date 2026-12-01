@@ -1,4 +1,4 @@
-# Variant compatibility check
+# 🟥 Variant compatibility check
 
 `harmonize.py` compares PLINK BIM/FRQ files and writes a variant list for merging. It requires Python's standard library and uses temporary disk storage for the comparison.
 

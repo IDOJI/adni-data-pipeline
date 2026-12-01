@@ -1,10 +1,10 @@
-# ADNI SNP Processing
+# 🟥 ADNI SNP Processing
 
 Scripts and instructions for ADNI SNP quality control, TOPMed r3 imputation and array merging, based on [Eissman et al. (2024), Methods 2.4](https://doi.org/10.1002/alz.13507). The QC code is included as a pinned [GWAS_QC submodule](01_upstream/GWAS_QC).
 
 Local helpers plan or run individual QC stages and check source versions, job records and variant compatibility. TOPMed submission and sample review are separate steps. Review the [known code differences](06_docs/methods.md#known-code-differences) before processing a cohort.
 
-## Workflow
+## 🟩 Workflow
 
 [![Genotyping batches pass through quality control, TOPMed imputation, PLINK merging, relatedness checks and ancestry PCA.](../.github/diagrams/snp_workflow.png)](../.github/diagrams/snp_workflow.png)
 
@@ -12,13 +12,13 @@ Local helpers plan or run individual QC stages and check source versions, job re
 
 Process each batch separately through post-imputation QC. Chromosome X uses a [separate workflow](06_docs/chromosome_x.md).
 
-## Getting started
+## 🟩 Getting started
 
 Start with the **[copy-and-paste toy walkthrough](07_toy/README.md)**. It includes public synthetic inputs, one command block per stage, fixed expected results and a comparison command. The TOPMed handoff uses an explicitly labelled offline fixture.
 
 For your own data, use [installation and execution](06_docs/installation.md) to configure the runtime and run the upstream QC scripts. Keep research data and outputs outside this repository.
 
-## Guides
+## 🟩 Guides
 
 | Guide | Contents |
 |---|---|

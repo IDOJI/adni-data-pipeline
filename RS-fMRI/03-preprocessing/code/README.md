@@ -1,10 +1,10 @@
-# 03 · Code
+# 🟥 03 · Code
 
 Run [03_00_preprocess.py](03_00_preprocess.py) for sessionwise MRIQC and fMRIPrep on verified BOLD–T1w pairs.
 
 <a id="session-runner"></a>
 
-## Code by task
+## 🟩 Code by task
 
 | Folder | Role |
 |---|---|

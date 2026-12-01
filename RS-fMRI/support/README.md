@@ -1,4 +1,4 @@
-# Support
+# 🟥 Support
 
 | Folder | Contents |
 |---|---|
@@ -12,7 +12,7 @@
 
 Run `python3 support/00_00_setup.py` from `RS-fMRI/` after cloning or updating from the old layout. The script creates local links for earlier commands. [Installation](docs/00_03_installation.md)
 
-## Reading order
+## 🟩 Reading order
 
 | Order | Guide |
 |---|---|
