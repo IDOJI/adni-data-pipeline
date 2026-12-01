@@ -20,7 +20,7 @@ export STUDY="${STUDY:-/absolute/path/to/my ADNI study}"
 mkdir -p "$STUDY/collections" "$STUDY/LONI_download/clindata" "$STUDY/review"
 ```
 
-Each stage README takes one path, `<study>/02-bids/rawdata`. Stage 01 uses its parent study to find the collection and QC tables. Stage 02 creates or binds the BIDS dataset. Stages 03–07 use the same path to find the verified inputs and earlier results for that study.
+Stage 01 takes `"$STUDY"` and reads the collection and QC tables there. Stages 02–07 use `"$STUDY/02-bids/rawdata"` in their README commands.
 
 **[Start with stage 01](../../01-selection/README.md)**
 
@@ -40,7 +40,7 @@ The scripts create `01-selection/`, `02-bids/`, `03-imaging/` and `04-harmonizat
 
 ## BIDS stored outside the study folder
 
-If `<study>/02-bids/rawdata` links to an existing BIDS dataset on another drive, use that study-side path in the README commands. To bind a dataset elsewhere without a link, supply its path and the study folder. Stage 02 requires the stage 01 selection and conversion evidence. [Binding requirements](../../02-bids/docs/02_08_verify_image_pairs.md)
+If `<study>/02-bids/rawdata` links to an existing BIDS dataset on another drive, use that study-side path in the stage 02–07 commands. To bind a dataset elsewhere without a link, supply its path and the study folder. Stage 02 requires the stage 01 selection and conversion evidence. [Binding requirements](../../02-bids/docs/02_08_verify_image_pairs.md)
 
 ```sh
 BIDS="/absolute/path/to/external/BIDS"
