@@ -12,6 +12,25 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 REPO = ROOT.parent
+STAGES = {
+    '01-selection': '01_00_select_scans.py', '02-bids': '02_00_prepare_bids.py',
+    '03-preprocessing': '03_00_preprocess.py', '04-postprocessing': '04_00_postprocess.py',
+    '05-export': '05_00_export.py', '06-quality-control': '06_00_review_cohort.py',
+    '07-harmonization': '07_00_harmonize.py',
+}
+
+
+def tracked_paths(root):
+    names = subprocess.check_output(['git', '-C', str(root), 'ls-files', '-z', '--', '.'], text=True)
+    return {root / name for name in names.split('\0') if name}
+
+
+def local_links(markdown):
+    for target in re.findall(r'\]\(([^)]+)\)', markdown.read_text()):
+        relative = target.partition('#')[0].strip('<>')
+        if relative and '://' not in relative and not relative.startswith('mailto:'):
+            # GitHub links resolve lexically, independently of local setup aliases.
+            yield Path(os.path.normpath(markdown.parent / relative))
 
 
 def test_setup_migrates_links_from_an_existing_checkout(tmp_path):
@@ -37,14 +56,8 @@ def test_setup_migrates_links_from_an_existing_checkout(tmp_path):
 def test_stage_layout_and_compatibility_paths():
     assert (ROOT / 'pipeline').is_dir()
     assert (ROOT / 'provenance').is_dir()
-    stages = {
-        '01-selection': '01_00_select_scans.py', '02-bids': '02_00_prepare_bids.py',
-        '03-preprocessing': '03_00_preprocess.py', '04-postprocessing': '04_00_postprocess.py',
-        '05-export': '05_00_export.py', '06-quality-control': '06_00_review_cohort.py',
-        '07-harmonization': '07_00_harmonize.py',
-    }
-    tracked = subprocess.check_output(['git', '-C', str(ROOT), 'ls-files', '-z', '--', '.'], text=True).split('\0')
-    assert {entry.split('/', 1)[0] for entry in tracked if '/' in entry} == {*stages, 'support'}
+    tracked = tracked_paths(ROOT)
+    assert {p.relative_to(ROOT).parts[0] for p in tracked if p.parent != ROOT} == {*STAGES, 'support'}
     # Dedicated directories are reserved for multi-file implementations and dependencies.
     method_directories = {
         '01-selection': {'image_selection', 'source_qc'},
@@ -54,19 +67,26 @@ def test_stage_layout_and_compatibility_paths():
         '05-export': set(), '06-quality-control': set(),
         '07-harmonization': {'fc_harmonization'},
     }
-    for name, script in stages.items():
+    for name, script in STAGES.items():
         directory = ROOT / name
-        assert {entry.split('/')[1] for entry in tracked
-                if entry.startswith(name + '/') and entry.count('/') >= 2} == method_directories[name]
+        members = {p for p in tracked if p.is_relative_to(directory)}
+        assert {p.relative_to(directory).parts[0] for p in members if p.parent != directory} == method_directories[name]
         assert (directory / script).is_file() and not (directory / script).is_symlink()
         # Check the committed study sources; optional atlas repositories have
         # their own numbering and are outside the study script inventory.
-        inventory = (directory / 'README.md').read_text()
-        for entry in (path for path in tracked if path.startswith(name + '/')):
-            source = ROOT / entry
+        guide = (directory / script).with_suffix('.md')
+        assert guide in tracked
+        inventory = set(local_links(guide))
+        if name == '03-preprocessing':
+            reference = directory / '03_12_script_reference.md'
+            assert reference in tracked and reference in inventory
+            inventory.update(local_links(reference))
+            for document in (directory / 'README.md', guide):
+                assert not re.search(r'xcp[\W_]*d', document.read_text(), re.IGNORECASE), document
+        for source in members:
             if source.suffix in {'.py', '.R', '.sh', '.slurm'} or source.name.endswith('_ants_registration'):
-                assert re.match(rf'{name[:2]}_\d{{2}}_', source.name), entry
-                assert f']({source.relative_to(directory)})' in inventory, entry
+                assert re.match(rf'{name[:2]}_\d{{2}}_', source.name), source
+                assert source in inventory, (source, guide)
     assert not (ROOT / '01_upstream').exists()
     assert not (ROOT / '02_custom').exists()
     for legacy, current in json.loads((ROOT / 'support/config/legacy-paths.json').read_text()).items():
@@ -74,7 +94,9 @@ def test_stage_layout_and_compatibility_paths():
         assert (ROOT / legacy).resolve() == ROOT / current, legacy
     for legacy, current in json.loads((ROOT / 'config/stage-paths.json').read_text()).items():
         source = ROOT / current
-        assert not source.is_symlink() and (source / 'README.md').is_file()
+        method_readme = source / 'README.md'
+        assert not source.is_symlink() and method_readme.is_symlink()
+        assert method_readme not in tracked and method_readme.resolve() in tracked
         assert (ROOT / 'pipeline' / legacy).resolve() == source
     lock = json.loads((ROOT / '03_config/upstream.lock.json').read_text())
     module = configparser.ConfigParser()
@@ -90,20 +112,59 @@ def test_stage_layout_and_compatibility_paths():
     assert len(module.sections()) == 5  # SNP and the four optional atlas sources remain submodules.
 
 
+def test_numbered_markdown_and_github_stage_indexes():
+    tracked = tracked_paths(ROOT)
+    for stage, entry in STAGES.items():
+        directory = ROOT / stage
+        landing = directory / 'README.md'
+        primary = (directory / entry).with_suffix('.md')
+        assert landing in tracked and not landing.is_symlink()
+        docs = {p for p in tracked if p.is_relative_to(directory) and p.suffix == '.md' and p != landing}
+        assert primary in docs
+        numbers = []
+        for doc in docs:
+            match = re.fullmatch(rf'{stage[:2]}_(\d{{2}})_.+\.md', doc.name)
+            assert match and doc.is_file() and not doc.is_symlink(), doc
+            numbers.append(match[1])
+        assert len(set(numbers)) == len(numbers), f'Duplicate document number in {stage}'
+        # Every guide, including guides inside method directories, appears in a table row.
+        table_rows = [line for line in landing.read_text().splitlines() if line.strip().startswith('|')]
+        targets = {Path(os.path.normpath(directory / target.partition('#')[0].strip('<>')))
+                   for line in table_rows for target in re.findall(r'\]\(([^)]+)\)', line)}
+        assert docs <= targets, sorted(docs - targets)
+
+    support = ROOT / 'support'
+    common = {p for p in tracked if p.is_relative_to(support) and p.suffix == '.md'
+              and ((p.is_relative_to(support / 'docs') and p.name != 'README.md')
+                   or p.name.startswith('00_'))}
+    aliases = json.loads((ROOT / 'support/config/legacy-paths.json').read_text())
+    for previous in ('support/config/versions.md', 'support/scripts.md', 'support/pipeline/TROUBLESHOOTING.md'):
+        successor = ROOT / aliases[previous]
+        assert successor in tracked
+        common.add(successor)
+    assert support / 'reproducibility/00_07_run_examples.md' in common
+    common_numbers = []
+    for doc in common:
+        match = re.fullmatch(r'00_(\d{2})_.+\.md', doc.name)
+        assert match and doc.is_file() and not doc.is_symlink(), doc
+        common_numbers.append(match[1])
+    assert len(set(common_numbers)) == len(common_numbers), 'Duplicate shared guide number'
+
+
 def test_document_links_resolve_and_imported_code_hash_is_preserved():
-    names = subprocess.check_output(['git', '-C', str(REPO), 'ls-files', '-z'], text=True).split('\0')
-    visible = {REPO / name for name in names if name}
-    visible.update(parent for path in tuple(visible) for parent in path.parents if parent.is_relative_to(REPO))
-    files = {REPO / 'README.md', ROOT / 'README.md', *(ROOT / 'support/docs').glob('*.md'),
-             *(path for path in visible if path.parent.parent == ROOT and path.parent.name[:2].isdigit()
-               and path.suffix == '.md'), *(ROOT / 'pipeline').glob('*/README.md')}
+    tracked = tracked_paths(REPO)
+    visible = tracked | {parent for path in tracked for parent in path.parents if parent.is_relative_to(REPO)}
+    # Select actual documentation from the index. Some support/docs/*.md files
+    # on disk are historic aliases for a stage's numbered guide.
+    directories = [ROOT / name for name in STAGES] + [ROOT / 'support/docs']
+    files = {path for path in tracked if path.suffix == '.md'
+             and any(path.is_relative_to(directory) for directory in directories)}
+    files.update(path for path in tracked if path.is_relative_to(ROOT / 'support') and path.suffix == '.md'
+                 and path.name.startswith('00_'))
+    files.update((REPO / 'README.md', ROOT / 'README.md'))
     for path in files:
-        for target in re.findall(r'\]\(([^)]+)\)', path.read_text()):
-            if '://' in target or target.startswith('#'):
-                continue
-            # GitHub does not have the local command/import aliases from setup.
-            lexical = Path(os.path.normpath(path.resolve().parent / target.strip('<>').split('#')[0]))
-            assert lexical in visible and lexical.exists(), (path, target)
+        for target in local_links(path):
+            assert target in visible and target.exists(), (path, target)
     imported = json.loads((ROOT / '03_config/imported_sources.json').read_text())['motion_duration_qc']
     assert hashlib.sha256((ROOT / imported['destination']).read_bytes()).hexdigest() == imported['sha256']
     # The external data hierarchy and upstream source schema keep their names.
@@ -129,10 +190,8 @@ def test_ci_pytest_and_private_configuration_paths_are_current():
 
 
 def test_protocol_document_links_resolve_to_owned_sources():
-    index = ROOT / '06_docs/protocol-index.md'
-    text = index.read_text()
-    linked = {(index.parent / url.partition('#')[0]).resolve() for url in re.findall(r'\]\(([^)]+)\)', text)
-              if url.partition('#')[0].endswith('.md')}
+    index = (ROOT / 'support/docs/protocol-index.md').resolve()
+    linked = set(local_links(index))
     for stage in (ROOT / 'pipeline').glob('s*'):
         if (stage / 'README.md').is_file():
             assert (stage / 'README.md').resolve() in linked
