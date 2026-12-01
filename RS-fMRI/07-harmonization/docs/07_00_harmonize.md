@@ -1,4 +1,4 @@
-# 07 · Adjust for scanner differences
+# 07 · Harmonize connectivity across scanners with ComBat
 
 [Run this stage](../README.md)
 

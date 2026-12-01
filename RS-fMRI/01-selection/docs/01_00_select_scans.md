@@ -1,10 +1,10 @@
-# 01 · Choose scans
+# 01 · Select resting-state fMRI and T1-weighted scans
 
 Place the IDA collections in `$STUDY/collections/{T1,EPI}.csv` and the applicable ADNI quality tables in `$STUDY/LONI_download/clindata/`. Include age for scanner harmonization. [Source tables](01_02_check_source_quality.md)
 
 [Run this stage](../README.md)
 
-Download the Image IDs in `01-selection/images/09.download-candidates.txt`. Review uncertain pairs in `05.pairing-review.csv` and QC holds in `10.download-for-qc-review.csv`. [02 · Prepare BIDS](../../02-bids/README.md)
+Download the Image IDs in `01-selection/images/09.download-candidates.txt`. Review uncertain pairs in `05.pairing-review.csv` and QC holds in `10.download-for-qc-review.csv`. [02 · Convert DICOM scans to BIDS](../../02-bids/README.md)
 
 ## Scripts
 

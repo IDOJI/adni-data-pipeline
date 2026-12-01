@@ -1,4 +1,4 @@
-# 04.00 · Postprocessing scripts
+# 04.00 · XCP-D postprocessing scripts
 
 [Run XCP-D](../README.md) · <a id="input"></a>[Input paths](../README.md#input) · <a id="processing-order"></a>[Processing order](../README.md#processing-order)
 

@@ -1,4 +1,4 @@
-# 05 · Export analysis data
+# 05 · Export analysis tables and connectivity matrices
 
 [Run this stage](../README.md)
 

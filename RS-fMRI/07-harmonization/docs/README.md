@@ -1,4 +1,4 @@
-# 🟥 07 · Harmonization
+# 🟥 07 · Harmonize connectivity across scanners with ComBat
 
 ## 🟩 Documents
 
