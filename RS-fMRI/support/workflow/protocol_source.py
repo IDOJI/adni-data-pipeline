@@ -29,7 +29,7 @@ def source_layout(root, protocol, layout, aliases):
         if previous.parent.name not in stages or previous.parent.parent != root:
             raise ValueError('Invalid stage compatibility path: ' + legacy)
         code = previous.parent / 'code'
-        source_dirs = (previous, code / previous.name, code / 'statmind' / previous.name)
+        source_dirs = (previous, code / previous.name)
         for directory in source_dirs:
             if directory.resolve() != directory or (directory.exists() and not directory.is_dir()):
                 raise ValueError(f'Protocol method is missing or redirected: {directory}')
@@ -45,7 +45,7 @@ def source_layout(root, protocol, layout, aliases):
             if not old.is_relative_to(directory):
                 continue
             stage = previous.parent
-            flat_dirs = {stage / 'docs', stage / 'code', stage / 'code/statmind'}
+            flat_dirs = {stage / 'docs', stage / 'code'}
             if previous != protocol and current.parent in flat_dirs:
                 # Main stage commands and guides stay outside the method unless
                 # a historical source in this method explicitly maps to them.

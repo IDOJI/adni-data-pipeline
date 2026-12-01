@@ -71,7 +71,7 @@ def test_fresh_native_checkout_needs_no_upstream_git_or_network(checkout):
 
 def test_owned_code_can_change_without_repinning_original_commit(checkout):
     repo, root = checkout
-    path = root / '06-quality-control/code/statmind/06_02_summarize_motion_from_confounds.py'
+    path = root / '06-quality-control/code/06_02_summarize_motion_from_confounds.py'
     original = source.inspect_protocol(root)
     path.write_text(path.read_text() + '\n# Synthetic reviewed edit.\n')
     with pytest.raises(ValueError, match='uncommitted source'):
@@ -163,7 +163,7 @@ def test_untracked_source_and_staged_deletion_are_rejected(checkout):
     with pytest.raises(ValueError, match='uncommitted source'):
         source.inspect_protocol(root)
     extra.unlink()
-    for name in ('01-selection/code/source_qc', '02-bids/code/statmind/post_clinica_qc'):
+    for name in ('01-selection/code/source_qc', '02-bids/code/post_clinica_qc'):
         extra = root / name / 'unreviewed.py'
         extra.write_text('# Synthetic unreviewed module in a canonical method directory.\n')
         with pytest.raises(ValueError, match='uncommitted source'):

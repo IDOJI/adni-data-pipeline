@@ -86,5 +86,3 @@ S10 uses `dummy_scans=auto` and the explicit `sessionwise-euler-nss-v1` policy i
 [Stage evidence and policy](00_09_stage_evidence.md) · [Studies using fMRIPrep and XCP-D](../../04-postprocessing/docs/04_08_preprocessing_postprocessing_evidence.md)
 
 [Seed settings](../../03-preprocessing/docs/03_01_fixed_seed_settings.md) · [Host requirements](00_02_platform_execution.md) · [Validation](00_10_validation.md) · [Updates](00_14_update_guide.md)
-
-Adapted and modified from [statMINDlab/ADNI_fMRI_protocol](https://github.com/statMINDlab/ADNI_fMRI_protocol/tree/e8ed72ce1bd4e471a422ec4886ea536f5bb6f5c3). Original [GPL license](../pipeline/LICENSE), [CITATION.cff](../pipeline/CITATION.cff) and [attribution](../NOTICE.md) are retained.

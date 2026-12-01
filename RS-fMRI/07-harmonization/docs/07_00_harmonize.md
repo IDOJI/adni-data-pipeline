@@ -10,15 +10,13 @@ Supply the final imaging and clinical decisions from stage 06 and `review/scanne
 
 ## Scripts
 
-<a id="script-origins"></a>
-
 <!-- scripts -->
-| Order | Code | Task | Input | Output | Source |
-|---|---|---|---|---|---|
-| 07.00 | [07_00_harmonize.py](../code/07_00_harmonize.py) | Audit or fit scanner harmonization for eligible FC matrices. | Final inclusion and scanner map | Cohort audit or adjusted FC | Project |
-| 07.01 | [07_01_harmonize_cohort.py](../code/fc_harmonization/07_01_harmonize_cohort.py) | Build the eligible cohort and run ComBat. | Verified FC and covariates | Fit outputs and audit | Project |
-| 07.02 | [07_02_connectome.py](../code/fc_harmonization/07_02_connectome.py) | Read verified labelled 4S256 Pearson matrices. | FC matrices and atlas labels | Aligned edges | Project |
-| 07.03 | [07_03_combat_model.py](../code/fc_harmonization/07_03_combat_model.py) | Fit cross-sectional ComBat and summarize diagnostics. | Edges, scanner and covariates | Adjusted edges and diagnostics | Project |
+| Order | Code | Task | Input | Output |
+|---|---|---|---|---|
+| 07.00 | [07_00_harmonize.py](../code/07_00_harmonize.py) | Audit or fit scanner harmonization for eligible FC matrices. | Final inclusion and scanner map | Cohort audit or adjusted FC |
+| 07.01 | [07_01_harmonize_cohort.py](../code/fc_harmonization/07_01_harmonize_cohort.py) | Build the eligible cohort and run ComBat. | Verified FC and covariates | Fit outputs and audit |
+| 07.02 | [07_02_connectome.py](../code/fc_harmonization/07_02_connectome.py) | Read verified labelled 4S256 Pearson matrices. | FC matrices and atlas labels | Aligned edges |
+| 07.03 | [07_03_combat_model.py](../code/fc_harmonization/07_03_combat_model.py) | Fit cross-sectional ComBat and summarize diagnostics. | Edges, scanner and covariates | Adjusted edges and diagnostics |
 <!-- /scripts -->
 
 [All stage guides](./)

@@ -53,7 +53,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 # Ensure repo root is importable so ``utils.config_tools`` resolves regardless of cwd.
-REPO_ROOT = (Path(__file__).resolve().parents[3] / 'pipeline')
+REPO_ROOT = (Path(__file__).resolve().parents[2] / 'support/pipeline')
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 

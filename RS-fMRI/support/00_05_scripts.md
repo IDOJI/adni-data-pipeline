@@ -33,7 +33,7 @@
 |---|---|---|
 | [_shared.py](pipeline/_shared.py) | Read tables, hash inputs and verify output bundles. | [01–07 · study methods](../02-bids/code/02_03_convert_dicom.py) |
 | [scanner_evidence.py](pipeline/scanner_evidence.py) | Normalize and compare scanner metadata. | [01–02 · scan identity](../02-bids/code/bids_identity/02_20_bind_images.py) |
-| [\_\_init\_\_.py](pipeline/utils/__init__.py) | Expose the protocol utilities package. | [02 · Philips slice timing](../02-bids/code/statmind/02_04_insert_philips_slicetiming.py) |
+| [\_\_init\_\_.py](pipeline/utils/__init__.py) | Expose the protocol utilities package. | [02 · Philips slice timing](../02-bids/code/02_04_insert_philips_slicetiming.py) |
 | [study.py](start/support/study.py) | Parse study paths and lock stage outputs. | [01–07 · study commands](../02-bids/code/02_00_prepare_bids.py) |
 | [imaging_resources.py](workflow/imaging_resources.py) | Measure Docker, host and filesystem limits. | [03–04 · resource planning](workflow/imaging_scheduler.py) |
 | [imaging_scheduler.py](workflow/imaging_scheduler.py) | Reserve capacity and admit independent acquisitions. | [03–04 · acquisition scheduling](start/support/imaging.py) |

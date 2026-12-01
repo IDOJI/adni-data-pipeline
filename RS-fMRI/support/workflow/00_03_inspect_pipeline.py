@@ -214,11 +214,11 @@ def commands(config, session_handoff=None, archive_root=None, metrics_status=Non
     work5 = external(Path(configured['base']['adni_base']) / 'qc/step5a')
     w5 = shlex.quote(str(work5))
     plans = {
-        '3': f'{base} bash {stages}/02-bids/code/statmind/02_01_create_dicom_dir_csv.sh --config {c}',
-        '4b': f'{base} python {stages}/02-bids/code/statmind/02_04_insert_philips_slicetiming.py --config {c} --dry-run',
-        '5a': f'mkdir -p {w5} && cd {w5} && {env} python {stages}/02-bids/code/statmind/post_clinica_qc/create_mastersheet/02_05_build_mastersheet.py --config {c}',
-        '6': f'{base} bash {stages}/03-preprocessing/code/statmind/03_07_mriqc_participant.slurm --config {c} --dry-run',
-        '7': f'{base} bash {stages}/03-preprocessing/code/statmind/03_11_run_fmriprep_bids_filter_array_all.sh --config {c} --dry-run',
+        '3': f'{base} bash {stages}/02-bids/code/02_01_create_dicom_dir_csv.sh --config {c}',
+        '4b': f'{base} python {stages}/02-bids/code/02_04_insert_philips_slicetiming.py --config {c} --dry-run',
+        '5a': f'mkdir -p {w5} && cd {w5} && {env} python {stages}/02-bids/code/post_clinica_qc/create_mastersheet/02_05_build_mastersheet.py --config {c}',
+        '6': f'{base} bash {stages}/03-preprocessing/code/03_07_mriqc_participant.slurm --config {c} --dry-run',
+        '7': f'{base} bash {stages}/03-preprocessing/code/03_11_run_fmriprep_bids_filter_array_all.sh --config {c} --dry-run',
     }
     if session_handoff:
         csv = external(session_handoff) / 'mriqc_sessions.csv'

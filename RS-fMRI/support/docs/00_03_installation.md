@@ -8,7 +8,7 @@ cd adni-data-pipeline/RS-fMRI
 python3 -m venv .venv
 source .venv/bin/activate
 python support/00_00_setup.py
-python -m pip install -r requirements.txt -r 02-bids/code/statmind/post_clinica_qc/requirements.txt -r 07-harmonization/code/fc_harmonization/requirements.txt
+python -m pip install -r requirements.txt -r 02-bids/code/post_clinica_qc/requirements.txt -r 07-harmonization/code/fc_harmonization/requirements.txt
 python support/workflow/00_03_inspect_pipeline.py doctor
 ```
 

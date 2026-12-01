@@ -19,7 +19,7 @@ tooling or notes to help. See each step's `README.md` for full detail.
   `support/provenance/notebook_sources/s3_organize/dicom_download_qc.ipynb` to reconcile the unzipped DICOM tree
   against the LONI image-collection CSV and isolate the T1w / T2w / rs-fMRI
   series.
-- **Subject directory names look wrong.** `02-bids/code/statmind/02_01_create_dicom_dir_csv.sh` only
+- **Subject directory names look wrong.** `02-bids/code/02_01_create_dicom_dir_csv.sh` only
   inventories directories matching the ADNI `NNN_S_NNNN` convention and warns
   about (skips) the rest.
 
@@ -32,7 +32,7 @@ tooling or notes to help. See each step's `README.md` for full detail.
 
 - **fMRIPrep skipped slice-time correction on Philips scans.** Their BOLD
   sidecars have no `SliceTiming` because dcm2niix cannot recover it from Philips
-  DICOMs. Run `02-bids/code/statmind/02_04_insert_philips_slicetiming.py`; the report TSV
+  DICOMs. Run `02-bids/code/02_04_insert_philips_slicetiming.py`; the report TSV
   lists per-scan status (`written`, `unmatched`, `validation_failed`, …).
 
 ## Step 5 — Post-Clinica QC
@@ -43,29 +43,29 @@ tooling or notes to help. See each step's `README.md` for full detail.
 
 ## Step 6 — MRIQC
 
-- **Outlier detection errors about missing R packages.** `03-preprocessing/code/statmind/03_09_mriqc_outliers.R`
+- **Outlier detection errors about missing R packages.** `03-preprocessing/code/03_09_mriqc_outliers.R`
   needs `tidyverse`, `rrobot`, `ggrain`, `shadowtext`, `patchwork`.
 - **`shellcheck` noise in CI.** The lint job runs at `--severity=warning`; the
   existing scripts have benign info/style notes that are not failures.
 
 ## Step 7 — fMRIPrep
 
-- **Many subjects failed in a large run.** `03-preprocessing/code/statmind/03_12_fmriprep_error_report.py`
+- **Many subjects failed in a large run.** `03-preprocessing/code/03_12_fmriprep_error_report.py`
   classifies failures (CLI misuse, FreeSurfer license, OOM/timeout, missing BOLD,
   template/BIDS issues) from Slurm logs + crashfiles into a CSV, and
-  `03-preprocessing/code/statmind/03_13_rerun_fmriprep_bold_create_job_array.sh` builds a clean rerun list of subjects
+  `03-preprocessing/code/03_13_rerun_fmriprep_bold_create_job_array.sh` builds a clean rerun list of subjects
   that have BOLD on disk but no preprocessed output.
 - **Re-running only some subjects/sessions.** Use `--subject-list` / `--subjects`
   (whole subjects) or `--sessions-csv` (specific sessions) on
-  `03-preprocessing/code/statmind/03_11_run_fmriprep_bids_filter_array_all.sh`, with `--ignore-done` to redo completed
+  `03-preprocessing/code/03_11_run_fmriprep_bids_filter_array_all.sh`, with `--ignore-done` to redo completed
   subjects.
 
 ## Step 8 — Final QC
 
 - **Sample-size cascade goes up between stages / final counts don't match.** If
   the pipeline was not run strictly in order, sessions can leak into a later
-  stage. `06-quality-control/code/statmind/06_08_collect_sample_sizes.py` chain-intersects the stages so the cascade is
-  monotonic, and `06-quality-control/code/statmind/06_04_finalize_inclusion.py --valid-sessions` keeps the final tables
+  stage. `06-quality-control/code/06_08_collect_sample_sizes.py` chain-intersects the stages so the cascade is
+  monotonic, and `06-quality-control/code/06_04_finalize_inclusion.py --valid-sessions` keeps the final tables
   sequentially consistent.
 
 Found a problem not covered here? Please open a GitHub issue.

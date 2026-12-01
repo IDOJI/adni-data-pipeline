@@ -14,10 +14,10 @@ From `RS-fMRI/`, after [setup](../../support/docs/00_03_installation.md). In the
 mkdir -p "$RESULTS/qc/step5a/data"
 (
   cd "$RESULTS/qc/step5a"
-  python "$RSFMRI_ROOT/02-bids/code/statmind/post_clinica_qc/create_mastersheet/02_05_build_mastersheet.py" \
+  python "$RSFMRI_ROOT/02-bids/code/post_clinica_qc/create_mastersheet/02_05_build_mastersheet.py" \
     --config "$PIPELINE_CONFIG"
 )
-python 02-bids/code/statmind/post_clinica_qc/create_report/02_14_run_session_heuristics.py \
+python 02-bids/code/post_clinica_qc/create_report/02_14_run_session_heuristics.py \
   --input-csv "$RESULTS/qc/step5a/data/anchor_plus_dicom_nifti_struct.csv" \
   --output-dir "$RESULTS/qc/step5"
 ```
