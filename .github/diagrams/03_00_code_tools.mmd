@@ -1,0 +1,37 @@
+---
+config:
+  theme: default
+  themeVariables:
+    fontFamily: Arial, sans-serif
+    fontSize: "18px"
+  flowchart:
+    diagramPadding: 12
+    nodeSpacing: 18
+    rankSpacing: 30
+    padding: 10
+    wrappingWidth: 166
+---
+flowchart TB
+    activate["03_16 · Enable logging<br/>when queue is idle"]
+    log["03_17 · Registration logger"]
+    ants["03_18 · ANTs wrapper"]
+    session["03_03 · Seeded session"]
+    records["Session execution records"]
+    observe["03_05 · Recover<br/>an orphaned job"]
+    timing["03_19 · Export<br/>stage timings"]
+
+    activate -. configures launcher .-> log
+    log -->|runs| session
+    log -->|mounts| ants
+    session -. writes via 03_04 .-> records
+    records -. interrupted run .-> observe
+    records -. timing input .-> timing
+
+    classDef input fill:#C9E5FF,stroke:#356B9A,color:#15334D,stroke-width:2px
+    classDef process fill:#E6D8FA,stroke:#76549B,color:#39234D,stroke-width:2px
+    classDef review fill:#FFE1A3,stroke:#8A6019,color:#472F08,stroke-width:2px
+    classDef output fill:#ABE5CF,stroke:#2A745E,color:#123E32,stroke-width:2px
+    class activate input
+    class log,session,ants process
+    class observe review
+    class records,timing output

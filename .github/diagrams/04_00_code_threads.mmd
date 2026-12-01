@@ -1,0 +1,27 @@
+---
+config:
+  theme: default
+  themeVariables:
+    fontFamily: Arial, sans-serif
+    fontSize: "18px"
+  flowchart:
+    diagramPadding: 8
+    nodeSpacing: 10
+    rankSpacing: 26
+    padding: 7
+    wrappingWidth: 105
+---
+flowchart TB
+    W["04_14<br/>Priority runner"] -->|frozen runner| T["04_13<br/>Thread trials"]
+    T -->|run trials| E["04_15<br/>Run trials"]
+    T -->|compare| C["04_16<br/>Compare"]
+    E -->|record evidence| C
+
+    classDef entry fill:#C9E5FF,stroke:#356B9A,color:#15334D,stroke-width:2px
+    classDef process fill:#E6D8FA,stroke:#76549B,color:#39234D,stroke-width:2px
+    classDef review fill:#FFE1A3,stroke:#8A6019,color:#472F08,stroke-width:2px
+    classDef output fill:#ABE5CF,stroke:#2A745E,color:#123E32,stroke-width:2px
+
+    class W,T entry
+    class E process
+    class C review

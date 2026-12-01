@@ -1,8 +1,30 @@
 # 🟥 04 · Postprocessing code
 
-## 🟩 Scripts
+## 🟩 Code relationships
 
-[Atlas analyses](atlas_bold/) (04.07–04.12) and [thread reproducibility trials](reproducibility/) (04.13–04.16) are optional.
+### 🟨 XCP-D
+
+The stage command uses Docker. A separately launched Slurm task shares its backend. For `04_06`, the backend calls only the pair-verification function.
+
+[![The postprocessing entry reaches the XCP-D backend through the imaging dispatcher and seeded runner. The backend checks pairs, launches the container and writes QC reports.](../../../.github/diagrams/04_00_code_xcpd.png)](../../../.github/diagrams/04_00_code_xcpd.png)
+
+[Mermaid source](../../../.github/diagrams/04_00_code_xcpd.mmd) · [Dispatcher](../../03-preprocessing/code/sessionwise_preprocessing/03_01_imaging.py) · [Shared coordinator](../../support/start/support/imaging.py)
+
+### 🟨 Optional atlas analysis
+
+Solid arrows show helper calls. Dotted arrows show files passed between commands.
+
+[![Atlas extraction uses the catalog, optional frame and run mappings, and shared spatial checks. The coverage diagnostic reads the extraction results.](../../../.github/diagrams/04_00_code_atlas.png)](../../../.github/diagrams/04_00_code_atlas.png)
+
+[Mermaid source](../../../.github/diagrams/04_00_code_atlas.mmd) · [Atlas code](atlas_bold/)
+
+### 🟨 Optional thread trials
+
+[![The trial runner executes and compares thread settings. A priority wrapper can launch a frozen copy of the runner.](../../../.github/diagrams/04_00_code_threads.png)](../../../.github/diagrams/04_00_code_threads.png)
+
+[Mermaid source](../../../.github/diagrams/04_00_code_threads.mmd) · [Thread trial code](reproducibility/)
+
+## 🟩 Scripts
 
 | Script | Role |
 |---|---|

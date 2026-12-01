@@ -2,6 +2,14 @@
 
 [Run the export](../README.md#export-the-tables)
 
+## 🟩 Code relationships
+
+The shared imaging dispatcher runs the export. The exporter reuses two helpers from 05_03 and invokes R only for RDS output.
+
+[![05_00 calls the shared dispatcher, which invokes 05_01. The exporter uses helpers from 05_03 and calls 05_02 for RDS.](../../../.github/diagrams/05_00_code_export.png)](../../../.github/diagrams/05_00_code_export.png)
+
+[Mermaid source](../../../.github/diagrams/05_00_code_export.mmd) · [Shared dispatcher](../../03-preprocessing/code/sessionwise_preprocessing/03_01_imaging.py)
+
 ## 🟩 Scripts
 
 | Script | Role |

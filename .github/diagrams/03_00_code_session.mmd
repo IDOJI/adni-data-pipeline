@@ -1,0 +1,38 @@
+---
+config:
+  theme: default
+  themeVariables:
+    fontFamily: Arial, sans-serif
+    fontSize: "18px"
+  flowchart:
+    diagramPadding: 12
+    nodeSpacing: 18
+    rankSpacing: 30
+    padding: 10
+    wrappingWidth: 166
+---
+flowchart TB
+    entry["03_00 · Preprocess"]
+    dispatch["03_01 · Stage dispatcher"]
+    cohort["support.imaging<br/>Schedule verified pairs"]
+    gate["02_22 + 02_21<br/>Prepare and run one pair"]
+    manifest["03_02 · Verify inputs<br/>Write source manifest"]
+    seeded["03_03 · Seeded session"]
+    run["03_04 · Session runner<br/>MRIQC, then fMRIPrep"]
+    publish["03_06 · Verify and<br/>publish derivatives"]
+
+    entry --> dispatch --> cohort
+    cohort -->|per pair| gate
+    gate -->|new pair| manifest
+    gate --> seeded
+    seeded -->|loads via seed policy| run
+    cohort -->|after successful runs| publish
+
+    classDef input fill:#C9E5FF,stroke:#356B9A,color:#15334D,stroke-width:2px
+    classDef process fill:#E6D8FA,stroke:#76549B,color:#39234D,stroke-width:2px
+    classDef review fill:#FFE1A3,stroke:#8A6019,color:#472F08,stroke-width:2px
+    classDef output fill:#ABE5CF,stroke:#2A745E,color:#123E32,stroke-width:2px
+    class entry input
+    class dispatch,cohort,gate,seeded,run process
+    class manifest review
+    class publish output

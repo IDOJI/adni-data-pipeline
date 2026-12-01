@@ -267,6 +267,18 @@ def test_docs_folder_indexes_cover_every_guide():
         assert_index_table(index, '| Document | Contents |', guides)
 
 
+def test_code_relationship_diagrams_cover_the_script_index():
+    for stage in STAGES:
+        code = ROOT / stage / 'code'
+        index = code / 'README.md'
+        diagrams = {path for path in local_links(index) if path.suffix == '.mmd'}
+        images = {(code / target).resolve() for target in re.findall(r'!\[[^\]]*\]\(([^)]+)\)', index.read_text())}
+        assert diagrams and {path.with_suffix('.png').resolve() for path in diagrams} <= images, index
+        scripts = {path.name[:5] for path in tracked_paths(code) if re.match(r'^\d\d_\d\d_', path.name)}
+        ids = set(re.findall(rf'\b{stage[:2]}_\d{{2}}\b', '\n'.join(path.read_text() for path in diagrams)))
+        assert ids == scripts, index
+
+
 def test_numbered_markdown_and_github_stage_indexes():
     tracked = tracked_paths(ROOT)
     for stage, entry in STAGES.items():

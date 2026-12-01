@@ -1,0 +1,35 @@
+---
+config:
+  theme: default
+  themeVariables:
+    fontFamily: Arial, sans-serif
+    fontSize: "18px"
+  flowchart:
+    diagramPadding: 12
+    nodeSpacing: 18
+    rankSpacing: 30
+    padding: 10
+    wrappingWidth: 166
+---
+flowchart TB
+    volume["03_20 · Seeded<br/>volume profile"]
+    workflow["03_21 · Volume runner"]
+    metadata["03_24 · Repair<br/>NIfTI units"]
+    qc["03_22 · QC mosaics"]
+    audit["03_23 · Output audit"]
+
+    volume -->|loads via seed policy| workflow
+    workflow -->|smoothed BOLD| metadata
+    workflow -. writes .-> results["Volume derivatives"]
+    results -. inputs .-> qc
+    qc -->|imports path helper| audit
+    results -. inputs .-> audit
+
+    classDef input fill:#C9E5FF,stroke:#356B9A,color:#15334D,stroke-width:2px
+    classDef process fill:#E6D8FA,stroke:#76549B,color:#39234D,stroke-width:2px
+    classDef review fill:#FFE1A3,stroke:#8A6019,color:#472F08,stroke-width:2px
+    classDef output fill:#ABE5CF,stroke:#2A745E,color:#123E32,stroke-width:2px
+    class volume input
+    class workflow process
+    class metadata,qc,audit review
+    class results output

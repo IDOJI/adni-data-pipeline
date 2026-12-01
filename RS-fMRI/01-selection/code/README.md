@@ -2,6 +2,14 @@
 
 [Run scan selection](../README.md#select-image-ids)
 
+## 🟩 Code relationships
+
+Solid arrows show code calls. Dotted arrows show files passed between scripts. On a rerun, the entry point can verify an existing selection receipt with [02_20](../../02-bids/code/bids_identity/02_20_bind_images.py).
+
+[![01_00 calls source QC, then image selection. Optional legacy reconciliation reads the selection files and shares the identity helpers.](../../../.github/diagrams/01_00_code_selection.png)](../../../.github/diagrams/01_00_code_selection.png)
+
+[Mermaid source](../../../.github/diagrams/01_00_code_selection.mmd)
+
 ## 🟩 Scripts
 
 | Script | Role |

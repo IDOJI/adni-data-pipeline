@@ -1,0 +1,31 @@
+---
+config:
+  theme: default
+  themeVariables:
+    fontFamily: Arial, sans-serif
+    fontSize: "18px"
+  flowchart:
+    diagramPadding: 8
+    nodeSpacing: 10
+    rankSpacing: 26
+    padding: 7
+    wrappingWidth: 105
+---
+flowchart TB
+    C["04_08<br/>Catalog"] -->|verify| S["04_07<br/>Sources"]
+    C -. catalog .-> E["04_11<br/>ROI signals"]
+    I["04_09<br/>Map inputs"] -. input maps .-> E
+    E -->|verify| S
+    E -. ROI files .-> D["04_12<br/>Coverage"]
+    I --> K["04_10<br/>Grid and TR"]
+    E --> K
+    D --> K
+
+    classDef entry fill:#C9E5FF,stroke:#356B9A,color:#15334D,stroke-width:2px
+    classDef process fill:#E6D8FA,stroke:#76549B,color:#39234D,stroke-width:2px
+    classDef review fill:#FFE1A3,stroke:#8A6019,color:#472F08,stroke-width:2px
+    classDef output fill:#ABE5CF,stroke:#2A745E,color:#123E32,stroke-width:2px
+
+    class C,I entry
+    class E,K process
+    class S,D review

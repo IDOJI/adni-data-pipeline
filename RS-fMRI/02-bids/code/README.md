@@ -2,6 +2,32 @@
 
 [Run BIDS preparation](../README.md#set-the-bids-path)
 
+## 🟩 Code relationships
+
+Solid arrows show code dependencies. Dotted arrows show file handoffs.
+
+### 🟨 Conversion and binding
+
+[![02_00 dispatches convert or bind. Inventory and Philips timing scripts are separate commands.](../../../.github/diagrams/02_00_code_conversion.png)](../../../.github/diagrams/02_00_code_conversion.png)
+
+[Mermaid source](../../../.github/diagrams/02_00_code_conversion.mmd)
+
+### 🟨 Stage 03 pair preparation
+
+[![Stage 03 uses fixed-seed pair preparation and continuation checks. Both use the BIDS identity verifier.](../../../.github/diagrams/02_00_code_pair_runtime.png)](../../../.github/diagrams/02_00_code_pair_runtime.png)
+
+[Mermaid source](../../../.github/diagrams/02_00_code_pair_runtime.mmd)
+
+### 🟨 Optional Clinica conversion review
+
+[![The mastersheet command reads Clinica records, DICOMs and structural images and writes the CSV for session review.](../../../.github/diagrams/02_00_code_clinica.png)](../../../.github/diagrams/02_00_code_clinica.png)
+
+[Mastersheet Mermaid source](../../../.github/diagrams/02_00_code_clinica.mmd)
+
+[![Session review calls the QC filters and plots. The retained sessions feed handoff validation.](../../../.github/diagrams/02_00_code_clinica_report.png)](../../../.github/diagrams/02_00_code_clinica_report.png)
+
+[Session review Mermaid source](../../../.github/diagrams/02_00_code_clinica_report.mmd)
+
 ## 🟩 Scripts
 
 | Script | Role |

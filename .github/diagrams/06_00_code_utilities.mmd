@@ -1,0 +1,32 @@
+---
+config:
+  theme: default
+  themeVariables:
+    fontFamily: Arial, sans-serif
+    fontSize: "18px"
+  flowchart:
+    diagramPadding: 8
+    nodeSpacing: 10
+    rankSpacing: 26
+    padding: 7
+    wrappingWidth: 105
+---
+flowchart TB
+    F["fMRIPrep<br/>confounds"] -.-> M["06_02<br/>Motion"]
+    F -.-> T["06_01<br/>Usable time"]
+    M -. motion .-> D["06_04<br/>Inclusion"]
+    E["06_03<br/>Euler"] -. Euler .-> D
+    D -. sessions .-> I["06_05<br/>Link visits"]
+    I -. visit table .-> P["06_10<br/>Plot visits"]
+    D -. inclusion .-> N["06_08<br/>Count cases"]
+    N -. counts .-> C["06_09<br/>Stage counts"]
+
+    classDef entry fill:#C9E5FF,stroke:#356B9A,color:#15334D,stroke-width:2px
+    classDef process fill:#E6D8FA,stroke:#76549B,color:#39234D,stroke-width:2px
+    classDef review fill:#FFE1A3,stroke:#8A6019,color:#472F08,stroke-width:2px
+    classDef output fill:#ABE5CF,stroke:#2A745E,color:#123E32,stroke-width:2px
+
+    class F entry
+    class M,E,I,N process
+    class T,D review
+    class P,C output

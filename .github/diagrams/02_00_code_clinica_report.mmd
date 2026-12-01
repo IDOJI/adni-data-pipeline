@@ -1,0 +1,28 @@
+---
+config:
+  theme: default
+  themeVariables:
+    fontFamily: Arial, sans-serif
+    fontSize: "18px"
+  flowchart:
+    diagramPadding: 8
+    nodeSpacing: 10
+    rankSpacing: 25
+    padding: 7
+    wrappingWidth: 112
+---
+flowchart TB
+    table["02_05<br/>Mastersheet"] -. CSV .-> report["02_14<br/>Review sessions"]
+    report --> phases["02_18<br/>Run QC phases"]
+    phases --> rules["02_16<br/>QC filters"]
+    phases --> plots["02_17<br/>QC plots"]
+    phases --> columns["02_15<br/>Column map"]
+    plots --> columns
+    report -. retained TSV .-> validate["02_19<br/>Validate lists"]
+
+    classDef optional fill:#FFE1A3,stroke:#8A6019,color:#472F08,stroke-width:2px
+    class table,report,validate optional
+    classDef worker fill:#E6D8FA,stroke:#76549B,color:#39234D,stroke-width:2px
+    class phases worker
+    classDef helper fill:#ABE5CF,stroke:#2A745E,color:#123E32,stroke-width:2px
+    class rules,plots,columns helper
