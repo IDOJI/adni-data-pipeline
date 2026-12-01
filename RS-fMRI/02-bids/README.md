@@ -14,6 +14,8 @@ python 02-bids/02_00_prepare_bids.py "$STUDY" bind --bids "$BIDS"
 
 ## Scripts
 
+The standard route uses conversion and binding. Rows 02.05–02.19 document the optional legacy review route.
+
 <!-- scripts -->
 | Order | Code | Task | Input | Output |
 |---|---|---|---|---|

@@ -53,7 +53,7 @@ def publish_outputs(source, target, case, identity):
         staging.mkdir()
         counts = {}
         for stage in ('mriqc', 'fmriprep'):
-            src, dst = source / stage, staging / stage
+            src, dst = (source / stage).resolve(), staging / stage
             if not src.is_dir() or not any(src.iterdir()):
                 raise ValueError('Missing completed output directory')
             if sys.platform == 'darwin':

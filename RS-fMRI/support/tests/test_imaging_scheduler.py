@@ -253,3 +253,37 @@ def test_user_caps_limit_available_share_after_existing_load(runtime):
     snap['memory_limits']['docker'] = 16 * GIB
     free = scheduler.available(snap, [], 5, 16)
     assert (free['cpu'], free['memory']) == (2, 4 * GIB)
+
+
+def test_batch_throughput_uses_validated_count_and_parallel_wall_time(runtime, monkeypatch):
+    from types import SimpleNamespace
+
+    root, _ = runtime
+    clock = [0.]
+    monkeypatch.setattr(scheduler, 'time', SimpleNamespace(time=time.time, sleep=time.sleep, monotonic=lambda: clock[0]))
+    summaries = []
+    for workers in (1, 2):
+        folder = root / f'study-{workers}'
+        (folder / 'resources').mkdir(parents=True)
+        plan = scheduler.allocate_stage('postprocess', folder, 6, max_jobs=workers,
+                                        fixed_resources={'cpus': 2, 'docker_memory': '8g'})
+        profile = dict(profile_id=scheduler.profile_id('postprocess', plan), peak_cpus=1, peak_memory_bytes=3 * GIB)
+        scheduler.install_profile(folder / 'resources', 'postprocess', profile)
+        # Six equal-duration acquisitions, in six serial waves or three parallel waves.
+        def finish_wave():
+            clock[0] += 60
+        wave = threading.Barrier(workers, action=finish_wave, timeout=5)
+        statuses = ['success', 'skipped_insufficient_time', 'success', 'partial', 'success', 'success']
+        def worker(status):
+            wave.wait()
+            return status
+        assert scheduler.run_jobs('postprocess', folder, statuses, plan, worker,
+                                  profile_ok=lambda result: result == 'success') == statuses
+        log = (folder / 'resources/postprocess-schedule.jsonl').read_text().splitlines()
+        event = json.loads(log[-1])
+        assert event['event'] == 'batch_completed'
+        assert event['submitted_acquisitions'] == event['completed_acquisitions'] == 6
+        assert (event['validated_acquisitions'], event['held_acquisitions'], event['other_outcomes']) == (4, 1, 1)
+        assert event['planned_concurrency'] == event['peak_active_jobs'] == workers
+        summaries.append((event['wall_seconds'], event['validated_acquisitions_per_hour']))
+    assert summaries == [(360, 40), (180, 80)]

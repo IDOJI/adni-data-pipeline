@@ -4,7 +4,7 @@
 python 03-preprocessing/03_00_preprocess.py "$STUDY" --bids "$STUDY/02-bids/rawdata"
 ```
 
-Add `--dry-run` to preview available slots and the limiting resource. Use `--max-cpus`, `--max-memory-gib` or `--max-jobs` to cap this run. The scheduler measures the first eligible acquisition and rechecks CPU, memory and free space before starting another. Find admission decisions and the measured profile under `$STUDY/03-imaging/resources/`.
+Add `--dry-run` to preview available slots and the limiting resource. Use `--max-cpus`, `--max-memory-gib` or `--max-jobs` to cap this run. The scheduler measures the first eligible acquisition and rechecks CPU, memory and free space before starting another. Each stage records its measured profile and `*-schedule.jsonl` in `$STUDY/03-imaging/resources/`. Compare `validated_acquisitions_per_hour` in the `batch_completed` records for whole-batch throughput.
 
 ## Input
 
@@ -59,6 +59,8 @@ flowchart TD
 Stop here for native fMRIPrep derivatives. Open `03-imaging/results/<PTID>/<pair>/fmriprep/` in the study. To denoise the same runs, continue with [04 · XCP-D](../04-postprocessing/README.md). [fMRIPrep 25.2.7 methods](https://fmriprep.org/en/25.2.7/workflows.html)
 
 ## Scripts
+
+Rows 03.07–03.19 cover Slurm, cohort QC, retries and logging. Rows 03.20–03.24 belong to the separate volume workflow.
 
 <!-- scripts -->
 | Order | Code | Task | Input | Output |

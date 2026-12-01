@@ -198,7 +198,7 @@ def test_legacy_handoff_validates_every_acquisition_before_xcpd(imaging, tmp_pat
         target.mkdir(parents=True)
         pair.parent.mkdir(parents=True)
         pair.symlink_to(target, target_is_directory=True)
-        identities = {}
+        identities, output_inventory = {}, {}
         artifacts = dict(mriqc=['func/a_bold.json','anat/a_T1w.json','a_bold.html','a_T1w.html'],
                          fmriprep=['func/a_desc-preproc_bold.nii.gz','func/a_desc-confounds_timeseries.tsv',
                                    'anat/a_desc-preproc_T1w.nii.gz', f'sub-{sub}.html'])
@@ -209,6 +209,7 @@ def test_legacy_handoff_validates_every_acquisition_before_xcpd(imaging, tmp_pat
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 dest.write_text('original')
             shutil.copytree(runtime / 'derivatives' / stage, target / stage)
+            output_inventory[stage] = dict(files=len(artifacts[stage]), bytes=8 * len(artifacts[stage]))
             log = runtime / 'logs' / f'01_{stage}_sub-{sub}_ses-{ses}'
             log.mkdir(parents=True)
             source = log / 'runner_source.py'
@@ -221,7 +222,7 @@ def test_legacy_handoff_validates_every_acquisition_before_xcpd(imaging, tmp_pat
                 case=dict(ptid=plan['ptid'], bold_image_id=plan['epi_image_id'])))
             identities[stage] = identity
         imaging.settings(target / 'pair_metadata.json', dict(subject=sub, ptid=plan['ptid'], pair_id=pair.name,
-                         delivery_status='processing_complete_QC_pending', execution_identity=identities,
+                         delivery_status='processing_complete_QC_pending', execution_identity=identities, output_inventory=output_inventory,
                          epi_image_id=plan['epi_image_id'], mt1_image_id=plan['t1_image_id'], execution_session_label=ses))
     assert not (folder / 'preprocessed-pairs.json').exists()
     verified = imaging.verified_handoff(folder, persist=False)
@@ -297,10 +298,11 @@ def test_docker_launch_selects_engine_for_linux_or_wsl(imaging, monkeypatch, ker
     assert imaging.docker_start_command() == expected
 
 
-def test_linux_publishes_complete_pair_and_preserves_internal_links(tmp_path, monkeypatch, imaging):
+@pytest.mark.parametrize('platform_name', sorted({'linux', sys.platform}))
+def test_publishes_complete_pair_and_preserves_internal_links(tmp_path, monkeypatch, imaging, platform_name):
     from s7b_sessionwise_preprocessing import publish_pairs
 
-    monkeypatch.setattr(publish_pairs, 'sys', SimpleNamespace(platform='linux'))
+    monkeypatch.setattr(publish_pairs, 'sys', SimpleNamespace(platform=platform_name))
     sub = 'ADNI999S9999'
     attempt = tmp_path / 'runs' / sub
     metadata = dict(status='execution_completed_QC_required', exit_code=0, input_unchanged=True,
@@ -319,11 +321,14 @@ def test_linux_publishes_complete_pair_and_preserves_internal_links(tmp_path, mo
         publish_pairs.publish(tmp_path, [case])
     assert not target.exists() and not list(target.parent.glob('.staging-*'))
 
-    (source / 'fmriprep').mkdir()
+    external = tmp_path / 'external-fmriprep'
+    external.mkdir()
+    (source / 'fmriprep').symlink_to(external, target_is_directory=True)
     (source / 'fmriprep' / 'asset.txt').write_text('figure')
     (source / 'fmriprep' / 'report-link').symlink_to('asset.txt')
     result, = publish_pairs.publish(tmp_path, [case])
     assert result['delivery_status'] == 'processing_complete_QC_pending'
+    assert not (target / 'fmriprep').is_symlink()
     assert (target / 'fmriprep' / 'report-link').readlink() == Path('asset.txt')
     assert (target / 'fmriprep' / 'report-link').read_text() == 'figure'
     result, = publish_pairs.publish(tmp_path, [case])

@@ -33,7 +33,7 @@ python support/reproducibility/00_22_run_public_example.py xcpd --root "$PUBLIC_
 python support/reproducibility/00_22_run_public_example.py export --root "$PUBLIC_ROOT"
 ```
 
-`fetch` verifies and stages the included images. `pull` downloads pinned containers. Omit `--execute` from a processing command to preview it.
+`fetch` verifies and stages the included images. `pull` downloads pinned containers. Omit `--execute` from a processing command to preview it. The execution BIDS sidecar omits two short ontology IDs. The input manifest records the original values required to trace that adaptation.
 
 | Location under PUBLIC_ROOT | Result |
 |---|---|

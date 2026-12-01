@@ -308,6 +308,7 @@ def release(lease):
 def run_jobs(stage, folder, items, plan, worker, *, max_cpus=None, max_memory_gib=None, max_jobs=None,
              scratch=None, cache=None, job_path=None, job_storage=None, profile_ok=lambda outcome: True):
     """Remeasure before dispatch and leave running workers alone when pressure rises."""
+    started = time.monotonic()
     items = list(items)
     if not items:
         return []
@@ -332,8 +333,7 @@ def run_jobs(stage, folder, items, plan, worker, *, max_cpus=None, max_memory_gi
     pending = deque(range(len(items)))
     active = {}
     blocked = set()
-    started = time.monotonic()
-    completed = 0
+    completed = validated = held = peak_active = 0
     previous = None
     with ThreadPoolExecutor(max_workers=max(1, plan['concurrent_jobs'])) as pool:
         try:
@@ -367,12 +367,18 @@ def run_jobs(stage, folder, items, plan, worker, *, max_cpus=None, max_memory_gi
                         continue
                     job = active.pop(future)
                     release(job['lease'])
-                    outputs[job['index']] = future.result()
+                    result = future.result()
+                    outputs[job['index']] = result
                     completed += 1
+                    accepted = bool(profile_ok(result))
+                    validated += int(accepted)
+                    if not accepted and ((stage == 'preprocess' and result is None) or
+                                         (stage == 'postprocess' and result == 'skipped_insufficient_time')):
+                        held += 1
                     elapsed = time.monotonic() - job['start']
-                    note(events, event='completed', index=job['index'], elapsed_seconds=elapsed,
+                    note(events, event='completed', index=job['index'], elapsed_seconds=elapsed, validated=accepted,
                          acquisitions_per_hour=completed * 3600 / max(time.monotonic() - started, .001))
-                    if warmup and profile_ok(outputs[job['index']]):
+                    if warmup and accepted:
                         warmup = False
                         # Other mounted cache/output volumes only expose their net
                         # change; use that conservative estimate on those volumes.
@@ -432,6 +438,7 @@ def run_jobs(stage, folder, items, plan, worker, *, max_cpus=None, max_memory_gi
                                               start_size=baseline, growth={}, cpu=0., memory=0,
                                               start_free={d: s['free'] for d, s in snap['disks'].items()},
                                               volume_growth={d: 0 for d in snap['disks']})
+                        peak_active = max(peak_active, len(active))
                         continue
                 if job_storage and any(reason.startswith('disk ') for reason in reasons):
                     # Other acquisitions may have work on different volumes.
@@ -466,4 +473,9 @@ def run_jobs(stage, folder, items, plan, worker, *, max_cpus=None, max_memory_gi
                 wait(active)
                 for job in active.values():
                     release(job['lease'])
+    wall = time.monotonic() - started
+    note(events, event='batch_completed', submitted_acquisitions=len(items), completed_acquisitions=completed,
+         validated_acquisitions=validated, held_acquisitions=held, other_outcomes=completed - validated - held,
+         planned_concurrency=plan['concurrent_jobs'], peak_active_jobs=peak_active, wall_seconds=wall,
+         validated_acquisitions_per_hour=3600 * validated / wall if wall > 0 else None)
     return outputs

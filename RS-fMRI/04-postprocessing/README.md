@@ -58,6 +58,8 @@ The study profile sets the FD threshold to 0.3 mm and the minimum retained durat
 
 ## Scripts
 
+Rows 04.07–04.12 cover optional atlas analyses. Rows 04.13–04.16 cover thread reproducibility experiments.
+
 <!-- scripts -->
 | Order | Code | Task | Input | Output |
 |---|---|---|---|---|

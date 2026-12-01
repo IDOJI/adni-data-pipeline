@@ -272,16 +272,18 @@ def case_evidence(folder, receipt, plan, prep, compare_runtime):
         continuation.check_record(record, paths, plan, runtime / 'bids')
         continuation.output_evidence(runtime, plan['subject'], stage)
         records[stage] = {'record': str(record_path), 'sha256': sha(record_path)}
-        files = [path for path in (target / stage).rglob('*') if path.is_file() and not path.name.startswith('.')]
-        if not files:
-            raise ValueError(f'Empty published {stage} directory at {link}')
+        published = [path for path in (target / stage).rglob('*') if path.is_file()]
+        files = [p for p in published if p.name != '.DS_Store' and not p.name.startswith('._')]
+        sizes = [dict(files=len(paths), bytes=sum(p.stat().st_size for p in paths)) for paths in (files, published)]
+        if not files or meta['output_inventory'][stage] not in sizes:
+            raise ValueError(f'Published {stage} inventory differs from the completed runtime: {link}')
         for path in files:
             relative = path.relative_to(target)
             artifacts[str(relative)] = sha(path)
         if compare_runtime:
             source_root = runtime / 'derivatives'
             originals = {str(p.relative_to(source_root)): sha(p) for p in (source_root / stage).rglob('*')
-                         if p.is_file() and not p.name.startswith('.')}
+                         if p.is_file() and p.name != '.DS_Store' and not p.name.startswith('._')}
             if originals != {str(p.relative_to(target)): artifacts[str(p.relative_to(target))] for p in files}:
                 raise ValueError(f'Published {stage} outputs differ from the completed runtime: {link}')
     evidence.update(status='published', pair=str(link), metadata_sha256=sha(target / 'pair_metadata.json'),
