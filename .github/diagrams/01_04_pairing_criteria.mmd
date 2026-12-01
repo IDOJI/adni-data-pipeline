@@ -1,0 +1,46 @@
+---
+config:
+  theme: default
+  themeVariables:
+    fontFamily: Arial, sans-serif
+    fontSize: "18px"
+  flowchart:
+    diagramPadding: 12
+    nodeSpacing: 14
+    rankSpacing: 30
+    padding: 10
+    wrappingWidth: 165
+---
+flowchart TD
+    A["2: original IDA Search and MRIQC, Mayo, NFQ, deletion tables"] --> B["3.A: preserve spine type, description, scanner and source QC"]
+    A --> C["3.B: read each Study Date, Phase and Imaging Protocol"]
+    B --> D{"Exact Image ID, participant, acquisition date and modality?"}
+    C --> D
+    D -->|Missing or conflicting| HOLD["Private inventory: reasons and source rows"]
+    D -->|Match| T{"Spine type and descriptions"}
+    T -->|Perfusion, diffusion, scout or established derivative| OUT["Non-target: inventory only"]
+    T -->|Ambiguous or rest undocumented| HOLD
+    T -->|"Confirmed T1w or resting BOLD"| Q{"Source evidence for this image"}
+    Q -->|Failure, conflict or undefined grade| HOLD
+    Q -->|QC documented| DL["09: manual download candidates"]
+    Q -->|Only grade evidence missing| PENDING["10: download to inspect; QC remains pending"]
+    PENDING --> DL
+    DL --> CMP["Optional: compare historical lists by Image ID"]
+    DL --> I["3/4/4.B/5: inventory, BIDS conversion and intake"]
+    T --> P["Date-based reference proposals; audit unresolved candidates"]
+    P -->|Tie, cross-date or unsupported phase| HOLD
+    P -->|Unique same-day| K["5.D: exact IDs, UIDs, hashes, headers and scanner evidence"]
+    I --> K
+    K -->|Source QC pending, conflict or missing required scanner evidence| HOLD
+    K -->|Verified| L["MRIQC and fMRIPrep, then imaging and clinical QC"]
+
+    classDef input fill:#C9E5FF,stroke:#356B9A,color:#15334D,stroke-width:2px
+    classDef process fill:#E6D8FA,stroke:#76549B,color:#39234D,stroke-width:2px
+    classDef review fill:#FFE1A3,stroke:#8A6019,color:#472F08,stroke-width:2px
+    classDef output fill:#ABE5CF,stroke:#2A745E,color:#123E32,stroke-width:2px
+    classDef hold fill:#FFCDC4,stroke:#A24842,color:#542922,stroke-width:2px,stroke-dasharray:5 3
+    class A input
+    class B,C,I,P,L process
+    class D,T,Q,CMP,K review
+    class DL output
+    class HOLD,OUT,PENDING hold

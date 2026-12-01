@@ -46,34 +46,9 @@ study/03-imaging/results/999_S_9999/EPI_20200101_MT1_20200101/
 
 ## Processing order
 
-```mermaid
-flowchart TD
-    A["Check resources and verify the preprocessing handoff"] --> B["Match BOLD, confounds, masks, anatomy and QC to the run"]
-    B --> C{"Pass run-level input and motion checks?"}
-    C -->|No| H["Record the reason"]
-    C -->|Yes| D["Identify initial nonsteady volumes and flag FD above 0.3 mm"]
-    D --> E{"At least 240 seconds retained?"}
-    E -->|No| H
-    E -->|Yes| F["Remove initial nonsteady volumes and despike BOLD"]
-    F --> G["Interpolate flagged samples, detrend and filter at 0.01–0.08 Hz"]
-    G --> I["Fit 36 nuisance terms on retained samples and remove their contribution"]
-    I --> J["Censor flagged samples and extract unsmoothed 256-region time series"]
-    J --> K["Calculate a labelled Pearson FC matrix"]
-    I --> L["Generate ALFF, ReHo, 6 mm smoothed images and QC reports"]
-    K --> M["Validate derivatives and record completion"]
-    L --> M
+[![Runs that pass motion and duration checks proceed to denoising, censoring, regional measures and connectivity.](../../.github/diagrams/04_00_postprocessing.png)](../../.github/diagrams/04_00_postprocessing.png)
 
-    classDef input fill:#C9E5FF,stroke:#356B9A,color:#15334D,stroke-width:2px
-    classDef process fill:#E6D8FA,stroke:#76549B,color:#39234D,stroke-width:2px
-    classDef review fill:#FFE1A3,stroke:#8A6019,color:#472F08,stroke-width:2px
-    classDef output fill:#ABE5CF,stroke:#2A745E,color:#123E32,stroke-width:2px
-    classDef hold fill:#FFCDC4,stroke:#A24842,color:#542922,stroke-width:2px,stroke-dasharray:5 3
-    class A,B input
-    class D,F,G,I,J process
-    class C,E review
-    class K,L,M output
-    class H hold
-```
+[Mermaid source](../../.github/diagrams/04_00_postprocessing.mmd)
 
 The study profile uses an FD threshold of 0.3 mm and requires 240 seconds of retained data. Stage 06 records final cohort inclusion. [XCP-D 26.2.0 methods](https://xcp-d.readthedocs.io/en/26.2.0/workflows.html)
 
