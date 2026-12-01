@@ -17,9 +17,15 @@ RETIRED_SCRIPT_NUMBERS = {
 def retired_path(root, relative):
     """Return the former source-folder path for an existing code path."""
     parts = relative.parts
-    if (relative.is_relative_to('02-bids/code/post_clinica_qc') or
-            (len(parts) == 3 and parts[1] == 'code' and parts[2][:5] in RETIRED_SCRIPT_NUMBERS.get(parts[0], ()))):
+    if relative.is_relative_to('02-bids/code/post_clinica_qc'):
         return root.joinpath(*parts[:2], 'statmind', *parts[2:])
+    if len(parts) < 3 or parts[1] != 'code' or relative.name[:5] not in RETIRED_SCRIPT_NUMBERS.get(parts[0], ()):
+        return None
+    parents = {Path(parts[0], 'code')}
+    if parts[0] == '03-preprocessing':
+        parents.update({Path(parts[0], 'code/slurm'), Path(parts[0], 'code/diagnostics')})
+    if relative.parent in parents:
+        return root.joinpath(*parts[:2], 'statmind', relative.name)
 
 
 def retire_package_aliases(root, links):

@@ -72,7 +72,7 @@ flowchart TD
     class C hold
 ```
 
-[fMRIPrep 25.2.7 methods](https://fmriprep.org/en/25.2.7/workflows.html)
+[fMRIPrep 25.2.7 methods](https://fmriprep.org/en/25.2.7/workflows.html) · [NiPreps source](https://github.com/nipreps/fmriprep/tree/25.2.7)
 
 ## Scripts and source
 

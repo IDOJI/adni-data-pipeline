@@ -9,7 +9,7 @@ This command **starts fMRIPrep** through the same seeded [7.B backend](03_04_pro
 ```sh
 SUB=$(python -c 'import sys,yaml; case, = yaml.safe_load(open(sys.argv[1]))["runs"]; print(case["subject"])' "$CFG") &&
 python 02-bids/code/bids_identity/02_22_prepare_seeded_pair.py check --config "$CFG" &&
-python 03-preprocessing/code/03_17_log_registration.py \
+python 03-preprocessing/code/diagnostics/03_17_log_registration.py \
   --runner 03-preprocessing/code/sessionwise_preprocessing/03_03_run_seeded_session.py -- \
   --config "$CFG" run --stage fmriprep --subject "$SUB"
 ```

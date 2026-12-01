@@ -9,7 +9,7 @@ import sys
 if sys.platform == 'win32':
     sys.exit('On Windows, open a WSL 2 terminal and use the Linux setup for RS-fMRI. See support/docs/00_02_platform_execution.md.')
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "support/start"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "support/start"))
 
 from support.study import existing, finalized_master, fixed_text, parser, run, selection_receipt, settings, stage_folder
 from _shared import read, unchanged, verify_bundle

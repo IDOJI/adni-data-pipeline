@@ -70,7 +70,7 @@ Keep data, private configuration and results outside this repository, for exampl
 | Task | Configuration / guide |
 |---|---|
 | Collection metadata and date-based T1 proposals | [image_selection.example.json](../../01-selection/code/image_selection.example.json) · [policy and evidence](../../01-selection/docs/01_04_pairing_criteria.md) |
-| New local batch: preprocessing + XCP-D | [local_batch.seeded.example.json](../../03-preprocessing/code/local_batch.seeded.example.json) · [commands](../../03-preprocessing/docs/03_09_run_local_batch.md) |
+| New local batch: preprocessing + XCP-D | [local_batch.seeded.example.json](../../03-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json) · [commands](../../03-preprocessing/docs/03_09_run_local_batch.md) |
 | XCP-D for completed pairs | [xcpd_linc.seeded.example.json](../../04-postprocessing/code/xcpd_linc.seeded.example.json) |
 | Alternative volume profile | [config.seeded.example.json](../../03-preprocessing/code/volume_workflow/config.seeded.example.json) |
 | Post-XCP-D FC harmonization | [fc_harmonization.example.json](../../07-harmonization/code/fc_harmonization.example.json) · [methods and sources](../../07-harmonization/docs/07_02_fc_harmonization_evidence.md) |

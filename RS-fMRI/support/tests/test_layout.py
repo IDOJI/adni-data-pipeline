@@ -149,7 +149,7 @@ def test_stage_layout_and_compatibility_paths():
     method_directories = {
         '01-selection': {'image_selection', 'source_qc'},
         '02-bids': {'bids_identity', 'post_clinica_qc'},
-        '03-preprocessing': {'sessionwise_preprocessing', 'volume_workflow'},
+        '03-preprocessing': {'sessionwise_preprocessing', 'slurm', 'diagnostics', 'volume_workflow'},
         '04-postprocessing': {'atlas_bold', 'reproducibility', 'xcpd_integrated_qc'},
         '05-export': set(), '06-quality-control': set(),
         '07-harmonization': {'fc_harmonization'},
@@ -172,6 +172,10 @@ def test_stage_layout_and_compatibility_paths():
         assert guide in tracked
         inventory = set(local_links(guide))
         if name == '03-preprocessing':
+            code_index = code / 'README.md'
+            assert {p for p in members if p.parent == code} == {entry, code_index}
+            folders = {code / folder for folder in method_directories[name]}
+            assert folders | {entry} <= set(local_links(code_index))
             reference = docs / '03_12_script_reference.md'
             landing = directory / 'README.md'
             assert landing in inventory and reference in tracked and reference in set(local_links(landing))

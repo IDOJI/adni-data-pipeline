@@ -43,14 +43,14 @@ export RECEIPT="$RESULTS/binding/07.binding-receipt.json"
 
 ## 2. Prepare a private runtime
 
-The preparation template supplies two host paths, `source_templateflow` and `freesurfer_license`. The published seed, images, output spaces and thread settings come from the [seeded configuration](../../03-preprocessing/code/local_batch.seeded.example.json). Run this block once for the new results folder.
+The preparation template supplies two host paths, `source_templateflow` and `freesurfer_license`. The published seed, images, output spaces and thread settings come from the [seeded configuration](../../03-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json). Run this block once for the new results folder.
 
 ```sh
 python - <<'PY'
 import json, os, yaml
 from pathlib import Path
 data, out = Path(os.environ["DATA"]), Path(os.environ["RESULTS"])
-cfg = json.loads(Path("03-preprocessing/code/local_batch.seeded.example.json").read_text())["preprocessing_template"]
+cfg = json.loads(Path("03-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json").read_text())["preprocessing_template"]
 cfg.update(source_templateflow=str(data/"templateflow"), freesurfer_license=str(data/"license.txt"))
 with (out/"preprocessing-template.yaml").open("x") as f:
     yaml.safe_dump(cfg, f)

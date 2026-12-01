@@ -46,7 +46,7 @@ id_cols <- c("participant_id", "ses_id")
 # No paths are hardcoded. Each input/output is read from config/config_adni.yaml
 # (via utils.config_tools) and can be overridden with a flag:
 #
-#   Rscript 03-preprocessing/code/03_09_mriqc_outliers.R \
+#   Rscript 03-preprocessing/code/diagnostics/03_09_mriqc_outliers.R \
 #     [--config config/config_adni.yaml] \
 #     [--bold-tsv PATH] [--t1w-tsv PATH] [--out-dir DIR]
 #
@@ -62,7 +62,7 @@ id_cols <- c("participant_id", "ses_id")
 # Rscript resolves compatibility links. The seeded source() runner supplies the protocol working directory.
 .script <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
 repo_root <- if (length(.script) == 1)
-  normalizePath(file.path(dirname(normalizePath(.script)), "..", "..", "support", "pipeline")) else normalizePath(getwd())
+  normalizePath(file.path(dirname(normalizePath(.script)), "..", "..", "..", "support", "pipeline")) else normalizePath(getwd())
 
 config_path <- .get_flag("--config")
 if (is.na(config_path)) config_path <- file.path(repo_root, "config", "config_adni.yaml")

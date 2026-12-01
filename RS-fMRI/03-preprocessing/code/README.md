@@ -1,9 +1,16 @@
 # 03 · Code
 
-Start with [03_00_preprocess.py](03_00_preprocess.py).
+Run [03_00_preprocess.py](03_00_preprocess.py) for sessionwise MRIQC and fMRIPrep on verified BOLD–T1w pairs.
 
-## Session runner
+<a id="session-runner"></a>
 
-For each eligible pair, the [seeded session runner](sessionwise_preprocessing/03_03_run_seeded_session.py) uses the [command builder](sessionwise_preprocessing/03_04_run_session.py) to launch MRIQC and [NiPreps fMRIPrep 25.2.7](https://github.com/nipreps/fmriprep/tree/25.2.7).
+## Code by task
 
-[Script reference](../docs/03_12_script_reference.md)
+| Folder | Role |
+|---|---|
+| [sessionwise_preprocessing/](sessionwise_preprocessing/) | Default workflow. The [dispatcher](sessionwise_preprocessing/03_01_imaging.py) uses the [seeded runner](sessionwise_preprocessing/03_03_run_seeded_session.py) and [command builder](sessionwise_preprocessing/03_04_run_session.py). Local batch settings live here. |
+| [slurm/](slurm/) | Optional cluster execution. Submit MRIQC and fMRIPrep jobs and retry incomplete runs. |
+| [diagnostics/](diagnostics/) | Flag cohort MRIQC outliers, inspect errors and registration logs, and summarize processing times. |
+| [volume_workflow/](volume_workflow/) | Run the alternative volume-only profile and check its outputs. |
+
+[Terminal command](../README.md#run-preprocessing) · [All 25 scripts in order](../docs/03_12_script_reference.md)

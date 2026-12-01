@@ -48,7 +48,7 @@ Load the pinned Docker images once. This block reads their digests from the repo
 python - <<'PY'
 import json, subprocess
 from pathlib import Path
-batch = json.loads(Path("03-preprocessing/code/local_batch.seeded.example.json").read_text())
+batch = json.loads(Path("03-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json").read_text())
 for reference in batch["pinned_images"].values():
     subprocess.run(["docker", "pull", "--platform", "linux/amd64", reference], check=True)
 for stage, reference in batch["pinned_images"].items():

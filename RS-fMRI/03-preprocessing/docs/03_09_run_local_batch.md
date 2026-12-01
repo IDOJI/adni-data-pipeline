@@ -12,7 +12,7 @@ From `RS-fMRI/` after [setup](../../support/docs/00_03_installation.md):
 
 ```sh
 mkdir -p /ABS/private-config
-cp 03-preprocessing/code/local_batch.seeded.example.json /ABS/private-config/batch.json
+cp 03-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json /ABS/private-config/batch.json
 cp 04-postprocessing/code/xcpd_linc.seeded.example.json /ABS/private-config/xcpd.json
 ```
 

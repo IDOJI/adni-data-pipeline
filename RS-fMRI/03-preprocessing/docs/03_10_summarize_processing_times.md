@@ -5,7 +5,7 @@
 Read MRIQC, fMRIPrep and optional postprocessing execution receipts under `$RESULTS`. The following command writes `timing/attempts.tsv`, `cases.tsv`, `summary.json` and human-readable `*.display.tsv` tables.
 
 ```sh
-python 03-preprocessing/code/03_19_export_processing_times.py --root "$RESULTS"
+python 03-preprocessing/code/diagnostics/03_19_export_processing_times.py --root "$RESULTS"
 ```
 
 Add `--archive-root "$DATA/archive"` to include archived receipts or `--watch --interval 30` to refresh. The sessionwise and XCP-D runners refresh these reports automatically. Preprocessing sums MRIQC and fMRIPrep attempts, including retries. Postprocessing records XCP-D separately. Wall span includes waiting. Missing measurements remain incomplete.
