@@ -15,6 +15,7 @@ STEP = ROOT / 'pipeline/s5d_bids_identity'
 sys.path.insert(0, str(STEP))
 import binding as b
 import guarded_runner as g
+import guarded_runner_seeded as seeded
 
 
 def csvwrite(p, rows):
@@ -166,19 +167,63 @@ def test_prepare_pending_before_backend_or_mkdir(tmp_path,monkeypatch):
     assert not target.exists()
 
 
-def prepared(tmp):
+def prepared(tmp, adapter=g):
     cfg,cp,_,epi,_=fixture(tmp);b.run(cp)
     tf=tmp/'templates';tf.mkdir();template=tmp/'template.yaml'
     template.write_text(yaml.safe_dump({'source_templateflow':str(tf),'resources':{'cpus':1,'omp_nthreads':1,'workflow_memory_mb':1000,'docker_memory':'2g'},
-                                      'images':{'mriqc':'example','fmriprep':'example'},'output_spaces':['MNI152NLin6Asym'],'random_seed':1,'freesurfer_license':str(tmp/'license')}))
-    path=g.prepare(Path(cfg['output_dir'])/b.NAMES['receipt'],epi['EPI_KEY'],tmp/'isolated',template)
+                                      'images':{'mriqc':'example','fmriprep':'example'},'output_spaces':['MNI152NLin6Asym'],'random_seed':1,'seed_policy':'fixed-seed-v1','freesurfer_license':str(tmp/'license')}))
+    path=adapter.prepare(Path(cfg['output_dir'])/b.NAMES['receipt'],epi['EPI_KEY'],tmp/'isolated',template)
     return path,yaml.safe_load(path.read_text())
 
 
-def test_prepare_uses_exact_pair_and_real_backend(tmp_path):
-    path,cfg=prepared(tmp_path);result=g.dispatch(path,'check')
+@pytest.mark.parametrize('adapter', [g, seeded], ids=['unseeded', 'seeded'])
+def test_prepare_uses_exact_pair_and_real_backend(tmp_path, adapter):
+    path,cfg=prepared(tmp_path, adapter);result=adapter.dispatch(path,'check')
     assert result['analysis_ready'] is False and cfg['runs'][0]['t1_image_id']=='100'
-    paths=g.backend().paths_for(cfg,cfg['runs'][0]);assert len(paths)==4
+    assert cfg['execution_session_scheme'] == g.PAIRED_SESSION_SCHEME
+    plan = b.verify_plan(cfg['binding_receipt'], cfg['epi_key'])
+    assert plan['session'] == '20200101'
+    assert g.execution_session(plan, cfg) == 'EPI20200101T1w20200101'
+    files = json.loads((path.parent / 'isolated-inputs.json').read_text())['files']
+    assert len(files) == 4
+    for item in files:
+        assert 'ses-20200101' in Path(item['source']).parts
+        assert 'ses-EPI20200101T1w20200101' in Path(item['path']).parts
+        assert b.sha(item['source']) == b.sha(item['path'])
+    paths=adapter.backend().paths_for(cfg,cfg['runs'][0])
+    assert len(paths) == 4 and all('ses-EPI20200101T1w20200101' in p.parts for p in paths.values())
+
+
+def test_session_contract_uses_independent_acquisition_dates():
+    plan = {'date': '2020-01-01', 'session': 'M03', 'epi': {'MRI_STUDY_DATE': '2020-01-01'},
+            't1': {'MRI_STUDY_DATE': '2020-01-03'}}
+    paired = 'EPI20200101T1w20200103'
+    assert g.execution_session(plan) == paired
+    assert g.execution_session(plan, {'runs': [{'session': 'M03'}]}) == 'M03'
+    for scheme in ({}, {'execution_session_scheme': None}, {'execution_session_scheme': 'other'}):
+        with pytest.raises(ValueError, match='session'):
+            g.execution_session(plan, dict(scheme, runs=[{'session': paired}]))
+    with pytest.raises(ValueError, match='pairing'):
+        g.execution_session(plan, {'execution_session_scheme': g.PAIRED_SESSION_SCHEME, 'runs': [{'session': 'M03'}]})
+    with pytest.raises(ValueError, match='acquisition date'):
+        g.execution_session(dict(plan, t1={'MRI_STUDY_DATE':'2020-02-30'}))
+    with pytest.raises(ValueError, match='acquisition date'):
+        g.execution_session(dict(plan, date='2020-01-02'))
+
+
+def test_unstamped_prepared_runtime_keeps_the_original_session(tmp_path, monkeypatch):
+    # Reproduce the source-session directory layout written by the previous adapter.
+    with monkeypatch.context() as old:
+        old.setattr(g, 'execution_session', lambda plan, cfg=None: plan['session'])
+        path, cfg = prepared(tmp_path)
+    cfg.pop('execution_session_scheme')
+    path.write_text(yaml.safe_dump(cfg))
+    manifest = path.parent / 'isolated-inputs.json'
+    evidence = b.read_json(manifest)
+    evidence.pop('execution_session_scheme')
+    manifest.write_text(json.dumps(evidence))
+    assert g.dispatch(path, 'check')['verified_pair'] == cfg['epi_key']
+    assert cfg['runs'][0]['session'] == '20200101'
 
 
 def test_extra_t1_cannot_enter_anatomical_template(tmp_path):

@@ -18,7 +18,7 @@ from _shared import read, sha
 import imaging_resources
 from imaging_scheduler import allocate_stage, run_jobs
 from s5d_bids_identity import binding
-from s7b_sessionwise_preprocessing.publish_pairs import publish_verified_pair
+from s7b_sessionwise_preprocessing.publish_pairs import pair_id_for_dates, publish_verified_pair
 
 sys.path.insert(0, str(PIPELINE / 's5d_bids_identity'))
 import guarded_runner_seeded as gate
@@ -66,7 +66,7 @@ def process_pair(receipt, plan, case, prep):
         raise ValueError(f'Existing case has different inputs or settings: {case}')
     gate.dispatch(config, 'intake')
     runtime = Path(cfg['runtime'])
-    if not intake_status(case, plan)[0]:
+    if not intake_status(case, plan, gate.execution_session(plan, cfg))[0]:
         print(f"Held by intake: {plan['epi_key']} (see {runtime / 'results/step5'})", flush=True)
         return None
     paths = gate.backend().paths_for(cfg, cfg['runs'][0])
@@ -79,7 +79,7 @@ def process_pair(receipt, plan, case, prep):
             _, record = continuation.latest(runtime, plan['subject'], stage)
         if not continuation.completed(record):
             raise ValueError(f'{stage} did not complete successfully in {runtime}')
-        continuation.check_record(record, paths, plan, runtime / 'bids')
+        continuation.check_record(record, paths, plan, runtime / 'bids', config=cfg)
         continuation.output_evidence(runtime, plan['subject'], stage)
     return publish_verified_pair(case)
 
@@ -173,9 +173,13 @@ def case_path(folder, plan):
 
 
 def pair_link(folder, plan):
-    date = plan['date'].replace('-', '')
-    return folder / 'results' / plan['ptid'] / f'EPI_{date}_MT1_{date}'
+    return folder / 'results' / plan['ptid'] / pair_id_for_dates(*gate.verified_pair_dates(plan))
 
+
+def case_session(case, plan):
+    config = case / 'pair/verified-config.yaml'
+    cfg = yaml.safe_load(config.read_text()) if config.exists() else None
+    return gate.execution_session(plan, cfg)
 
 
 def writable_paths(paths):
@@ -195,10 +199,11 @@ def preprocess_storage(folder, plan, revision):
         raise ValueError(f'Redirected acquisition directory: {case}')
     runtime = case / 'pair/processing'
     outputs = runtime / 'derivatives'
+    session = case_session(case, plan)
     return writable_paths([case, case / 'results' / plan['ptid'], runtime / 'templateflow',
                            outputs / 'fmriprep/sourcedata/freesurfer',
                            *(outputs / stage for stage in continuation.STAGES),
-                           *(runtime / 'work' / stage / revision / ('sub-' + plan['subject']) / ('ses-' + plan['session'])
+                           *(runtime / 'work' / stage / revision / ('sub-' + plan['subject']) / ('ses-' + session)
                              for stage in continuation.STAGES)])
 
 
@@ -208,10 +213,10 @@ def postprocess_storage(app, row):
         attempt, _ = app.plan_attempt(row)
     return writable_paths([app.attempt_root(row), attempt, attempt / 'work', attempt / 'derivatives'])
 
-def intake_status(case, plan):
+def intake_status(case, plan, session):
     path = case / 'pair/processing/results/step5/intake_decisions.tsv'
     rows = read(path, ('sub', 'ses', 'strict_upstream_eligible'))
-    if len(rows) != 1 or (rows[0]['sub'], rows[0]['ses']) != ('sub-' + plan['subject'], 'ses-' + plan['session']):
+    if len(rows) != 1 or (rows[0]['sub'], rows[0]['ses']) != ('sub-' + plan['subject'], 'ses-' + session):
         raise ValueError(f'Intake identity mismatch: {path}')
     eligible = rows[0]['strict_upstream_eligible'].lower()
     if eligible not in ('true', 'false'):
@@ -245,15 +250,16 @@ def case_evidence(folder, receipt, plan, prep, compare_runtime):
             or cfg.get('binding_receipt') != str(receipt) or cfg.get('runtime') != str(runtime)
             or case.resolve() != case or any(cfg.get(k) != v for k, v in prep.items())):
         raise ValueError(f'Preprocessing configuration differs from the bound acquisition: {case}')
-    expected = (plan['subject'], plan['session'], plan['ptid'], plan['epi_image_id'], plan['t1_image_id'])
+    session = gate.execution_session(plan, cfg)
+    expected = (plan['subject'], session, plan['ptid'], plan['epi_image_id'], plan['t1_image_id'])
     runs = cfg.get('runs', [])
     if (len(runs) != 1 or tuple(str(runs[0].get(k)) for k in
             ('subject', 'session', 'ptid', 'bold_image_id', 't1_image_id')) != expected):
         raise ValueError(f'Preprocessing case identity differs: {cfg_path}')
-    eligible, intake = intake_status(case, plan)
+    eligible, intake = intake_status(case, plan, session)
     link = pair_link(folder, plan)
     evidence = dict(epi_key=plan['epi_key'], epi_image_id=plan['epi_image_id'], t1_image_id=plan['t1_image_id'],
-                    subject=plan['subject'], session=plan['session'], ptid=plan['ptid'], date=plan['date'],
+                    subject=plan['subject'], session=session, ptid=plan['ptid'], date=plan['date'],
                     config_sha256=sha(cfg_path), intake_sha256=sha(intake), status='held')
     if not eligible:
         if link.exists() or link.is_symlink():
@@ -263,8 +269,9 @@ def case_evidence(folder, receipt, plan, prep, compare_runtime):
     if not link.is_symlink() or link.resolve() != target or (case / 'runs' / plan['subject']).resolve() != runtime:
         raise ValueError(f'Missing or redirected fMRIPrep archive: {link}')
     meta = verify_completed_pair(case, target)
-    if (meta['ptid'], meta['execution_session_label'], str(meta['epi_image_id']), str(meta['mt1_image_id'])) != (
-            plan['ptid'], plan['session'], plan['epi_image_id'], plan['t1_image_id']):
+    if (meta['ptid'], meta['execution_session_label'], str(meta['epi_image_id']), str(meta['mt1_image_id']),
+            meta['epi_date'], meta['mt1_date']) != (
+            plan['ptid'], session, plan['epi_image_id'], plan['t1_image_id'], *gate.verified_pair_dates(plan)):
         raise ValueError(f'Published EPI/T1 identity differs: {link}')
     paths = gate.backend().paths_for(cfg, cfg['runs'][0])
     records, artifacts = {}, {}
@@ -273,7 +280,7 @@ def case_evidence(folder, receipt, plan, prep, compare_runtime):
         if (not continuation.completed(record) or record['config'] != cfg or record['image']['resolved'] != image
                 or sha(record_path.with_name('runner_source.py')) != record['runner_sha256']):
             raise ValueError(f'Invalid {stage} execution evidence for {link}')
-        continuation.check_record(record, paths, plan, runtime / 'bids')
+        continuation.check_record(record, paths, plan, runtime / 'bids', config=cfg)
         continuation.output_evidence(runtime, plan['subject'], stage)
         records[stage] = {'record': str(record_path), 'sha256': sha(record_path)}
         published = [path for path in (target / stage).rglob('*') if path.is_file()]
@@ -322,7 +329,7 @@ def pending_preprocessing(folder, plans):
         case = case_path(folder, plan)
         if not pair_link(folder, plan).is_symlink():
             intake = case / 'pair/processing/results/step5/intake_decisions.tsv'
-            if not intake.is_file() or intake_status(case, plan)[0]:
+            if not intake.is_file() or intake_status(case, plan, case_session(case, plan))[0]:
                 pending.append(plan)
     return pending
 

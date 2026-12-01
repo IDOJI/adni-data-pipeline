@@ -47,6 +47,23 @@ def test_reuse_proves_both_recorded_images(tmp_path, fault):
     with pytest.raises(ValueError): gate.check_record(record, paths, plan, tmp_path)
 
 
+def test_stamped_runtime_requires_matching_recorded_session_and_config(tmp_path):
+    paths, plan, record = evidence(tmp_path)
+    plan['epi']['MRI_STUDY_DATE'] = '2020-01-01'
+    plan['t1']['MRI_STUDY_DATE'] = '2020-01-03'
+    session = 'EPI20200101T1w20200103'
+    cfg = {'execution_session_scheme': 'paired-acquisition-dates-v1', 'runs': [{'session': session}]}
+    record.update(config=cfg)
+    record['case']['session'] = session
+    gate.check_record(record, paths, plan, tmp_path, config=cfg)
+    record['case']['session'] = '20200101'
+    with pytest.raises(ValueError, match='different BIDS session'):
+        gate.check_record(record, paths, plan, tmp_path, config=cfg)
+    record.pop('config')
+    with pytest.raises(ValueError, match='execution configuration'):
+        gate.check_record(record, paths, plan, tmp_path, config=cfg)
+
+
 def test_reuse_needs_actual_outputs(tmp_path):
     with pytest.raises(ValueError, match='missing required output'):
         gate.output_evidence(tmp_path, 'TEST', 'fmriprep')

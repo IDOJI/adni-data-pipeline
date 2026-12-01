@@ -1,13 +1,61 @@
 """Policy-bound isolated-pair adapter for Step 7.B; existing live runners stay intact."""
 from __future__ import annotations
 import argparse
+from datetime import date
 import importlib.util
 import json
+import re
 import shutil
 from pathlib import Path
 
 import yaml
 import binding
+
+
+PAIRED_SESSION_SCHEME = 'paired-acquisition-dates-v1'
+
+
+def _acquisition_date(value):
+    try:
+        if date.fromisoformat(value).isoformat() == value:
+            return value
+    except (TypeError, ValueError):
+        pass
+    raise ValueError('Expected an actual acquisition date in YYYY-MM-DD format')
+
+
+def verified_pair_dates(plan):
+    """Return the acquisition date of each image in the verified pair."""
+    epi = _acquisition_date(plan['epi'].get('MRI_STUDY_DATE'))
+    t1 = _acquisition_date(plan['t1'].get('MRI_STUDY_DATE'))
+    if plan.get('date', epi) != epi:
+        raise ValueError('EPI acquisition date differs from the verified plan')
+    return epi, t1
+
+
+def paired_session_label(epi_date, t1_date):
+    epi = _acquisition_date(epi_date).replace('-', '')
+    t1 = _acquisition_date(t1_date).replace('-', '')
+    return f'EPI{epi}T1w{t1}'
+
+
+def execution_session(plan, cfg=None):
+    """Name a new pair, or verify the session recorded in an existing runtime."""
+    if cfg is None or cfg.get('execution_session_scheme') == PAIRED_SESSION_SCHEME:
+        expected = paired_session_label(*verified_pair_dates(plan))
+    elif 'execution_session_scheme' not in cfg:
+        expected = plan.get('session')
+        if not isinstance(expected, str) or not re.fullmatch(r'[A-Za-z0-9]+', expected):
+            raise ValueError('Invalid original BIDS session in the verified plan')
+    else:
+        raise ValueError('Unknown execution session scheme')
+    if cfg is not None:
+        runs = cfg.get('runs', [])
+        if not isinstance(runs, list) or len(runs) != 1:
+            raise ValueError('One isolated EPI/T1 pair per runtime is required')
+        if runs[0].get('session') != expected:
+            raise ValueError('Configuration session does not match the verified EPI/T1 pairing')
+    return expected
 
 
 def backend():
@@ -18,14 +66,14 @@ def backend():
 
 
 def check_runtime(cfg, plan):
-    case = cfg['runs']
-    if len(case) != 1:
-        raise ValueError('One isolated EPI/T1 pair per runtime is required')
-    case = case[0]
-    if (case.get('subject'), case.get('session'), case.get('ptid'), str(case.get('bold_image_id')), str(case.get('t1_image_id'))) != (
-            plan['subject'], plan['session'], plan['ptid'], plan['epi_image_id'], plan['t1_image_id']):
+    execution_session(plan, cfg)
+    case = cfg['runs'][0]
+    if (case.get('subject'), case.get('ptid'), str(case.get('bold_image_id')), str(case.get('t1_image_id'))) != (
+            plan['subject'], plan['ptid'], plan['epi_image_id'], plan['t1_image_id']):
         raise ValueError('Configuration does not match the verified EPI/T1 pairing')
     manifest = binding.read_json(Path(cfg['source_bids']).parent / 'isolated-inputs.json')
+    if cfg.get('execution_session_scheme') != manifest.get('execution_session_scheme'):
+        raise ValueError('Execution session scheme differs from the isolated inputs')
     for item in manifest['files']:
         if binding.sha(item['path']) != item['sha256']:
             raise ValueError('Isolated source files changed after pairing')
@@ -62,7 +110,7 @@ def prepare(receipt, epi_key, base, template):
             raise ValueError('Runtime must not overlap the original BIDS tree')
     cfg = yaml.safe_load(Path(template).read_text())
     mod = backend()
-    sub, ses = plan['subject'], plan['session']
+    sub, ses = plan['subject'], execution_session(plan)
     source = base / 'isolated_source'
     stem = f'sub-{sub}_ses-{ses}'
     copies = []
@@ -92,12 +140,14 @@ def prepare(receipt, epi_key, base, template):
                  'bids_metadata_sha256': plan['epi']['JSON_SHA256']}]
     evidence_path = base / 'phase-evidence.json'
     evidence_path.write_text(json.dumps(evidence, indent=2))
-    cfg.update(runtime=str(base / 'processing'), source_bids=str(source),
+    cfg.update(runtime=str(base / 'processing'), source_bids=str(source), execution_session_scheme=PAIRED_SESSION_SCHEME,
                source_manifest=str(base / 'source-manifest.json'), source_phase_evidence=str(evidence_path),
                binding_receipt=str(Path(receipt).resolve()), binding_receipt_sha256=binding.sha(receipt), epi_key=epi_key,
                runs=[{'subject': sub, 'session': ses, 'ptid': plan['ptid'], 'bold_image_id': plan['epi_image_id'],
                       't1_image_id': plan['t1_image_id'], 'phase': plan['phase']}])
-    (base / 'isolated-inputs.json').write_text(json.dumps({'epi_key': epi_key, 'files': copies, 'analysis_ready': False}, indent=2))
+    manifest = {'epi_key': epi_key, 'files': copies, 'execution_session_scheme': PAIRED_SESSION_SCHEME,
+                'analysis_ready': False}
+    (base / 'isolated-inputs.json').write_text(json.dumps(manifest, indent=2))
     config_path = base / 'verified-config.yaml'
     config_path.write_text(yaml.safe_dump(cfg, sort_keys=False))
     pre_path = Path(mod.__file__).with_name('make_source_manifest.py')

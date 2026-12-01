@@ -27,6 +27,8 @@ import source_review
 
 LAB=Path(__file__).resolve().parents[2]
 STEP=LAB/'pipeline/s7b_sessionwise_preprocessing'
+sys.path.insert(0, str(LAB / 'pipeline/s5d_bids_identity'))
+import guarded_runner
 HERE=ROOT=DEPLOYMENT=None
 PY=Path(sys.executable)
 ORIGINAL=set()
@@ -167,7 +169,7 @@ class Queue:
 
     def prepare(self, row):
         self.check_sources()
-        sub, ses = row['subject'], row['session']
+        sub = row['subject']
         runner, script = self.backend(sub)
         case_dir = HERE / 'cases' / sub
         ready = case_dir / 'prepared.json'
@@ -175,6 +177,7 @@ class Queue:
             return Path(json.loads(ready.read_text())['config'])
         if (ROOT / 'runs' / sub).exists():
             raise ValueError('Unrecognized existing runtime; refusing overwrite')
+        ses = guarded_runner.paired_session_label(row['epi_date'], row['t1_date'])
         case_dir.mkdir(parents=True, exist_ok=True)
         stem = f'sub-{sub}_ses-{ses}'
         source = case_dir / 'bids'
@@ -223,7 +226,8 @@ class Queue:
         save(case_dir/'phase_evidence.json',evidence)
         cfg = yaml.safe_load(Path(self.deployment['template_config']).read_text())
         cfg.update(runtime=str(ROOT/'runs'/sub),source_bids=str(source),source_manifest=str(case_dir/'manifest.json'),
-                   source_phase_evidence=str(case_dir/'phase_evidence.json'))
+                   source_phase_evidence=str(case_dir/'phase_evidence.json'),
+                   execution_session_scheme=guarded_runner.PAIRED_SESSION_SCHEME)
         cfg['resources']={'cpus':4,'omp_nthreads':2,'workflow_memory_mb':6000,'docker_memory':'8g'}
         cfg['runs']=[{'subject':sub,'session':ses,'ptid':row['ptid'],'bold_image_id':row['epi_image_id'],'phase':row['phase']}]
         config = case_dir/'config.yaml'
@@ -333,10 +337,10 @@ class Queue:
                 if result.returncode or not successful(latest(sub,stage)):
                     raise RuntimeError(f'{stage} execution failed; see controller and run logs')
             self.update(sub,'publishing')
-            pair_id=f"EPI_{row['epi_date'].replace('-','')}_MT1_{row['t1_date'].replace('-','')}"
+            pair_id=self.final.pair_id_for_dates(row['epi_date'], row['t1_date'])
             case={'ptid':row['ptid'],'subject':sub,'pair_id':pair_id,'epi_date':row['epi_date'],'mt1_date':row['t1_date'],
-                  'epi_image_id':row['epi_image_id'],'mt1_image_id':row['t1_image_id'],'execution_session_label':row['session'],
-                  'pairing_basis':'Existing explicit selected pair, verified in canonical RDS; VISCODE used only as execution label',
+                  'epi_image_id':row['epi_image_id'],'mt1_image_id':row['t1_image_id'],'execution_session_label':cfg['runs'][0]['session'],
+                  'pairing_basis':'Existing explicit selected pair, verified in canonical RDS',
                   'target':str(ROOT/'results'/row['ptid']/pair_id)}
             published = self.final.publish(ROOT,[case])
             save(HERE/'cases'/sub/'delivery.json',published)

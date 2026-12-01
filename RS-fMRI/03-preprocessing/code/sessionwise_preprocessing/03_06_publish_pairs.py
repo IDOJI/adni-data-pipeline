@@ -4,6 +4,12 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from zoneinfo import ZoneInfo
 
+def pair_id_for_dates(epi_date, mt1_date):
+    epi = datetime.date.fromisoformat(epi_date)
+    mt1 = datetime.date.fromisoformat(mt1_date)
+    return f'EPI_{epi:%Y%m%d}_MT1_{mt1:%Y%m%d}'
+
+
 def make_plan(root):
  rows=json.loads((root/'source_mapping.json').read_text());groups={}
  for row in rows:groups.setdefault(row['ptid'],[]).append(row)
@@ -12,8 +18,7 @@ def make_plan(root):
   epi=[x for x in items if x['modality']=='EPI'];t1=[x for x in items if x['modality']=='T1']
   if len(epi)!=1 or len(t1)!=1:raise ValueError('Explicit image pair required; multiple candidates are not selected automatically')
   e,t=epi[0],t1[0]
-  ed=datetime.date.fromisoformat(e['scan_date']).strftime('%Y%m%d');td=datetime.date.fromisoformat(t['scan_date']).strftime('%Y%m%d')
-  pair_id=f'EPI_{ed}_MT1_{td}';sub='ADNI'+ptid.replace('_','')
+  pair_id=pair_id_for_dates(e['scan_date'],t['scan_date']);sub='ADNI'+ptid.replace('_','')
   plan.append({'ptid':ptid,'subject':sub,'pair_id':pair_id,'epi_date':e['scan_date'],'mt1_date':t['scan_date'],'epi_image_id':e['image_id'],'mt1_image_id':t['image_id'],'execution_session_label':e['session'],'pairing_basis':'explicit image IDs and actual scan dates; VISCODE is only an execution label','target':str(root/'results'/ptid/pair_id)})
  return plan
 
@@ -39,7 +44,7 @@ def _publish(root,plan):
   target=Path(case['target'])
   if target.exists():
    meta=json.loads((target/'pair_metadata.json').read_text())
-   if any(meta.get(k)!=case[k] for k in ['ptid','pair_id','epi_image_id','mt1_image_id']):raise ValueError('Conflicting pair already occupies target; refusing overwrite')
+   if any(meta.get(k)!=case[k] for k in ['ptid','pair_id','epi_image_id','mt1_image_id','epi_date','mt1_date','execution_session_label']):raise ValueError('Conflicting pair already occupies target; refusing overwrite')
    if meta.get('execution_identity')!=identity:raise ValueError('Different execution already published; refusing overwrite')
    report.append({**case,'delivery_status':'previously_published'});continue
   metadata=publish_outputs(root/'runs'/sub/'derivatives',target,case,identity)
@@ -88,6 +93,8 @@ def publish_verified_pair(root):
     gate.dispatch(config, 'check')
     plan = gate.binding.verify_plan(cfg['binding_receipt'], cfg['epi_key'])
     subject = plan['subject']
+    session = gate.execution_session(plan, cfg)
+    epi_date, mt1_date = gate.verified_pair_dates(plan)
     if not re.fullmatch(r'\d{3}_S_\d{4,}', plan['ptid']) or subject != 'ADNI' + plan['ptid'].replace('_', ''):
         raise ValueError('The S10 subject label must match the verified ADNI participant')
     runtime = root / 'pair/processing'
@@ -98,7 +105,7 @@ def publish_verified_pair(root):
         _, record = continuation.latest(runtime, subject, stage)
         if not continuation.completed(record):
             raise ValueError(f'Complete {stage} successfully with unchanged inputs before publishing')
-        continuation.check_record(record, paths, plan, runtime / 'bids')
+        continuation.check_record(record, paths, plan, runtime / 'bids', config=cfg)
         continuation.output_evidence(runtime, subject, stage)
 
     link = root / 'runs' / subject
@@ -108,12 +115,11 @@ def publish_verified_pair(root):
     except FileExistsError:
         if link.resolve() != runtime:
             raise ValueError('A different runtime already occupies this subject path')
-    date = datetime.date.fromisoformat(plan['date']).strftime('%Y%m%d')
-    pair_id = f'EPI_{date}_MT1_{date}'
+    pair_id = pair_id_for_dates(epi_date, mt1_date)
     target = root / 'results' / plan['ptid'] / pair_id
     case = dict(ptid=plan['ptid'], subject=subject, pair_id=pair_id, target=str(target),
-                epi_date=plan['date'], mt1_date=plan['date'], epi_image_id=plan['epi_image_id'],
-                mt1_image_id=plan['t1_image_id'], execution_session_label=plan['session'],
+                epi_date=epi_date, mt1_date=mt1_date, epi_image_id=plan['epi_image_id'],
+                mt1_image_id=plan['t1_image_id'], execution_session_label=session,
                 pairing_basis='Verified source images, UIDs, dates and hashes')
     result, = publish(root, [case])
     if result['delivery_status'] not in ('processing_complete_QC_pending', 'previously_published'):

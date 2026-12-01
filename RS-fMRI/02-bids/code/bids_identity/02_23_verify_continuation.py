@@ -11,6 +11,7 @@ import sys
 import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import binding
+from guarded_runner import execution_session, verified_pair_dates
 
 STAGES = ('mriqc', 'fmriprep')
 FIELDS = {'bold': ('epi', 'NIFTI_SHA256'), 'bold_json': ('epi', 'JSON_SHA256'),
@@ -36,11 +37,16 @@ def completed(record):
                 and record.get('exit_code') == 0 and record.get('input_unchanged') is True)
 
 
-def check_record(record, paths, plan, runtime):
+def check_record(record, paths, plan, runtime, *, config=None):
     """Prove pair identity from recorded inputs, independently of visit labels."""
     case = record['case']
     if case.get('ptid') != plan['ptid'] or str(case.get('bold_image_id')) != plan['epi_image_id']:
         raise ValueError('Recorded execution belongs to a different EPI')
+    recorded_config = record.get('config') or {}
+    if config is not None and 'execution_session_scheme' in config and recorded_config != config:
+        raise ValueError('Recorded execution configuration differs from the prepared pair')
+    if 'execution_session_scheme' in recorded_config and case.get('session') != execution_session(plan, recorded_config):
+        raise ValueError('Recorded execution belongs to a different BIDS session')
     before = record.get('input_before', {})
     expected = {str(p.resolve().relative_to(Path(runtime).resolve())): plan[FIELDS[k][0]][FIELDS[k][1]] for k, p in paths.items()}
     if any(before.get(k) != v for k, v in expected.items()):
@@ -85,9 +91,10 @@ def verify_route(registry, subject, config=None, script=None, row=None):
     else:
         plan = binding.verify_plan(route['receipt'], route['epi_key'])
     if row is not None:
+        epi_date, t1_date = verified_pair_dates(plan)
         for key, expected in [('ptid', plan['ptid']), ('epi_image_id', plan['epi_image_id']),
-                              ('t1_image_id', plan['t1_image_id']), ('epi_date', plan['date']),
-                              ('t1_date', plan['date']),
+                              ('t1_image_id', plan['t1_image_id']), ('epi_date', epi_date),
+                              ('t1_date', t1_date),
                               ('epi_series_uid', plan['epi']['SERIES_UID']),
                               ('t1_series_uid', plan['t1']['SERIES_UID'])]:
             if str(row.get(key)) != str(expected):
@@ -96,6 +103,8 @@ def verify_route(registry, subject, config=None, script=None, row=None):
     if len(cfg['runs']) != 1:
         raise ValueError('Continuation requires one isolated pair')
     case = cfg['runs'][0]
+    if 'execution_session_scheme' in cfg or 'binding_receipt' in cfg:
+        execution_session(plan, cfg)
     if (case['subject'], case['ptid'], str(case['bold_image_id'])) != (subject, plan['ptid'], plan['epi_image_id']):
         raise ValueError('Configuration EPI identity differs')
     if case.get('phase') != plan['phase']:
@@ -121,7 +130,7 @@ def verify_route(registry, subject, config=None, script=None, row=None):
     for stage in STAGES:
         path, record = latest(runtime, subject, stage)
         if record:
-            check_record(record, paths, plan, runtime / 'bids')
+            check_record(record, paths, plan, runtime / 'bids', config=cfg)
             if completed(record):
                 output_evidence(runtime, subject, stage)
             elif record.get('status') == 'failed':

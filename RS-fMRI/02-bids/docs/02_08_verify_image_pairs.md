@@ -57,7 +57,7 @@ with (out/"preprocessing-template.yaml").open("x") as f:
 PY
 ```
 
-The next block selects the sole eligible `epi_key`. If several are listed, use `export EPI_KEY='your exact listed key'` and rerun this block. The guard revalidates the selection and copies its two compressed images and two JSON sidecars into the isolated workspace.
+The next block selects the sole eligible `epi_key`. If several are listed, use `export EPI_KEY='your exact listed key'` and rerun this block. The guard revalidates the selection and copies the two compressed images and their JSON sidecars into the [paired session used for preprocessing](../../03-preprocessing/README.md#paired-session-at-data).
 
 ```sh
 PAIR_KEY=$(python - "$RECEIPT" <<'PY'

@@ -145,6 +145,7 @@ def prepare(path, *, configure_resources=None):
         save(root / 'config/batch.json', cfg)
     shutil.copytree(source / '_handoff', root / 'inputs/original/_handoff')
     mapping, normalization, cases = [], [], []
+    publisher = module('publish', 'pipeline/s7b_sessionwise_preprocessing/publish_pairs.py')
     descriptor = {'Name': 'Mac assigned verified ADNI pairs', 'BIDSVersion': '1.10.0', 'DatasetType': 'raw'}
     save(root / 'inputs/bids/dataset_description.json', descriptor)
     for case in manifest['participants']:
@@ -182,7 +183,8 @@ def prepare(path, *, configure_resources=None):
                                 'image_id': case['epi_image_id'] if modality == 'EPI' else case['t1_image_id'],
                                 'sha256': item['sha256'], 'raw_path': str(target), 'bids_path': str(dest),
                                 'handoff_manifest_sha256': sha(root / 'inputs/original/_handoff/batch_manifest.json')})
-        cases.append({**ident, 'session': ses, 'pair_id': 'EPI_' + ses + '_MT1_' + ses,
+        pair_id = publisher.pair_id_for_dates(ident['epi_date'], ident['t1_date'])
+        cases.append({**ident, 'session': ses, 'pair_id': pair_id,
                       'status': 'held_source_review' if reasons else 'pending', 'reasons': reasons})
     save(root / 'validation/raw-files.json', {'at': now(), 'files': verified, 'all_hashes_match': True})
     save(root / 'validation/bids-normalization.json', normalization)
@@ -214,6 +216,7 @@ def prepare(path, *, configure_resources=None):
         plan = plans[sub]
         cp = guarded.prepare(receipt, plan['epi_key'], root / 'cases' / sub, root / 'config/preprocessing-template.yaml')
         c = yaml.safe_load(cp.read_text())
+        case['session'] = c['runs'][0]['session']
         # Publish/read S10 through the standard runs/<subject> layout without changing internal paths.
         (root / 'runs' / sub).symlink_to(Path(c['runtime']), target_is_directory=True)
         guarded.dispatch(cp, 'intake')
