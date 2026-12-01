@@ -2,6 +2,8 @@
 
 This command **starts fMRIPrep** through the same seeded [7.B backend](03_04_process_sessionwise.md). Choose it at the fMRIPrep launch step if you want a per-iteration trace. A batch already running the logger owns its own attempt.
 
+## Run with iteration logging
+
 `--runner` names the repository's 7.B program. After the `--` separator, `--config` identifies the verified pair and `--subject` takes the bare label from that YAML. The command reads that label directly. Complete [MRIQC](03_02_measure_image_quality.md) first.
 
 ```sh

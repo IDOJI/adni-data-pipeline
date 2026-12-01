@@ -8,7 +8,7 @@ For existing BIDS, put the independent conversion hashes in `review/conversion-h
 
 Start here for an ADNI resting-state EPI and same-day T1w that have passed source review. The binding program checks participant, scan date, image IDs, series UIDs, hashes and headers. It checks the BOLD phase-encoding axis/sign (`PhaseEncodingDirection`) and the acquisition time of each slice (`SliceTiming`) separately.
 
-### 1. Choose the binding receipt
+## 1. Choose the binding receipt
 
 Set [your two paths](../../support/docs/00_03_installation.md#paths-for-a-manual-run) first. If you already have a receipt, set `RECEIPT` to that file. Its referenced source files, manifests and validation code must still be accessible at the recorded paths.
 
@@ -16,8 +16,7 @@ Set [your two paths](../../support/docs/00_03_installation.md#paths-for-a-manual
 export RECEIPT="$DATA/binding/07.binding-receipt.json"
 ```
 
-<details>
-<summary>Create a receipt if you have the source evidence but no receipt yet</summary>
+### Create a binding receipt from source evidence
 
 Set `STEP3B` to the output directory from a fresh [3.B selection](../../01-selection/docs/01_03_pair_epi_t1w.md). Adjust the BIDS and conversion-evidence paths to your inputs. `images` is the candidate image registry; `epi_manifest` lists proposed EPI/T1 pairs; `pairing_receipt` authenticates those two tables. `hash_evidence` contains independent conversion fingerprints with `SOURCE_PTID`, `STUDY_DATE`, `MODALITY`, `SOURCE_IMAGE_ID` and `NIFTI_SHA256`. `bids_roots` points to the dataset containing the actual NIfTI files and sidecars. The hash evidence must independently link each converted file to its source image. The JSON and binding audits go under `RESULTS`.
 
@@ -42,9 +41,7 @@ python 02-bids/code/bids_identity/02_20_bind_images.py --config "$RESULTS/bindin
 export RECEIPT="$RESULTS/binding/07.binding-receipt.json"
 ```
 
-</details>
-
-### 2. Prepare a private runtime
+## 2. Prepare a private runtime
 
 The preparation template supplies two host paths, `source_templateflow` and `freesurfer_license`. The published seed, images, output spaces and thread settings come from the [seeded configuration](../../03-preprocessing/code/local_batch.seeded.example.json). Run this block once for the new results folder.
 
@@ -82,7 +79,7 @@ python 02-bids/code/bids_identity/02_22_prepare_seeded_pair.py prepare \
   --template "$RESULTS/preprocessing-template.yaml"
 ```
 
-### 3. Check intake
+## 3. Check intake
 
 `CFG` points to the generated `pair/verified-config.yaml`. The guard rechecks the files; intake evaluates the scan protocol. Continue to [6 · MRIQC](../../03-preprocessing/docs/03_02_measure_image_quality.md) when `strict_upstream_eligible` is `True`. A held pair has details in `failed_checks`.
 

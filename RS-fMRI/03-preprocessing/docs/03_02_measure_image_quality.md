@@ -2,6 +2,8 @@
 
 MRIQC computes anatomical and functional image-quality metrics (IQMs) and native HTML reports. For a [verified pair that passed intake](../../02-bids/docs/02_08_verify_image_pairs.md), the only case-specific argument is `--config`. `CFG` points to the YAML generated for that pair. It already identifies the subject, session and input files.
 
+## Run MRIQC for one pair
+
 The [pair runner](../../02-bids/code/bids_identity/02_22_prepare_seeded_pair.py) rechecks the input identity and calls the [sessionwise backend](../code/sessionwise_preprocessing/03_03_run_seeded_session.py). Preview its Docker command, then run it in the foreground:
 
 ```sh
@@ -13,6 +15,8 @@ python 02-bids/code/bids_identity/02_22_prepare_seeded_pair.py run --stage mriqc
 ```
 
 Open the T1w and BOLD reports under `$CASE/derivatives/mriqc/`. The latest MRIQC `run.json` in `$CASE/logs/` should show `execution_completed_QC_required`, `exit_code: 0` and `input_unchanged: true` before [7.B · fMRIPrep](03_04_process_sessionwise.md). A manually configured standalone 7.B case uses `run_seeded.py --config ... run --stage mriqc --subject ...` as described in [7.B](03_04_process_sessionwise.md#standalone-configuration).
+
+## Fit cohort IQM thresholds
 
 For a cohort, `--config` below identifies the private IQM table configuration for the full fitting population. R fitting requires `rrobot` with `iso_seed` support. Use a new output folder.
 

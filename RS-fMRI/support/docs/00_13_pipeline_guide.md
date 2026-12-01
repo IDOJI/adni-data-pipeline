@@ -2,8 +2,10 @@
 
 1. Place numbered scripts and example configurations in the stage’s `code/` folder. Keep modules that share imports or an execution profile together.
 2. Put numbered guides in `docs/`. Use `SS_00` for the script inventory or a link to the stage README and script reference.
-3. Open the stage `README.md` with its purpose and a command that takes the study’s BIDS path. Link the code folder and detailed guides. Update the [study stage table](../../README.md#steps-and-commands).
+3. Open the stage `README.md` with its purpose and a command that takes the study’s BIDS path. Use visible Markdown headings for sections. Link the code folder and detailed guides. Update the [study stage table](../../README.md#steps-and-commands).
 4. Preserve input, output and QC contracts. Keep private configurations and study results outside Git.
+
+## Validation
 
 New local imaging examples use the seeded entry points. Keep the distinct 7.A aCompCor and S10 36P/GSR profiles explicit. Do not present planned features as runnable commands.
 

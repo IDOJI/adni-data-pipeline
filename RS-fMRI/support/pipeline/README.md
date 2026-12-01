@@ -2,6 +2,8 @@
 
 For the copy-and-paste commands, start with the [seven-stage study guide](../../README.md). Implementation files live in the numbered study-stage directories. The historical paths here keep earlier commands and run records usable.
 
+## Processing stages
+
 | Study stage | Processing folders |
 |---|---|
 | 🔎 [1 · Select scans](../../01-selection/docs/01_00_select_scans.md) | [Source quality records](../../01-selection/docs/01_02_check_source_quality.md) → [collection audit and date-based pairing](../../01-selection/docs/01_03_pair_epi_t1w.md) |

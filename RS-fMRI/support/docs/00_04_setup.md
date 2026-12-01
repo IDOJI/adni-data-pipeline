@@ -2,11 +2,11 @@
 
 You need two folders. The repository holds the **code**. A separate private folder holds **your data and results**.
 
-### Open the code folder
+## Open the code folder
 
 Follow [installation](00_03_installation.md) once. It leaves your terminal in `adni-data-pipeline/RS-fMRI`. If you are starting a new terminal, open it in that same folder.
 
-### Choose a home for your data
+## Choose a home for your data
 
 Replace the quoted path with your private study folder. Keep the quotes if the name contains spaces.
 
@@ -20,8 +20,7 @@ Each stage README takes one path, `<study>/02-bids/rawdata`. Stage 01 uses its p
 
 **[Start with stage 01](../../01-selection/README.md)**
 
-<details>
-<summary>Where does each file go?</summary>
+## Study folder layout
 
 | Inside your study folder | Contents |
 |---|---|
@@ -33,11 +32,9 @@ Each stage README takes one path, `<study>/02-bids/rawdata`. Stage 01 uses its p
 
 The scripts create `01-selection/`, `02-bids/`, `03-imaging/` and `04-harmonization/` here as you run them. These data paths also apply to earlier studies. The repository groups the commands into [seven stages](../../README.md).
 
-</details>
-
 <a id="external-bids"></a>
-<details>
-<summary>BIDS stored outside the study folder</summary>
+
+## BIDS stored outside the study folder
 
 If `<study>/02-bids/rawdata` links to an existing BIDS dataset on another drive, use that study-side path in the README commands. To bind a dataset elsewhere without a link, supply its path and the study folder. Stage 02 requires the stage 01 selection and conversion evidence. [Binding requirements](../../02-bids/docs/02_08_verify_image_pairs.md)
 
@@ -53,5 +50,3 @@ To preprocess the verified pairs, run this in the same terminal.
 ```
 
 For stages 04–07, pass `"$STUDY"` as the first argument to use that study’s derivatives and review records.
-
-</details>

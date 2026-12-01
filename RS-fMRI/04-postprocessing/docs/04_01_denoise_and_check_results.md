@@ -4,7 +4,7 @@ For a study with completed fMRIPrep derivatives, run `python 04-postprocessing/c
 
 Start with a [published 7.B pair](../../03-preprocessing/docs/03_04_process_sessionwise.md#publish-the-completed-pair) under `$RESULTS/results/`, or a completed pair delivered by the [batch runner](../../03-preprocessing/docs/03_09_run_local_batch.md). XCP-D checks preprocessed BOLD, confounds, MRIQC measures, FreeSurfer evidence and the successful execution receipts.
 
-### Configure the input
+## Configure the input
 
 For the [manual layout](../../support/docs/00_03_installation.md#paths-for-a-manual-run), set `root` to the directory **containing** `results/` and `runs/`. `license` points to the FreeSurfer license file and `templateflow` to the prepared cache. This block creates a private copy of the [seeded XCP-D profile](../code/xcpd_linc.seeded.example.json) with those paths and the local-batch resource settings. If the batch or an earlier manual setup already created the JSON, use that file as `XCFG` and skip creation.
 
@@ -23,7 +23,7 @@ with Path(os.environ["XCFG"]).open("x") as f:
 PY
 ```
 
-### Preview, run and check
+## Preview, run and check
 
 **Preflight.** The [seeded XCP-D runner](../code/xcpd_integrated_qc/04_01_seeded_xcpd.py) checks local paths and the installed XCP-D version. The dry run then checks the pair and writes the proposed Docker command in `postprocessing/<config_id>/dry_run.json`. Expect one candidate for one eligible run. For zero candidates, review `s10/<config_id>/pre_qc.json` in the published pair and the controller's `events.jsonl` if present.
 
@@ -55,7 +55,7 @@ python 04-postprocessing/code/xcpd_integrated_qc/04_01_seeded_xcpd.py --config "
 
 Pass the matching `final_included_runs.tsv` and `clinical_scan_links.tsv` from the same `finalizations/<timestamp>/` to [9.A · clinical validation](../../06-quality-control/docs/06_04_validate_clinical_matches.md).
 
-### What the XCP-D options do
+## What the XCP-D options do
 
 The values below are for the **7.B → 10** route. Your private `xcpd.json` holds the input paths and model settings. The [command builder](../code/xcpd_integrated_qc/04_02_run_xcpd.py) reads them and adds fixed choices such as per-run processing. [XCP-D 26.2.0 option reference](https://xcp-d.readthedocs.io/en/26.2.0/usage.html) · [Denoising workflows](https://xcp-d.readthedocs.io/en/26.2.0/workflows.html)
 
@@ -91,7 +91,7 @@ The default profile also produces an ALFF map (strength of slow BOLD fluctuation
 
 **Execution settings.** The manual setup uses the batch resource settings (`--nprocs 2 --omp-nthreads 1 --mem-mb 4000`) with a 16 GiB container limit. `--random-seed 1123` supplies the fixed seed, `--fs-license-file /license.txt` supplies the license, and `--work-dir /job/work` keeps intermediate files with the attempt. `--stop-on-first-crash` and `--notrack` control error handling and telemetry. [Docker and runtime options](../../support/docs/00_03_installation.md#read-a-docker-preview)
 
-### Why this profile uses 0.3 mm for frame censoring
+## Why this profile uses 0.3 mm for frame censoring
 
 The 2024 XCP-D methods paper reported 0.3 mm as the default for censoring individual frames. In XCP-D 26.2.0, omitting `--fd-thresh` selects `auto`. In LINC mode this resolves to 0 and disables FD-based frame censoring. In ABCD and HBCD modes it resolves to 0.3 mm. This repository explicitly passes `--mode linc --fd-thresh 0.3`. [Mehta et al., §2.13](https://doi.org/10.1162/imag_a_00257) · [26.2.0 option reference](https://xcp-d.readthedocs.io/en/26.2.0/usage.html#censoring-and-scrubbing-options) · [26.2.0 mode defaults](https://github.com/PennLINC/xcp_d/blob/26.2.0/xcp_d/cli/parser.py) · [Seeded study profile](../code/xcpd_linc.seeded.example.json)
 

@@ -34,6 +34,42 @@ def local_links(markdown):
             yield Path(os.path.normpath(markdown.parent / relative))
 
 
+def test_reader_guides_have_visible_github_outlines():
+    support = ROOT / 'support'
+    guides = {REPO / 'README.md', ROOT / 'README.md', support / 'README.md',
+              support / 'start/README.md', support / 'tests/README.md', support / 'pipeline/README.md'}
+    for path in tracked_paths(ROOT):
+        if path.suffix == '.md' and (
+            path.relative_to(ROOT).parts[0] in STAGES or path.is_relative_to(support / 'docs')
+            or (path.parent in {support, support / 'config', support / 'pipeline'} and path.name.startswith('00_'))
+            or path.is_relative_to(support / 'reproducibility')
+        ):
+            guides.add(path)
+
+    problems = []
+    for guide in sorted(guides):
+        headings = []
+        fence = ''
+        for number, line in enumerate(guide.read_text().splitlines(), 1):
+            marker = re.match(r' {0,3}(`{3,}|~{3,})(.*)$', line)
+            if fence:
+                if marker and marker[1].startswith(fence) and not marker[2].strip():
+                    fence = ''
+                continue
+            if marker:
+                fence = marker[1]
+                continue
+            if re.search(r'</?(?:details|summary)\b', line, re.I):
+                problems.append(f'{guide.relative_to(REPO)}:{number} uses a disclosure tag')
+            heading = re.match(r' {0,3}(#{1,6})[ \t]+\S', line)
+            if heading:
+                headings.append(len(heading[1]))
+        if (len(headings) < 2 or headings[0] != 1 or headings.count(1) != 1
+                or any(b > a + 1 for a, b in zip(headings, headings[1:]))):
+            problems.append(f'{guide.relative_to(REPO)}: heading levels {headings}')
+    assert not problems, '\n' + '\n'.join(problems)
+
+
 def test_setup_migrates_links_from_an_existing_checkout(tmp_path):
     root = tmp_path / 'RS-fMRI'
     config = root / 'support/config'

@@ -1,8 +1,12 @@
 # Resting-state fMRI
 
-<a id="setup"></a>[Set up your study folder](support/docs/00_04_setup.md). Run the commands from this directory. Stop after 03 for native fMRIPrep outputs or continue from 04 with the same study.
+## Setup
 
-<a id="select"></a><a id="convert"></a><a id="process"></a><a id="harmonize"></a><a id="structure"></a><a id="steps-and-commands"></a>
+[Set up your study folder](support/docs/00_04_setup.md). Run the commands from this directory. Stop after 03 for native fMRIPrep outputs or continue from 04 with the same study.
+
+<a id="select"></a><a id="convert"></a><a id="process"></a><a id="harmonize"></a><a id="structure"></a>
+
+## Steps and commands
 
 | Stage | Task | Output |
 |---|---|---|

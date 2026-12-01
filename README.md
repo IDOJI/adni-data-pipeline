@@ -2,6 +2,8 @@
 
 [Set up your RS-fMRI study](RS-fMRI/support/docs/00_04_setup.md). Use stages 01–03 for preprocessing. Continue from 04 when you need denoised time series and functional connectivity.
 
+## RS-fMRI stages
+
 | Stage | Task | Output |
 |---|---|---|
 | [01 · Choose scans](RS-fMRI/01-selection/README.md) | Pair resting BOLD and T1w images by identity, source QC and acquisition date. | Download list and reviewed EPI–T1 pairs |

@@ -2,6 +2,8 @@
 
 fMRIPrep prepares the anatomy, estimates head motion, corrects distortion and aligns functional images to anatomical and standard space. It saves the aligned BOLD image, motion estimates and other potential noise signals in a confounds table. XCP-D then uses the selected columns to remove modeled noise from the time series. For example, motion correction realigns displaced volumes in space, while subsequent FD censoring removes selected time points from the denoised series.
 
+## Choose a processing profile
+
 Choose the stage that matches the intended outputs. Each linked page gives its own configuration fields, commands and verification steps.
 
 | Input and objective | Stage to run | Where to look afterwards |

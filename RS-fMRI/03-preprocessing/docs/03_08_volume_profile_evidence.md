@@ -1,6 +1,6 @@
-> Preserved methods for the volume pilot. Examples use synthetic identifiers; this document does not describe the methods or validation results of the newer 36P/LINC workflow.
-
 # 🟥1️⃣ Literature evidence and scope
+
+> Preserved methods for the volume pilot. Examples use synthetic identifiers; this document does not describe the methods or validation results of the newer 36P/LINC workflow.
 
 - Review date: 2026-10-28
 - Purpose: review evidence for Docker preprocessing of BIDS-organized ADNI3/ADNI4 rs-fMRI.

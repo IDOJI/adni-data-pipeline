@@ -9,6 +9,8 @@
 | Example fMRIPrep | 25.2.7 | Actual installation, execution and digest require environment-specific verification |
 | Full cohort | Not executed | Scientific inclusion/exclusion decisions remain incomplete |
 
+## Validation scope
+
 The upstream commit's example environment differs from the wrapper test environment. Read the upstream lock together with `support/docs/00_10_validation.md`. The historical fMRIPrep→XCP-D project's 240-second rule is not the setting for the separate 300-second checker.
 
 XCP-D: 26.2.0, with the LINC image digest pinned in `xcpd_linc.example.json`. Keep the 7.A aCompCor and S10 36P/GSR profiles separate. New actual-data calculations were not part of consolidation validation.

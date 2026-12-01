@@ -2,7 +2,7 @@
 
 Use this route for surface-enabled ADNI processing after [5.D intake](../../02-bids/docs/02_08_verify_image_pairs.md) and [6 · MRIQC](03_02_measure_image_quality.md). fMRIPrep performs sessionwise anatomical reconstruction, motion and SyN distortion correction, and alignment to the output spaces. It produces preprocessed volumes, confounds, FreeSurfer surfaces and 91k CIFTI.
 
-### Run fMRIPrep
+## Run fMRIPrep
 
 `--config "$CFG"` selects the pair prepared in 5.D. Keep `--stage fmriprep`. Preview the command first:
 
@@ -20,7 +20,7 @@ python 02-bids/code/bids_identity/02_22_prepare_seeded_pair.py run --stage fmrip
 
 Check the native HTML report, `*_desc-preproc_bold.nii.gz` and `*_desc-confounds_timeseries.tsv` in `$CASE/derivatives/fmriprep/`. The latest fMRIPrep attempt under `$CASE/logs/` records the Docker command, source, exit code and input checks in `run.json`. Look for `execution_completed_QC_required`, `exit_code: 0` and `input_unchanged: true`. Then inspect [8 · motion and Euler values](../../06-quality-control/docs/06_02_review_imaging_quality.md) and [8.A · retained duration](../../06-quality-control/docs/06_01_check_retained_duration.md).
 
-### What the fMRIPrep options do
+## What the fMRIPrep options do
 
 | Option in the 7.B preview | What it does to this session |
 |---|---|
@@ -36,7 +36,7 @@ Head-motion estimation and BOLD-to-anatomy registration are part of the workflow
 
 **Where the values come from.** The private 5.D YAML supplies `runs`, `output_spaces` and `resources`. The [command builder](../code/sessionwise_preprocessing/03_04_run_session.py) sets the field-map policy and CIFTI request. The [seed policy](../../support/workflow/seed_policy.py) adds the skull-stripping flag. The published local profile uses `--nprocs 2 --omp-nthreads 1 --mem-mb 4000`. For the meaning of those settings, `-w`, `--notrack`, `--stop-on-first-crash` and the Docker flags, see [execution controls](../../support/docs/00_03_installation.md#read-a-docker-preview).
 
-### Publish the completed pair
+## Publish the completed pair
 
 For the manual 5.D route, `--root` is the results folder containing `pair/verified-config.yaml`. Run this after MRIQC and fMRIPrep succeed. The [publisher](../code/sessionwise_preprocessing/03_06_publish_pairs.py) verifies both runs and their inputs, then writes `results/<PTID>/<scan-date-pair>/pair_metadata.json` and both derivative trees under that root. It uses clone copy on macOS and copies files on Linux and WSL 2. Use a filesystem supporting symbolic links. Keep the original work folders and logs for [10 · XCP-D](../../04-postprocessing/docs/04_01_denoise_and_check_results.md). The [managed batch](03_09_run_local_batch.md) publishes its own pairs.
 
@@ -44,7 +44,7 @@ For the manual 5.D route, `--root` is the results folder containing `pair/verifi
 python 03-preprocessing/code/sessionwise_preprocessing/03_06_publish_pairs.py --root "$RESULTS"
 ```
 
-### Standalone configuration
+## Standalone configuration
 
 If you already maintain a standalone seeded YAML, set `source_bids`, `source_manifest`, `source_phase_evidence`, `source_templateflow`, `freesurfer_license` and a fresh `runtime` in your private copy. `runs` must match the actual subject/session, PTID, EPI image ID and study phase. Supply `images`, `output_spaces` and the [seeded resource settings](03_01_fixed_seed_settings.md). The input manifest and phase-evidence files must match the source. Run preparation and intake once:
 

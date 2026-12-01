@@ -2,6 +2,8 @@
 
 MRIQC checks each verified BOLD–T1w pair from stage 02. fMRIPrep writes preprocessed images, confounds and an HTML report. You can stop here.
 
+## Run preprocessing
+
 From `RS-fMRI/` after [setup](../support/docs/00_04_setup.md), replace the quoted path with your study’s `02-bids/rawdata` folder.
 
 ```sh
@@ -11,8 +13,8 @@ From `RS-fMRI/` after [setup](../support/docs/00_04_setup.md), replace the quote
 Find each pair’s outputs in `03-imaging/results/<PTID>/<pair>/fmriprep/` within your study.
 
 <a id="input"></a>
-<details>
-<summary>Input paths</summary>
+
+## Input paths
 
 The stage 02 receipt records the BIDS dataset and verified pairs. [License and TemplateFlow setup](../support/docs/00_03_installation.md) · [Using an external BIDS dataset](../support/docs/00_04_setup.md#external-bids)
 
@@ -44,11 +46,7 @@ The runner mounts one verified pair at `/data` read-only.
         └── sub-ADNI999S9999_ses-20200101_task-rest_bold.json
 ```
 
-</details>
-
-<a id="processing-order"></a>
-<details>
-<summary>Processing order</summary>
+## Processing order
 
 ```mermaid
 flowchart TD
@@ -65,7 +63,7 @@ flowchart TD
 
 [fMRIPrep 25.2.7 methods](https://fmriprep.org/en/25.2.7/workflows.html)
 
-</details>
+## Scripts and source
 
 [Code](code/) · [Script table](docs/03_12_script_reference.md) · [Stage guides](docs/)
 
