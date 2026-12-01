@@ -192,13 +192,14 @@ def test_stage_readmes_credit_the_pinned_protocol_and_tables_list_only_script_ro
         expected = ['Order', 'Code', 'Task', 'Input', 'Output']
         assert [cell.strip() for cell in rows[0].strip('|').split('|')] == expected
         checked = set()
-        for line in rows[2:]:
+        for position, line in enumerate(rows[2:], start=1):
             cells = [cell.strip() for cell in line.strip('|').split('|')]
             assert len(cells) == len(expected) and all(cells), (guide, line)
             link = re.fullmatch(r'\[[^\]]+\]\(([^)]+)\)', cells[1])
             assert link, cells[1]
             path = Path(os.path.normpath(guide.parent / link[1]))
-            assert path not in checked and cells[0] == path.name[:5].replace('_', '.'), line
+            order = str(position) if stage == '03-preprocessing' else path.name[:5].replace('_', '.')
+            assert path not in checked and cells[0] == order, line
             checked.add(path)
         assert checked == tracked, stage
     assert credited == {'02-bids', '03-preprocessing', '06-quality-control'}
