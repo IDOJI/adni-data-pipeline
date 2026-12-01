@@ -21,12 +21,9 @@ flowchart TB
     D -. inclusion .-> N["06_08<br/>Count cases"]
     N -. counts .-> C["06_09<br/>Stage counts"]
 
-    classDef entry fill:#C9E5FF,stroke:#356B9A,color:#15334D,stroke-width:2px
-    classDef process fill:#E6D8FA,stroke:#76549B,color:#39234D,stroke-width:2px
-    classDef review fill:#FFE1A3,stroke:#8A6019,color:#472F08,stroke-width:2px
-    classDef output fill:#ABE5CF,stroke:#2A745E,color:#123E32,stroke-width:2px
-
-    class F entry
-    class M,E,I,N process
-    class T,D review
-    class P,C output
+    classDef statmind fill:#AFE1A6,stroke:#38723F,color:#16391B,stroke-width:2px
+    class M,D,E,I,P,N,C statmind
+    classDef project fill:#FFEB91,stroke:#846914,color:#3E3106,stroke-width:2px
+    class T project
+    classDef neutral fill:#E6E9ED,stroke:#66717C,color:#26313A,stroke-width:2px
+    class F neutral

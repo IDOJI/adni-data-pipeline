@@ -10,3 +10,4 @@
 | [06_03_link_clinical_scores.md](06_03_link_clinical_scores.md) | Link included imaging sessions to diagnoses and cognitive scores. |
 | [06_04_validate_clinical_matches.md](06_04_validate_clinical_matches.md) | Check diagnosis timing, tied matches and demographic consistency. |
 | [06_05_audit_eligibility.md](06_05_audit_eligibility.md) | Audit inclusion using source QC, clinical matches and confirmed slice-timing or conversion exclusions. |
+| [06_06_code_relationships.md](06_06_code_relationships.md) | Cohort review script roles, outputs and call diagrams. |

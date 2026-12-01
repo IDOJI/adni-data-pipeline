@@ -27,11 +27,7 @@ flowchart TB
     records -. interrupted run .-> observe
     records -. timing input .-> timing
 
-    classDef input fill:#C9E5FF,stroke:#356B9A,color:#15334D,stroke-width:2px
-    classDef process fill:#E6D8FA,stroke:#76549B,color:#39234D,stroke-width:2px
-    classDef review fill:#FFE1A3,stroke:#8A6019,color:#472F08,stroke-width:2px
-    classDef output fill:#ABE5CF,stroke:#2A745E,color:#123E32,stroke-width:2px
-    class activate input
-    class log,session,ants process
-    class observe review
-    class records,timing output
+    classDef project fill:#FFEB91,stroke:#846914,color:#3E3106,stroke-width:2px
+    class activate,log,ants,session,observe,timing project
+    classDef neutral fill:#E6E9ED,stroke:#66717C,color:#26313A,stroke-width:2px
+    class records neutral

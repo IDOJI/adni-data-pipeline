@@ -22,11 +22,9 @@ flowchart TB
     convert -. sidecars .-> timing["02_04<br/>Philips slice<br/>timing"]
     bind -. writes .-> receipt["Binding receipt<br/>for stage 03"]
 
-    classDef entry fill:#C9E5FF,stroke:#356B9A,color:#15334D,stroke-width:2px
-    class bids entry
-    classDef worker fill:#E6D8FA,stroke:#76549B,color:#39234D,stroke-width:2px
-    class convert,bind worker
-    classDef helper fill:#ABE5CF,stroke:#2A745E,color:#123E32,stroke-width:2px
-    class dcm,files,receipt helper
-    classDef optional fill:#FFE1A3,stroke:#8A6019,color:#472F08,stroke-width:2px
-    class lists,timing optional
+    classDef statmind fill:#AFE1A6,stroke:#38723F,color:#16391B,stroke-width:2px
+    class lists,timing statmind
+    classDef project fill:#FFEB91,stroke:#846914,color:#3E3106,stroke-width:2px
+    class bids,convert,bind project
+    classDef neutral fill:#E6E9ED,stroke:#66717C,color:#26313A,stroke-width:2px
+    class dcm,files,receipt neutral

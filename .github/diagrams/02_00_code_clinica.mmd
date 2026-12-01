@@ -19,9 +19,5 @@ flowchart TB
     table --> dicom["02_06 Tag list<br/>02_11 DICOM<br/>headers"]
     table --> images["02_12 NIfTI<br/>and JSON<br/>02_13 Structural<br/>images"]
 
-    classDef optional fill:#FFE1A3,stroke:#8A6019,color:#472F08,stroke-width:2px
-    class table optional
-    classDef worker fill:#E6D8FA,stroke:#76549B,color:#39234D,stroke-width:2px
-    class anchors worker
-    classDef helper fill:#ABE5CF,stroke:#2A745E,color:#123E32,stroke-width:2px
-    class layout,base,dicom,images helper
+    classDef statmind fill:#AFE1A6,stroke:#38723F,color:#16391B,stroke-width:2px
+    class table,anchors,layout,base,dicom,images statmind

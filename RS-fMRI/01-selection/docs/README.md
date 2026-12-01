@@ -9,3 +9,4 @@
 | [01_02_check_source_quality.md](01_02_check_source_quality.md) | Match scans to ADNI quality grades, NFQ records and deletion notices. |
 | [01_03_pair_epi_t1w.md](01_03_pair_epi_t1w.md) | Join collection exports to source QC and propose T1w references by acquisition date. |
 | [01_04_pairing_criteria.md](01_04_pairing_criteria.md) | Review the evidence and rules for same-day matches, cross-date candidates and ties. |
+| [01_05_code_relationships.md](01_05_code_relationships.md) | Scan selection script roles, outputs and call diagrams. |
