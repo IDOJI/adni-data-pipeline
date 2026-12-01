@@ -1,10 +1,6 @@
 # 07 · Adjust for scanner differences
 
-```sh
-python 07-harmonization/code/07_00_harmonize.py "$STUDY" audit
-# Review decisions.tsv and batch_design.tsv before fitting.
-python 07-harmonization/code/07_00_harmonize.py "$STUDY" fit
-```
+[Run this stage](../README.md)
 
 Supply the final imaging and clinical decisions from stage 06 and `review/scanners.tsv`. The audit selects one scan per person and requires at least five participants in each of two or more scanner groups. Read original and adjusted measurements in `$STUDY/04-harmonization/fit/fc.npz`. [Scanner table and model](07_01_fit_fc_harmonization.md)
 

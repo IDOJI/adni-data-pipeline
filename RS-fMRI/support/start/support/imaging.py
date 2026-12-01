@@ -25,6 +25,15 @@ import guarded_runner_seeded as gate
 import continuation
 
 
+def check_bids_root(plans, bids):
+    root = bids.expanduser().resolve()
+    if not root.is_dir():
+        raise ValueError(f'Missing BIDS directory: {root}')
+    verified_roots = {Path(plan[scan]['BIDS_ROOT']).resolve() for plan in plans for scan in ('epi', 't1')}
+    if verified_roots != {root}:
+        raise ValueError(f'BIDS directory does not match the verified pairs: {root}. Run step 2 bind for this directory.')
+
+
 def cohort_plans(receipt, pairs, bids=None, *, selected_keys=None):
     proof = binding.proof_files(receipt)
     plans = binding.read_json(proof['outputs']['plans']['path'])
@@ -36,12 +45,7 @@ def cohort_plans(receipt, pairs, bids=None, *, selected_keys=None):
     if not plans:
         raise ValueError('No verified pairs for imaging.')
     if bids is not None:
-        root = bids.expanduser().resolve()
-        if not root.is_dir():
-            raise ValueError(f'Missing BIDS directory: {root}')
-        verified_roots = {Path(plan[scan]['BIDS_ROOT']).resolve() for plan in plans for scan in ('epi', 't1')}
-        if verified_roots != {root}:
-            raise ValueError(f'BIDS directory does not match the verified pairs: {root}. Run step 2 bind for this directory.')
+        check_bids_root(plans, bids)
     if any(p['subject'] != 'ADNI' + p['ptid'].replace('_', '') for p in plans):
         raise ValueError('The local publisher requires ADNI subject labels of the form sub-ADNI... .')
     for fields in [('ptid', 'date'), ('subject', 'session')]:

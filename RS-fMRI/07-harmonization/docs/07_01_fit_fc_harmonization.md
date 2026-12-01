@@ -1,6 +1,6 @@
 # Step 14 · Harmonize resting-state functional connectivity across scanners
 
-For the [stage 4 walkthrough](../../README.md#harmonize), set your study path and run `python 07-harmonization/code/07_00_harmonize.py "$STUDY" audit` from `RS-fMRI/`.
+[Stage 07 audit and fit commands](../README.md)
 
 Use this cohort-level stage for cross-sectional group comparisons after [final imaging QC in Step 10](../../04-postprocessing/docs/04_01_denoise_and_check_results.md) and [clinical eligibility in Step 9.B](../../06-quality-control/docs/06_05_audit_eligibility.md). It fits empirical-Bayes, parametric location-and-scale ComBat using a reviewed site/scanner batch, continuous scan age and categorical sex and diagnosis. It reads the archived XCP-D 4S256Parcels Pearson connectome and coverage file for each included resting-state run. Steps 11–13 are independent branches.
 

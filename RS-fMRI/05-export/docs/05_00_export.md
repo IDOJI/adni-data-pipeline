@@ -1,8 +1,6 @@
 # 05 · Export analysis data
 
-```sh
-python 05-export/code/05_00_export.py "$STUDY"
-```
+[Run this stage](../README.md)
 
 Read `$STUDY/03-imaging/analysis/<config-id>/tsv/`. Each pair has a scan index. Successful runs include volume-level motion and censoring, retained ROI time series, regional features and a labelled `fc.tsv` matrix. Use `--format parquet` or `--format rds` for typed data frames. RDS also preserves the FC matrix and its row and column names. [File layout and loading examples](05_01_load_analysis_outputs.md)
 

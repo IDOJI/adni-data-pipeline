@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import runpy
 import shutil
 import subprocess
 import sys
@@ -336,10 +337,91 @@ def test_publishes_complete_pair_and_preserves_internal_links(tmp_path, monkeypa
 
 
 def cli(script, study, *args, success=True, env=None):
-    result = subprocess.run([sys.executable, START / script, study, *args], cwd=study.parent,
+    cwd = next(folder for folder in study.parents if folder.is_dir())
+    result = subprocess.run([sys.executable, START / script, study, *args], cwd=cwd,
                             env=env, capture_output=True, text=True)
     assert (result.returncode == 0) is success, result.stdout + result.stderr
     return result
+
+
+@pytest.mark.parametrize(('script', 'action'), [
+    ('01-selection/code/01_00_select_scans.py', None),
+    ('02-bids/code/02_00_prepare_bids.py', 'convert'),
+    ('02-bids/code/02_00_prepare_bids.py', 'bind'),
+    ('03-preprocessing/code/03_00_preprocess.py', 'preprocess'),
+    ('04-postprocessing/code/04_00_postprocess.py', 'postprocess'),
+    ('05-export/code/05_00_export.py', 'export'),
+    ('06-quality-control/code/06_00_review_cohort.py', 'iqms'),
+    ('07-harmonization/code/07_00_harmonize.py', 'audit'),
+])
+def test_managed_bids_positional_dispatch(tmp_path, monkeypatch, script, action):
+    monkeypatch.syspath_prepend(str(START))
+    from support import study
+    raw = tmp_path / '02-bids/rawdata'
+    if action not in (None, 'convert'):
+        raw.mkdir(parents=True)
+        (raw / 'dataset_description.json').write_text('{"Name":"Synthetic BIDS","BIDSVersion":"1.10.0"}')
+    received = []
+    dispatch = study.run
+    monkeypatch.setattr(study, 'run', lambda cli, entry: dispatch(cli, received.append))
+    argv = [str(LAB / script), str(raw)]
+    if action in ('convert', 'bind', 'iqms', 'audit'):
+        argv.append(action)
+    monkeypatch.setattr(sys, 'argv', argv)
+    runpy.run_path(argv[0], run_name='__main__')
+    args, = received
+    assert args.study == tmp_path.resolve()
+    assert getattr(args, 'action', None) == action
+    assert getattr(args, 'bids', None) == (raw.resolve() if action in ('convert', 'bind', 'preprocess') else None)
+    assert not (raw / '03-imaging').exists()
+
+
+def test_bids_location_errors_precede_dispatch(tmp_path, monkeypatch, capsys):
+    monkeypatch.syspath_prepend(str(START))
+    from support import study
+    managed = tmp_path / 'study/02-bids/rawdata'
+    managed.parent.mkdir(parents=True)
+    external = tmp_path / 'separate dataset'
+    external.mkdir()
+    (external / 'dataset_description.json').write_text('{}')
+    child = external / 'sub-example'
+    child.mkdir()
+    malformed = tmp_path / 'rawdata'
+    malformed.mkdir()
+    def reject(location, action='preprocess', flags=()):
+        cli = study.parser('location test', ('preprocess', 'bind', 'convert'))
+        cli.add_argument('--bids', type=Path)
+        monkeypatch.setattr(sys, 'argv', ['test', str(location), action, *flags])
+        with pytest.raises(SystemExit) as stopped:
+            study.run(cli, lambda args: pytest.fail('Invalid location was dispatched'))
+        assert stopped.value.code == 2
+        return capsys.readouterr().err
+    for bad in ('', '  ', external, child, malformed, managed):
+        reject(bad)
+    reject(managed, 'bind')
+    reject(tmp_path / 'absent study/02-bids/rawdata', 'convert')
+    managed.mkdir()
+    reject(managed, 'convert')
+    (managed / 'dataset_description.json').write_text('{}')
+    assert 'different datasets' in reject(managed, flags=('--bids', str(external)))
+    linked = tmp_path / 'linked study/02-bids/rawdata'
+    linked.parent.mkdir(parents=True)
+    linked.symlink_to(external, target_is_directory=True)
+    assert 'new BIDS destination' in reject(linked, 'convert')
+    assert 'different datasets' in reject(linked, flags=('--bids', str(managed)))
+    linked.unlink()
+    linked.symlink_to(tmp_path / 'missing', target_is_directory=True)
+    reject(linked, 'bind')
+    reject(linked, 'convert')
+    elsewhere = tmp_path / 'redirected study'
+    elsewhere.mkdir()
+    (elsewhere / '02-bids').symlink_to(managed.parent, target_is_directory=True)
+    reject(elsewhere / '02-bids/rawdata')
+    legacy = tmp_path / '02-bids/archive/rawdata'
+    (legacy / 'collections').mkdir(parents=True)
+    args = SimpleNamespace(study=str(legacy), action='preprocess', bids=external)
+    assert study.locate_study(args) == legacy and args.bids == external
+    assert not list(tmp_path.rglob('03-imaging'))
 
 
 def study_inputs(study):
@@ -366,8 +448,9 @@ def study_inputs(study):
 def test_study_select_convert_bind_clinical(tmp_path, imaging, external_bids):
     study = tmp_path / 'private study'
     tables = study_inputs(study)
-    for _ in range(2):
-        cli('01_select.py', study)
+    managed = study / '02-bids/rawdata'
+    for location in (study, managed):
+        cli('01_select.py', location)
     assert set((study / '01-selection/images/09.download-candidates.txt').read_text().split()) == {'I100', 'I200'}
     _, _, _, _, bids = make_bids(tmp_path)
     from test_direct_conversion import source
@@ -396,12 +479,14 @@ for ext in ('.nii.gz', '.json'):
     env = dict(os.environ, PATH=str(tmp_path) + os.pathsep + os.environ['PATH'], STUDY_FIXTURE=str(bids))
     rawdata = tmp_path / 'BIDS outside study' if external_bids else study / '02-bids/rawdata'
     bids_args = ['--bids', rawdata] if external_bids else []
-    cli('02_bids.py', study, 'convert', *bids_args, env=env)
+    cli('02_bids.py', study if external_bids else managed, 'convert', *bids_args, env=env)
+    if external_bids:
+        managed.symlink_to(rawdata, target_is_directory=True)
     recorded = read(rawdata / 'sourcedata/conversion/conversion-hashes.csv')
     assert {r['SOURCE_IMAGE_ID']: r['NIFTI_SHA256'] for r in recorded} == {
         r['SOURCE_IMAGE_ID'].lstrip('I'): r['NIFTI_SHA256'] for r in read(tmp_path / 'hashes.csv')}
-    for _ in range(2):
-        assert 'Verified pairs: 1' in cli('02_bids.py', study, 'bind', *bids_args).stdout
+    assert 'Verified pairs: 1' in cli('02_bids.py', study, 'bind', *bids_args).stdout
+    assert 'Verified pairs: 1' in cli('02_bids.py', managed, 'bind').stdout
     receipt = study / '02-bids/binding/07.binding-receipt.json'
     plans = imaging.cohort_plans(receipt, None, rawdata)
     assert plans == imaging.cohort_plans(receipt, None)
@@ -420,12 +505,20 @@ for ext in ('.nii.gz', '.json'):
     shutil.copy(dx, tables / 'DXSUM.csv')
     shutil.copy(pt, tables / 'PTDEMOG.csv')
     (review / 'confirmed-st-absence.csv').write_text('IMAGE_ID,PTID,MRI_STUDY_DATE,ST_STATUS,EVIDENCE_REF\n')
-    for _ in range(2):
-        cli('03_process.py', study, 'clinical')
+    (study / '03-imaging/cohort.json').write_text(json.dumps(
+        dict(receipt=str(receipt), sha256=sha(receipt), epi_keys=[plan['epi_key'] for plan in plans])))
+    for location in (study, managed):
+        cli('03_process.py', location, 'clinical')
     row, = read(study / '03-imaging/inclusion/inclusion_audit.tsv')
     assert row['MRI_AGE_YEARS'] == '70.0' and row['SERIES_UID'] == '1.2.200' and row['CLINICAL_STATUS'] == 'pass'
     next(rawdata.glob('sub-*/ses-*/func/*bold.json')).write_text('{}')
     assert 'changed' in cli('02_bids.py', study, 'bind', *bids_args, success=False).stderr
+    if external_bids:
+        managed.unlink()
+        managed.symlink_to(bids, target_is_directory=True)
+        (bids / 'dataset_description.json').write_text('{}')
+        result = cli('03_process.py', managed, 'clinical', success=False)
+        assert 'does not match the verified pairs' in result.stderr
 
 
 def test_harmonize_existing_finalization_audit_and_fit(tmp_path):

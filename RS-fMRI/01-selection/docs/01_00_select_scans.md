@@ -2,11 +2,9 @@
 
 Place the IDA collections in `$STUDY/collections/{T1,EPI}.csv` and the applicable ADNI quality tables in `$STUDY/LONI_download/clindata/`. Include age for scanner harmonization. [Source tables](01_02_check_source_quality.md)
 
-```sh
-python 01-selection/code/01_00_select_scans.py "$STUDY"
-```
+[Run this stage](../README.md)
 
-Download the Image IDs in `01-selection/images/09.download-candidates.txt`. Review uncertain pairs in `05.pairing-review.csv` and QC holds in `10.download-for-qc-review.csv`. [02 · Prepare BIDS](../../02-bids/docs/02_00_prepare_bids.md)
+Download the Image IDs in `01-selection/images/09.download-candidates.txt`. Review uncertain pairs in `05.pairing-review.csv` and QC holds in `10.download-for-qc-review.csv`. [02 · Prepare BIDS](../../02-bids/README.md)
 
 ## Scripts
 

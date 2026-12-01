@@ -1,60 +1,8 @@
-# 04 · Postprocess with XCP-D
+# 04.00 · Postprocessing scripts
 
-```sh
-python 04-postprocessing/code/04_00_postprocess.py "$STUDY"
-```
+[Run XCP-D](../README.md) · <a id="input"></a>[Input paths](../README.md#input) · <a id="processing-order"></a>[Processing order](../README.md#processing-order)
 
-Add `--dry-run` to preview available slots and the limiting resource. Use `--max-cpus`, `--max-memory-gib` or `--max-jobs` to cap this run. The scheduler measures the first eligible acquisition and rechecks CPU, memory and free space before starting another.
-
-## Input
-
-Pass the study from stage 03. The runner resolves each verified pair and mounts its entire `fmriprep/` directory read-only at `/input`. In this example, `*` abbreviates the BIDS filename prefix. Keep the complete derivative tree.
-
-```text
-$STUDY/03-imaging/results/999_S_9999/EPI_20200101_MT1_20200101/
-├── pair_metadata.json
-├── mriqc/                                         # source quality measures
-└── fmriprep/                                      ← XCP-D /input
-    ├── dataset_description.json
-    ├── sourcedata/freesurfer/sub-ADNI999S9999_ses-20200101/scripts/recon-all.log
-    └── sub-ADNI999S9999/ses-20200101/
-        ├── anat/
-        │   ├── *_desc-preproc_T1w.nii.gz
-        │   ├── *_desc-brain_mask.nii.gz
-        │   ├── *_dseg.nii.gz
-        │   ├── *_space-MNI152NLin6Asym*_desc-brain_mask.nii.gz
-        │   ├── *_from-T1w_to-MNI152NLin6Asym_mode-image_xfm.h5
-        │   └── *_from-MNI152NLin6Asym_to-T1w_mode-image_xfm.h5
-        └── func/
-            ├── *_space-MNI152NLin6Asym_res-2_desc-preproc_bold.nii.gz
-            ├── *_space-MNI152NLin6Asym_res-2_desc-preproc_bold.json
-            ├── *_space-MNI152NLin6Asym_res-2_boldref.nii.gz
-            ├── *_space-MNI152NLin6Asym_res-2_desc-brain_mask.nii.gz
-            ├── *_desc-confounds_timeseries.tsv
-            └── *_desc-confounds_timeseries.json
-```
-
-## Processing order
-
-```mermaid
-flowchart TD
-    A["Check resources and verify the preprocessing handoff"] --> B["Match BOLD, confounds, masks, anatomy and QC to the run"]
-    B --> C{"Pass run-level input and motion checks?"}
-    C -->|No| H["Record the reason"]
-    C -->|Yes| D["Identify initial nonsteady volumes and flag FD above 0.3 mm"]
-    D --> E{"At least 240 seconds retained?"}
-    E -->|No| H
-    E -->|Yes| F["Remove initial nonsteady volumes and despike BOLD"]
-    F --> G["Interpolate flagged samples, detrend and filter at 0.01–0.08 Hz"]
-    G --> I["Fit 36 nuisance terms on retained samples and remove their contribution"]
-    I --> J["Censor flagged samples and extract unsmoothed 256-region time series"]
-    J --> K["Calculate a labelled Pearson FC matrix"]
-    I --> L["Generate ALFF, ReHo, 6 mm smoothed images and QC reports"]
-    K --> M["Validate derivatives and record completion"]
-    L --> M
-```
-
-The study profile sets the FD threshold to 0.3 mm and the minimum retained duration to 240 seconds. Stage 06 records final cohort inclusion. [XCP-D 26.2.0 methods](https://xcp-d.readthedocs.io/en/26.2.0/workflows.html) · [05 · Export](../../05-export/docs/05_00_export.md)
+Add `--dry-run` to preview available slots and the limiting resource. Cap this run with `--max-cpus`, `--max-memory-gib` or `--max-jobs`. The scheduler measures the first eligible acquisition and rechecks CPU, memory and free space before starting another.
 
 ## Scripts
 

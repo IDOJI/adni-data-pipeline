@@ -2,15 +2,9 @@
 
 ## Analysis data from a completed study
 
-Run from the `RS-fMRI/` directory after stage 04 completes. The exporter verifies the published MRIQC and fMRIPrep identities, the XCP-D completion and execution records, and the recorded checksums of the XCP-D files it reads. It also checks the volume counts, censor mask, ROI order, and the Pearson matrix against the retained time series.
+[Export the completed stage 04 results](../README.md). The exporter verifies the published MRIQC and fMRIPrep identities, the XCP-D completion and execution records, and the recorded checksums of the XCP-D files it reads. It also checks the volume counts, censor mask, ROI order, and the Pearson matrix against the retained time series.
 
-```sh
-python 05-export/code/05_00_export.py "$STUDY"
-python 05-export/code/05_00_export.py "$STUDY" --format parquet
-python 05-export/code/05_00_export.py "$STUDY" --format rds
-```
-
-Choose one format or run the commands for the formats you need. The default TSV export uses the study Python environment. Parquet requires a `pyarrow` version compatible with the installed NumPy (for example, `pyarrow==20.0.0` with NumPy 1.26). RDS requires base R with `Rscript` on `PATH`. Each format has a separate directory under `03-imaging/analysis/<config-id>/<format>/<participant>/<pair>/`. Repeating a command verifies the existing bundle against its manifest. Changed sources or files cause the command to stop and preserve that bundle.
+With the standard export command, use TSV (default), `--format parquet` or `--format rds`. Parquet requires a `pyarrow` version compatible with the installed NumPy (for example, `pyarrow==20.0.0` with NumPy 1.26). RDS requires base R with `Rscript` on `PATH`. Each format has a separate directory under `03-imaging/analysis/<config-id>/<format>/<participant>/<pair>/`. Repeating a command verifies the existing bundle against its manifest. Changed sources or files cause the command to stop and preserve that bundle.
 
 | File | Contents |
 |---|---|

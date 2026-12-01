@@ -137,7 +137,8 @@ def test_stage_layout_and_compatibility_paths():
         inventory = set(local_links(guide))
         if name == '03-preprocessing':
             reference = docs / '03_12_script_reference.md'
-            assert reference in tracked and reference in inventory
+            landing = directory / 'README.md'
+            assert landing in inventory and reference in tracked and reference in set(local_links(landing))
             inventory.update(local_links(reference))
             for document in (directory / 'README.md', guide):
                 assert not re.search(r'xcp[\W_]*d', document.read_text(), re.IGNORECASE), document
@@ -223,6 +224,8 @@ def test_numbered_markdown_and_github_stage_indexes():
         targets = set(local_links(landing))
         assert directory / 'code' in targets, landing
         assert targets.intersection({directory / 'docs', primary}), landing
+        commands = '\n'.join(re.findall(r'```sh\n(.*?)\n```', landing.read_text(), re.S))
+        assert f'{stage}/code/{entry}' in commands and '/02-bids/rawdata' in commands, landing
 
     support = ROOT / 'support'
     common = {p for p in tracked if p.is_relative_to(support) and p.suffix == '.md'

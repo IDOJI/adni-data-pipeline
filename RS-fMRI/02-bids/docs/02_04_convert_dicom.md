@@ -1,11 +1,6 @@
 # 📦 Convert selected Image IDs to BIDS
 
-From the [study guide](../../README.md#convert), set `STUDY` and run these commands from `RS-fMRI/`. Install dcm2niix on your PATH. The stage reads the download list and the candidate registry from the same Stage 1 receipt.
-
-```sh
-python 02-bids/code/02_00_prepare_bids.py "$STUDY" convert
-python 02-bids/code/02_00_prepare_bids.py "$STUDY" bind
-```
+Install dcm2niix on your PATH. The [stage 02 commands](../README.md) read the download list and candidate registry from the same stage 01 receipt.
 
 ### What happens to one image?
 
@@ -15,11 +10,17 @@ python 02-bids/code/02_00_prepare_bids.py "$STUDY" bind
 4. Inspect `rawdata/sourcedata/conversion/conversion-audit.tsv` under `02-bids/`. It has one row per selected ID, including missing inputs and ambiguous outputs. In the same folder, `conversion-hashes.csv` links each converted ID to its BIDS path, NIfTI hash and original JSON hash. The `series/` directory holds per-ID converter logs and the list of source DICOM files with their hashes. A split series is held for review. A nonzero exit reports incomplete coverage; successfully converted files remain available to bind.
 5. `bind` reads the recorded fingerprints and checks the images, headers, acquisition identity and Stage 1 pairing policy. Missing phase direction, unverified slice timing or pending source QC can still hold a converted pair. See [pair verification](02_08_verify_image_pairs.md) and [Philips timing review](02_05_restore_philips_slice_timing.md).
 
-For corrected downloads, convert into a fresh directory and use that dataset's evidence automatically:
+For corrected downloads, choose a fresh conversion directory inside your study.
 
 ```sh
-python 02-bids/code/02_00_prepare_bids.py "$STUDY" convert --bids "$STUDY/02-bids/revised-rawdata"
-python 02-bids/code/02_00_prepare_bids.py "$STUDY" bind --bids "$STUDY/02-bids/revised-rawdata" --binding-dir "$STUDY/02-bids/revised-binding"
+STUDY="/absolute/path/to/my ADNI study"
+.venv/bin/python 02-bids/code/02_00_prepare_bids.py "$STUDY" convert --bids "$STUDY/02-bids/revised-rawdata"
+```
+
+Review its conversion audit before creating a fresh binding.
+
+```sh
+.venv/bin/python 02-bids/code/02_00_prepare_bids.py "$STUDY" bind --bids "$STUDY/02-bids/revised-rawdata" --binding-dir "$STUDY/02-bids/revised-binding"
 ```
 
 ### Evidence and references
