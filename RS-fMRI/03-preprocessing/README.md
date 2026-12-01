@@ -59,6 +59,17 @@ flowchart TD
     F --> G
     G --> H["Resample BOLD to output spaces"]
     H --> I["Verify and publish images, confounds and reports"]
+
+    classDef input fill:#C9E5FF,stroke:#356B9A,color:#15334D,stroke-width:2px
+    classDef process fill:#E6D8FA,stroke:#76549B,color:#39234D,stroke-width:2px
+    classDef review fill:#FFE1A3,stroke:#8A6019,color:#472F08,stroke-width:2px
+    classDef output fill:#ABE5CF,stroke:#2A745E,color:#123E32,stroke-width:2px
+    classDef hold fill:#FFCDC4,stroke:#A24842,color:#542922,stroke-width:2px,stroke-dasharray:5 3
+    class A input
+    class E,F,G,H process
+    class B,D review
+    class I output
+    class C hold
 ```
 
 [fMRIPrep 25.2.7 methods](https://fmriprep.org/en/25.2.7/workflows.html)

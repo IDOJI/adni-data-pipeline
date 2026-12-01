@@ -1106,7 +1106,12 @@ class Pipeline:
                  '### 처리 실패·경고·최종 사유', '', '```json',json.dumps([{'category':k[0],'reason':k[1],'runs':n} for k,n in sorted(reasons.items())],ensure_ascii=False,indent=2),'```','',
                  '```mermaid', 'flowchart LR', f'A["fMRIPrep 입력 {len(rows)} runs"] --> B["S8 지표"]',
                  f'B --> C["XCP-D 성공 {sum(r.get("xcpd_status")=="success" for r in rows)} runs"]',
-                 'C --> D["정량적 QC 및 육안 검토 목록"]', 'D --> E["전체 자료 기반 최종 판정: 별도 실행"]', '```']
+                 'C --> D["정량적 QC 및 육안 검토 목록"]', 'D --> E["전체 자료 기반 최종 판정: 별도 실행"]',
+                 'classDef input fill:#C9E5FF,stroke:#356B9A,color:#15334D,stroke-width:2px',
+                 'classDef process fill:#E6D8FA,stroke:#76549B,color:#39234D,stroke-width:2px',
+                 'classDef review fill:#FFE1A3,stroke:#8A6019,color:#472F08,stroke-width:2px',
+                 'classDef output fill:#ABE5CF,stroke:#2A745E,color:#123E32,stroke-width:2px',
+                 'class A input', 'class B process', 'class D,E review', 'class C output', '```']
         (outdir / 'qc_summary_report.md').write_text('\n'.join(lines) + '\n')
         return rows
 

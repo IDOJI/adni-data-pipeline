@@ -29,6 +29,17 @@ flowchart TD
     I --> K
     K -->|Source QC pending, conflict or missing required scanner evidence| HOLD
     K -->|Verified| L["MRIQC and fMRIPrep, then imaging and clinical QC"]
+
+    classDef input fill:#C9E5FF,stroke:#356B9A,color:#15334D,stroke-width:2px
+    classDef process fill:#E6D8FA,stroke:#76549B,color:#39234D,stroke-width:2px
+    classDef review fill:#FFE1A3,stroke:#8A6019,color:#472F08,stroke-width:2px
+    classDef output fill:#ABE5CF,stroke:#2A745E,color:#123E32,stroke-width:2px
+    classDef hold fill:#FFCDC4,stroke:#A24842,color:#542922,stroke-width:2px,stroke-dasharray:5 3
+    class A input
+    class B,C,I,P,L process
+    class D,T,Q,CMP,K review
+    class DL output
+    class HOLD,OUT,PENDING hold
 ```
 
 Metadata exports and source QC can be reviewed before a large imaging download. If images have already been downloaded, 3.B can instead reconcile that inventory. Neither route changes original source tables. The metadata stage writes only external artifacts and never invokes a downloader, dcm2niix, MRIQC or fMRIPrep.
