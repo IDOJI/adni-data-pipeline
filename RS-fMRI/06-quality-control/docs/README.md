@@ -1,4 +1,4 @@
-# 🟥 06 · Cohort quality control guides
+# 🟥 06 · Quality control
 
 ## 🟩 Documents
 

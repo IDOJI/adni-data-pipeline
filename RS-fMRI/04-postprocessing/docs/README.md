@@ -1,4 +1,4 @@
-# 🟥 04 · Postprocessing guides
+# 🟥 04 · Postprocessing
 
 ## 🟩 Documents
 

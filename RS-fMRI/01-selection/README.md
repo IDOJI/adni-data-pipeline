@@ -1,4 +1,4 @@
-# 🟥 01 · Choose scans
+# 🟥 01 · Selection
 
 ## 🟩 Overview
 

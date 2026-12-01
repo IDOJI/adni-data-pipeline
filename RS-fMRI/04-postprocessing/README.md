@@ -1,4 +1,4 @@
-# 🟥 04 · Postprocess with XCP-D
+# 🟥 04 · Postprocessing
 
 ## 🟩 Overview
 
