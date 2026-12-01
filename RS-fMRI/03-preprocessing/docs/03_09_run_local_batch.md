@@ -31,6 +31,8 @@ python support/workflow/00_04_local_batch_seeded.py --config /ABS/new-runtime/co
 python support/workflow/00_04_local_batch_seeded.py --config /ABS/new-runtime/config/batch.json watch
 ```
 
+## Monitor the batch
+
 Use the actual `root` value in place of `/ABS/new-runtime`. Open `<root>/status.html` for progress and hold reasons.
 
 | Location under root | Result |

@@ -40,8 +40,7 @@ mkdir -m 700 "$RESULTS"
 
 Both imaging routes expect your `$DATA/license.txt` and a resident `$DATA/templateflow/` cache. `CFG` and `CASE` are used by the verified ADNI route. The ordinary BIDS route reads `$DATA/bids/`. Keep original scans, private configurations, derivatives and working directories outside Git.
 
-<details>
-<summary>Load the stage 03 preprocessing images</summary>
+## Load the stage 03 preprocessing images
 
 Load the pinned Docker images once. This block reads their digests from the repository. It adds the version tags needed by the session runner and stops if an existing tag points at another image. These are large downloads.
 
@@ -65,10 +64,7 @@ for stage, reference in batch["pinned_images"].items():
 PY
 ```
 
-</details>
-
-<details>
-<summary>Load XCP-D when starting stage 04</summary>
+## Load XCP-D when starting stage 04
 
 ```sh
 python - <<'PYTHON'
@@ -80,8 +76,6 @@ profile = json.loads(Path("04-postprocessing/code/xcpd_linc.seeded.example.json"
 subprocess.run(["docker", "pull", "--platform", "linux/amd64", profile["image"]], check=True)
 PYTHON
 ```
-
-</details>
 
 ## Read a Docker preview
 

@@ -8,6 +8,8 @@ preprocessing and XCP-D wall times, and compares derivatives against frozen
 case-specific repeat-run envelopes. It does not relax this production profile or
 establish scientific equivalence automatically.
 
+## Seed controls by stage
+
 | Stage | Control |
 |---|---|
 | MRIQC | Python/NumPy/ANTs seed 1123; deterministic enhancement and Atropos initialization |

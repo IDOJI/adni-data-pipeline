@@ -2,7 +2,7 @@
 
 Use this profile for a BIDS session with T1w and resting BOLD. fMRIPrep produces MNI152NLin2009cAsym 2 mm volumes and confounds and skips FreeSurfer reconstruction. XCP-D uses aCompCor without global signal regression, FD 0.5 mm and a 240-second minimum.
 
-### Configure your session
+## Configure your session
 
 Set [your input and results paths](../../support/docs/00_03_installation.md#paths-for-a-manual-run). The example expects `$DATA/bids/dataset_description.json`, one `sub-*/ses-*/` folder with `func/*_task-rest*_bold.nii.gz` and its BIDS metadata, and a T1w under the session or subject `anat/` folder. Verify acquisition metadata for SyN correction.
 
@@ -42,7 +42,7 @@ with (out/"volume.json").open("x") as f:
 PY
 ```
 
-### Run fMRIPrep
+## Run fMRIPrep
 
 The [volume runner](../code/volume_workflow/03_20_seeded_volume_workflow.py) reads the selected labels from your configuration. Repeat this block when returning in a new terminal. A successful preview prints the Docker arguments. If you see `ERROR`, correct the indicated input before continuing.
 
@@ -56,7 +56,7 @@ python 03-preprocessing/code/volume_workflow/03_20_seeded_volume_workflow.py --c
 
 Read the `argv` array in the preview. Below are the fMRIPrep 25.2.7 options after the container image name. The paths and labels come from `volume.json`. The [volume command builder](../code/volume_workflow/03_21_volume_workflow.py) sets the anatomical, distortion-correction and output choices for this profile.
 
-#### What the volume fMRIPrep options do
+### What the volume fMRIPrep options do
 
 | Option in the preview | What happens to the data |
 |---|---|
@@ -85,7 +85,7 @@ python 03-preprocessing/code/volume_workflow/03_20_seeded_volume_workflow.py --c
 
 Continue when `verify` prints `structural_checks_passed_visual_and_scientific_qc_required`. Inspect the HTML report, preprocessed BOLD and confounds under `$RESULTS/fmriprep_output/`.
 
-### Run XCP-D
+## Run XCP-D
 
 Use the same labels and config after fMRIPrep passes verification. Even the XCP-D preview reads the fMRIPrep output for that session. This profile skips parcellation, ReHo and ALFF.
 
@@ -94,7 +94,7 @@ python 03-preprocessing/code/volume_workflow/03_20_seeded_volume_workflow.py --c
   --stage xcpd --subject "$SUB" --session "$SES"
 ```
 
-#### What the volume XCP-D options do
+### What the volume XCP-D options do
 
 | XCP-D 26.2.0 option | What happens to the time series or outputs |
 |---|---|

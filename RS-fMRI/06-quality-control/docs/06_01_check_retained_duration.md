@@ -2,6 +2,8 @@
 
 This step matches the original BOLD frame count and repetition time to the fMRIPrep confounds. It writes a frame mask and reports whether at most 30% of frames exceed 0.5 mm FD and at least 300 seconds remain. It also reports initial non-steady-state frames separately.
 
+## Compute the frame mask
+
 Use the two inputs from the **same session**. `--bids-root` is the raw BIDS copy, `--derivatives-root` is the fMRIPrep output and `--output-dir` is a new QC directory. The [manual path setup](../../support/docs/00_03_installation.md#paths-for-a-manual-run) supplies `CASE` and `RESULTS`.
 
 ```sh

@@ -6,11 +6,15 @@ Convert the selected DICOM series and verify each BOLD–T1w pair against its so
 BIDS="/absolute/path/to/my ADNI study/02-bids/rawdata"
 ```
 
+## Convert new DICOMs
+
 For new downloads, extract the DICOMs under `LONI_download/sourcedata/` in your study and run the conversion.
 
 ```sh
 .venv/bin/python 02-bids/code/02_00_prepare_bids.py "$BIDS" convert
 ```
+
+## Verify the BOLD–T1w pairs
 
 Review `sourcedata/conversion/conversion-audit.tsv` inside BIDS, then verify the pairs. For an existing BIDS conversion, start here with the [conversion evidence](docs/02_08_verify_image_pairs.md).
 

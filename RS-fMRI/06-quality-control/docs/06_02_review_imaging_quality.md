@@ -2,14 +2,18 @@
 
 The motion script reads framewise displacement (FD) and DVARS from fMRIPrep confounds. The Euler script reads left and right hemisphere values from FreeSurfer reconstruction logs. Run these after [7.B](../../03-preprocessing/docs/03_04_process_sessionwise.md) succeeds.
 
-**Motion.** `--derivatives-dir` is the fMRIPrep dataset root containing `sub-*/ses-*/func/`. `--output-dir` receives the summary and per-frame table. The paths below follow the [manual run layout](../../support/docs/00_03_installation.md#paths-for-a-manual-run).
+## Motion
+
+`--derivatives-dir` is the fMRIPrep dataset root containing `sub-*/ses-*/func/`. `--output-dir` receives the summary and per-frame table. The paths below follow the [manual run layout](../../support/docs/00_03_installation.md#paths-for-a-manual-run).
 
 ```sh
 python 06-quality-control/code/06_02_summarize_motion_from_confounds.py \
   --derivatives-dir "$CASE/derivatives/fmriprep" --output-dir "$RESULTS/qc/step8"
 ```
 
-**Euler values.** `--freesurfer-dir` is the parent of the reconstructed subjects. `--output-tsv` is a file. Run from the QC directory so temporary files from the optional FreeSurfer fallback stay there.
+## Euler values
+
+`--freesurfer-dir` is the parent of the reconstructed subjects. `--output-tsv` is a file. Run from the QC directory so temporary files from the optional FreeSurfer fallback stay there.
 
 ```sh
 (
@@ -19,6 +23,8 @@ python 06-quality-control/code/06_02_summarize_motion_from_confounds.py \
     --output-tsv "$RESULTS/qc/step8/euler_summary.tsv"
 )
 ```
+
+## Review the QC results
 
 Check `motion_summary.tsv`, `motion_timeseries.tsv` and `euler_summary.tsv` for the expected session. Missing Euler values need review. Continue to [8.A · retained duration](06_01_check_retained_duration.md).
 
