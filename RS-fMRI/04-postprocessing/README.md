@@ -1,4 +1,4 @@
-# 🟥 04 · Postprocessing
+# 🟥 04 · Denoise fMRI and compute connectivity with XCP-D
 
 ## 🟩 Overview
 
@@ -68,4 +68,4 @@ The study profile uses an FD threshold of 0.3 mm and requires 240 seconds of ret
 
 ## 🟩 Scripts and export
 
-[Code](code/) · [Script table](docs/04_00_postprocess.md#scripts) · [Stage guides](docs/) · [05 · Export](../05-export/README.md)
+[Code](code/) · [Script table](docs/04_00_postprocess.md#scripts) · [Stage guides](docs/) · [05 · Export analysis tables and connectivity matrices](../05-export/README.md)

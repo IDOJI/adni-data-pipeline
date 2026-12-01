@@ -1,4 +1,4 @@
-# 🟥 03 · Preprocessing
+# 🟥 03 · Preprocess fMRI with fMRIPrep
 
 ## 🟩 Documents
 

@@ -1,4 +1,4 @@
-# 🟥 01 · Selection
+# 🟥 01 · Select resting-state fMRI and T1-weighted scans
 
 ## 🟩 Documents
 

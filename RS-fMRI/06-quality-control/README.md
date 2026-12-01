@@ -1,4 +1,4 @@
-# 🟥 06 · Quality control
+# 🟥 06 · Review scan quality and clinical eligibility
 
 ## 🟩 Overview
 

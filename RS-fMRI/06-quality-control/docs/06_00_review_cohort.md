@@ -1,8 +1,8 @@
-# 06 · Review the cohort
+# 06 · Review scan quality and clinical eligibility
 
 [Run this stage](../README.md)
 
-Review MRIQC flags, masks, alignment and surfaces across the cohort. Record each visual decision with its reviewer and date. Supply `DXSUM.csv`, `PTDEMOG.csv` and the reviewed `review/confirmed-st-absence.csv` for clinical eligibility. Open the final imaging master and `03-imaging/inclusion/inclusion_audit.tsv`. [Clinical inclusion](06_05_audit_eligibility.md) · [07 · Harmonize](../../07-harmonization/README.md)
+Review MRIQC flags, masks, alignment and surfaces across the cohort. Record each visual decision with its reviewer and date. Supply `DXSUM.csv`, `PTDEMOG.csv` and the reviewed `review/confirmed-st-absence.csv` for clinical eligibility. Open the final imaging master and `03-imaging/inclusion/inclusion_audit.tsv`. [Clinical inclusion](06_05_audit_eligibility.md) · [07 · Harmonize connectivity across scanners with ComBat](../../07-harmonization/README.md)
 
 ## Scripts
 

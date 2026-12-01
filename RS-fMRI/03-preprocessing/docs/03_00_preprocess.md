@@ -1,4 +1,4 @@
-# 03.00 · Run fMRIPrep
+# 03.00 · Preprocess fMRI with fMRIPrep
 
 [Run preprocessing and find the outputs](../README.md#run-preprocessing).
 

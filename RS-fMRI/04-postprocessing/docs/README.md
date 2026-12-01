@@ -1,4 +1,4 @@
-# 🟥 04 · Postprocessing
+# 🟥 04 · Denoise fMRI and compute connectivity with XCP-D
 
 ## 🟩 Documents
 

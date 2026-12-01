@@ -1,4 +1,4 @@
-# 🟥 02 · BIDS
+# 🟥 02 · Convert DICOM scans to BIDS
 
 ## 🟩 Overview
 

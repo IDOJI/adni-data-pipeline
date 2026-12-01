@@ -1,4 +1,4 @@
-# 02 · Prepare BIDS
+# 02 · Convert DICOM scans to BIDS
 
 Extract the selected DICOMs under `$STUDY/LONI_download/sourcedata/<participant>/<series>/<date>/I<number>/`.
 
@@ -6,7 +6,7 @@ Extract the selected DICOMs under `$STUDY/LONI_download/sourcedata/<participant>
 
 `convert` records each Image ID in `sourcedata/conversion/conversion-audit.tsv`. For an existing BIDS dataset, start with `bind` and supply its conversion evidence. [Binding existing BIDS](02_08_verify_image_pairs.md)
 
-`02-bids/binding/04.epi-execution-manifest.csv` lists ready pairs. The binding receipt identifies their exact images and metadata. [03 · Preprocess](../../03-preprocessing/README.md)
+`02-bids/binding/04.epi-execution-manifest.csv` lists ready pairs. The binding receipt identifies their exact images and metadata. [03 · Preprocess fMRI with fMRIPrep](../../03-preprocessing/README.md)
 
 ## Scripts
 

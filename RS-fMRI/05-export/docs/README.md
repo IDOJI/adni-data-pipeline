@@ -1,4 +1,4 @@
-# 🟥 05 · Export
+# 🟥 05 · Export analysis tables and connectivity matrices
 
 ## 🟩 Documents
 
