@@ -17,3 +17,4 @@
 - Explicit user authorization on 2026-11-06 permits the two unchanged CC0 OpenNeuro ds000030 1.0.0 NIfTI payloads and their public metadata/provenance under `RS-fMRI/support/reproducibility/public_data/ds000030-1.0.0/`, exactly as listed in `public_dataset.json`. This narrow public-example exception does not permit private ADNI images, clinical data, unrelated participant lists or software license keys.
 
 - Write all repository-owned Markdown explanations, headings, tables and example comments in English. Retain original protocol copyright, GPL and citation files; identify owned-source modifications. Separately pinned SNP/atlas sources require a reviewed update.
+- When editing a workflow diagram, update its Mermaid source and matching white-background PNG in [.github/diagrams/](.github/diagrams/). Embed the PNG in the guide so GitHub Mobile can display it.

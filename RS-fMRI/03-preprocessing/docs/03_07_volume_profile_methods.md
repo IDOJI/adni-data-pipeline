@@ -8,25 +8,9 @@ This document describes the configured aCompCor volume protocol. Actual pilot ou
 
 ## 🟥1️⃣ Pipeline overview
 
-```mermaid
-flowchart TD
-    A["BIDS: T1w + resting-state BOLD<br/>Acquisition metadata and input hashes"] --> B["BIDS validation"]
-    B --> C["fMRIPrep 25.2.7<br/>Anatomical correction and segmentation<br/>Motion, slice timing, BOLD-to-T1 registration<br/>SyN SDC for the supplied field-map-free inputs<br/>MNI152NLin2009cAsym, 2 mm"]
-    C --> D["XCP-D 26.2.0<br/>Automatic dummy removal<br/>WM5 + CSF5 aCompCor, motion12, cosine<br/>0.01–0.08 Hz, FD > 0.5 mm censoring"]
-    D --> E["Outputs<br/>Unsmoothed and 6 mm denoised BOLD<br/>Censor mask and original frame indices"]
-    E --> F["Integrity and metadata audit<br/>Header units, image values, design alignment<br/>Input preservation and execution provenance"]
-    F --> G["Eligibility and visual review<br/>Retained time ≥ 240 s<br/>Motion censoring ≤ 30% after dummy removal<br/>Extraction, registration, distortion and coverage"]
-    G --> H["Per-run QC record and research inclusion decision"]
+[![Volume workflow from BIDS validation through fMRIPrep, XCP-D, output checks and the run inclusion decision.](../../../.github/diagrams/03_07_volume_profile.png)](../../../.github/diagrams/03_07_volume_profile.png)
 
-    classDef input fill:#C9E5FF,stroke:#356B9A,color:#15334D,stroke-width:2px
-    classDef process fill:#E6D8FA,stroke:#76549B,color:#39234D,stroke-width:2px
-    classDef review fill:#FFE1A3,stroke:#8A6019,color:#472F08,stroke-width:2px
-    classDef output fill:#ABE5CF,stroke:#2A745E,color:#123E32,stroke-width:2px
-    class A input
-    class C,D process
-    class B,F,G review
-    class E,H output
-```
+[Mermaid source](../../../.github/diagrams/03_07_volume_profile.mmd)
 
 The figure describes the configured workflow. Eligibility and visual review are recorded separately from successful software execution; outputs are retained even if a run is excluded from a later analysis.
 
