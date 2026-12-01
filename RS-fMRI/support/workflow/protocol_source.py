@@ -21,43 +21,59 @@ def source_layout(root, protocol, layout, aliases):
     stages = {'01-selection', '02-bids', '03-preprocessing', '04-postprocessing',
               '05-export', '06-quality-control', '07-harmonization'}
     directories = {protocol: ''}
+    # Historical directories can contain real files in older checkouts or only
+    # compatibility links (or nothing) in the code/docs layout.
+    methods = {protocol: (protocol, (protocol,), '')}
     for legacy, destination in layout.items():
-        method = root / destination
-        if (method.parent.name not in stages or method.parent.parent != root or
-                method.resolve() != method or (method.exists() and not method.is_dir())):
+        previous = root / destination
+        if previous.parent.name not in stages or previous.parent.parent != root:
             raise ValueError('Invalid stage compatibility path: ' + legacy)
-        directories[method] = legacy + '/'
+        code = previous.parent / 'code'
+        source_dirs = (previous, code / previous.name, code / 'statmind' / previous.name)
+        for directory in source_dirs:
+            if directory.resolve() != directory or (directory.exists() and not directory.is_dir()):
+                raise ValueError(f'Protocol method is missing or redirected: {directory}')
+            directories[directory] = legacy + '/'
+            methods[directory] = (previous, source_dirs, legacy + '/')
 
     names = {}
     flattened = set()
-    virtual_methods = set()
+    mapped_methods = set()
     for old_name, current_name in aliases.items():
         old, current = root / old_name, root / current_name
-        for method, original in directories.items():
-            if not old.is_relative_to(method):
+        for directory, (previous, source_dirs, original) in methods.items():
+            if not old.is_relative_to(directory):
                 continue
-            if current.parent == method.parent and method != protocol:
-                # Only mapped files in the stage root belong to this method.
+            stage = previous.parent
+            flat_dirs = {stage / 'docs', stage / 'code', stage / 'code/statmind'}
+            if previous != protocol and current.parent in flat_dirs:
+                # Main stage commands and guides stay outside the method unless
+                # a historical source in this method explicitly maps to them.
                 flattened.add(current)
-                virtual_methods.add(method)
-            elif not current.is_relative_to(method):
+            elif not any(current.is_relative_to(parent) for parent in source_dirs):
                 raise ValueError(f'Protocol alias escapes its method: {old_name}')
             if '..' in old.parts or '..' in current.parts or current.resolve() != current:
                 raise ValueError(f'Protocol source is missing or redirected: {current_name}')
-            if old.is_symlink() or old.exists():
-                if not old.is_symlink() or old.resolve() != current:
-                    raise ValueError(f'Historical protocol alias is redirected: {old_name}')
-            names.setdefault(current, set()).add(original + old.relative_to(method).as_posix())
+            if (old.is_symlink() or old.exists()) and old.resolve() != current:
+                raise ValueError(f'Historical protocol alias is redirected: {old_name}')
+            names.setdefault(current, set()).add(original + old.relative_to(directory).as_posix())
+            mapped_methods.add(previous)
             break
 
-    for method in directories:
-        if not method.is_dir() and method not in virtual_methods:
-            raise ValueError(f'Missing protocol method: {method}')
+    for previous, source_dirs, _ in set(methods.values()):
+        if previous not in mapped_methods and not any(path.is_dir() for path in source_dirs):
+            raise ValueError(f'Missing protocol method: {previous}')
 
     canonical = {}
     for path, candidates in names.items():
         # A flattened file may have both its numbered and pre-numbering aliases.
         original = {name for name in candidates if not re.match(r'^\d{2}_\d{2}_', Path(name).name)}
+        # A tracked file may also still use its original name in a method
+        # directory, while a newer numbered name is already an alias.
+        if not original and not re.match(r'^\d{2}_\d{2}_', path.name):
+            method = next((d for d in directories if path.is_relative_to(d)), None)
+            if method is not None:
+                original = {directories[method] + path.relative_to(method).as_posix()}
         choices = original or candidates
         if len(choices) != 1:
             raise ValueError(f'Ambiguous historical protocol name for {path}')
@@ -90,12 +106,12 @@ def inspect_protocol(root=None, *, require_clean=True):
         fields, path = row.split(b'\t', 1)
         mode, blob, stage = fields.decode().split()
         if mode == '160000':
-            atlas_root = (root / layout['s11_atlas_bold']).relative_to(repository).as_posix()
-            if not path.decode().startswith(atlas_root + '/01_sources/'):
-                raise ValueError('Unexpected submodule outside the atlas library')
-            local_name = 's11_atlas_bold/' + path.decode()[len(atlas_root) + 1:]
-            if not local_name.startswith('s11_atlas_bold/01_sources/') or stage != '0':
-                raise ValueError('Unexpected submodule inside the owned pipeline')
+            previous = root / layout['s11_atlas_bold']
+            atlas = previous.parent / 'code' / previous.name
+            entry = repository / path.decode()
+            if entry.parent != atlas / '01_sources' or stage != '0':
+                raise ValueError('Unexpected submodule outside the atlas source library')
+            local_name = 's11_atlas_bold/' + entry.relative_to(atlas).as_posix()
             optional_sources[local_name] = blob
             continue
         if mode not in {'100644', '100755'} or stage != '0':

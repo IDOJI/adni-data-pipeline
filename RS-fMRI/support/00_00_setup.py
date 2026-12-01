@@ -1,8 +1,42 @@
 """Create local links for the earlier RS-fMRI command paths."""
+import hashlib
 import json
 import os
 from pathlib import Path
 import sys
+from tempfile import NamedTemporaryFile
+
+
+def reuse_atlas_cache(root: Path) -> None:
+    stage = root / '04-postprocessing'
+    previous = stage / 'atlas_bold'
+    current = stage / 'code/atlas_bold'
+    cache = Path('02_atlases/templateflow')
+    if not (previous / cache).is_dir():
+        return
+
+    manifest = json.loads((current / 'templateflow_payloads.json').read_text())
+    for payload in manifest['payloads']:
+        relative = Path(payload['cache_path'])
+        if not relative.is_relative_to(cache) or '..' in relative.parts:
+            raise ValueError(f'Invalid TemplateFlow cache path: {relative}')
+        source, target = previous / relative, current / relative
+        if (target.exists() or target.is_symlink() or target.parent.resolve() != target.parent
+                or source.resolve() != source or not source.is_file()):
+            continue
+        size = payload['size']
+        with source.open('rb') as stream:
+            data = stream.read(size + 1)
+        if len(data) != size or hashlib.sha256(data).hexdigest() != payload['sha256']:
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with NamedTemporaryFile(dir=target.parent) as temp:
+            temp.write(data)
+            temp.flush()
+            try:
+                os.link(temp.name, target)
+            except FileExistsError:
+                pass
 
 
 def setup(root: Path) -> int:
@@ -50,6 +84,7 @@ def setup(root: Path) -> int:
     for link, target in pending:
         link.parent.mkdir(parents=True, exist_ok=True)
         link.symlink_to(os.path.relpath(target, link.parent))
+    reuse_atlas_cache(root)
     return len(pending)
 
 

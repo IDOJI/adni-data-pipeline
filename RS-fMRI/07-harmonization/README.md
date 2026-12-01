@@ -1,7 +1,5 @@
-# 07 · Adjust for scanner differences
+# 07 · Harmonize connectivity
 
-| Order | Guide |
-|---|---|
-| 07.00 | [Audit and harmonize FC across scanners](07_00_harmonize.md) |
-| 07.01 | [Prepare scanner groups and fit ComBat](fc_harmonization/07_01_fit_fc_harmonization.md) |
-| 07.02 | [Evidence for FC harmonization after atlas selection](07_02_fc_harmonization_evidence.md) |
+Audit the scanner groups and fit ComBat to the reviewed cohort’s connectivity measurements.
+
+[Code](code/) · [Guide](docs/07_00_harmonize.md) · [Script sources](docs/07_00_harmonize.md#script-origins)

@@ -326,7 +326,7 @@ def pending_preprocessing(folder, plans):
 def run_case(plan, folder, receipt, prep):
     # A fresh interpreter isolates the seeded backend and the per-case environment.
     subprocess.run([sys.executable, '-m', 'support.imaging', str(folder), str(receipt), str(prep)],
-                   input=json.dumps(plan), text=True, cwd=LAB / 'start', check=True)
+                   input=json.dumps(plan), text=True, cwd=LAB / 'support/start', check=True)
     return pair_link(folder, plan) if pair_link(folder, plan).is_symlink() else None
 
 
@@ -441,7 +441,7 @@ def postprocess(args, folder):
     existing(license_file)
     if not tf.is_dir():
         raise ValueError(f'Missing TemplateFlow cache: {tf}')
-    cli = [sys.executable, PIPELINE / 's10_xcpd_integrated_qc/pipeline_seeded.py', '--config', config]
+    cli = [sys.executable, LAB / '04-postprocessing/code/xcpd_integrated_qc/04_01_seeded_xcpd.py', '--config', config]
     cache_mounts = writable_paths([tf, folder / 'postprocessing/cache'])
     remaining = list(expected)
     mounts = [pair / 's10' for pair in remaining]
@@ -598,7 +598,7 @@ def cohort_iqms(args, folder):
         cfg['group_' + modality.lower() + '_tsv'] = str(fixed_text(folder / f'iqms-{modality}.tsv', stream.getvalue()))
     config = settings(folder / 'iqms.json', dict(mriqc=cfg))
     target = folder / 'cohort-iqms'
-    subprocess.run([sys.executable, LAB / '04_workflow/iqm_seeded.py', '--config', config,
+    subprocess.run([sys.executable, LAB / 'support/workflow/00_19_iqm_seeded.py', '--config', config,
                     '--out-dir', target, '--execute'], check=True)
     print(f'Review the cohort flags in {existing(target / "all_IQMs_with_QC_flags_clean.tsv")}')
 

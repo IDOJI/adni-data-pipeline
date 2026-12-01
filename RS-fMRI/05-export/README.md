@@ -1,6 +1,5 @@
 # 05 · Export analysis data
 
-| Order | Guide |
-|---|---|
-| 05.00 | [Export analysis tables and FC matrices](05_00_export.md) |
-| 05.01 | [Load volume tables, ROI measures and labelled FC matrices](05_01_load_analysis_outputs.md) |
+Export scan, volume and regional measures as data frames and preserve each labelled connectivity matrix.
+
+[Code](code/) · [Guide](docs/05_00_export.md) · [Script sources](docs/05_00_export.md#script-origins)

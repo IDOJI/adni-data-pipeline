@@ -18,7 +18,7 @@ mkdir -p "$STUDY/collections" "$STUDY/LONI_download/clindata" "$STUDY/review"
 
 Use this terminal for the seven stages. Each command reads `$STUDY` and saves its results there. In a new terminal, activate the environment and set `STUDY` again.
 
-**Start → [1 · Choose the scans](../../01-selection/01_00_select_scans.md)**
+**Start → [1 · Choose the scans](../../01-selection/docs/01_00_select_scans.md)**
 
 <details>
 <summary>Where does each file go?</summary>

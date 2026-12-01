@@ -1,8 +1,10 @@
 """Synthetic volumes establish signal values, space restrictions and missing-ROI behavior."""
 import csv
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import runpy
 import subprocess
 import sys
 
@@ -14,6 +16,43 @@ ROOT = Path(__file__).resolve().parents[2]
 STEP = ROOT / 'pipeline/s11_atlas_bold'
 spec = importlib.util.spec_from_file_location('atlas_bold_step', STEP / 'run.py')
 a = importlib.util.module_from_spec(spec); spec.loader.exec_module(a)
+
+
+def test_setup_reuses_only_verified_public_cache_payloads(tmp_path, monkeypatch):
+    root = tmp_path.resolve()
+    config = root / 'support/config'
+    config.mkdir(parents=True)
+    for name in ('legacy-paths.json', 'stage-paths.json'):
+        (config / name).write_text('{}')
+    stage = root / '04-postprocessing'
+    previous, current = stage / 'atlas_bold', stage / 'code/atlas_bold'
+    cache = Path('02_atlases/templateflow/tpl-example')
+    for folder in (previous, current):
+        (folder / cache).mkdir(parents=True)
+    data = b'public synthetic atlas'
+    checksum = hashlib.sha256(data).hexdigest()
+    payload = dict(size=len(data), sha256=checksum, annex_hash_algorithm='sha256', annex_digest=checksum,
+                   url='https://templateflow.s3.amazonaws.com/example')
+    names = ('valid', 'mismatch', 'already-present', 'redirected')
+    payloads = [dict(payload, cache_path=str(cache / name)) for name in names]
+    (current / 'templateflow_payloads.json').write_text(json.dumps({'payloads': payloads}))
+    for name in ('valid', 'already-present', 'unlisted'):
+        (previous / cache / name).write_bytes(data)
+    (previous / cache / 'mismatch').write_bytes(b'?' * len(data))
+    (previous / cache / 'redirected').symlink_to(previous / cache / 'valid')
+    (current / cache / 'already-present').write_bytes(b'existing bytes')
+
+    setup = runpy.run_path(str(ROOT / 'support/00_00_setup.py'))['setup']
+    setup(root)
+    assert {p.name for p in (current / cache).iterdir()} == {'valid', 'already-present'}
+    assert (current / cache / 'already-present').read_bytes() == b'existing bytes'
+    (previous / cache / 'valid').write_bytes(b'changed after setup')
+    setup(root)
+    from sources import fetch_payload
+    monkeypatch.setitem(fetch_payload.__globals__, 'ROOT', current)
+    monkeypatch.setattr('urllib.request.urlopen', lambda *a, **kw: pytest.fail('Unexpected download'))
+    assert fetch_payload(payloads[0]) == 'valid'
+    assert (current / cache / 'valid').read_bytes() == data
 
 
 def save(path, data, affine=None):

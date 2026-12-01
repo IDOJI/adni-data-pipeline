@@ -188,7 +188,7 @@ def metrics_summary_command(archive_root, status=None, watch=False):
     archive = external(archive_root)
     if not archive.is_dir():
         raise ValueError('Use an existing external archive root')
-    argv = [sys.executable, str(ROOT / 'pipeline/s12_metrics_summary/run.py'),
+    argv = [sys.executable, str(ROOT / '05-export/code/05_03_summarize_scans.py'),
             '--archive-root', str(archive)]
     if status:
         state = external(status)
@@ -209,15 +209,16 @@ def commands(config, session_handoff=None, archive_root=None, metrics_status=Non
     c = shlex.quote(str(cfg))
     env = f'ADNI_CONFIG={c} PYTHONPATH={root}'
     base = f'cd {root} && {env}'
+    stages = shlex.quote(str(ROOT))
     configured = yaml.safe_load(cfg.read_text())
     work5 = external(Path(configured['base']['adni_base']) / 'qc/step5a')
     w5 = shlex.quote(str(work5))
     plans = {
-        '3': f'{base} bash s3_organize/create_dicom_dir_csv.sh --config {c}',
-        '4b': f'{base} python s4b_slice_timing/insert_philips_slicetiming.py --config {c} --dry-run',
-        '5a': f'mkdir -p {w5} && cd {w5} && {env} python {root}/s5_post_clinica_qc/create_mastersheet/main.py --config {c}',
-        '6': f'{base} bash s6_mriqc/adni_mriqc.slurm --config {c} --dry-run',
-        '7': f'{base} bash s7_fmriprep/run_fmriprep_bids_filter_array_all.sh --config {c} --dry-run',
+        '3': f'{base} bash {stages}/02-bids/code/statmind/02_01_create_dicom_dir_csv.sh --config {c}',
+        '4b': f'{base} python {stages}/02-bids/code/statmind/02_04_insert_philips_slicetiming.py --config {c} --dry-run',
+        '5a': f'mkdir -p {w5} && cd {w5} && {env} python {stages}/02-bids/code/statmind/post_clinica_qc/create_mastersheet/02_05_build_mastersheet.py --config {c}',
+        '6': f'{base} bash {stages}/03-preprocessing/code/statmind/03_07_mriqc_participant.slurm --config {c} --dry-run',
+        '7': f'{base} bash {stages}/03-preprocessing/code/statmind/03_11_run_fmriprep_bids_filter_array_all.sh --config {c} --dry-run',
     }
     if session_handoff:
         csv = external(session_handoff) / 'mriqc_sessions.csv'

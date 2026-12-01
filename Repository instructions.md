@@ -3,7 +3,7 @@
 - This public source repository organizes ADNI pipelines by modality under `RS-fMRI/` and `SNP/`. Read each module's implementation status before describing it as validated.
 - Read the relevant modality's `Repository instructions.md` and README before working. The RS-fMRI protocol is ordinary owned source; review its changes in this repository. SNP/atlas submodules remain separately pinned.
 - Do not commit original images, clinical tables, genetic data, real participant IDs, private configuration, execution results, license keys or credentials. Use synthetic examples only.
-- Do not introduce a Selection Table-centered workflow. Maintain RS-fMRI implementation and guides in the seven numbered study-stage directories in `RS-fMRI/`. Preserve stage contracts, historical command paths, attribution and the integrated README.
+- Do not introduce a Selection Table-centered workflow. Maintain RS-fMRI implementation and guides in the seven numbered study-stage directories in `RS-fMRI/`. Each stage exposes `code/`, `docs/` and a short `README.md`. Preserve stage contracts, historical command paths and source attribution.
 - Test commands: run `cd RS-fMRI`, then `python support/00_00_setup.py`, `python -m pytest -q` and `python support/workflow/00_03_inspect_pipeline.py doctor`.
 - SNP checks: run `cd SNP`, then `python3 -m unittest discover -s 05_tests -v` and `python3 04_workflow/snp.py doctor`.
 - Review owned RS-fMRI source changes with provenance and compatibility tests. SNP/atlas pins still require explicit review; core installation requires no protocol submodule update.
