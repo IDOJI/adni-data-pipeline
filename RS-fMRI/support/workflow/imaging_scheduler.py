@@ -205,6 +205,8 @@ def allocate_stage(stage, folder, pending, *, max_cpus=None, max_memory_gib=None
     snap = resources.probe(folder, scratch, cache)
     leases = inspect_leases()
     ceiling = min(snap['cpu_limits'].values()), min(snap['memory_limits'].values())
+    if ceiling[0] < 1:
+        raise ValueError('Imaging needs an allocation of at least one full CPU.')
     cpus, gib = resources.budget(ceiling, max_cpus, max_memory_gib)
     limit = max_jobs or max(pending, 1)
     free = available(snap, leases, max_cpus, max_memory_gib)
@@ -234,6 +236,7 @@ def allocate_stage(stage, folder, pending, *, max_cpus=None, max_memory_gib=None
     plan = dict(cpus_per_job=job_cpu, memory_gib_per_job=job_gib, concurrent_jobs=concurrency,
                 max_jobs=max_jobs, max_cpus=max_cpus, max_memory_gib=max_memory_gib,
                 docker_cpus=snap['cpu_limits']['docker'], docker_memory_bytes=snap['memory_limits']['docker'],
+                host_physical_cpus=snap.get('host_physical_cpus'),
                 cpu_limits=snap['cpu_limits'], memory_limits=snap['memory_limits'], disks=snap['disks'],
                 disk_floor_gib=disk_floor_gib, scratch_gib_per_job=scratch_gib_per_job,
                 available_cpus=free['cpu'], available_memory_bytes=free['memory'],
@@ -257,6 +260,18 @@ def used_bytes(path):
     # Temporary workflow files can disappear during a walk.
     size = result.stdout.split(maxsplit=1)
     return int(size[0]) * 1024 if size and size[0].isdigit() else 0
+
+
+def disk_samples(roots):
+    """Measure each case-private tree once, including work placed on another mount."""
+    groups = {}
+    for root in sorted(set(map(Path, roots)), key=lambda p: len(p.parts)):
+        if not root.exists():
+            continue
+        group = groups.setdefault(str(root.stat().st_dev), [])
+        if not any(root.is_relative_to(parent) for parent in group):
+            group.append(root)
+    return {d: sum(used_bytes(path) for path in group) for d, group in groups.items()}
 
 
 def note(path, **fields):
@@ -316,6 +331,7 @@ def run_jobs(stage, folder, items, plan, worker, *, max_cpus=None, max_memory_gi
     outputs = [None] * len(items)
     pending = deque(range(len(items)))
     active = {}
+    blocked = set()
     started = time.monotonic()
     completed = 0
     previous = None
@@ -333,7 +349,7 @@ def run_jobs(stage, folder, items, plan, worker, *, max_cpus=None, max_memory_gi
                 snap = resources.probe(folder, current_disks, cache)
                 capacity = min(snap['cpu_limits'].values()), min(snap['memory_limits'].values())
                 cpus, gib = resources.budget(capacity, max_cpus, max_memory_gib)
-                if cpus < plan['cpus_per_job'] or gib < plan['memory_gib_per_job']:
+                if capacity[0] < 1 or cpus < plan['cpus_per_job'] or gib < plan['memory_gib_per_job']:
                     raise ValueError('The frozen imaging allocation exceeds the current CPU or memory ceiling.')
                 # Only the first successful acquisition needs a private disk walk.
                 if warmup and active:
@@ -341,7 +357,8 @@ def run_jobs(stage, folder, items, plan, worker, *, max_cpus=None, max_memory_gi
                     matched = [w for w in snap['workloads'] if owned_by(w, storage[job['index']])]
                     job['cpu'] = max(job['cpu'], sum(w['cpu_used'] for w in matched))
                     job['memory'] = max(job['memory'], sum(w['memory_used'] for w in matched))
-                    job['growth'] = max(job['growth'], used_bytes(job['path']) - job['start_size'])
+                    for d, size in disk_samples(storage[job['index']]).items():
+                        job['growth'][d] = max(job['growth'].get(d, 0), size - job['start_size'].get(d, 0))
                     for d, before in job['start_free'].items():
                         if d in snap['disks']:
                             job['volume_growth'][d] = max(job['volume_growth'][d], before - snap['disks'][d]['free'])
@@ -360,9 +377,7 @@ def run_jobs(stage, folder, items, plan, worker, *, max_cpus=None, max_memory_gi
                         # Other mounted cache/output volumes only expose their net
                         # change; use that conservative estimate on those volumes.
                         growth = job['volume_growth']
-                        if job['path'] and Path(job['path']).exists():
-                            device = str(Path(job['path']).stat().st_dev)
-                            growth[device] = job['growth']
+                        growth.update(job['growth'])
                         # A cached or held acquisition may finish without doing any work.
                         if job['cpu'] or job['memory'] or any(growth.values()):
                             profile = dict(profile_id=profile_id(stage, plan), peak_cpus=job['cpu'],
@@ -378,6 +393,7 @@ def run_jobs(stage, folder, items, plan, worker, *, max_cpus=None, max_memory_gi
                     snap = dict(snap, disks=resources.disk_devices(folder, [*resources.path_list(scratch),
                                                                             *storage[pending[0]]], cache))
                 disks = disk_demand(plan, snap, profile)
+                baseline = disk_samples(storage[pending[0]]) if warmup and not active else {}
                 with admission_lock():
                     leases = live_leases(clean=True)
                     if candidate and any(lease['path'] == candidate for lease in leases):
@@ -404,8 +420,8 @@ def run_jobs(stage, folder, items, plan, worker, *, max_cpus=None, max_memory_gi
                               flush=True)
                     # Reserve one job atomically, then resample before admitting the next.
                     if slots:
+                        blocked.clear()
                         index = pending.popleft()
-                        start_size = used_bytes(candidate) if warmup else 0
                         lease = lease_for(candidate, plan, disks, storage=storage[index], demand=demand)
                         try:
                             future = pool.submit(worker, items[index])
@@ -413,9 +429,26 @@ def run_jobs(stage, folder, items, plan, worker, *, max_cpus=None, max_memory_gi
                             release(lease)
                             raise
                         active[future] = dict(index=index, lease=lease, path=candidate, start=time.monotonic(),
-                                              start_size=start_size, growth=0, cpu=0., memory=0,
+                                              start_size=baseline, growth={}, cpu=0., memory=0,
                                               start_free={d: s['free'] for d, s in snap['disks'].items()},
                                               volume_growth={d: 0 for d in snap['disks']})
+                        continue
+                if job_storage and any(reason.startswith('disk ') for reason in reasons):
+                    # Other acquisitions may have work on different volumes.
+                    blocked.add(pending[0])
+                    short = {d for d, remaining in free['disk'].items() if remaining <
+                             disks[d] + disk_floor(snap['disks'][d], plan) * GIB}
+                    for other in pending:
+                        if other in blocked:
+                            continue
+                        volumes = resources.disk_devices(folder, [*resources.path_list(scratch), *storage[other]], cache)
+                        if short.isdisjoint(volumes):
+                            pending.remove(other)
+                            pending.appendleft(other)
+                            break
+                    else:
+                        other = None
+                    if other is not None:
                         continue
                 if not active and not leases and any(r.startswith('disk ') for r in reasons):
                     detail = ', '.join(f"{s['paths'][0]}: {s['free'] / GIB:.1f} GiB free, "
@@ -426,6 +459,7 @@ def run_jobs(stage, folder, items, plan, worker, *, max_cpus=None, max_memory_gi
                     wait(active, timeout=POLL_SECONDS, return_when=FIRST_COMPLETED)
                 else:
                     time.sleep(POLL_SECONDS)
+                blocked.clear()
         finally:
             # On failure let already-started workers finish before returning their slots.
             if active:

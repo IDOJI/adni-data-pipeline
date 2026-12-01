@@ -105,7 +105,8 @@ def docker_workloads():
         rows[identifier] = (float(cpu.rstrip('%')) / 100, byte_size(memory))
     if not rows:
         return []
-    template = '{{.Id}} {{.HostConfig.NanoCpus}} {{.HostConfig.Memory}} {{json .Mounts}}'
+    template = ('{{.Id}} {{.HostConfig.NanoCpus}} {{.HostConfig.CpuQuota}} {{.HostConfig.CpuPeriod}} '
+                '{{.HostConfig.Memory}} {{json .Mounts}}')
     cmd = ['docker', 'inspect', '--format', template, *rows]
     try:
         result = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
@@ -117,11 +118,12 @@ def docker_workloads():
     for line in result.stdout.splitlines():
         if not line.strip():
             continue
-        identifier, nano, memory, mounts = line.split(maxsplit=3)
+        identifier, nano, quota, period, memory, mounts = line.split(maxsplit=5)
         cpu_used, memory_used = rows[identifier]
+        quota_cpus = int(quota) / (int(period) or 100000)
         workloads.append(dict(cpu_used=cpu_used, memory_used=memory_used,
-                              cpus=max(cpu_used, int(nano) / 1e9), memory=max(memory_used, int(memory)),
-                              writes=[m['Source'] for m in json.loads(mounts) if m.get('RW') and m.get('Source')]))
+                              cpus=max(cpu_used, int(nano) / 1e9, quota_cpus), memory=max(memory_used, int(memory)),
+                              writes=[m['Source'] for m in (json.loads(mounts) or []) if m.get('RW') and m.get('Source')]))
     return workloads
 
 
@@ -144,7 +146,7 @@ def _cgroup_limits():
         if (current / 'cpu.max').is_file():
             quota, period = (current / 'cpu.max').read_text().split()
             if quota != 'max':
-                cpu.append(max(1, int(quota) // int(period)))
+                cpu.append(int(quota) // int(period))
         if (current / 'memory.max').is_file():
             limit = (current / 'memory.max').read_text().strip()
             if limit != 'max':
@@ -161,8 +163,8 @@ def path_list(value):
 
 def disk_devices(folder, scratch=None, cache=None):
     disks = {}
-    for path, work in [*((p, True) for p in [folder, *path_list(scratch)]),
-                       *((p, False) for p in path_list(cache))]:
+    work_paths = [folder, *path_list(scratch)]
+    for path in [*work_paths, *path_list(cache)]:
         anchor = Path(path).expanduser().resolve()
         while not anchor.exists():
             anchor = anchor.parent
@@ -170,7 +172,7 @@ def disk_devices(folder, scratch=None, cache=None):
         if device not in disks:
             usage = shutil.disk_usage(anchor)
             disks[device] = dict(paths=[], total=usage.total, free=usage.free, cache_only=True)
-        if work:
+        if path in work_paths:
             disks[device]['cache_only'] = False
         disks[device]['paths'].append(str(Path(path).resolve()))
     return disks
@@ -216,6 +218,6 @@ def probe(folder, scratch=None, cache=None):
     visible = os.sched_getaffinity(0) if hasattr(os, 'sched_getaffinity') else range(logical)
     busy = psutil.cpu_percent(interval=0.15, percpu=True)
     idle = sum(1 - busy[i] / 100 for i in visible if i < len(busy))
-    return dict(cpu_limits=cpu, memory_limits=memory, host_idle_cpus=idle,
+    return dict(cpu_limits=cpu, host_physical_cpus=psutil.cpu_count(logical=False), memory_limits=memory, host_idle_cpus=idle,
                 host_available_memory=min(host.available, *cgroup_available) if cgroup_available else host.available,
                 disks=disk_devices(folder, scratch, cache), workloads=docker_workloads())

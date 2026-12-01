@@ -8,11 +8,11 @@ cd adni-data-pipeline/RS-fMRI
 python3 -m venv .venv
 source .venv/bin/activate
 python support/00_00_setup.py
-python -m pip install -r requirements.txt -r 02-bids/post_clinica_qc/requirements.txt -r 04-harmonization/fc_harmonization/requirements.txt
+python -m pip install -r requirements.txt -r 02-bids/post_clinica_qc/requirements.txt -r 07-harmonization/fc_harmonization/requirements.txt
 python support/workflow/00_03_inspect_pipeline.py doctor
 ```
 
-Already have a clone? Run `python3 support/00_00_setup.py` once after updating. This creates the local paths used by earlier commands. If setup reports a conflict, move the named file or folder to a safe location before retrying.
+For an existing study, update the checkout in place and keep the absolute study path used by its execution records. Run `python3 support/00_00_setup.py` once after updating. This creates the local paths used by earlier commands. If setup reports a conflict, move the named file or folder to a safe location before retrying.
 
 For imaging, install Docker Desktop (macOS) or Docker Engine (Linux), obtain a FreeSurfer license and load the pinned container images. fMRIPrep runs inside Docker; a separate host fMRIPrep installation is unnecessary. Cloning the repository alone does not install these dependencies. Stage 2 calls the dcm2niix executable. Install it once (macOS: `brew install dcm2niix`, Ubuntu: `sudo apt install dcm2niix`) and check that `command -v dcm2niix` prints its path. R is used by optional analysis utilities. [dcm2niix installation](https://github.com/rordenlab/dcm2niix#install)
 
@@ -40,7 +40,7 @@ mkdir -m 700 "$RESULTS"
 Both imaging routes expect your `$DATA/license.txt` and a resident `$DATA/templateflow/` cache. `CFG` and `CASE` are used by the verified ADNI route. The ordinary BIDS route reads `$DATA/bids/`. Keep original scans, private configurations, derivatives and working directories outside Git.
 
 <details>
-<summary>Load the Docker images for imaging</summary>
+<summary>Load the stage 03 preprocessing images</summary>
 
 Load the pinned Docker images once. This block reads their digests from the repository. It adds the version tags needed by the session runner and stops if an existing tag points at another image. These are large downloads.
 
@@ -48,9 +48,8 @@ Load the pinned Docker images once. This block reads their digests from the repo
 python - <<'PY'
 import json, subprocess
 from pathlib import Path
-batch = json.loads(Path("config/local_batch.seeded.example.json").read_text())
-xcp = json.loads(Path("config/xcpd_linc.seeded.example.json").read_text())
-for reference in [*batch["pinned_images"].values(), xcp["image"]]:
+batch = json.loads(Path("03-preprocessing/config/local_batch.seeded.example.json").read_text())
+for reference in batch["pinned_images"].values():
     subprocess.run(["docker", "pull", "--platform", "linux/amd64", reference], check=True)
 for stage, reference in batch["pinned_images"].items():
     tag = batch["preprocessing_template"]["images"][stage]
@@ -63,6 +62,22 @@ for stage, reference in batch["pinned_images"].items():
         raise SystemExit(f"Check the local image for {tag} before processing")
     print(stage, resolved)
 PY
+```
+
+</details>
+
+<details>
+<summary>Load XCP-D when starting stage 04</summary>
+
+```sh
+python - <<'PYTHON'
+import json
+from pathlib import Path
+import subprocess
+
+profile = json.loads(Path("04-postprocessing/config/xcpd_linc.seeded.example.json").read_text())
+subprocess.run(["docker", "pull", "--platform", "linux/amd64", profile["image"]], check=True)
+PYTHON
 ```
 
 </details>

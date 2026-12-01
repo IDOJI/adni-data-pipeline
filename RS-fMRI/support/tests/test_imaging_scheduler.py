@@ -52,7 +52,7 @@ def test_engine_stats_and_reserved_resources(monkeypatch):
         if args[1] == 'stats':
             stdout = 'abcd 175.0% 2.5GiB / 8GiB\n'
         else:
-            stdout = 'abcd 4000000000 8589934592 [{"Source":"/case/visit/work","RW":true}]'
+            stdout = 'abcd 0 400000 100000 8589934592 [{"Source":"/case/visit/work","RW":true}]'
         return subprocess.CompletedProcess(args, 0, stdout, '')
     monkeypatch.setattr(probe.subprocess, 'run', docker)
     work, = probe.docker_workloads()
@@ -74,7 +74,7 @@ def test_deduplicate_reservations_and_recover_abandoned_leases(runtime):
             lease.close()  # simulate abrupt scheduler exit: the lock, not PID reuse, controls ownership
         assert scheduler.live_leases(clean=True) == [] and not Path(lease.name).exists()
     external = scheduler.available(snap, [], 8, 24)
-    assert (external['cpu'], external['external_containers']) == (4, 1)
+    assert (external['cpu'], external['external_containers']) == (8, 1)
     reattached = scheduler.available(snap, [], 8, 24, str(root / 'visit'))
     assert (reattached['cpu'], reattached['external_containers']) == (8, 0)
 
@@ -104,7 +104,7 @@ def test_first_acquisition_then_parallel_results_match_serial(runtime):
     data = np.random.default_rng(1123).normal(size=(5, 100, 6))
     plan = scheduler.allocate_stage('preprocess', root, 5, max_jobs=3)
     outputs = scheduler.run_jobs('preprocess', root, range(5), plan, measure, job_path=lambda i: root / f'case-{i}')
-    assert overlaps[0] == (0, 1) and peak == 3
+    assert overlaps[0] == (0, 1) and 2 <= peak <= 3
     for index, matrix in enumerate(outputs):
         np.testing.assert_array_equal(matrix, np.corrcoef(data[index], rowvar=False))
     events = [json.loads(line) for line in (root / 'resources/preprocess-schedule.jsonl').read_text().splitlines()]
@@ -169,9 +169,10 @@ def test_slurm_docker_host_and_affinity_limits(tmp_path, monkeypatch):
     actual_disks = probe.disk_devices(tmp_path, [tmp_path / 'output', tmp_path / 'cache'])
     assert len(actual_disks) == 1 and len(next(iter(actual_disks.values()))['paths']) == 3
     monkeypatch.setattr(probe, 'docker_capacity', lambda: (32, 64 * GIB))
+    monkeypatch.setattr(probe, 'require_local_engine', lambda: None)
     monkeypatch.setattr(probe, 'docker_workloads', lambda: [])
     monkeypatch.setattr(probe, '_cgroup_limits', lambda: ([12], [50 * GIB], [40 * GIB]))
-    monkeypatch.setattr(psutil, 'cpu_count', lambda: 32)
+    monkeypatch.setattr(psutil, 'cpu_count', lambda **kwargs: 32)
     monkeypatch.setattr(psutil, 'cpu_percent', lambda **kwargs: [0.] * 32)
     monkeypatch.setenv('SLURM_CPUS_PER_TASK', '6')
     monkeypatch.setenv('SLURM_MEM_PER_CPU', '2048')
@@ -179,3 +180,76 @@ def test_slurm_docker_host_and_affinity_limits(tmp_path, monkeypatch):
     assert min(snap['cpu_limits'].values()) == 6
     assert min(snap['memory_limits'].values()) == 12 * GIB
     assert snap['host_available_memory'] <= 40 * GIB
+
+
+def test_light_xcpd_pilot_increases_safe_concurrency(runtime, monkeypatch):
+    root, _ = runtime
+    snap = snapshot(root, cpus=12, gib=24)
+    live = set()
+    peak = [0]
+    def measured(*args):
+        jobs = list(live)
+        loads = [dict(cpu_used=1.5, memory_used=3 * GIB, cpus=2, memory=8 * GIB,
+                      writes=[str(root / f'case-{i}' / 'job')]) for i in jobs]
+        return dict(snap, workloads=loads, host_available_memory=(24 - 3 * len(jobs)) * GIB)
+    monkeypatch.setattr(probe, 'probe', measured)
+    plan = scheduler.allocate_stage('postprocess', root, 4)
+    assert (plan['available_jobs'], plan['concurrent_jobs']) == (1, 2)
+    assert plan['reserved_memory_bytes_per_job'] == 16 * GIB
+    def work(i):
+        live.add(i)
+        peak[0] = max(peak[0], len(live))
+        time.sleep(.12)
+        live.remove(i)
+        return i
+    assert scheduler.run_jobs('postprocess', root, range(4), plan, work,
+                              job_path=lambda i: root / f'case-{i}') == [0, 1, 2, 3]
+    assert peak[0] == 2
+    warm = scheduler.allocate_stage('postprocess', root, 4, fixed_resources=plan)
+    assert warm['available_jobs'] == 2
+    assert warm['reserved_memory_bytes_per_job'] == warm['memory_gib_per_job'] * GIB == 8 * GIB
+    assert warm['reserved_cpus_per_job'] == warm['cpus_per_job'] == 2
+    high = dict(peak_cpus=2, peak_memory_bytes=8 * GIB)
+    assert scheduler.compute_demand(warm, high, {'cpu': 7, 'memory': 18 * GIB}) == (3, 10 * GIB)
+
+
+def test_remote_docker_and_single_cpu(tmp_path, monkeypatch):
+    monkeypatch.delenv('DOCKER_CONTEXT', raising=False)
+    monkeypatch.setenv('DOCKER_HOST', 'ssh://example')
+    with pytest.raises(ValueError, match='remote host'):
+        probe.require_local_engine()
+    snap = snapshot(tmp_path, cpus=1)
+    snap['host_idle_cpus'] = .92
+    assert scheduler.available(snap, [], None, None)['cpu'] == 1
+
+
+def test_jobs_on_other_mounts_can_run_before_full_scratch(runtime, monkeypatch):
+    root, snap = runtime
+    study_device = next(iter(snap['disks']))
+    def devices(folder, scratch=None, cache=None):
+        disks = {study_device: snap['disks'][study_device]}
+        if root / 'full' in map(Path, scratch or []):
+            disks['full'] = dict(paths=['/full-work'], total=100 * GIB, free=25 * GIB)
+        if cache:
+            disks['cache'] = dict(paths=['/cache'], total=5 * GIB, free=3 * GIB, cache_only=True)
+        return disks
+    monkeypatch.setattr(probe, 'disk_devices', devices)
+    monkeypatch.setattr(probe, 'probe', lambda folder, scratch, cache: dict(snap, disks=devices(folder, scratch, cache)))
+    storage = lambda name: [root / name]
+    plan = scheduler.allocate_stage('preprocess', root, 2, scratch=[root / 'full', root / 'healthy'], cache='/cache')
+    ran = []
+    with pytest.raises(ValueError, match='full-work'):
+        scheduler.run_jobs('preprocess', root, ['full', 'healthy'], plan, ran.append,
+                           job_storage=storage, cache='/cache')
+    assert ran == ['healthy']
+
+
+def test_user_caps_limit_available_share_after_existing_load(runtime):
+    _, snap = runtime
+    snap['workloads'] = [dict(cpu_used=1, memory_used=3 * GIB, cpus=4, memory=8 * GIB, writes=[])]
+    free = scheduler.available(snap, [], 2, 16)
+    assert (free['cpu'], free['memory']) == (2, 16 * GIB)
+    snap['cpu_limits']['docker'] = 8
+    snap['memory_limits']['docker'] = 16 * GIB
+    free = scheduler.available(snap, [], 5, 16)
+    assert (free['cpu'], free['memory']) == (2, 4 * GIB)

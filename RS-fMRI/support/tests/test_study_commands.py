@@ -140,12 +140,12 @@ def test_imaging_split_keeps_independent_resource_settings(imaging, monkeypatch,
     assert not (folder / 'xcpd.json').exists()
     assert not (folder / 'processed-pairs.json').exists()
 
-    row = {'candidate': True}
+    rows = [{'candidate': True, 'id': i} for i in range(3)]
     hub = tmp_path / 'xcpd-hub'
     hub.mkdir()
-    app = SimpleNamespace(pairs=lambda: [link], prepare=lambda pair: [row], aggregate=lambda: None, hub=hub,
+    app = SimpleNamespace(pairs=lambda: [link], prepare=lambda pair: rows, aggregate=lambda: None, hub=hub,
                           run_one=lambda row: (hub / 'pilot_success.json').touch(), mark_ready=lambda *a: True,
-                          stage_dir=lambda pair: hub, attempt_root=lambda row: hub, config_id='cfg')
+                          latest=lambda row: (None, None), stage_dir=lambda pair: hub, attempt_root=lambda row: hub, config_id='cfg')
     monkeypatch.setattr(xcpd, 'Pipeline', lambda cfg: app)
     commands = []
     monkeypatch.setattr(imaging.subprocess, 'run', lambda argv, **kw: commands.append(argv[-1]))
@@ -153,7 +153,7 @@ def test_imaging_split_keeps_independent_resource_settings(imaging, monkeypatch,
     args.max_cpus, args.max_memory_gib = 4, 12
     imaging.postprocess(args, folder)
     assert commands == ['preflight', 'collect']
-    assert allocated == [('preprocess', 1), ('postprocess', 1)]
+    assert allocated == [('preprocess', 1), ('postprocess', 1), ('postprocess', 2)]
     assert json.loads((folder / 'xcpd.json').read_text())['resources'] == dict(
         cpus=4, omp_nthreads=1, docker_memory='12g', mem_mb=9216)
     imaging.postprocess(args, folder)
@@ -236,6 +236,42 @@ def test_legacy_handoff_validates_every_acquisition_before_xcpd(imaging, tmp_pat
     with pytest.raises(ValueError, match='differ from the completed runtime'):
         imaging.verified_handoff(folder)
     assert not (folder / 'processed-pairs.json').exists()
+
+
+def test_completed_postprocessing_uses_frozen_id_across_checkouts(imaging, tmp_path):
+    from s10_xcpd_integrated_qc import pipeline_seeded as xcpd
+
+    cfg = imaging.template('xcpd_linc.seeded.example.json')
+    cfg.update(root=str(tmp_path), verified_case_archives=True)
+    config = imaging.settings(tmp_path / 'xcpd.json', cfg)
+    identity = dict(cfg, repo=str(tmp_path / 'removed-checkout/pipeline'))
+    config_id = identity['run_id'] + '-' + xcpd.digest(identity)[:12]
+    hub = tmp_path / 'postprocessing' / config_id
+    hub.mkdir(parents=True)
+    snapshot = imaging.settings(hub / 'configuration.json', dict(identity, _config_id=config_id))
+    imaging.settings(tmp_path / 'processed-pairs.json', dict(config_id=config_id, pairs=[]))
+    app = xcpd.Pipeline.completed_study(config)
+    assert app.config_id == config_id
+    assert app.cfg['repo'] == str(imaging.PIPELINE.resolve())
+    assert list(hub.parent.iterdir()) == [hub]
+    data = json.loads(snapshot.read_text())
+    data['fd_threshold'] = 0.1
+    snapshot.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match='frozen study'):
+        xcpd.Pipeline.completed_study(config)
+
+
+def test_preprocess_storage_resolves_redirected_work_mounts(imaging, tmp_path):
+    plan = dict(epi_image_id='1', subject='ADNI001S0001', session='01', ptid='001_S_0001')
+    work = imaging.case_path(tmp_path, plan) / 'pair/processing/work'
+    work.mkdir(parents=True)
+    external = tmp_path / 'external-work'
+    external.mkdir()
+    (work / 'fmriprep').symlink_to(external, target_is_directory=True)
+    assert external / 'fixed/sub-ADNI001S0001/ses-01' in imaging.preprocess_storage(tmp_path, plan, 'fixed')
+    external.rmdir()
+    with pytest.raises(ValueError, match='Writable mount is unavailable'):
+        imaging.preprocess_storage(tmp_path, plan, 'fixed')
 
 
 @pytest.mark.parametrize('kernel,endpoint,service', [

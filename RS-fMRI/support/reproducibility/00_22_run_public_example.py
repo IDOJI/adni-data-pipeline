@@ -69,6 +69,10 @@ def fetch(root, cache=None, source='bundled'):
         if sha(target) != sha(root/'download'/source_path): raise ValueError('Image changed while creating execution layout')
     group = json.loads((root/'download/task-rest_bold.json').read_text())
     group.update(json.loads((root/'download/sub-10159/func/sub-10159_task-rest_bold.json').read_text()))
+    # The 1.0.0 task sidecar stores short ontology IDs where BIDS requires URIs.
+    # Keep them in the pinned download and record the omission from the execution copy.
+    omitted = {key: group.pop(key) for key in ('CogAtlasID', 'CogPOID')
+               if key in group and ':' not in group[key]}
     write_json(bids/'sub-toy001/ses-M000/func'/ (stem+'_task-rest_bold.json'), group)
     write_json(bids/'dataset_description.json', dict(Name='Public reproducibility demo: ds000030 1.0.0 sub-10159', BIDSVersion='1.10.0', DatasetType='raw', License='CC0', SourceDatasets=[{'DOI':spec['doi'], 'URL':spec['source']}]))
     (bids/'participants.tsv').write_text('participant_id\nsub-toy001\n')
@@ -80,6 +84,7 @@ def fetch(root, cache=None, source='bundled'):
     write_json(root/'config/mriqc_filter.json', {'bold':filters['bold'], 'T1w':filters['t1w']})
     write_json(root/'input_manifest.json', {'dataset':spec, 'source_subject':'sub-10159', 'execution_subject':'sub-toy001', 'execution_session':'ses-M000',
         'payload_source':'explicit_cache' if cache is not None else 'bundled_git_files' if source == 'bundled' else 'upstream_download',
+        'omitted_non_uri_ontology_ids': omitted,
         'session_note':'Execution wrapper for sessionwise processing; this is not an ADNI VISCODE or acquisition date.',
         'sha256':{str(p.relative_to(root)):sha(p) for folder in (bids,root/'config') for p in sorted(folder.rglob('*')) if p.is_file()}})
     cfg = xcp_config()

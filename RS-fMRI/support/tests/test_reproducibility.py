@@ -203,6 +203,19 @@ def test_git_ignore_exception_only_allows_two_approved_nii_files():
         assert r.returncode==0
 
 
+def test_public_bids_omits_invalid_ontology_ids_only_from_execution_copy(tmp_path):
+    public = mod('public')
+    root = tmp_path / 'public'
+    public.fetch(root)
+    source = json.loads((root / 'download/task-rest_bold.json').read_text())
+    sidecar = next((root / 'bids').rglob('*_bold.json'))
+    adapted = json.loads(sidecar.read_text())
+    omitted = json.loads((root / 'input_manifest.json').read_text())['omitted_non_uri_ontology_ids']
+    assert omitted == {k: source[k] for k in ('CogAtlasID', 'CogPOID')}
+    assert omitted.keys().isdisjoint(adapted)
+    assert adapted['TaskName'] == source['TaskName']
+
+
 def test_public_xcpd_validation_uses_matching_confounds(tmp_path):
     public = mod('public')
     directory = tmp_path / 'derivatives/fmriprep/sub-toy001/ses-M000/func'

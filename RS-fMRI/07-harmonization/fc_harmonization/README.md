@@ -31,7 +31,7 @@ Use `pair_dir` when the completed archive has moved from the master table's `sou
 ## Run from RS-fMRI
 
 ```sh
-python -m pip install -r requirements.txt -r 04-harmonization/fc_harmonization/requirements.txt
+python -m pip install -r requirements.txt -r 07-harmonization/fc_harmonization/requirements.txt
 python support/workflow/00_03_inspect_pipeline.py harmonize-fc --config /private/study/audit.json --audit-only
 python support/workflow/00_03_inspect_pipeline.py harmonize-fc --config /private/study/fit.json
 ```

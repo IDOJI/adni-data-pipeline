@@ -674,6 +674,36 @@ class Pipeline:
             save(snapshot, cfg)
         self.motion = upstream(cfg['repo'], 'summarize_motion_from_confounds')
 
+    @classmethod
+    def completed_study(cls, config):
+        """Open the frozen QC outputs even when their processing checkout has moved."""
+        path = Path(config).resolve()
+        requested = load(path)
+        root = Path(requested['root'])
+        if not requested.get('verified_case_archives') or path != root / 'xcpd.json':
+            raise ValueError('Expected a verified study configuration')
+        processed = load(root / 'processed-pairs.json')
+        config_id = processed['config_id']
+        if not re.fullmatch(r'[\w.-]+', config_id) or config_id in ('.', '..'):
+            raise ValueError('Invalid completed XCP-D configuration ID')
+        hub = root / 'postprocessing' / config_id
+        if hub.resolve() != hub:
+            raise ValueError('Redirected completed XCP-D configuration')
+        frozen = load(hub / 'configuration.json')
+        identity = {k: v for k, v in frozen.items() if k != '_config_id'}
+        if (identity != dict(requested, repo=requested.get('repo') or identity['repo'])
+                or frozen.get('_config_id') != config_id
+                or config_id != identity['run_id'] + '-' + digest(identity)[:12]):
+            raise ValueError('Completed XCP-D settings do not match the frozen study')
+        validate_qc_policy(frozen)
+        app = cls.__new__(cls)
+        app.config_path, app.config_id, app.root, app.hub = path, config_id, root, hub
+        # The historical path identifies results. QC code comes from this installation.
+        app.cfg = dict(frozen, repo=str(DEFAULT_UPSTREAM.resolve()))
+        if list(map(str, app.pairs())) != processed['pairs']:
+            raise ValueError('Published archives differ from the completed XCP-D cohort')
+        return app
+
     def pairs(self):
         return sorted(p.parent for p in (self.root / 'results').glob('*/*/pair_metadata.json'))
 

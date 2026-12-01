@@ -337,16 +337,16 @@ def publish_case(plan, folder, receipt, prep):
         except BlockingIOError as exc:
             raise ValueError(f'Another preprocessing worker owns {case}') from exc
         target = process_pair(receipt, plan, case, prep)
-    if target is None:
-        return
-    link = pair_link(folder, plan)
-    if target != case_path(folder, plan) / 'results' / link.parent.name / link.name:
-        raise ValueError(f'Unexpected published archive: {target}')
-    link.parent.mkdir(parents=True, exist_ok=True)
-    if not link.is_symlink():
-        link.symlink_to(target, target_is_directory=True)
-    if link.resolve() != target:
-        raise ValueError(f'Unexpected existing archive at {link}')
+        if target is None:
+            return
+        link = pair_link(folder, plan)
+        if target != case_path(folder, plan) / 'results' / link.parent.name / link.name:
+            raise ValueError(f'Unexpected published archive: {target}')
+        link.parent.mkdir(parents=True, exist_ok=True)
+        if not link.is_symlink():
+            link.symlink_to(target, target_is_directory=True)
+        if link.resolve() != target:
+            raise ValueError(f'Unexpected existing archive at {link}')
 
 
 def preview(stage, allocation):
@@ -422,9 +422,7 @@ def postprocess(args, folder):
     stored = json.loads(config.read_text()) if config.exists() else None
     cfg = template('xcpd_linc.seeded.example.json')
     tf = Path(args.templateflow or prep['source_templateflow']).expanduser().resolve()
-    license_file = existing(args.license or prep['freesurfer_license'])
-    if not tf.is_dir():
-        raise ValueError(f'Missing TemplateFlow cache: {tf}')
+    license_file = Path(args.license or prep['freesurfer_license']).expanduser().resolve()
     cfg.update(root=str(folder), license=str(license_file), templateflow=str(tf), verified_case_archives=True)
     if stored is not None:
         cfg['resources'] = stored['resources']
@@ -434,17 +432,26 @@ def postprocess(args, folder):
     if completed.exists():
         if not stored:
             raise ValueError('Completed XCP-D receipt lacks its configuration.')
-        app = xcpd.Pipeline(config)
+        app = xcpd.Pipeline.completed_study(config)
         verify_processed(completed, expected, app)
         print('Postprocessing complete. No acquisitions are pending.')
         return
-    if not dry_run:
-        ensure_docker_ready()
+    existing(license_file)
+    if not tf.is_dir():
+        raise ValueError(f'Missing TemplateFlow cache: {tf}')
+    cli = [sys.executable, PIPELINE / 's10_xcpd_integrated_qc/pipeline_seeded.py', '--config', config]
     cache_mounts = writable_paths([tf, folder / 'postprocessing/cache'])
     remaining = list(expected)
     mounts = [pair / 's10' for pair in remaining]
     if stored:
         config_id = cfg['run_id'] + '-' + xcpd.digest(dict(cfg, repo=str(PIPELINE.resolve())))[:12]
+        for snapshot in (folder / 'postprocessing').glob('*/configuration.json'):
+            prior = json.loads(snapshot.read_text())
+            prior_id = prior.pop('_config_id')
+            if (prior == dict(cfg, repo=prior['repo']) and prior_id != config_id
+                    and prior_id == prior['run_id'] + '-' + xcpd.digest(prior)[:12]):
+                raise ValueError('Unfinished XCP-D work belongs to a different checkout. '
+                                 f'Resume it using the original checkout recorded in {snapshot}.')
         stage_dirs = [pair / 's10' / config_id for pair in expected]
         remaining = [sd for sd in stage_dirs if not (sd / 'archive_ready.json').is_file()]
         mounts = [sd / 'runs' for sd in remaining]
@@ -453,6 +460,18 @@ def postprocess(args, folder):
                 record = attempt / 'execution.json'
                 if record.is_file() and json.loads(record.read_text())['status'] in ('prepared', 'running'):
                     mounts.extend([attempt, attempt / 'work', attempt / 'derivatives'])
+    if not remaining:
+        if dry_run:
+            print('No XCP-D acquisitions are pending. The cohort receipt can be collected.')
+            return
+        app = xcpd.Pipeline(config)
+        with (app.hub / 'worker.lock').open('a') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            subprocess.run([*cli, 'collect'], check=True)
+            verify_processed(completed, expected, app)
+        return
+    if not dry_run:
+        ensure_docker_ready()
     allocation = allocate_stage('postprocess', folder, len(remaining), fixed_resources=stored and stored['resources'],
                                 scratch=writable_paths(mounts), cache=cache_mounts, **limits(args))
     if dry_run:
@@ -465,17 +484,28 @@ def postprocess(args, folder):
     app = xcpd.Pipeline(config)
     if app.pairs() != expected:
         raise ValueError('XCP-D inputs differ from the completed preprocessing cohort.')
-    cli = [sys.executable, PIPELINE / 's10_xcpd_integrated_qc/pipeline_seeded.py', '--config', config]
     with (app.hub / 'worker.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        subprocess.run([*cli, 'preflight'], check=True)
         prepared = [(pair, app.prepare(pair)) for pair in expected]
         app.aggregate()
         app.scheduled_batch = True
         pending = []
         for pair, rows in prepared:
-            if not (app.stage_dir(pair) / 'archive_ready.json').exists():
-                pending.extend(row for row in rows if row['candidate'])
+            if (app.stage_dir(pair) / 'archive_ready.json').exists():
+                continue
+            for row in rows:
+                if not row['candidate']:
+                    continue
+                attempt, record = app.latest(row)
+                status = record['status'] if record else None
+                if status == 'success':
+                    app.verify_final_output_files(dict(row, xcpd_attempt=str(attempt), xcpd_status='success'))
+                    app.run_one(row)  # Recover the pilot receipt from the validated cached attempt.
+                elif status != 'skipped_insufficient_time':
+                    pending.append(row)
+        if pending:
+            subprocess.run([*cli, 'preflight'], check=True)
+
         def execute(rows):
             return run_jobs('postprocess', folder, rows, allocation, app.run_one,
                             job_path=app.attempt_root, job_storage=lambda row: postprocess_storage(app, row),
@@ -500,16 +530,24 @@ def postprocess(args, folder):
 
 
 def verify_processed(output, pairs, app):
+    from s10_xcpd_integrated_qc import pipeline_seeded as xcpd
+
     for pair in pairs:
         ready = json.loads(existing(app.stage_dir(pair) / 'archive_ready.json').read_text())
-        if (ready.get('config_id') != app.config_id or not ready.get('runs') or not ready.get('evidence')
+        if (ready.get('status') != 'postprocessing_complete_final_QC_pending'
+                or ready.get('config_id') != app.config_id or not ready.get('runs') or not ready.get('evidence')
                 or ready.get('subject') != json.loads((pair / 'pair_metadata.json').read_text())['subject']):
             raise ValueError(f'XCP-D or QC is incomplete: {pair}')
         for relative, expected in ready['evidence'].items():
             if Path(relative).is_absolute() or '..' in Path(relative).parts or sha(pair / relative) != expected:
                 raise ValueError(f'XCP-D completion evidence changed: {pair / relative}')
         pre_qc = json.loads(existing(app.stage_dir(pair) / 'pre_qc.json').read_text())
-        for row in app.merge(pre_qc['rows']):
+        rows = app.merge(pre_qc['rows'])
+        keys = (*xcpd.KEYS, 'pre_xcpd_qc_status', 'xcpd_status', 'xcpd_attempt', 'functional_outputs_valid')
+        if (pre_qc.get('config_id') != app.config_id
+                or ready['runs'] != [{k: row.get(k) for k in keys} for row in rows]):
+            raise ValueError(f'XCP-D run evidence differs from the completion receipt: {pair}')
+        for row in rows:
             if row.get('xcpd_status') == 'success':
                 app.verify_final_output_files(row)
             elif row.get('xcpd_status') != 'skipped_insufficient_time' and row['pre_xcpd_qc_status'] != 'fail':
@@ -531,7 +569,8 @@ def run_images(args, folder):
 def cohort_iqms(args, folder):
     """Build the two wide metric tables used by the native seeded R fitter."""
     from s10_xcpd_integrated_qc import pipeline_seeded as xcpd
-    app = xcpd.Pipeline(existing(folder / 'xcpd.json'))
+    xcpd.inspect_protocol(LAB)
+    app = xcpd.Pipeline.completed_study(existing(folder / 'xcpd.json'))
     processed = json.loads(existing(folder / 'processed-pairs.json').read_text())
     if processed != dict(config_id=app.config_id, pairs=list(map(str, app.pairs()))):
         raise ValueError('The MRIQC population differs from the processed cohort.')
@@ -566,7 +605,8 @@ def finalize(args, folder):
         raise ValueError('Finish cohort and visual review, then add --cohort-complete.')
     flags = existing(args.mriqc_flags or folder / 'cohort-iqms/all_IQMs_with_QC_flags_clean.tsv')
     from s10_xcpd_integrated_qc import pipeline_seeded as xcpd
-    app = xcpd.Pipeline(existing(folder / 'xcpd.json'))
+    xcpd.inspect_protocol(LAB)
+    app = xcpd.Pipeline.completed_study(existing(folder / 'xcpd.json'))
     processed = json.loads(existing(folder / 'processed-pairs.json').read_text())
     if processed != dict(config_id=app.config_id, pairs=list(map(str, app.pairs()))):
         raise ValueError('Published cohort differs from the completed run.')
