@@ -1,5 +1,7 @@
 # 07 · Harmonize connectivity
 
+## Overview
+
 Audit scanner groups for the stage 06 cohort using the reviewed scanner map in `review/scanners.tsv`.
 
 ## Audit the scanner groups

@@ -1,5 +1,7 @@
 # 01 · Choose scans
 
+## Overview
+
 Pair resting-state BOLD with T1w using the IDA collections `collections/EPI.csv` and `collections/T1.csv` and the ADNI quality tables in `LONI_download/clindata/`.
 
 ## Select image IDs

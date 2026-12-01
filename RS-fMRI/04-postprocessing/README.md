@@ -1,5 +1,7 @@
 # 04 · Postprocess with XCP-D
 
+## Overview
+
 XCP-D denoises the eligible runs published by stage 03 and writes regional time series, Pearson connectivity matrices, ALFF, ReHo and QC reports.
 
 ## Run postprocessing

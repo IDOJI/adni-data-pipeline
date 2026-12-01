@@ -1,5 +1,7 @@
 # 06 · Review the cohort
 
+## Overview
+
 Review image quality across the completed cohort, then link eligible scans to clinical assessments.
 
 ## Compute cohort MRIQC flags
