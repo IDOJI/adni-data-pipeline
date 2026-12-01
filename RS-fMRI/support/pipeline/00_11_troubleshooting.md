@@ -43,21 +43,21 @@ tooling or notes to help. See each step's `README.md` for full detail.
 
 ## Step 6 — MRIQC
 
-- **Outlier detection errors about missing R packages.** `03-preprocessing/code/03_09_mriqc_outliers.R`
+- **Outlier detection errors about missing R packages.** `03-preprocessing/code/diagnostics/03_09_mriqc_outliers.R`
   needs `tidyverse`, `rrobot`, `ggrain`, `shadowtext`, `patchwork`.
 - **`shellcheck` noise in CI.** The lint job runs at `--severity=warning`; the
   existing scripts have benign info/style notes that are not failures.
 
 ## Step 7 — fMRIPrep
 
-- **Many subjects failed in a large run.** `03-preprocessing/code/03_12_fmriprep_error_report.py`
+- **Many subjects failed in a large run.** `03-preprocessing/code/diagnostics/03_12_fmriprep_error_report.py`
   classifies failures (CLI misuse, FreeSurfer license, OOM/timeout, missing BOLD,
   template/BIDS issues) from Slurm logs + crashfiles into a CSV, and
-  `03-preprocessing/code/03_13_rerun_fmriprep_bold_create_job_array.sh` builds a clean rerun list of subjects
+  `03-preprocessing/code/slurm/03_13_rerun_fmriprep_bold_create_job_array.sh` builds a clean rerun list of subjects
   that have BOLD on disk but no preprocessed output.
 - **Re-running only some subjects/sessions.** Use `--subject-list` / `--subjects`
   (whole subjects) or `--sessions-csv` (specific sessions) on
-  `03-preprocessing/code/03_11_run_fmriprep_bids_filter_array_all.sh`, with `--ignore-done` to redo completed
+  `03-preprocessing/code/slurm/03_11_run_fmriprep_bids_filter_array_all.sh`, with `--ignore-done` to redo completed
   subjects.
 
 ## Step 8 — Final QC

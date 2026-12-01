@@ -49,7 +49,7 @@
 | File | Role | Used by |
 |---|---|---|
 | [setup.py](setup.py) | Provide the historical setup command and Python interface. | [Setup · compatibility](00_00_setup.py) |
-| [imaging.py](start/support/imaging.py) | Schedule verified pairs, run isolated workers and publish handoffs. | [03–04, 06 · imaging dispatcher](../03-preprocessing/code/03_01_imaging.py) |
+| [imaging.py](start/support/imaging.py) | Schedule verified pairs, run isolated workers and publish handoffs. | [03–04, 06 · imaging dispatcher](../03-preprocessing/code/sessionwise_preprocessing/03_01_imaging.py) |
 | [mriqc_bootstrap.py](workflow/seed_runtime/mriqc_bootstrap.py) | Set MRIQC random seeds inside its container. | [03 · MRIQC container entry](workflow/fixed_seed_v1/seed_policy.py) |
 | [sitecustomize.py](workflow/seed_runtime/sitecustomize.py) | Set seeds at Python startup inside the MRIQC container. | [03 · MRIQC child processes](workflow/fixed_seed_v1/seed_policy.py) |
 

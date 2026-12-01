@@ -46,6 +46,9 @@ def source_layout(root, protocol, layout, aliases):
                 continue
             stage = previous.parent
             flat_dirs = {stage / 'docs', stage / 'code'}
+            if stage == root / '03-preprocessing':
+                # These task folders contain scripts from several upstream methods.
+                flat_dirs.update({stage / 'code/slurm', stage / 'code/diagnostics'})
             if previous != protocol and current.parent in flat_dirs:
                 # Main stage commands and guides stay outside the method unless
                 # a historical source in this method explicitly maps to them.
@@ -97,6 +100,11 @@ def inspect_protocol(root=None, *, require_clean=True):
     aliases = json.loads((root / 'support/config/legacy-paths.json').read_text())
     directories, flattened, canonical = source_layout(root, protocol, layout, aliases)
     scope = [str(path.relative_to(repository)) for path in (*directories, *sorted(flattened))]
+    # The local study launcher and batch examples now share a directory with
+    # the imported session runner. They have never belonged to its source record.
+    session = root / '03-preprocessing/code/sessionwise_preprocessing'
+    for name in ('03_01_imaging.py', 'local_batch.example.json', 'local_batch.seeded.example.json'):
+        scope.append(':(exclude)' + (session / name).relative_to(repository).as_posix())
     rows = _git(repository, 'ls-files', '--stage', '-z', '--', *scope).split(b'\0')
     entries = {}
     optional_sources = {}

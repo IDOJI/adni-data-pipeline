@@ -1,7 +1,9 @@
 """Native-source provenance, ordinary Git edits and runtime integrity contracts."""
 import importlib.util
 import json
+import os
 from pathlib import Path
+import runpy
 import shutil
 import subprocess
 
@@ -116,6 +118,58 @@ def test_flattening_keeps_source_identity_and_excludes_other_stage_files(checkou
         assert relocated[field] == original[field]
 
 
+def test_preprocessing_task_folders_preserve_the_original_method_inventory(checkout):
+    repo, root = checkout
+    grouped = source.inspect_protocol(root)
+    config = root / 'support/config/legacy-paths.json'
+    aliases = json.loads(config.read_text())
+    code = Path('03-preprocessing/code')
+    moves = {old: new for old, new in aliases.items()
+             if Path(old).parent == code and Path(new).parent != code and Path(new).name == Path(old).name}
+    assert len(moves) == 16
+    # Recreate the previous flat layout with identical working bytes and modes.
+    reverse = {new: old for old, new in moves.items()}
+    for old, new in moves.items():
+        (root / new).rename(root / old)
+    config.write_text(json.dumps({old: reverse.get(new, new) for old, new in aliases.items() if old not in moves}))
+    git(repo, 'add', '-A')
+    git(repo, '-c', 'user.name=Test', '-c', 'user.email=synthetic@example.invalid',
+        'commit', '-qm', 'Synthetic flat preprocessing layout')
+    flat = source.inspect_protocol(root)
+    for field in ('protocol_files', 'protocol_source_sha256', 'modified_from_import', 'optional_source_commits'):
+        assert flat[field] == grouped[field]
+
+
+def test_preprocessing_setup_preserves_older_direct_and_chained_links(tmp_path):
+    setup = runpy.run_path(str(ROOT / 'support/00_00_setup.py'))['setup']
+    stage = Path('03-preprocessing')
+    config = tmp_path / 'support/config'
+    config.mkdir(parents=True)
+    (config / 'stage-paths.json').write_text('{}')
+    actual = json.loads((ROOT / 'support/config/legacy-paths.json').read_text())
+    links = {}
+    for old in ('mriqc/adni_mriqc.slurm', 'mriqc/adni_outlier_pipeline.R'):
+        target = Path(actual[str(stage / old)])
+        current = tmp_path / target
+        current.parent.mkdir(exist_ok=True, parents=True)
+        current.write_text('synthetic source')
+        previous = stage / 'code' / target.name
+        indirect = stage / target.name
+        historic = stage / old
+        for alias in (previous, indirect, historic):
+            links[str(alias)] = str(target)
+        (tmp_path / historic).parent.mkdir(exist_ok=True)
+        retired = tmp_path / stage / 'code/statmind' / target.name
+        (tmp_path / historic).symlink_to(os.path.relpath(retired, (tmp_path / historic).parent))
+        (tmp_path / indirect).symlink_to(os.path.relpath(tmp_path / previous, (tmp_path / indirect).parent))
+    (config / 'legacy-paths.json').write_text(json.dumps(links))
+    assert setup(tmp_path) == 4
+    assert setup(tmp_path) == 0
+    assert not (tmp_path / stage / 'code/statmind').exists()
+    for alias, target in links.items():
+        assert (tmp_path / alias).resolve() == tmp_path / target
+
+
 def test_redirected_canonical_source_and_generated_alias_are_rejected(checkout):
     _, root = checkout
     canonical = root / '02-bids/code/02_03_convert_dicom.py'
@@ -163,7 +217,8 @@ def test_untracked_source_and_staged_deletion_are_rejected(checkout):
     with pytest.raises(ValueError, match='uncommitted source'):
         source.inspect_protocol(root)
     extra.unlink()
-    for name in ('01-selection/code/source_qc', '02-bids/code/post_clinica_qc'):
+    for name in ('01-selection/code/source_qc', '02-bids/code/post_clinica_qc',
+                 '03-preprocessing/code/sessionwise_preprocessing'):
         extra = root / name / 'unreviewed.py'
         extra.write_text('# Synthetic unreviewed module in a canonical method directory.\n')
         with pytest.raises(ValueError, match='uncommitted source'):

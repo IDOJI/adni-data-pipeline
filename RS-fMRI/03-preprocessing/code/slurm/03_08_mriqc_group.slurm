@@ -12,7 +12,7 @@
 #SBATCH -e mriqc_group.err
 
 stage_dir="$(python -c 'from pathlib import Path; import sys; print(Path(sys.argv[1]).resolve().parent)' "${BASH_SOURCE[0]}")"
-protocol_dir="$stage_dir/../../support/pipeline"
+protocol_dir="$stage_dir/../../../support/pipeline"
 if [[ ! -d "$protocol_dir/utils" && -n "${SLURM_SUBMIT_DIR:-}" ]]; then
   for checkout in "$SLURM_SUBMIT_DIR" "$SLURM_SUBMIT_DIR/.." "$SLURM_SUBMIT_DIR/../.." "$SLURM_SUBMIT_DIR/../../.." "$SLURM_SUBMIT_DIR/RS-fMRI"; do
     if [[ -d "$checkout/support/pipeline/utils" ]]; then

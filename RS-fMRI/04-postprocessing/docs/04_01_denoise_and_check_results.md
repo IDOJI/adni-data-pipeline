@@ -15,7 +15,7 @@ import json, os
 from pathlib import Path
 out = Path(os.environ["RESULTS"])
 cfg = json.loads(Path("04-postprocessing/code/xcpd_linc.seeded.example.json").read_text())
-batch = json.loads(Path("03-preprocessing/code/local_batch.seeded.example.json").read_text())
+batch = json.loads(Path("03-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json").read_text())
 cfg.update(root=str(out), license=str(Path(os.environ["DATA"])/"license.txt"),
            templateflow=str(Path(os.environ["CASE"])/"templateflow"), resources=batch["xcpd_resources"])
 with Path(os.environ["XCFG"]).open("x") as f:

@@ -2,7 +2,7 @@
 """Export per-stage and overall processing times without changing a calculation."""
 from pathlib import Path
 import sys
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'support/workflow'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'support/workflow'))
 from processing_time import main
 
 if __name__ == '__main__':

@@ -4,7 +4,7 @@ from runpy import run_path
 
 
 def main():
-    runner = Path(__file__).resolve().with_name("03_01_imaging.py")
+    runner = Path(__file__).resolve().parent / "sessionwise_preprocessing/03_01_imaging.py"
     run_path(str(runner))["main"](('preprocess',), description=__doc__)
 
 

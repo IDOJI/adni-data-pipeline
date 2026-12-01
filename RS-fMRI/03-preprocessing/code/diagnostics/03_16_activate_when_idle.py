@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import time
 
-LAB = Path(__file__).resolve().parents[2]
+LAB = Path(__file__).resolve().parents[3]
 LAUNCHER = LAB / 'pipeline/s7c_ants_iteration_logging/run.py'
 
 
