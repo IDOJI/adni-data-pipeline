@@ -1,6 +1,6 @@
 # Stage 3.B — Date-based image selection
 
-For the [stage 1 walkthrough](../../README.md#select), set your study path and run `python 01-selection/code/01_00_select_scans.py "$STUDY"` from `RS-fMRI/`.
+[Stage 01 commands](../README.md)
 
 **What:** Join explicit IDA collection exports to source QC and propose T1 references for each EPI using actual acquisition dates. This is a metadata inventory and review stage.
 

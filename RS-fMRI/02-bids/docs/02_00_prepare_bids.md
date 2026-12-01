@@ -2,15 +2,11 @@
 
 Extract the selected DICOMs under `$STUDY/LONI_download/sourcedata/<participant>/<series>/<date>/I<number>/`.
 
-```sh
-export BIDS="$STUDY/02-bids/rawdata"
-python 02-bids/code/02_00_prepare_bids.py "$STUDY" convert --bids "$BIDS"
-python 02-bids/code/02_00_prepare_bids.py "$STUDY" bind --bids "$BIDS"
-```
+[Run this stage](../README.md)
 
 `convert` records each Image ID in `sourcedata/conversion/conversion-audit.tsv`. For an existing BIDS dataset, start with `bind` and supply its conversion evidence. [Binding existing BIDS](02_08_verify_image_pairs.md)
 
-`02-bids/binding/04.epi-execution-manifest.csv` lists ready pairs. The binding receipt identifies their exact images and metadata. [03 · Preprocess](../../03-preprocessing/docs/03_00_preprocess.md)
+`02-bids/binding/04.epi-execution-manifest.csv` lists ready pairs. The binding receipt identifies their exact images and metadata. [03 · Preprocess](../../03-preprocessing/README.md)
 
 ## Scripts
 

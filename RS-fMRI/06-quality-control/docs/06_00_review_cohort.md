@@ -1,13 +1,8 @@
 # 06 · Review the cohort
 
-```sh
-python 06-quality-control/code/06_00_review_cohort.py "$STUDY" iqms
-# Review the cohort flags and complete visual_review.tsv before finalizing.
-python 06-quality-control/code/06_00_review_cohort.py "$STUDY" finalize --cohort-complete
-python 06-quality-control/code/06_00_review_cohort.py "$STUDY" clinical
-```
+[Run this stage](../README.md)
 
-Review MRIQC flags, masks, alignment and surfaces across the cohort. Record each visual decision with its reviewer and date. Supply `DXSUM.csv`, `PTDEMOG.csv` and the reviewed `review/confirmed-st-absence.csv` for clinical eligibility. Open the final imaging master and `03-imaging/inclusion/inclusion_audit.tsv`. [Clinical inclusion](06_05_audit_eligibility.md) · [07 · Harmonize](../../07-harmonization/docs/07_00_harmonize.md)
+Review MRIQC flags, masks, alignment and surfaces across the cohort. Record each visual decision with its reviewer and date. Supply `DXSUM.csv`, `PTDEMOG.csv` and the reviewed `review/confirmed-st-absence.csv` for clinical eligibility. Open the final imaging master and `03-imaging/inclusion/inclusion_audit.tsv`. [Clinical inclusion](06_05_audit_eligibility.md) · [07 · Harmonize](../../07-harmonization/README.md)
 
 ## Scripts
 

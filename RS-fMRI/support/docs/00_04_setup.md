@@ -16,9 +16,9 @@ export STUDY="/absolute/path/to/my ADNI study"
 mkdir -p "$STUDY/collections" "$STUDY/LONI_download/clindata" "$STUDY/review"
 ```
 
-Use this terminal for the seven stages. Each command reads `$STUDY` and saves its results there. In a new terminal, activate the environment and set `STUDY` again.
+Each stage README takes one path, `<study>/02-bids/rawdata`. Stage 01 uses its parent study to find the collection and QC tables. Stage 02 creates or binds the BIDS dataset. Stages 03–07 use the same path to find the verified inputs and earlier results for that study.
 
-**Start → [1 · Choose the scans](../../01-selection/docs/01_00_select_scans.md)**
+**[Start with stage 01](../../01-selection/README.md)**
 
 <details>
 <summary>Where does each file go?</summary>
@@ -32,5 +32,26 @@ Use this terminal for the seven stages. Each command reads `$STUDY` and saves it
 | `license.txt` and `templateflow/` | FreeSurfer license and downloaded templates for step 3 |
 
 The scripts create `01-selection/`, `02-bids/`, `03-imaging/` and `04-harmonization/` here as you run them. These data paths also apply to earlier studies. The repository groups the commands into [seven stages](../../README.md).
+
+</details>
+
+<a id="external-bids"></a>
+<details>
+<summary>BIDS stored outside the study folder</summary>
+
+If `<study>/02-bids/rawdata` links to an existing BIDS dataset on another drive, use that study-side path in the README commands. To bind a dataset elsewhere without a link, supply its path and the study folder. Stage 02 requires the stage 01 selection and conversion evidence. [Binding requirements](../../02-bids/docs/02_08_verify_image_pairs.md)
+
+```sh
+BIDS="/absolute/path/to/external/BIDS"
+.venv/bin/python 02-bids/code/02_00_prepare_bids.py "$STUDY" bind --bids "$BIDS"
+```
+
+To preprocess the verified pairs, run this in the same terminal.
+
+```sh
+.venv/bin/python 03-preprocessing/code/03_00_preprocess.py "$STUDY" --bids "$BIDS"
+```
+
+For stages 04–07, pass `"$STUDY"` as the first argument to use that study’s derivatives and review records.
 
 </details>

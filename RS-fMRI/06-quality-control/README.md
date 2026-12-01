@@ -1,6 +1,23 @@
 # 06 · Review the cohort
 
-Combine imaging quality, visual review and scan-date clinical records to document which runs enter the analysis.
+Review image quality across the completed cohort, then link eligible scans to clinical assessments. From `RS-fMRI/` after [setup](../support/docs/00_04_setup.md), replace the study folder in the BIDS path below and compute the cohort MRIQC flags.
+
+```sh
+BIDS="/absolute/path/to/my ADNI study/02-bids/rawdata"
+.venv/bin/python 06-quality-control/code/06_00_review_cohort.py "$BIDS" iqms
+```
+
+Inspect the flags and complete `visual_review.tsv` from stage 04. Once cohort review is complete, finalize the imaging decisions.
+
+```sh
+.venv/bin/python 06-quality-control/code/06_00_review_cohort.py "$BIDS" finalize --cohort-complete
+```
+
+For clinical eligibility, supply `DXSUM.csv` and `PTDEMOG.csv` in `LONI_download/clindata/` and complete `review/confirmed-st-absence.csv`.
+
+```sh
+.venv/bin/python 06-quality-control/code/06_00_review_cohort.py "$BIDS" clinical
+```
 
 [Code](code/) · [Guide](docs/06_00_review_cohort.md)
 

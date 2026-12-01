@@ -1,10 +1,10 @@
 # Stage 5.D — Verify and prepare one EPI–T1 pair
 
-For the [stage 2 walkthrough](../../README.md#convert), set your study path and run `python 02-bids/code/02_00_prepare_bids.py "$STUDY" bind` from `RS-fMRI/`.
+[Stage 02 conversion and binding commands](../README.md)
 
 The [direct converter](02_04_convert_dicom.md) writes the required conversion fingerprints during stage 2.
 
-For existing BIDS with independent conversion records, run `python 02-bids/code/02_00_prepare_bids.py "$STUDY" bind --bids "/path/to/rawdata" --evidence "/path/to/conversion-hashes.csv"`. If the original selection receipt is outside the study folder, add `--selection "/path/to/07.run-manifest.json"`.
+For existing BIDS, put the independent conversion hashes in `review/conversion-hashes.csv` inside the study or pass `--evidence "/path/to/conversion-hashes.csv"` to `bind`. For an external BIDS directory, use the study folder as the positional argument and add `--bids "/path/to/rawdata"`. Use `--selection` for a selection receipt outside the study.
 
 Start here for an ADNI resting-state EPI and same-day T1w that have passed source review. The binding program checks participant, scan date, image IDs, series UIDs, hashes and headers. It checks the BOLD phase-encoding axis/sign (`PhaseEncodingDirection`) and the acquisition time of each slice (`SliceTiming`) separately.
 
