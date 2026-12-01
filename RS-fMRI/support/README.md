@@ -2,7 +2,7 @@
 
 | Folder | Contents |
 |---|---|
-| [docs/](docs/00_01_protocol_index.md) | Installation and methods |
+| [docs/](docs/) | Installation and methods |
 | [config/](config/) | Shared settings and source records |
 | [workflow/](workflow/) | Batch tools and environment checks |
 | [tests/](tests/) | Software tests |
