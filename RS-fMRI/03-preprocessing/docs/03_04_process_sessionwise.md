@@ -24,7 +24,7 @@ Check the native HTML report, `*_desc-preproc_bold.nii.gz` and `*_desc-confounds
 
 | Option in the 7.B preview | What it does to this session |
 |---|---|
-| `--participant-label`, `--task-id rest`, `--bids-filter-file /config/filter.json` | Select the participant and resting BOLD. The generated filter also limits BOLD and anatomical queries to the verified visit. Check the labels before starting. |
+| `--participant-label`, `--task-id rest`, `--bids-filter-file /config/filter.json` | Select the participant and resting BOLD. The generated filter selects BOLD and T1w from the [verified pair’s execution session](../README.md#paired-session-at-data). |
 | `--subject-anatomical-reference sessionwise` | Builds this visit's anatomical reference from its T1w input. fMRIPrep aligns the visit's BOLD to that reference. |
 | `--ignore fieldmaps`, `--force syn-sdc`, `--use-syn-sdc error` | Excludes acquired field maps, explicitly requests anatomy-based SyN distortion correction and treats an unavailable requested correction as an error. This addresses EPI stretching or compression along the phase-encoding axis. Check the corrected BOLD-to-anatomy alignment in the report. |
 | `--output-spaces MNI152NLin6Asym:res-2 MNI152NLin2009cAsym fsnative fsaverage:den-10k func` | Writes the BOLD in the requested coordinate systems. Step 10 reads the 2 mm MNI152NLin6Asym volume. The other requests cover a second MNI template, individual and standard cortical surfaces, and native functional space. `res-2` selects the output grid. |

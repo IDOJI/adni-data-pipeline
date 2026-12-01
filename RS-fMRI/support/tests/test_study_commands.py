@@ -114,7 +114,8 @@ def test_imaging_split_keeps_independent_resource_settings(imaging, monkeypatch,
     args = SimpleNamespace(study=tmp_path, binding=receipt, templateflow=None, license=None, pairs=None,
                            bids=None, max_cpus=6, max_memory_gib=20, max_jobs=None, dry_run=False)
     plan = dict(epi_key='synthetic', epi_image_id='1', ptid='001_S_0001', date='2000-01-01',
-                subject='ADNI001S0001', session='01')
+                subject='ADNI001S0001', session='01',
+                epi={'MRI_STUDY_DATE': '2000-01-01'}, t1={'MRI_STUDY_DATE': '2000-01-01'})
     link = imaging.pair_link(folder, plan)
     cfgs = []
     monkeypatch.setattr(imaging, 'cohort_plans', lambda *a, **kw: [plan])
@@ -162,7 +163,11 @@ def test_imaging_split_keeps_independent_resource_settings(imaging, monkeypatch,
                     ('postprocess', dict(cpus=4, omp_nthreads=1, docker_memory='12g', mem_mb=9216), 1)]
 
 
-def test_legacy_handoff_validates_every_acquisition_before_xcpd(imaging, tmp_path):
+@pytest.mark.parametrize(('legacy', 't1_date', 'date_code'), [
+    (True, '2000-01-01', '20000101'), (False, '2000-01-01', '20000101'),
+    (False, '1999-12-22', '19991222')],
+    ids=['frozen-source-visit', 'paired-same-day', 'independent-dates-in-publication'])
+def test_handoff_validates_every_acquisition_before_xcpd(imaging, tmp_path, monkeypatch, legacy, t1_date, date_code):
     folder = tmp_path / '03-imaging'
     folder.mkdir()
     common = imaging.template('local_batch.seeded.example.json')
@@ -172,8 +177,8 @@ def test_legacy_handoff_validates_every_acquisition_before_xcpd(imaging, tmp_pat
     for n in (1, 2):
         plans.append(dict(subject=f'ADNI001S000{n}', session='01', ptid=f'001_S_000{n}', date='2000-01-01',
                           epi_image_id=str(n), t1_image_id=str(n + 10), epi_key=f'key{n}',
-                          epi={'NIFTI_SHA256':'bold', 'JSON_SHA256':'bold_json'},
-                          t1={'NIFTI_SHA256':'t1w', 'JSON_SHA256':'t1w_json'}))
+                          epi={'NIFTI_SHA256':'bold', 'JSON_SHA256':'bold_json', 'MRI_STUDY_DATE':'2000-01-01'},
+                          t1={'NIFTI_SHA256':'t1w', 'JSON_SHA256':'t1w_json', 'MRI_STUDY_DATE':t1_date}))
     pp = imaging.settings(folder / 'plans.json', plans)
     receipt = imaging.settings(folder / 'binding.json', {'outputs': {'plans': {'path': pp, 'sha256': sha(pp)}}})
     imaging.settings(folder / 'cohort.json', dict(receipt=receipt, sha256=sha(receipt), epi_keys=[p['epi_key'] for p in plans]))
@@ -183,23 +188,21 @@ def test_legacy_handoff_validates_every_acquisition_before_xcpd(imaging, tmp_pat
         runtime = case / 'pair/processing'
         intake = runtime / 'results/step5/intake_decisions.tsv'
         intake.parent.mkdir(parents=True)
-        sub, ses = plan['subject'], plan['session']
+        sub = plan['subject']
+        new_session = 'EPI20000101T1w' + date_code
+        assert imaging.case_session(case, plan) == new_session
+        ses = plan['session'] if legacy else new_session
         intake.write_text(f"sub\tses\tstrict_upstream_eligible\nsub-{sub}\tses-{ses}\t{index == 0}\n")
         cfg = {**prep, 'binding_receipt': str(receipt), 'binding_receipt_sha256': sha(receipt),
                'runtime': str(runtime), 'epi_key': plan['epi_key'],
                'runs': [dict(subject=sub, session=ses, ptid=plan['ptid'], bold_image_id=plan['epi_image_id'],
                              t1_image_id=plan['t1_image_id'])]}
+        if not legacy:
+            cfg['execution_session_scheme'] = 'paired-acquisition-dates-v1'
         (case / 'pair/verified-config.yaml').write_text(yaml.safe_dump(cfg))
+        assert runtime / 'work/fmriprep/test' / ('sub-' + sub) / ('ses-' + ses) in imaging.preprocess_storage(folder, plan, 'test')
         if index:
             continue
-        (case / 'runs').mkdir()
-        (case / 'runs' / sub).symlink_to(runtime, target_is_directory=True)
-        pair = imaging.pair_link(folder, plan)
-        target = case / 'results' / pair.parent.name / pair.name
-        target.mkdir(parents=True)
-        pair.parent.mkdir(parents=True)
-        pair.symlink_to(target, target_is_directory=True)
-        identities, output_inventory = {}, {}
         artifacts = dict(mriqc=['func/a_bold.json','anat/a_T1w.json','a_bold.html','a_T1w.html'],
                          fmriprep=['func/a_desc-preproc_bold.nii.gz','func/a_desc-confounds_timeseries.tsv',
                                    'anat/a_desc-preproc_T1w.nii.gz', f'sub-{sub}.html'])
@@ -209,8 +212,6 @@ def test_legacy_handoff_validates_every_acquisition_before_xcpd(imaging, tmp_pat
                 dest = runtime / 'derivatives' / stage / filename
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 dest.write_text('original')
-            shutil.copytree(runtime / 'derivatives' / stage, target / stage)
-            output_inventory[stage] = dict(files=len(artifacts[stage]), bytes=8 * len(artifacts[stage]))
             log = runtime / 'logs' / f'01_{stage}_sub-{sub}_ses-{ses}'
             log.mkdir(parents=True)
             source = log / 'runner_source.py'
@@ -220,16 +221,25 @@ def test_legacy_handoff_validates_every_acquisition_before_xcpd(imaging, tmp_pat
             inputs = {str(p.relative_to(runtime / 'bids')): key for key, p in paths.items()}
             imaging.settings(log / 'run.json', dict(**identity, input_before=inputs, input_after=inputs,
                 input_unchanged=True, config=cfg, status='execution_completed_QC_required', exit_code=0,
-                case=dict(ptid=plan['ptid'], bold_image_id=plan['epi_image_id'])))
-            identities[stage] = identity
-        imaging.settings(target / 'pair_metadata.json', dict(subject=sub, ptid=plan['ptid'], pair_id=pair.name,
-                         delivery_status='processing_complete_QC_pending', execution_identity=identities, output_inventory=output_inventory,
-                         epi_image_id=plan['epi_image_id'], mt1_image_id=plan['t1_image_id'], execution_session_label=ses))
+                case=dict(ptid=plan['ptid'], session=ses, bold_image_id=plan['epi_image_id'])))
+        # Exercise naming downstream of verification without authorizing a cross-date pair in the binding gate.
+        monkeypatch.setattr(imaging.gate, 'dispatch', lambda *args: None)
+        monkeypatch.setattr(imaging.gate.binding, 'verify_plan', lambda *args: plan)
+        target = imaging.publish_verified_pair(case)
+        pair = imaging.pair_link(folder, plan)
+        assert pair.name == target.name == 'EPI_20000101_MT1_' + date_code
+        pair.parent.mkdir(parents=True)
+        pair.symlink_to(target, target_is_directory=True)
+        meta = json.loads((target / 'pair_metadata.json').read_text())
+        assert (meta['pair_id'], meta['epi_date'], meta['mt1_date'], meta['execution_session_label']) == (
+            pair.name, '2000-01-01', t1_date, ses)
     assert not (folder / 'preprocessed-pairs.json').exists()
     verified = imaging.verified_handoff(folder, persist=False)
     assert [case['status'] for case in verified['acquisitions']] == ['published', 'held']
+    assert [case['session'] for case in verified['acquisitions']] == [ses, ses]
     assert not (folder / 'preprocessed-pairs.json').exists()
     imaging.verified_handoff(folder)
+    assert imaging.verified_handoff(folder) == verified
     exported_bold = pair / 'fmriprep/func/a_desc-preproc_bold.nii.gz'
     exported_bold.write_text('tampered')
     with pytest.raises(ValueError, match='Preprocessing evidence changed'):
@@ -264,13 +274,14 @@ def test_completed_postprocessing_uses_frozen_id_across_checkouts(imaging, tmp_p
 
 
 def test_preprocess_storage_resolves_redirected_work_mounts(imaging, tmp_path):
-    plan = dict(epi_image_id='1', subject='ADNI001S0001', session='01', ptid='001_S_0001')
+    plan = dict(epi_image_id='1', subject='ADNI001S0001', session='01', ptid='001_S_0001',
+                epi={'MRI_STUDY_DATE': '2000-01-01'}, t1={'MRI_STUDY_DATE': '2000-01-01'})
     work = imaging.case_path(tmp_path, plan) / 'pair/processing/work'
     work.mkdir(parents=True)
     external = tmp_path / 'external-work'
     external.mkdir()
     (work / 'fmriprep').symlink_to(external, target_is_directory=True)
-    assert external / 'fixed/sub-ADNI001S0001/ses-01' in imaging.preprocess_storage(tmp_path, plan, 'fixed')
+    assert external / 'fixed/sub-ADNI001S0001/ses-EPI20000101T1w20000101' in imaging.preprocess_storage(tmp_path, plan, 'fixed')
     external.rmdir()
     with pytest.raises(ValueError, match='Writable mount is unavailable'):
         imaging.preprocess_storage(tmp_path, plan, 'fixed')
@@ -309,6 +320,7 @@ def test_publishes_complete_pair_and_preserves_internal_links(tmp_path, monkeypa
     metadata = dict(status='execution_completed_QC_required', exit_code=0, input_unchanged=True,
                     started_at='2020-01-01', runner_sha256='synthetic')
     case = dict(subject=sub, ptid='999_S_9999', pair_id='EPI_20200101_MT1_20200101',
+                epi_date='2020-01-01', mt1_date='2020-01-01', execution_session_label='20200101',
                 epi_image_id='200', mt1_image_id='100', target=str(tmp_path / 'results' / 'pair'))
     target = Path(case['target'])
     for stage in ('mriqc', 'fmriprep'):

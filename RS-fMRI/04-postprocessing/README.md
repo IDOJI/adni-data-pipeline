@@ -18,7 +18,7 @@ The runner records completion in `03-imaging/processed-pairs.json` within your s
 
 ## Input paths
 
-The BIDS path identifies the study. The runner verifies the stage 03 handoff and mounts each pair’s complete `fmriprep/` directory read-only at `/input`. Here `*` stands for the BIDS filename prefix.
+The BIDS path identifies the study. The runner verifies the stage 03 handoff and mounts each pair’s complete `fmriprep/` directory read-only at `/input`. The session name comes from `execution_session_label` in `pair_metadata.json`. Here `*` stands for the BIDS filename prefix.
 
 ```text
 study/03-imaging/results/999_S_9999/EPI_20200101_MT1_20200101/
@@ -26,8 +26,8 @@ study/03-imaging/results/999_S_9999/EPI_20200101_MT1_20200101/
 ├── mriqc/                                         # source quality measures
 └── fmriprep/                                      ← XCP-D /input
     ├── dataset_description.json
-    ├── sourcedata/freesurfer/sub-ADNI999S9999_ses-20200101/scripts/recon-all.log
-    └── sub-ADNI999S9999/ses-20200101/
+    ├── sourcedata/freesurfer/sub-ADNI999S9999_ses-EPI20200101T1w20200101/scripts/recon-all.log
+    └── sub-ADNI999S9999/ses-EPI20200101T1w20200101/
         ├── anat/
         │   ├── *_desc-preproc_T1w.nii.gz
         │   ├── *_desc-brain_mask.nii.gz

@@ -18,7 +18,9 @@ Find each pair’s outputs in `03-imaging/results/<PTID>/<pair>/fmriprep/` withi
 
 ## Input paths
 
-The stage 02 receipt records the BIDS dataset and verified pairs. [License and TemplateFlow setup](../support/docs/00_03_installation.md) · [Using an external BIDS dataset](../support/docs/00_04_setup.md#external-bids)
+### Raw BIDS input
+
+The stage 02 converter puts each scan in a `ses-YYYYMMDD` folder using that scan’s acquisition date. The binding receipt identifies the BOLD and T1w files. [License and TemplateFlow setup](../support/docs/00_03_installation.md) · [Using an external BIDS dataset](../support/docs/00_04_setup.md#external-bids)
 
 ```text
 study/02-bids/
@@ -34,18 +36,25 @@ study/02-bids/
             └── sub-ADNI999S9999_ses-20200101_task-rest_run-01_bold.json
 ```
 
-The runner mounts one verified pair at `/data` read-only.
+### Paired session at `/data`
+
+For each newly prepared pair, the runner builds `ses-EPIYYYYMMDDT1wYYYYMMDD` from the verified BOLD and T1w acquisition dates and mounts the pair read-only at `/data`.
+
+| BOLD date | T1w date | Label from the two dates | Stage 03 |
+|---|---|---|---|
+| 2020-01-01 | 2020-01-01 | `ses-EPI20200101T1w20200101` | Mounted after verification |
+| 2020-01-01 | 2020-01-02 | `ses-EPI20200101T1w20200102` | Held for cross-date review before folder creation |
 
 ```text
-/data/
+/data/                                             # verified same-day pair
 ├── dataset_description.json
-└── sub-ADNI999S9999/ses-20200101/
+└── sub-ADNI999S9999/ses-EPI20200101T1w20200101/
     ├── anat/
-    │   ├── sub-ADNI999S9999_ses-20200101_T1w.nii.gz
-    │   └── sub-ADNI999S9999_ses-20200101_T1w.json
+    │   ├── sub-ADNI999S9999_ses-EPI20200101T1w20200101_T1w.nii.gz
+    │   └── sub-ADNI999S9999_ses-EPI20200101T1w20200101_T1w.json
     └── func/
-        ├── sub-ADNI999S9999_ses-20200101_task-rest_bold.nii.gz
-        └── sub-ADNI999S9999_ses-20200101_task-rest_bold.json
+        ├── sub-ADNI999S9999_ses-EPI20200101T1w20200101_task-rest_bold.nii.gz
+        └── sub-ADNI999S9999_ses-EPI20200101T1w20200101_task-rest_bold.json
 ```
 
 ## Processing order
