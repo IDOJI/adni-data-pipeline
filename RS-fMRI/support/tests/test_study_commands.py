@@ -100,57 +100,179 @@ def test_imaging_checks_docker_before_creating_processing_settings(imaging, monk
     assert not (tmp_path / 'preprocessing.yaml').exists()
 
 
-def test_imaging_persists_allocation_for_both_tools_and_retries(imaging, monkeypatch, tmp_path):
-    resources = imaging.imaging_resources
-    study = tmp_path / 'study'
-    study.mkdir()
-    folder = study / '03-imaging'
-    folder.mkdir()
-    (study / 'license.txt').touch()
-    (study / 'templateflow').mkdir()
-    (study / 'templateflow/template').touch()
-    receipt = study / 'binding.json'
-    receipt.write_text('{}')
-    args = SimpleNamespace(study=study, binding=receipt, templateflow=None, license=None, pairs=None,
-                           bids=None, max_cpus=6, max_memory_gib=20)
-    target = tmp_path / 'prepared' / 'pair'
-    target.mkdir(parents=True)
-    (target / 'archive_ready.json').write_text('{"runs": ["rest"]}')
-    link = folder / 'results' / 'prepared' / 'pair'
-    monkeypatch.setattr(imaging, 'cohort_plans', lambda *a: [{'epi_key': 'test', 'epi_image_id': '1'}])
-    monkeypatch.setattr(imaging, 'ensure_docker_ready', lambda: None)
-    batch = imaging.template('local_batch.seeded.example.json')
-    pairs = dict(zip(batch['preprocessing_template']['images'].values(), batch['pinned_images'].values()))
-    backend = SimpleNamespace(image_record=lambda image: {'resolved': pairs[image]})
-    monkeypatch.setattr(imaging.gate, 'backend', lambda: backend)
-    monkeypatch.setattr(imaging, 'process_pair', lambda *a: target)
-    monkeypatch.setattr(imaging.xcpd, 'Pipeline', lambda *a: SimpleNamespace(
-        pairs=lambda: [link], stage_dir=lambda pair: target, config_id='test', hub=target))
-    monkeypatch.setattr(imaging.subprocess, 'run', lambda *a, **kw: None)
+def test_imaging_split_keeps_independent_resource_settings(imaging, monkeypatch, tmp_path):
+    from s10_xcpd_integrated_qc import pipeline_seeded as xcpd
 
-    monkeypatch.setattr(resources, 'docker_capacity', lambda: (24, 64 * resources.GIB))
-    imaging.run_images(args, folder)
+    folder = tmp_path / '03-imaging'
+    folder.mkdir()
+    (tmp_path / 'license.txt').touch()
+    (tmp_path / 'templateflow').mkdir()
+    (tmp_path / 'templateflow/tpl-test').touch()
+    receipt = tmp_path / 'binding.json'
+    receipt.write_text('{}')
+    args = SimpleNamespace(study=tmp_path, binding=receipt, templateflow=None, license=None, pairs=None,
+                           bids=None, max_cpus=6, max_memory_gib=20, max_jobs=None, dry_run=False)
+    plan = dict(epi_key='synthetic', epi_image_id='1', ptid='001_S_0001', date='2000-01-01',
+                subject='ADNI001S0001', session='01')
+    link = imaging.pair_link(folder, plan)
+    cfgs = []
+    monkeypatch.setattr(imaging, 'cohort_plans', lambda *a, **kw: [plan])
+    monkeypatch.setattr(imaging, 'ensure_docker_ready', lambda: None)
+    def allocate(stage, folder, pending, *, fixed_resources, **kw):
+        cfgs.append((stage, fixed_resources, pending))
+        return dict(cpus_per_job=kw['max_cpus'], memory_gib_per_job=kw['max_memory_gib'], concurrent_jobs=1)
+    monkeypatch.setattr(imaging, 'allocate_stage', allocate)
+    batch = imaging.template('local_batch.seeded.example.json')
+    images = dict(zip(batch['preprocessing_template']['images'].values(), batch['pinned_images'].values()))
+    monkeypatch.setattr(imaging.gate, 'backend', lambda: SimpleNamespace(image_record=lambda tag: dict(resolved=images[tag])))
+    allocated = []
+    def dispatch(stage, folder, items, allocation, worker, **kw):
+        allocated.append((stage, len(items)))
+        if stage == 'postprocess':
+            for item in items:
+                worker(item)
+    monkeypatch.setattr(imaging, 'run_jobs', dispatch)
+    monkeypatch.setattr(imaging, 'verified_handoff', lambda *a, **kw: {'pairs': [str(link)]})
+
+    imaging.preprocess(args, folder)
     assert yaml.safe_load((folder / 'preprocessing.yaml').read_text())['resources'] == dict(
         cpus=6, omp_nthreads=1, docker_memory='20g', workflow_memory_mb=15360)
+    assert not (folder / 'xcpd.json').exists()
+    assert not (folder / 'processed-pairs.json').exists()
+
+    rows = [{'candidate': True, 'id': i} for i in range(3)]
+    hub = tmp_path / 'xcpd-hub'
+    hub.mkdir()
+    app = SimpleNamespace(pairs=lambda: [link], prepare=lambda pair: rows, aggregate=lambda: None, hub=hub,
+                          run_one=lambda row: (hub / 'pilot_success.json').touch(), mark_ready=lambda *a: True,
+                          latest=lambda row: (None, None), stage_dir=lambda pair: hub, attempt_root=lambda row: hub, config_id='cfg')
+    monkeypatch.setattr(xcpd, 'Pipeline', lambda cfg: app)
+    commands = []
+    monkeypatch.setattr(imaging.subprocess, 'run', lambda argv, **kw: commands.append(argv[-1]))
+    monkeypatch.setattr(imaging, 'verify_processed', lambda *a: None)
+    args.max_cpus, args.max_memory_gib = 4, 12
+    imaging.postprocess(args, folder)
+    assert commands == ['preflight', 'collect']
+    assert allocated == [('preprocess', 1), ('postprocess', 1), ('postprocess', 2)]
     assert json.loads((folder / 'xcpd.json').read_text())['resources'] == dict(
-        cpus=6, omp_nthreads=1, docker_memory='20g', mem_mb=15360)
-    assert link.resolve() == target
-
-    args.max_cpus = args.max_memory_gib = None
-    monkeypatch.setattr(resources, 'docker_capacity', lambda: (12, 32 * resources.GIB))
-    imaging.run_images(args, folder)
-    assert json.loads((folder / 'resources.json').read_text())['cpus_per_job'] == 6
-    monkeypatch.setattr(resources, 'docker_capacity', lambda: (4, 16 * resources.GIB))
-    with pytest.raises(ValueError, match='frozen imaging allocation'):
-        imaging.run_images(args, folder)
+        cpus=4, omp_nthreads=1, docker_memory='12g', mem_mb=9216)
+    imaging.postprocess(args, folder)
+    assert cfgs == [('preprocess', None, 1), ('postprocess', None, 1),
+                    ('postprocess', dict(cpus=4, omp_nthreads=1, docker_memory='12g', mem_mb=9216), 1)]
 
 
-def test_legacy_study_keeps_fixed_settings(imaging, tmp_path):
-    (tmp_path / 'preprocessing.yaml').touch()
-    assert imaging.imaging_allocation(tmp_path, None, None) is None
-    with pytest.raises(ValueError, match='fixed imaging settings'):
-        imaging.imaging_allocation(tmp_path, 4, None)
-    assert not (tmp_path / 'resources.json').exists()
+def test_legacy_handoff_validates_every_acquisition_before_xcpd(imaging, tmp_path):
+    folder = tmp_path / '03-imaging'
+    folder.mkdir()
+    common = imaging.template('local_batch.seeded.example.json')
+    prep = common['preprocessing_template']
+    (folder / 'preprocessing.yaml').write_text(yaml.safe_dump(prep))
+    plans = []
+    for n in (1, 2):
+        plans.append(dict(subject=f'ADNI001S000{n}', session='01', ptid=f'001_S_000{n}', date='2000-01-01',
+                          epi_image_id=str(n), t1_image_id=str(n + 10), epi_key=f'key{n}',
+                          epi={'NIFTI_SHA256':'bold', 'JSON_SHA256':'bold_json'},
+                          t1={'NIFTI_SHA256':'t1w', 'JSON_SHA256':'t1w_json'}))
+    pp = imaging.settings(folder / 'plans.json', plans)
+    receipt = imaging.settings(folder / 'binding.json', {'outputs': {'plans': {'path': pp, 'sha256': sha(pp)}}})
+    imaging.settings(folder / 'cohort.json', dict(receipt=receipt, sha256=sha(receipt), epi_keys=[p['epi_key'] for p in plans]))
+
+    for index, plan in enumerate(plans):
+        case = imaging.case_path(folder, plan)
+        runtime = case / 'pair/processing'
+        intake = runtime / 'results/step5/intake_decisions.tsv'
+        intake.parent.mkdir(parents=True)
+        sub, ses = plan['subject'], plan['session']
+        intake.write_text(f"sub\tses\tstrict_upstream_eligible\nsub-{sub}\tses-{ses}\t{index == 0}\n")
+        cfg = {**prep, 'binding_receipt': str(receipt), 'binding_receipt_sha256': sha(receipt),
+               'runtime': str(runtime), 'epi_key': plan['epi_key'],
+               'runs': [dict(subject=sub, session=ses, ptid=plan['ptid'], bold_image_id=plan['epi_image_id'],
+                             t1_image_id=plan['t1_image_id'])]}
+        (case / 'pair/verified-config.yaml').write_text(yaml.safe_dump(cfg))
+        if index:
+            continue
+        (case / 'runs').mkdir()
+        (case / 'runs' / sub).symlink_to(runtime, target_is_directory=True)
+        pair = imaging.pair_link(folder, plan)
+        target = case / 'results' / pair.parent.name / pair.name
+        target.mkdir(parents=True)
+        pair.parent.mkdir(parents=True)
+        pair.symlink_to(target, target_is_directory=True)
+        identities, output_inventory = {}, {}
+        artifacts = dict(mriqc=['func/a_bold.json','anat/a_T1w.json','a_bold.html','a_T1w.html'],
+                         fmriprep=['func/a_desc-preproc_bold.nii.gz','func/a_desc-confounds_timeseries.tsv',
+                                   'anat/a_desc-preproc_T1w.nii.gz', f'sub-{sub}.html'])
+        paths = imaging.gate.backend().paths_for(cfg, cfg['runs'][0])
+        for stage in artifacts:
+            for filename in artifacts[stage]:
+                dest = runtime / 'derivatives' / stage / filename
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_text('original')
+            shutil.copytree(runtime / 'derivatives' / stage, target / stage)
+            output_inventory[stage] = dict(files=len(artifacts[stage]), bytes=8 * len(artifacts[stage]))
+            log = runtime / 'logs' / f'01_{stage}_sub-{sub}_ses-{ses}'
+            log.mkdir(parents=True)
+            source = log / 'runner_source.py'
+            source.write_text('frozen')
+            identity = dict(started_at='start', runner_sha256=sha(source),
+                            image=dict(resolved=common['pinned_images'][stage]))
+            inputs = {str(p.relative_to(runtime / 'bids')): key for key, p in paths.items()}
+            imaging.settings(log / 'run.json', dict(**identity, input_before=inputs, input_after=inputs,
+                input_unchanged=True, config=cfg, status='execution_completed_QC_required', exit_code=0,
+                case=dict(ptid=plan['ptid'], bold_image_id=plan['epi_image_id'])))
+            identities[stage] = identity
+        imaging.settings(target / 'pair_metadata.json', dict(subject=sub, ptid=plan['ptid'], pair_id=pair.name,
+                         delivery_status='processing_complete_QC_pending', execution_identity=identities, output_inventory=output_inventory,
+                         epi_image_id=plan['epi_image_id'], mt1_image_id=plan['t1_image_id'], execution_session_label=ses))
+    assert not (folder / 'preprocessed-pairs.json').exists()
+    verified = imaging.verified_handoff(folder, persist=False)
+    assert [case['status'] for case in verified['acquisitions']] == ['published', 'held']
+    assert not (folder / 'preprocessed-pairs.json').exists()
+    imaging.verified_handoff(folder)
+    exported_bold = pair / 'fmriprep/func/a_desc-preproc_bold.nii.gz'
+    exported_bold.write_text('tampered')
+    with pytest.raises(ValueError, match='Preprocessing evidence changed'):
+        imaging.verified_handoff(folder)
+    (folder / 'preprocessed-pairs.json').unlink()
+    with pytest.raises(ValueError, match='differ from the completed runtime'):
+        imaging.verified_handoff(folder)
+    assert not (folder / 'processed-pairs.json').exists()
+
+
+def test_completed_postprocessing_uses_frozen_id_across_checkouts(imaging, tmp_path):
+    from s10_xcpd_integrated_qc import pipeline_seeded as xcpd
+
+    cfg = imaging.template('xcpd_linc.seeded.example.json')
+    cfg.update(root=str(tmp_path), verified_case_archives=True)
+    config = imaging.settings(tmp_path / 'xcpd.json', cfg)
+    identity = dict(cfg, repo=str(tmp_path / 'removed-checkout/pipeline'))
+    config_id = identity['run_id'] + '-' + xcpd.digest(identity)[:12]
+    hub = tmp_path / 'postprocessing' / config_id
+    hub.mkdir(parents=True)
+    snapshot = imaging.settings(hub / 'configuration.json', dict(identity, _config_id=config_id))
+    imaging.settings(tmp_path / 'processed-pairs.json', dict(config_id=config_id, pairs=[]))
+    app = xcpd.Pipeline.completed_study(config)
+    assert app.config_id == config_id
+    assert app.cfg['repo'] == str(imaging.PIPELINE.resolve())
+    assert list(hub.parent.iterdir()) == [hub]
+    data = json.loads(snapshot.read_text())
+    data['fd_threshold'] = 0.1
+    snapshot.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match='frozen study'):
+        xcpd.Pipeline.completed_study(config)
+
+
+def test_preprocess_storage_resolves_redirected_work_mounts(imaging, tmp_path):
+    plan = dict(epi_image_id='1', subject='ADNI001S0001', session='01', ptid='001_S_0001')
+    work = imaging.case_path(tmp_path, plan) / 'pair/processing/work'
+    work.mkdir(parents=True)
+    external = tmp_path / 'external-work'
+    external.mkdir()
+    (work / 'fmriprep').symlink_to(external, target_is_directory=True)
+    assert external / 'fixed/sub-ADNI001S0001/ses-01' in imaging.preprocess_storage(tmp_path, plan, 'fixed')
+    external.rmdir()
+    with pytest.raises(ValueError, match='Writable mount is unavailable'):
+        imaging.preprocess_storage(tmp_path, plan, 'fixed')
 
 
 @pytest.mark.parametrize('kernel,endpoint,service', [
@@ -176,10 +298,11 @@ def test_docker_launch_selects_engine_for_linux_or_wsl(imaging, monkeypatch, ker
     assert imaging.docker_start_command() == expected
 
 
-def test_linux_publishes_complete_pair_and_preserves_internal_links(tmp_path, monkeypatch, imaging):
+@pytest.mark.parametrize('platform_name', sorted({'linux', sys.platform}))
+def test_publishes_complete_pair_and_preserves_internal_links(tmp_path, monkeypatch, imaging, platform_name):
     from s7b_sessionwise_preprocessing import publish_pairs
 
-    monkeypatch.setattr(publish_pairs, 'sys', SimpleNamespace(platform='linux'))
+    monkeypatch.setattr(publish_pairs, 'sys', SimpleNamespace(platform=platform_name))
     sub = 'ADNI999S9999'
     attempt = tmp_path / 'runs' / sub
     metadata = dict(status='execution_completed_QC_required', exit_code=0, input_unchanged=True,
@@ -198,11 +321,14 @@ def test_linux_publishes_complete_pair_and_preserves_internal_links(tmp_path, mo
         publish_pairs.publish(tmp_path, [case])
     assert not target.exists() and not list(target.parent.glob('.staging-*'))
 
-    (source / 'fmriprep').mkdir()
+    external = tmp_path / 'external-fmriprep'
+    external.mkdir()
+    (source / 'fmriprep').symlink_to(external, target_is_directory=True)
     (source / 'fmriprep' / 'asset.txt').write_text('figure')
     (source / 'fmriprep' / 'report-link').symlink_to('asset.txt')
     result, = publish_pairs.publish(tmp_path, [case])
     assert result['delivery_status'] == 'processing_complete_QC_pending'
+    assert not (target / 'fmriprep').is_symlink()
     assert (target / 'fmriprep' / 'report-link').readlink() == Path('asset.txt')
     assert (target / 'fmriprep' / 'report-link').read_text() == 'figure'
     result, = publish_pairs.publish(tmp_path, [case])

@@ -46,13 +46,13 @@ Each stage README links to its entry here. Source IDs resolve to the exact ADNI 
 
 **Evidence and location:** A01 distinguishes visit labels from dates. A02 directly discusses acquisition-date T1 choice and possible adjacent-time alternatives. [A01](#a01), [A02](#a02).
 
-**Implementation and limits:** Same-day automatic eligibility, QC → chosen → grade ranking, preserved ties/all EPI, a T1 pool independent of the clinical window, and no cross-date auto-launch are project policies. A02 does not require same-day-only use or specify an acceptable gap. [P18 §§2.6–2.8](#p18) distinguishes ASL and diffusion from task-free BOLD and describes phase/vendor variation. The four-key Search/spine intersection, positive rest evidence, per-row Phase, scanner normalization and the private Image ID change ledger are project rules. Separate retrieval for local inspection from source-QC pass: [A08](#a08) is scoped to ADNI4 ARC, and [A04](#a04) does not make the older NFQ schema universal; see the [checkpoint table](../../01-selection/docs/date_based_selection.md#selection-checkpoints-and-their-evidence).
+**Implementation and limits:** Same-day automatic eligibility, QC → chosen → grade ranking, preserved ties/all EPI, a T1 pool independent of the clinical window, and no cross-date auto-launch are project policies. A02 does not require same-day-only use or specify an acceptable gap. [P18 §§2.6–2.8](#p18) distinguishes ASL and diffusion from task-free BOLD and describes phase/vendor variation. The four-key Search/spine intersection, positive rest evidence, per-row Phase, scanner normalization and the private Image ID change ledger are project rules. Separate retrieval for local inspection from source-QC pass: [A08](#a08) is scoped to ADNI4 ARC, and [A04](#a04) does not make the older NFQ schema universal; see the [checkpoint table](../../01-selection/date_based_selection.md#selection-checkpoints-and-their-evidence).
 
 <a id="stage-4"></a>
 
 ### Stage 4 — s4_dcm2niix
 
-The converter reads one selected IDA series at a time. dcm2niix extracts the NIfTI and acquisition metadata. The wrapper names the BIDS files and records the original Image ID, DICOM instance hashes, series UID and NIfTI hash. Each selected ID gets an audit row. [Converter and options](https://github.com/rordenlab/dcm2niix) · [BIDS MRI specification](https://bids-specification.readthedocs.io/en/stable/modality-specific-files/magnetic-resonance-imaging-data.html) · [Implementation](../../02-bids/dcm2niix/README.md)
+The converter reads one selected IDA series at a time. dcm2niix extracts the NIfTI and acquisition metadata. The wrapper names the BIDS files and records the original Image ID, DICOM instance hashes, series UID and NIfTI hash. Each selected ID gets an audit row. [Converter and options](https://github.com/rordenlab/dcm2niix) · [BIDS MRI specification](https://bids-specification.readthedocs.io/en/stable/modality-specific-files/magnetic-resonance-imaging-data.html) · [Implementation](../../02-bids/dcm2niix.md)
 
 The project assigns separate run numbers to same-day repeats and holds ambiguous outputs for review. Published ADNI workflows provide historical context for auditing scan retention. [Rutherford et al., Step 4](#p01) · [Routier et al.](#p03)
 
@@ -182,7 +182,7 @@ The project assigns separate run numbers to same-day repeats and holds ambiguous
 
 **Evidence and location:** P10 §§2.6,2.9–2.14 describes initial-volume removal, denoising/censoring and coverage. P20/P09/P17 evaluate expanded confounds and trade-offs; P16/P21 explain filtering/regression compatibility. [P10](#p10), [P20](#p20), [P09](#p09), [P17](#p17), [P16](#p16), [P21](#p21), [P08](#p08).
 
-The Stage 10 profile uses 36P with global signal regression. It explicitly sets frame FD >0.3 mm and requires at least 240 s of retained data, following the defaults reported in the 2024 XCP-D paper. The pinned 26.2.0 LINC mode disables FD censoring when the threshold is omitted. Chan et al. used a 0.3 mm frame threshold in an aging cohort. Rittmo et al. used 0.5 mm for individual frames and 0.3 mm for whole-scan mean FD in ADNI. These studies leave the optimal ADNI frame cutoff open. The output-count guard and Euler review policy also require cohort validation. [Mehta et al., §2.13](#p10) · [Chan et al.](#p23) · [Rittmo et al.](#p24) · [Mode defaults and study comparison](../../03-imaging/xcpd_integrated_qc/README.md#why-this-profile-uses-03-mm-for-frame-censoring)
+The Stage 10 profile uses 36P with global signal regression. It explicitly sets frame FD >0.3 mm and requires at least 240 s of retained data, following the defaults reported in the 2024 XCP-D paper. The pinned 26.2.0 LINC mode disables FD censoring when the threshold is omitted. Chan et al. used a 0.3 mm frame threshold in an aging cohort. Rittmo et al. used 0.5 mm for individual frames and 0.3 mm for whole-scan mean FD in ADNI. These studies leave the optimal ADNI frame cutoff open. The output-count guard and Euler review policy also require cohort validation. [Mehta et al., §2.13](#p10) · [Chan et al.](#p23) · [Rittmo et al.](#p24) · [Mode defaults and study comparison](../../04-postprocessing/xcpd_integrated_qc/README.md#why-this-profile-uses-03-mm-for-frame-censoring)
 
 <a id="stage-11"></a>
 
@@ -204,7 +204,7 @@ The Stage 10 profile uses 36P with global signal regression. It explicitly sets 
 
 ### Stage 14 — s14_fc_harmonization
 
-Yu et al. evaluated ComBat on multisite FC. Blujus et al. used upper-triangle Fisher-z features in ADNI. This implementation uses a reviewed site/scanner batch, 4S256 connectomes and one acquisition per participant. Batch size, coverage and visit rules belong to this analysis design. [Yu et al.](https://doi.org/10.1002/hbm.24241) · [Blujus et al.](https://doi.org/10.1002/hbm.70622) · [Alternatives and implementation repositories](../../04-harmonization/docs/fc_harmonization.md).
+Yu et al. evaluated ComBat on multisite FC. Blujus et al. used upper-triangle Fisher-z features in ADNI. This implementation uses a reviewed site/scanner batch, 4S256 connectomes and one acquisition per participant. Batch size, coverage and visit rules belong to this analysis design. [Yu et al.](https://doi.org/10.1002/hbm.24241) · [Blujus et al.](https://doi.org/10.1002/hbm.70622) · [Alternatives and implementation repositories](../../07-harmonization/fc_harmonization.md).
 
 ## Parameter and policy traceability
 

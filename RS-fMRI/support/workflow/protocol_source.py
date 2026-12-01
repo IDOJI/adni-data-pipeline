@@ -8,11 +8,61 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
+import re
 import subprocess
 
 
 def _git(repository, *args):
     return subprocess.check_output(['git', '-C', str(repository), *args])
+
+
+def source_layout(root, protocol, layout, aliases):
+    """Map physical files back to their upstream names, including flattened methods."""
+    stages = {'01-selection', '02-bids', '03-preprocessing', '04-postprocessing',
+              '05-export', '06-quality-control', '07-harmonization'}
+    directories = {protocol: ''}
+    for legacy, destination in layout.items():
+        method = root / destination
+        if (method.parent.name not in stages or method.parent.parent != root or
+                method.resolve() != method or (method.exists() and not method.is_dir())):
+            raise ValueError('Invalid stage compatibility path: ' + legacy)
+        directories[method] = legacy + '/'
+
+    names = {}
+    flattened = set()
+    virtual_methods = set()
+    for old_name, current_name in aliases.items():
+        old, current = root / old_name, root / current_name
+        for method, original in directories.items():
+            if not old.is_relative_to(method):
+                continue
+            if current.parent == method.parent and method != protocol:
+                # Only mapped files in the stage root belong to this method.
+                flattened.add(current)
+                virtual_methods.add(method)
+            elif not current.is_relative_to(method):
+                raise ValueError(f'Protocol alias escapes its method: {old_name}')
+            if '..' in old.parts or '..' in current.parts or current.resolve() != current:
+                raise ValueError(f'Protocol source is missing or redirected: {current_name}')
+            if old.is_symlink() or old.exists():
+                if not old.is_symlink() or old.resolve() != current:
+                    raise ValueError(f'Historical protocol alias is redirected: {old_name}')
+            names.setdefault(current, set()).add(original + old.relative_to(method).as_posix())
+            break
+
+    for method in directories:
+        if not method.is_dir() and method not in virtual_methods:
+            raise ValueError(f'Missing protocol method: {method}')
+
+    canonical = {}
+    for path, candidates in names.items():
+        # A flattened file may have both its numbered and pre-numbering aliases.
+        original = {name for name in candidates if not re.match(r'^\d{2}_\d{2}_', Path(name).name)}
+        choices = original or candidates
+        if len(choices) != 1:
+            raise ValueError(f'Ambiguous historical protocol name for {path}')
+        canonical[path] = choices.pop()
+    return directories, flattened, canonical
 
 
 def inspect_protocol(root=None, *, require_clean=True):
@@ -27,16 +77,11 @@ def inspect_protocol(root=None, *, require_clean=True):
     protocol = root / 'support' / relative
     if protocol.is_symlink() or not protocol.is_dir():
         raise ValueError('Integrated protocol source directory is missing or redirected')
-    prefix = protocol.relative_to(repository).as_posix()
     layout = json.loads((root / 'support/config/stage-paths.json').read_text())
-    roots = {prefix: ''}
-    for legacy, destination in layout.items():
-        target = root / destination
-        if (target.parent.name not in {'01-selection', '02-bids', '03-imaging', '04-harmonization'}
-                or target.parent.parent != root or target.resolve() != target or not target.is_dir()):
-            raise ValueError('Invalid stage compatibility path: ' + legacy)
-        roots[target.relative_to(repository).as_posix()] = legacy + '/'
-    rows = _git(repository, 'ls-files', '--stage', '-z', '--', *roots).split(b'\0')
+    aliases = json.loads((root / 'support/config/legacy-paths.json').read_text())
+    directories, flattened, canonical = source_layout(root, protocol, layout, aliases)
+    scope = [str(path.relative_to(repository)) for path in (*directories, *sorted(flattened))]
+    rows = _git(repository, 'ls-files', '--stage', '-z', '--', *scope).split(b'\0')
     entries = {}
     optional_sources = {}
     for row in rows:
@@ -58,10 +103,15 @@ def inspect_protocol(root=None, *, require_clean=True):
         entries[path.decode()] = (mode, blob)
     if not entries:
         raise ValueError('Integrated protocol files are not tracked by the parent repository')
+    for path in flattened:
+        if path.relative_to(repository).as_posix() not in entries:
+            raise ValueError(f'Mapped protocol file is missing from the index: {path}')
     # Compare with HEAD as well as the index: staging an edit must not make an
     # uncommitted runner eligible for a deployment receipt.
-    changed = _git(repository, 'diff', 'HEAD', '--name-only', '-z', '--', *roots)
-    untracked = _git(repository, 'ls-files', '--others', '--exclude-standard', '-z', '--', *roots)
+    controls = [root / 'support/config' / name for name in ('legacy-paths.json', 'stage-paths.json')]
+    changed = _git(repository, 'diff', 'HEAD', '--name-only', '-z', '--', *scope,
+                   *(str(path.relative_to(repository)) for path in controls))
+    untracked = _git(repository, 'ls-files', '--others', '--exclude-standard', '-z', '--', *scope)
     dirty_names = {name.decode()
                    for name in (changed + untracked).split(b'\0') if name}
     import_manifest = json.loads((root / 'support/config/protocol_sources.json').read_text())
@@ -78,11 +128,15 @@ def inspect_protocol(root=None, *, require_clean=True):
     dirty = set(dirty_names)
     for name, (mode, expected_blob) in sorted(entries.items()):
         path = repository / name
-        if path.is_symlink() or not path.is_file():
+        if path.resolve() != path or not path.is_file():
             raise ValueError('Integrated protocol file is missing or redirected: ' + name)
         data = path.read_bytes()
-        source_root = next(key for key in roots if name.startswith(key + '/'))
-        local_name = roots[source_root] + name[len(source_root) + 1:]
+        local_name = canonical.get(path)
+        if local_name is None:
+            method = next(key for key in directories if path.is_relative_to(key))
+            local_name = directories[method] + path.relative_to(method).as_posix()
+        if local_name in source_hashes:
+            raise ValueError(f'Duplicate protocol identity: {local_name}')
         digest = hashlib.sha256(data).hexdigest()
         source_hashes[local_name] = {'mode': mode, 'sha256': digest}
         blob = hashlib.sha1(b'blob ' + str(len(data)).encode() + b'\0' + data).hexdigest()
@@ -110,7 +164,7 @@ def inspect_protocol(root=None, *, require_clean=True):
         'protocol_source_sha256': identity,
         'protocol_files': len(source_hashes),
         'optional_source_commits': optional_sources,
-        'modified_from_import': modified,
+        'modified_from_import': sorted(modified),
         'uncommitted_protocol_files': sorted(dirty),
         'original_history_commits': history['commit_count'],
         'legacy_git_metadata_present': (protocol / '.git').exists(),

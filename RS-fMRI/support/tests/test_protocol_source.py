@@ -24,7 +24,8 @@ def checkout(tmp_path):
     # A new checkout contains today's owned source. The historical import manifest
     # also lists files that were subsequently archived or replaced.
     layout = json.loads((ROOT / 'support/config/stage-paths.json').read_text())
-    for entry in git(ROOT, 'ls-files', '--stage', '-z', '--', 'support/pipeline/', *layout.values()).split(b'\0'):
+    stage_roots = sorted({Path(path).parts[0] for path in layout.values()})
+    for entry in git(ROOT, 'ls-files', '--stage', '-z', '--', 'support/pipeline/', *stage_roots).split(b'\0'):
         if not entry.startswith((b'100644 ', b'100755 ')):
             continue
         name = entry.split(b'\t', 1)[1].decode()
@@ -33,7 +34,7 @@ def checkout(tmp_path):
         shutil.copy2(ROOT / name, target)
     config = root / 'support/config'
     config.mkdir()
-    for name in ('stage-paths.json', 'upstream.lock.json', 'protocol_sources.json', 'protocol_history.json'):
+    for name in ('stage-paths.json', 'legacy-paths.json', 'upstream.lock.json', 'protocol_sources.json', 'protocol_history.json'):
         shutil.copy2(ROOT / 'support/config' / name, config / name)
     git(repo, 'init', '-q')
     git(repo, 'add', '-f', '.')
@@ -49,14 +50,16 @@ def test_fresh_native_checkout_needs_no_upstream_git_or_network(checkout):
     assert result['distribution'] == 'integrated-source'
     assert result['protocol_clean']
     assert result['protocol_files'] == source.inspect_protocol(ROOT)['protocol_files']
-    assert (root / '02-bids/dcm2niix/convert.py').is_file()
+    assert (root / '02-bids/02_03_convert_dicom.py').is_file()
+    assert not (root / '02-bids/dcm2niix').exists()
+    assert not (root / '01-selection/setup_account').exists()
     assert result['original_history_commits'] == 153
     assert result['repository_commit'] == git(repo, 'rev-parse', 'HEAD').decode().strip()
 
 
 def test_owned_code_can_change_without_repinning_original_commit(checkout):
     repo, root = checkout
-    path = root / '03-imaging/final_qc/summarize_motion_from_confounds.py'
+    path = root / '06-quality-control/06_02_summarize_motion_from_confounds.py'
     original = source.inspect_protocol(root)
     path.write_text(path.read_text() + '\n# Synthetic reviewed edit.\n')
     with pytest.raises(ValueError, match='uncommitted source'):
@@ -73,6 +76,49 @@ def test_owned_code_can_change_without_repinning_original_commit(checkout):
     assert 's8_final_qc/summarize_motion_from_confounds.py' in changed['modified_from_import']
 
 
+def test_flattening_keeps_source_identity_and_excludes_other_stage_files(checkout):
+    repo, root = checkout
+    original = source.inspect_protocol(root)
+    number = '02_03_convert_dicom.py'
+    flat = root / '02-bids' / number
+    method = root / '02-bids/dcm2niix'
+    method.mkdir()
+    old = method / number
+    flat.rename(old)
+    # Reproduce the prior numbered method-directory layout without editing bytes.
+    alias_path = root / 'support/config/legacy-paths.json'
+    aliases = json.loads(alias_path.read_text())
+    aliases.pop('02-bids/dcm2niix/' + number)
+    aliases['02-bids/dcm2niix/convert.py'] = str(old.relative_to(root))
+    alias_path.write_text(json.dumps(aliases))
+    git(repo, 'add', '-A')
+    git(repo, '-c', 'user.name=Test', '-c', 'user.email=synthetic@example.invalid',
+        'commit', '-qm', 'Synthetic path-only relocation')
+    stage = root / '02-bids'
+    (stage / 'unrelated.md').write_text('Independent stage documentation')
+    (stage / '02_00_prepare_bids.py').write_text('# Unrelated study entry point')
+    relocated = source.inspect_protocol(root)
+    for field in ('protocol_source_sha256', 'protocol_files', 'modified_from_import'):
+        assert relocated[field] == original[field]
+
+
+def test_redirected_canonical_source_and_generated_alias_are_rejected(checkout):
+    _, root = checkout
+    canonical = root / '02-bids/02_03_convert_dicom.py'
+    other = canonical.with_name('replacement.py')
+    canonical.rename(other)
+    canonical.symlink_to(other.name)
+    with pytest.raises(ValueError, match='redirected'):
+        source.inspect_protocol(root, require_clean=False)
+    canonical.unlink()
+    other.rename(canonical)
+    alias = root / '02-bids/dcm2niix/convert.py'
+    alias.parent.mkdir()
+    alias.symlink_to(root / '02-bids/02_00_prepare_bids.py')
+    with pytest.raises(ValueError, match='redirected'):
+        source.inspect_protocol(root, require_clean=False)
+
+
 def test_untracked_source_and_staged_deletion_are_rejected(checkout):
     repo, root = checkout
     protocol = root / 'support/pipeline'
@@ -81,7 +127,7 @@ def test_untracked_source_and_staged_deletion_are_rejected(checkout):
     with pytest.raises(ValueError, match='uncommitted source'):
         source.inspect_protocol(root)
     extra.unlink()
-    git(repo, 'rm', str(protocol / 'utils/config_tools.py'))
+    git(repo, 'rm', str(protocol / 'utils/00_02_config_tools.py'))
     with pytest.raises(ValueError, match='uncommitted source'):
         source.inspect_protocol(root)
 
