@@ -4,15 +4,29 @@
 
 XCP-D denoises the eligible runs published by stage 03 and writes regional time series, Pearson connectivity matrices, ALFF, ReHo and QC reports.
 
-## 🟩 Run postprocessing
+## 🟩 Set local paths
 
-From `RS-fMRI/` after [setup](../support/docs/00_04_setup.md), replace the quoted path with the same study’s `02-bids/rawdata` folder. Keep its stage 03 records and complete fMRIPrep derivatives in place.
+Set `REPO` to your local checkout or its new location and `STUDY` to your private study folder outside the repository. Run the blocks in the same terminal.
 
 ```sh
-.venv/bin/python 04-postprocessing/code/04_00_postprocess.py "/absolute/path/to/my ADNI study/02-bids/rawdata"
+REPO="$HOME/adni-data-pipeline"
+STUDY="/absolute/path/to/my ADNI study"
+BIDS="$STUDY/02-bids/rawdata"
+RSFMRI="$REPO/RS-fMRI"
+[ -e "$REPO/.git" ] || git clone https://github.com/IDOJI/adni-data-pipeline.git "$REPO"
 ```
 
-The runner records completion in `03-imaging/processed-pairs.json` within your study. [Find each run’s derivatives and QC report](docs/04_01_denoise_and_check_results.md)
+On first use, [install the Python environment](../support/docs/00_03_installation.md#install-the-python-environment) and [set up the study folder](../support/docs/00_04_setup.md#choose-a-home-for-your-data).
+
+## 🟩 Run postprocessing
+
+Load the [XCP-D image](../support/docs/00_03_installation.md#load-xcp-d-when-starting-stage-04) and keep the stage 03 records and fMRIPrep derivatives in the same study.
+
+```sh
+"$RSFMRI/.venv/bin/python" "$RSFMRI/04-postprocessing/code/04_00_postprocess.py" "$BIDS"
+```
+
+The command runs XCP-D on eligible pending runs and records completion in `03-imaging/processed-pairs.json`. Add `--dry-run` for a resource preview. [Derivatives and QC reports](docs/04_01_denoise_and_check_results.md)
 
 <a id="input"></a>
 

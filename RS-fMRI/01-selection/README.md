@@ -4,12 +4,26 @@
 
 Pair resting-state BOLD with T1w using the IDA collections `collections/EPI.csv` and `collections/T1.csv` and the ADNI quality tables in `LONI_download/clindata/`.
 
-## 🟩 Select image IDs
+## 🟩 Set local paths
 
-From `RS-fMRI/` after [setup](../support/docs/00_04_setup.md), replace the study folder in the example path. Stage 02 creates `02-bids/rawdata` during conversion.
+Set `REPO` to your local checkout or its new location and `STUDY` to your private study folder outside the repository. Run the blocks in the same terminal.
 
 ```sh
-.venv/bin/python 01-selection/code/01_00_select_scans.py "/absolute/path/to/my ADNI study/02-bids/rawdata"
+REPO="$HOME/adni-data-pipeline"
+STUDY="/absolute/path/to/my ADNI study"
+BIDS="$STUDY/02-bids/rawdata"
+RSFMRI="$REPO/RS-fMRI"
+[ -e "$REPO/.git" ] || git clone https://github.com/IDOJI/adni-data-pipeline.git "$REPO"
+```
+
+On first use, [install the Python environment](../support/docs/00_03_installation.md#install-the-python-environment) and [set up the study folder](../support/docs/00_04_setup.md#choose-a-home-for-your-data).
+
+## 🟩 Select image IDs
+
+Stage 02 creates the BIDS folder during conversion.
+
+```sh
+"$RSFMRI/.venv/bin/python" "$RSFMRI/01-selection/code/01_00_select_scans.py" "$BIDS"
 ```
 
 ## 🟩 Review the download list

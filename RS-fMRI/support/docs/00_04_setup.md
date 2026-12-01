@@ -4,15 +4,19 @@ You need two folders. The repository holds the **code**. A separate private fold
 
 ## Open the code folder
 
-Follow [installation](00_03_installation.md) once. It leaves your terminal in `adni-data-pipeline/RS-fMRI`. If you are starting a new terminal, open it in that same folder.
+Follow [installation](00_03_installation.md) once. Set `REPO` to that checkout in each new terminal.
+
+```sh
+REPO="$HOME/adni-data-pipeline"
+RSFMRI="$REPO/RS-fMRI"
+```
 
 ## Choose a home for your data
 
-Replace the quoted path with your private study folder. Keep the quotes if the name contains spaces.
+Reuse the `STUDY` path from your stage README. If you are starting here, replace the example with your private study folder.
 
 ```sh
-source .venv/bin/activate
-export STUDY="/absolute/path/to/my ADNI study"
+export STUDY="${STUDY:-/absolute/path/to/my ADNI study}"
 mkdir -p "$STUDY/collections" "$STUDY/LONI_download/clindata" "$STUDY/review"
 ```
 
@@ -40,13 +44,13 @@ If `<study>/02-bids/rawdata` links to an existing BIDS dataset on another drive,
 
 ```sh
 BIDS="/absolute/path/to/external/BIDS"
-.venv/bin/python 02-bids/code/02_00_prepare_bids.py "$STUDY" bind --bids "$BIDS"
+"$RSFMRI/.venv/bin/python" "$RSFMRI/02-bids/code/02_00_prepare_bids.py" "$STUDY" bind --bids "$BIDS"
 ```
 
 To preprocess the verified pairs, run this in the same terminal.
 
 ```sh
-.venv/bin/python 03-preprocessing/code/03_00_preprocess.py "$STUDY" --bids "$BIDS"
+"$RSFMRI/.venv/bin/python" "$RSFMRI/03-preprocessing/code/03_00_preprocess.py" "$STUDY" --bids "$BIDS"
 ```
 
 For stages 04–07, pass `"$STUDY"` as the first argument to use that study’s derivatives and review records.

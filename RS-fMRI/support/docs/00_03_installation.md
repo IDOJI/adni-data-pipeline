@@ -1,28 +1,45 @@
 # Setup
 
-Use Python 3.11+ and Git. On Windows, open a WSL 2 terminal with Docker integration before running these commands. [Platform notes](00_02_platform_execution.md)
+Use Git and Python 3.11 or 3.12. On Windows, use a WSL 2 terminal. [Platform notes](00_02_platform_execution.md)
+
+## Download the repository
+
+If you already set `REPO` in a stage README, continue with the Python environment below.
 
 ```sh
-git clone https://github.com/IDOJI/adni-data-pipeline.git
-cd adni-data-pipeline/RS-fMRI
-python3 -m venv .venv
-source .venv/bin/activate
-python support/00_00_setup.py
-python -m pip install -r requirements.txt -r 02-bids/code/post_clinica_qc/requirements.txt -r 07-harmonization/code/fc_harmonization/requirements.txt
+REPO="$HOME/adni-data-pipeline"
+[ -e "$REPO/.git" ] || git clone https://github.com/IDOJI/adni-data-pipeline.git "$REPO"
+```
+
+## Install the Python environment
+
+Run once per local checkout, in the terminal where you set `REPO`.
+
+```sh
+cd "$REPO/RS-fMRI" &&
+python3 -m venv .venv &&
+. .venv/bin/activate &&
+python support/00_00_setup.py &&
+python -m pip install -r requirements.txt -r 02-bids/code/post_clinica_qc/requirements.txt -r 07-harmonization/code/fc_harmonization/requirements.txt &&
 python support/workflow/00_03_inspect_pipeline.py doctor
 ```
 
 For an existing study, update the checkout in place and keep the absolute study path used by its execution records. Run `python3 support/00_00_setup.py` once after updating. This creates the local paths used by earlier commands. If setup reports a conflict, move the named file or folder to a safe location before retrying.
 
-For imaging, install Docker Desktop (macOS) or Docker Engine (Linux), obtain a FreeSurfer license and load the pinned container images. fMRIPrep runs inside Docker; a separate host fMRIPrep installation is unnecessary. Cloning the repository alone does not install these dependencies. Stage 2 calls the dcm2niix executable. Install it once (macOS: `brew install dcm2niix`, Ubuntu: `sudo apt install dcm2niix`) and check that `command -v dcm2niix` prints its path. R is used by optional analysis utilities. [dcm2niix installation](https://github.com/rordenlab/dcm2niix#install)
+## Stage software
 
-Return to the [study guide](../../README.md#setup) to set your study path.
+For imaging, install Docker Desktop (macOS) or Docker Engine (Linux), obtain a FreeSurfer license and load the pinned container images. fMRIPrep runs inside Docker; a separate host fMRIPrep installation is unnecessary. Cloning the repository alone does not install these dependencies. Stage 2 calls the dcm2niix executable. Install it once (macOS: `brew install dcm2niix`, Ubuntu: `sudo apt install dcm2niix`) and check that `command -v dcm2niix` prints its path. [dcm2niix installation](https://github.com/rordenlab/dcm2niix#install)
+
+Stage 06 cohort MRIQC flags require Rscript with tidyverse, ggrain, shadowtext, patchwork and an rrobot build with `iso_seed` support. Stage 05 RDS export also requires Rscript. [Cohort IQM settings](../../03-preprocessing/docs/03_02_measure_image_quality.md)
+
+[Set up your private study folder](00_04_setup.md#choose-a-home-for-your-data).
 
 ## Paths for a manual run
 
-In an activated shell under `RS-fMRI/`, edit the first two values. `DATA` holds your own input; `RESULTS` is a new private folder under an existing writable parent. Use absolute paths without commas or colons. Keep the results outside the repository, input tree and source TemplateFlow cache. On Docker Desktop share the drives and allocate memory for the selected profile (7.B requests 16 GiB, 7.A requests 24 GiB).
+With `REPO` set, activate the checkout’s environment and edit the two data paths. `DATA` holds your own input; `RESULTS` is a new private folder under an existing writable parent. Use absolute paths without commas or colons. Keep the results outside the repository, input tree and source TemplateFlow cache. On Docker Desktop share the drives and allocate memory for the selected profile (7.B requests 16 GiB, 7.A requests 24 GiB).
 
 ```sh
+cd "$REPO/RS-fMRI" && . .venv/bin/activate
 export DATA="/absolute/path/to/your/input-folder"
 export RESULTS="/absolute/path/to/your/new-results-folder"
 export CFG="$RESULTS/pair/verified-config.yaml"
@@ -45,7 +62,7 @@ Both imaging routes expect your `$DATA/license.txt` and a resident `$DATA/templa
 Load the pinned Docker images once. This block reads their digests from the repository. It adds the version tags needed by the session runner and stops if an existing tag points at another image. These are large downloads.
 
 ```sh
-python - <<'PY'
+cd "$REPO/RS-fMRI" && .venv/bin/python - <<'PY'
 import json, subprocess
 from pathlib import Path
 batch = json.loads(Path("03-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json").read_text())
@@ -67,7 +84,7 @@ PY
 ## Load XCP-D when starting stage 04
 
 ```sh
-python - <<'PYTHON'
+cd "$REPO/RS-fMRI" && .venv/bin/python - <<'PYTHON'
 import json
 from pathlib import Path
 import subprocess

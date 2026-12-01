@@ -4,20 +4,28 @@
 
 Convert the selected DICOM series and verify each BOLD–T1w pair against its source image IDs.
 
-## 🟩 Set the BIDS path
+<a id="set-the-bids-path"></a>
 
-From `RS-fMRI/` after [setup](../support/docs/00_04_setup.md), replace the study folder in the BIDS path below.
+## 🟩 Set local paths
+
+Set `REPO` to your local checkout or its new location and `STUDY` to your private study folder outside the repository. Run the blocks in the same terminal.
 
 ```sh
-BIDS="/absolute/path/to/my ADNI study/02-bids/rawdata"
+REPO="$HOME/adni-data-pipeline"
+STUDY="/absolute/path/to/my ADNI study"
+BIDS="$STUDY/02-bids/rawdata"
+RSFMRI="$REPO/RS-fMRI"
+[ -e "$REPO/.git" ] || git clone https://github.com/IDOJI/adni-data-pipeline.git "$REPO"
 ```
+
+On first use, [install the Python environment](../support/docs/00_03_installation.md#install-the-python-environment) and [set up the study folder](../support/docs/00_04_setup.md#choose-a-home-for-your-data).
 
 ## 🟩 Convert new DICOMs
 
-For new downloads, extract the DICOMs under `LONI_download/sourcedata/` in your study and run the conversion.
+Install dcm2niix and extract new DICOMs under `$STUDY/LONI_download/sourcedata/` before converting them. [Stage software](../support/docs/00_03_installation.md#stage-software)
 
 ```sh
-.venv/bin/python 02-bids/code/02_00_prepare_bids.py "$BIDS" convert
+"$RSFMRI/.venv/bin/python" "$RSFMRI/02-bids/code/02_00_prepare_bids.py" "$BIDS" convert
 ```
 
 ## 🟩 Verify the BOLD–T1w pairs
@@ -25,7 +33,7 @@ For new downloads, extract the DICOMs under `LONI_download/sourcedata/` in your 
 Review `sourcedata/conversion/conversion-audit.tsv` inside BIDS, then verify the pairs. For an existing BIDS conversion, start here with the [conversion evidence](docs/02_08_verify_image_pairs.md).
 
 ```sh
-.venv/bin/python 02-bids/code/02_00_prepare_bids.py "$BIDS" bind
+"$RSFMRI/.venv/bin/python" "$RSFMRI/02-bids/code/02_00_prepare_bids.py" "$BIDS" bind
 ```
 
 [Code](code/) · [Guide](docs/02_00_prepare_bids.md)
