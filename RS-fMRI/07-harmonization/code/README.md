@@ -12,9 +12,11 @@ Both commands check the cohort and model design. Only `fit` calls the ComBat fit
 
 ## 🟩 Scripts
 
-| Script | Role |
-|---|---|
-| [07_00_harmonize.py](07_00_harmonize.py) | Start a scanner-group audit or a ComBat fit from the study’s BIDS path. |
-| [07_01_harmonize_cohort.py](fc_harmonization/07_01_harmonize_cohort.py) | Select one eligible scan per participant and write the cohort audit or fitted results. |
-| [07_02_connectome.py](fc_harmonization/07_02_connectome.py) | Check ROI labels and coverage, then extract the upper triangle of each 4S256 Pearson FC matrix. |
-| [07_03_combat_model.py](fc_harmonization/07_03_combat_model.py) | Fit cross-sectional ComBat across scanners and summarize the adjustment for each edge. |
+🟢 [statMIND](https://github.com/statMINDlab/ADNI_fMRI_protocol/tree/e8ed72ce1bd4e471a422ec4886ea536f5bb6f5c3) (including adaptations) · 🟡 This project
+
+| Origin | Script | Role |
+|:---:|---|---|
+| 🟡 | [07_00_harmonize.py](07_00_harmonize.py) | Start a scanner-group audit or a ComBat fit from the study’s BIDS path. |
+| 🟡 | [07_01_harmonize_cohort.py](fc_harmonization/07_01_harmonize_cohort.py) | Select one eligible scan per participant and write the cohort audit or fitted results. |
+| 🟡 | [07_02_connectome.py](fc_harmonization/07_02_connectome.py) | Check ROI labels and coverage, then extract the upper triangle of each 4S256 Pearson FC matrix. |
+| 🟡 | [07_03_combat_model.py](fc_harmonization/07_03_combat_model.py) | Fit cross-sectional ComBat across scanners and summarize the adjustment for each edge. |
