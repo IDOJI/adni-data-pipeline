@@ -1,4 +1,4 @@
-# Historical local S10 source reference
+# 🟥 Historical local S10 source reference
 
 These four Python source/test files preserve the standalone S10 implementation as found at checkout retirement. They are reference sources, not a second active postprocessing pipeline. Use [Custom Step 10](../../../04-postprocessing/docs/04_01_denoise_and_check_results.md) for current execution.
 

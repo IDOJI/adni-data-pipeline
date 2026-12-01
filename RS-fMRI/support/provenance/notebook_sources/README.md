@@ -1,4 +1,4 @@
-# Original notebook code without execution outputs
+# 🟥 Original notebook code without execution outputs
 
 These five notebook reference copies preserve original code/Markdown cells while removing outputs, execution counts, attachments and runtime metadata. One original participant example is replaced by a synthetic ID. Original blob/hash and change records are in [protocol_notebooks.json](../../config/protocol_notebooks.json); each notebook carries source metadata and the modification date.
 

@@ -1,12 +1,12 @@
-# Resting-state fMRI
+# 🟥 Resting-state fMRI
 
-## Setup
+## 🟩 Setup
 
 [Set up your study folder](support/docs/00_04_setup.md). Run the commands from this directory. Stages 03 and 04 run separately on the same study.
 
 <a id="select"></a><a id="convert"></a><a id="process"></a><a id="harmonize"></a><a id="structure"></a>
 
-## Steps and commands
+## 🟩 Steps and commands
 
 | Stage | Task | Output |
 |---|---|---|

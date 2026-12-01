@@ -1,8 +1,8 @@
-# ADNI Data Pipeline
+# 🟥 ADNI Data Pipeline
 
 [Set up your RS-fMRI study](RS-fMRI/support/docs/00_04_setup.md). Use stages 01–03 for preprocessing. Continue from 04 when you need denoised time series and functional connectivity.
 
-## RS-fMRI stages
+## 🟩 RS-fMRI stages
 
 | Stage | Task | Output |
 |---|---|---|

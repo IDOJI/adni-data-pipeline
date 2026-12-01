@@ -1,10 +1,10 @@
-# 06 · Review the cohort
+# 🟥 06 · Review the cohort
 
-## Overview
+## 🟩 Overview
 
 Review image quality across the completed cohort, then link eligible scans to clinical assessments.
 
-## Compute cohort MRIQC flags
+## 🟩 Compute cohort MRIQC flags
 
 From `RS-fMRI/` after [setup](../support/docs/00_04_setup.md), replace the study folder in the BIDS path below and compute the cohort MRIQC flags.
 
@@ -13,7 +13,7 @@ BIDS="/absolute/path/to/my ADNI study/02-bids/rawdata"
 .venv/bin/python 06-quality-control/code/06_00_review_cohort.py "$BIDS" iqms
 ```
 
-## Finalize imaging decisions
+## 🟩 Finalize imaging decisions
 
 Inspect the flags and complete `visual_review.tsv` from stage 04. Once cohort review is complete, finalize the imaging decisions.
 
@@ -21,7 +21,7 @@ Inspect the flags and complete `visual_review.tsv` from stage 04. Once cohort re
 .venv/bin/python 06-quality-control/code/06_00_review_cohort.py "$BIDS" finalize --cohort-complete
 ```
 
-## Assess clinical eligibility
+## 🟩 Assess clinical eligibility
 
 For clinical eligibility, supply `DXSUM.csv` and `PTDEMOG.csv` in `LONI_download/clindata/` and complete `review/confirmed-st-absence.csv`.
 

@@ -1,6 +1,6 @@
-# Test index
+# 🟥 Test index
 
-## Study and workflow tests
+## 🟩 Study and workflow tests
 
 | Test | Checks | Method |
 |---|---|---|
@@ -53,7 +53,7 @@
 | [test_reproducibility.py](test_reproducibility.py) | Public and synthetic examples, numerical differences and missing data. | [Validation · example outputs](../reproducibility/00_23_compare_outputs.py) |
 | [test_workflow.py](test_workflow.py) | Installation checks, external configurations and dry runs. | [Setup · workflow inspection](../workflow/00_03_inspect_pipeline.py) |
 
-## Original protocol utility tests
+## 🟩 Original protocol utility tests
 
 | Test | Checks | Method |
 |---|---|---|

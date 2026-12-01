@@ -1,10 +1,10 @@
-# 03 · Preprocess with fMRIPrep
+# 🟥 03 · Preprocess with fMRIPrep
 
-## Overview
+## 🟩 Overview
 
 MRIQC checks each verified BOLD–T1w pair from stage 02. fMRIPrep writes preprocessed images, confounds and an HTML report.
 
-## Run preprocessing
+## 🟩 Run preprocessing
 
 From `RS-fMRI/` after [setup](../support/docs/00_04_setup.md), replace the quoted path with your study’s `02-bids/rawdata` folder.
 
@@ -16,9 +16,9 @@ Find each pair’s outputs in `03-imaging/results/<PTID>/<pair>/fmriprep/` withi
 
 <a id="input"></a>
 
-## Input paths
+## 🟩 Input paths
 
-### Raw BIDS input
+### 🟨 Raw BIDS input
 
 The stage 02 converter puts each scan in a `ses-YYYYMMDD` folder using that scan’s acquisition date. The binding receipt identifies the BOLD and T1w files. [License and TemplateFlow setup](../support/docs/00_03_installation.md) · [Using an external BIDS dataset](../support/docs/00_04_setup.md#external-bids)
 
@@ -36,7 +36,7 @@ study/02-bids/
             └── sub-ADNI999S9999_ses-20200101_task-rest_run-01_bold.json
 ```
 
-### Paired session at `/data`
+### 🟨 Paired session at `/data`
 
 For each newly prepared pair, the runner builds `ses-EPIYYYYMMDDT1wYYYYMMDD` from the verified BOLD and T1w acquisition dates and mounts the pair read-only at `/data`.
 
@@ -57,7 +57,7 @@ For each newly prepared pair, the runner builds `ses-EPIYYYYMMDDT1wYYYYMMDD` fro
         └── sub-ADNI999S9999_ses-EPI20200101T1w20200101_task-rest_bold.json
 ```
 
-## Processing order
+## 🟩 Processing order
 
 [![MRIQC checks each eligible pair. fMRIPrep processes T1w and BOLD images, aligns them and publishes the verified outputs.](../../.github/diagrams/03_00_preprocessing.png)](../../.github/diagrams/03_00_preprocessing.png)
 
@@ -65,7 +65,7 @@ For each newly prepared pair, the runner builds `ses-EPIYYYYMMDDT1wYYYYMMDD` fro
 
 [fMRIPrep 25.2.7 methods](https://fmriprep.org/en/25.2.7/workflows.html) · [NiPreps source](https://github.com/nipreps/fmriprep/tree/25.2.7)
 
-## Scripts and source
+## 🟩 Scripts and source
 
 [Code](code/) · [Script table](docs/03_12_script_reference.md) · [Stage guides](docs/)
 

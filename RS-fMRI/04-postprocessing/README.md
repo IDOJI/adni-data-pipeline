@@ -1,10 +1,10 @@
-# 04 · Postprocess with XCP-D
+# 🟥 04 · Postprocess with XCP-D
 
-## Overview
+## 🟩 Overview
 
 XCP-D denoises the eligible runs published by stage 03 and writes regional time series, Pearson connectivity matrices, ALFF, ReHo and QC reports.
 
-## Run postprocessing
+## 🟩 Run postprocessing
 
 From `RS-fMRI/` after [setup](../support/docs/00_04_setup.md), replace the quoted path with the same study’s `02-bids/rawdata` folder. Keep its stage 03 records and complete fMRIPrep derivatives in place.
 
@@ -16,7 +16,7 @@ The runner records completion in `03-imaging/processed-pairs.json` within your s
 
 <a id="input"></a>
 
-## Input paths
+## 🟩 Input paths
 
 The BIDS path identifies the study. The runner verifies the stage 03 handoff and mounts each pair’s complete `fmriprep/` directory read-only at `/input`. The session name comes from `execution_session_label` in `pair_metadata.json`. Here `*` stands for the BIDS filename prefix.
 
@@ -44,7 +44,7 @@ study/03-imaging/results/999_S_9999/EPI_20200101_MT1_20200101/
             └── *_desc-confounds_timeseries.json
 ```
 
-## Processing order
+## 🟩 Processing order
 
 [![Runs that pass motion and duration checks proceed to denoising, censoring, regional measures and connectivity.](../../.github/diagrams/04_00_postprocessing.png)](../../.github/diagrams/04_00_postprocessing.png)
 
@@ -52,6 +52,6 @@ study/03-imaging/results/999_S_9999/EPI_20200101_MT1_20200101/
 
 The study profile uses an FD threshold of 0.3 mm and requires 240 seconds of retained data. Stage 06 records final cohort inclusion. [XCP-D 26.2.0 methods](https://xcp-d.readthedocs.io/en/26.2.0/workflows.html)
 
-## Scripts and export
+## 🟩 Scripts and export
 
 [Code](code/) · [Script table](docs/04_00_postprocess.md#scripts) · [Stage guides](docs/) · [05 · Export](../05-export/README.md)
