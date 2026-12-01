@@ -3,8 +3,8 @@
 From the [study guide](../../README.md#convert), set `STUDY` and run these commands from `RS-fMRI/`. Install dcm2niix on your PATH. The stage reads the download list and the candidate registry from the same Stage 1 receipt.
 
 ```sh
-python start/02_bids.py "$STUDY" convert
-python start/02_bids.py "$STUDY" bind
+python 02-bids/02_00_prepare_bids.py "$STUDY" convert
+python 02-bids/02_00_prepare_bids.py "$STUDY" bind
 ```
 
 ### What happens to one image?
@@ -18,8 +18,8 @@ python start/02_bids.py "$STUDY" bind
 For corrected downloads, convert into a fresh directory and use that dataset's evidence automatically:
 
 ```sh
-python start/02_bids.py "$STUDY" convert --bids "$STUDY/02-bids/revised-rawdata"
-python start/02_bids.py "$STUDY" bind --bids "$STUDY/02-bids/revised-rawdata" --binding-dir "$STUDY/02-bids/revised-binding"
+python 02-bids/02_00_prepare_bids.py "$STUDY" convert --bids "$STUDY/02-bids/revised-rawdata"
+python 02-bids/02_00_prepare_bids.py "$STUDY" bind --bids "$STUDY/02-bids/revised-rawdata" --binding-dir "$STUDY/02-bids/revised-binding"
 ```
 
 ### Evidence and references

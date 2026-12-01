@@ -1,4 +1,4 @@
-"""Shared file layout and command handling for the four study scripts."""
+"""Shared file layout and command handling for the numbered study commands."""
 import argparse
 from contextlib import contextmanager
 import fcntl

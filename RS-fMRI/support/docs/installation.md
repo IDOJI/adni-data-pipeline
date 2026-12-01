@@ -7,16 +7,16 @@ git clone https://github.com/IDOJI/adni-data-pipeline.git
 cd adni-data-pipeline/RS-fMRI
 python3 -m venv .venv
 source .venv/bin/activate
-python support/setup.py
+python support/00_00_setup.py
 python -m pip install -r requirements.txt -r 02-bids/post_clinica_qc/requirements.txt -r 04-harmonization/fc_harmonization/requirements.txt
-python support/workflow/lab.py doctor
+python support/workflow/00_03_inspect_pipeline.py doctor
 ```
 
-Already have a clone? Run `python3 support/setup.py` once after updating. This creates the local paths used by earlier commands. If setup reports a conflict, move the named file or folder to a safe location before retrying.
+Already have a clone? Run `python3 support/00_00_setup.py` once after updating. This creates the local paths used by earlier commands. If setup reports a conflict, move the named file or folder to a safe location before retrying.
 
 For imaging, install Docker Desktop (macOS) or Docker Engine (Linux), obtain a FreeSurfer license and load the pinned container images. fMRIPrep runs inside Docker; a separate host fMRIPrep installation is unnecessary. Cloning the repository alone does not install these dependencies. Stage 2 calls the dcm2niix executable. Install it once (macOS: `brew install dcm2niix`, Ubuntu: `sudo apt install dcm2niix`) and check that `command -v dcm2niix` prints its path. R is used by optional analysis utilities. [dcm2niix installation](https://github.com/rordenlab/dcm2niix#install)
 
-Return to the [four-stage guide](../../README.md#setup) to set your study path.
+Return to the [study guide](../../README.md#setup) to set your study path.
 
 ## Paths for a manual run
 
@@ -94,10 +94,10 @@ cp config/lab_config.example.yaml "$DATA/config/lab.yaml"
 Edit `lab.yaml` with your data/scratch/container/license paths. Then generate a new configuration directory:
 
 ```sh
-python workflow/lab.py prepare-config \
+python support/workflow/00_03_inspect_pipeline.py prepare-config \
   --lab-config "$DATA/config/lab.yaml" --output-dir "$DATA/config/run-001"
 export PIPELINE_CONFIG="$DATA/config/run-001/pipeline.yaml"
 export ADNI_CONFIG="$PIPELINE_CONFIG"
 ```
 
-This YAML supplies paths to the optional utilities. The four-stage conversion command reads its inputs from your study folder. Local Docker imaging uses the separate [batch JSON](../../03-imaging/docs/local_batch.md). See [host requirements](platform_execution.md) and [seed settings](../../03-imaging/docs/seed_reproducibility.md).
+This YAML supplies paths to the optional utilities. The stage 02 conversion command reads its inputs from your study folder. Local Docker imaging uses the separate [batch JSON](../../03-preprocessing/docs/local_batch.md). See [host requirements](platform_execution.md) and [seed settings](../../03-preprocessing/docs/seed_reproducibility.md).

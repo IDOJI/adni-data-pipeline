@@ -18,9 +18,9 @@ Back up only controller settings/plists and frozen completion sources. Record ac
 Activate the existing service labels with new repository entry points and the same private runtime/configuration. Restore the existing admission policy, verify reconnection, confirm unchanged container IDs/start times, and verify that new-subject dispatch selects the integrated adapter. Retain a rollback manifest and the frozen sources required by active jobs.
 
 ```sh
-python workflow/live_services.py --config /ABSOLUTE/PATH/historical-xcpd.json --deployment /ABSOLUTE/PATH/deployment.json check
-python workflow/live_services.py --config /ABSOLUTE/PATH/historical-xcpd.json --deployment /ABSOLUTE/PATH/deployment.json watch
-python 03-imaging/xcpd_integrated_qc/offload_completed.py --root /ABSOLUTE/PATH/runtime --settings /ABSOLUTE/PATH/offload-settings.json
+python support/workflow/00_18_live_services.py --config /ABSOLUTE/PATH/historical-xcpd.json --deployment /ABSOLUTE/PATH/deployment.json check
+python support/workflow/00_18_live_services.py --config /ABSOLUTE/PATH/historical-xcpd.json --deployment /ABSOLUTE/PATH/deployment.json watch
+python 04-postprocessing/xcpd_integrated_qc/04_06_offload_completed.py --root /ABSOLUTE/PATH/runtime --settings /ABSOLUTE/PATH/offload-settings.json
 ```
 
 The regular S10 constructor continues to require validated integrated protocol source and a new explicit configuration. Only this verified compatibility entry point preserves a historical configuration identity. It does not authorize changed images, thresholds, atlases, nuisance settings or previously unknown caches. Existing completed attempts and human-review fields are preserved.

@@ -281,3 +281,22 @@ def test_guarded_entry_preserves_gates_and_selects_seeded_backend(tmp_path):
     with pytest.raises(ValueError, match='seed_policy'):
         gate.prepare(tmp_path/'missing-receipt', 'synthetic', tmp_path/'runtime', template)
     assert not (tmp_path/'runtime').exists()
+
+
+def test_numbered_runner_reuses_the_historical_seed_cache_identity(tmp_path):
+    import hashlib
+
+    pair = LAB / '03-imaging/sessionwise_preprocessing'
+    historical = [pair / 'run_seeded.py', pair / 'run.py']
+    expected = {str(path.relative_to(LAB)): policy.sha(path) for path in historical}
+    digest = hashlib.sha256(json.dumps(expected, sort_keys=True).encode()).hexdigest()
+    cfg = session_config(tmp_path / 'run')
+    case = {'subject': 'ADNI999S9999', 'session': '20000101'}
+    signatures = []
+    for entry in (historical[0], historical[0].resolve()):
+        command, _ = policy.session_backend(entry).command(cfg, 'fmriprep', case, 'example@sha256:test')
+        assert f'ADNI_SEEDED_RUNNER_SHA256={digest}' in command
+        signatures.append(command)
+    assert signatures[0] == signatures[1]
+    receipt = json.loads((tmp_path / f'run/seed_policy/records/fmriprep-{digest}.json').read_text())
+    assert receipt['runner_sources'] == expected

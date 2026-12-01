@@ -201,3 +201,19 @@ def test_git_ignore_exception_only_allows_two_approved_nii_files():
     for path in [prefix+'other_bold.nii.gz','RS-fMRI/private_bold.nii.gz','RS-fMRI/private_clinical.csv']:
         r=subprocess.run(['git','-C',str(ROOT.parent),'check-ignore','--no-index','--quiet',path])
         assert r.returncode==0
+
+
+def test_public_xcpd_validation_uses_matching_confounds(tmp_path):
+    public = mod('public')
+    directory = tmp_path / 'derivatives/fmriprep/sub-toy001/ses-M000/func'
+    directory.mkdir(parents=True)
+    prefix = 'sub-toy001_ses-M000_task-rest'
+    bold = directory / (prefix + '_space-MNI152NLin6Asym_res-2_desc-preproc_bold.nii.gz')
+    nib.save(nib.Nifti1Image(np.ones((2, 2, 2, 5), np.float32), np.eye(4)), bold)
+    with pytest.raises(ValueError, match='matching fMRIPrep confounds'):
+        public.public_row(tmp_path, True)
+    confounds = directory / (prefix + '_desc-confounds_timeseries.tsv')
+    confounds.write_text('framewise_displacement\n' + '0\n' * 5)
+    row = public.public_row(tmp_path, True)
+    assert row['source_confounds_file'] == str(confounds)
+    assert row['n_original_volumes'] == 5

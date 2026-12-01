@@ -1,6 +1,6 @@
 # Stage 3.B — Date-based image selection
 
-For the [stage 1 walkthrough](../../README.md#select), set your study path and run `python start/01_select.py "$STUDY"` from `RS-fMRI/`.
+For the [stage 1 walkthrough](../../README.md#select), set your study path and run `python 01-selection/01_00_select_scans.py "$STUDY"` from `RS-fMRI/`.
 
 **What:** Join explicit IDA collection exports to source QC and propose T1 references for each EPI using actual acquisition dates. This is a metadata inventory and review stage.
 
@@ -16,7 +16,7 @@ From `RS-fMRI/`, after [setup](../../support/docs/installation.md):
 4. Run against a new external output directory:
 
 ```sh
-python 01-selection/image_selection/run.py --config /ABS/image-selection.json
+python 01-selection/image_selection/01_04_select_images.py --config /ABS/image-selection.json
 ```
 
 Declare a search scope (`T1` or `EPI`); it is not evidence of series type. Mixed-phase IDA exports work directly: `Image ID`, `Subject ID`, `Study Date`, `Phase`, `Description` and `Imaging Protocol`. A file-level `phase` is only for verified uniform exports: when a Phase column exists each row must agree with that declaration. A blank row phase is held when no declaration is supplied. Visit and archive dates cannot stand in for acquisition dates. Optional `columns` mappings support other schemas. If search scope is omitted every ID must have a classifiable source modality.
@@ -60,7 +60,7 @@ The runner verifies source-QC outputs, detects changing inputs, refuses an exist
 After selection, run the following on the two existing Research Search/QC exports (`image_id,PTID,STUDY_DATE`). The union report includes all raw IDs, even images in neither list. A second report contains only changes with all contributing reasons, QC record references and descriptions. Duplicate IDs, conflicting historical identities and a download file that disagrees with the registry stop the audit. The external receipt binds the compared files. These are stage-matched lists, not a comparison against final clinical or preprocessing cohorts.
 
 ```sh
-python 01-selection/image_selection/reconcile.py --receipt /ABS/new-step3b/07.run-manifest.json \
+python 01-selection/image_selection/01_08_reconcile.py --receipt /ABS/new-step3b/07.run-manifest.json \
   --legacy-t1 /ABS/search_T1_QC_filtered.csv --legacy-epi /ABS/search_EPB_QC_filtered.csv \
   --output-dir /ABS/private/new-comparison
 ```

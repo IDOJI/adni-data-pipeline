@@ -9,15 +9,15 @@ cd /ABSOLUTE/PATH/adni-data-pipeline/RS-fMRI
 source .venv/bin/activate
 
 # Read-only inspection of a private, prepared handoff plan:
-python workflow/independent_repository.py \
+python support/workflow/00_17_independent_repository.py \
   --plan /ABSOLUTE/PATH/runtime/service_handoff/migration/plan.json check
 
 # Deferred cutover: finish the captured cohort, then migrate and remain stopped.
-python workflow/independent_repository.py \
+python support/workflow/00_17_independent_repository.py \
   --plan /ABSOLUTE/PATH/runtime/service_handoff/migration/plan.json watch
 
 # Separate operational quota; does not change imaging arguments or thread counts.
-python workflow/cpu_budget.py --root /ABSOLUTE/PATH/runtime --cpus 1.5 watch
+python support/workflow/00_10_cpu_budget.py --root /ABSOLUTE/PATH/runtime --cpus 1.5 watch
 ```
 
 These are administration commands, not another preprocessing stage. They do not launch new imaging calculations. A private plan must identify the captured cohort, expected source hashes, staged replacement hashes, exact service labels, historical scientific configuration and the new repository-owned environment. Do not put participant lists, actual service plans or execution receipts in the public repository.

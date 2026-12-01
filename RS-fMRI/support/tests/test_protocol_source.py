@@ -33,7 +33,7 @@ def checkout(tmp_path):
         shutil.copy2(ROOT / name, target)
     config = root / 'support/config'
     config.mkdir()
-    for name in ('stage-paths.json', 'upstream.lock.json', 'protocol_sources.json', 'protocol_history.json'):
+    for name in ('stage-paths.json', 'legacy-paths.json', 'upstream.lock.json', 'protocol_sources.json', 'protocol_history.json'):
         shutil.copy2(ROOT / 'support/config' / name, config / name)
     git(repo, 'init', '-q')
     git(repo, 'add', '-f', '.')
@@ -49,14 +49,14 @@ def test_fresh_native_checkout_needs_no_upstream_git_or_network(checkout):
     assert result['distribution'] == 'integrated-source'
     assert result['protocol_clean']
     assert result['protocol_files'] == source.inspect_protocol(ROOT)['protocol_files']
-    assert (root / '02-bids/dcm2niix/convert.py').is_file()
+    assert (root / '02-bids/dcm2niix/02_03_convert_dicom.py').is_file()
     assert result['original_history_commits'] == 153
     assert result['repository_commit'] == git(repo, 'rev-parse', 'HEAD').decode().strip()
 
 
 def test_owned_code_can_change_without_repinning_original_commit(checkout):
     repo, root = checkout
-    path = root / '03-imaging/final_qc/summarize_motion_from_confounds.py'
+    path = root / '06-quality-control/final_qc/06_02_summarize_motion_from_confounds.py'
     original = source.inspect_protocol(root)
     path.write_text(path.read_text() + '\n# Synthetic reviewed edit.\n')
     with pytest.raises(ValueError, match='uncommitted source'):
@@ -81,7 +81,7 @@ def test_untracked_source_and_staged_deletion_are_rejected(checkout):
     with pytest.raises(ValueError, match='uncommitted source'):
         source.inspect_protocol(root)
     extra.unlink()
-    git(repo, 'rm', str(protocol / 'utils/config_tools.py'))
+    git(repo, 'rm', str(protocol / 'utils/00_02_config_tools.py'))
     with pytest.raises(ValueError, match='uncommitted source'):
         source.inspect_protocol(root)
 

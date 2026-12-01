@@ -15,25 +15,30 @@ REPO = ROOT.parent
 def test_stage_layout_and_compatibility_paths():
     assert (ROOT / 'pipeline').is_dir()
     assert (ROOT / 'provenance').is_dir()
-    tree = subprocess.check_output(
-        ['git', '-C', str(REPO), 'ls-tree', 'HEAD:RS-fMRI'], text=True
-    ).splitlines()
-    assert [entry.split('\t')[1] for entry in tree if entry.startswith('040000 ')] == [
-        '01-selection', '02-bids', '03-imaging', '04-harmonization', 'support']
-    assert not any(entry.startswith('120000 ') for entry in tree)
+    stages = {
+        '01-selection': '01_00_select_scans.py', '02-bids': '02_00_prepare_bids.py',
+        '03-preprocessing': '03_00_preprocess.py', '04-postprocessing': '04_00_postprocess.py',
+        '05-export': '05_00_export.py', '06-quality-control': '06_00_review_cohort.py',
+        '07-harmonization': '07_00_harmonize.py',
+    }
+    tracked = subprocess.check_output(['git', '-C', str(ROOT), 'ls-files', '-z', '--', '.'], text=True).split('\0')
+    assert {entry.split('/', 1)[0] for entry in tracked if '/' in entry} == {*stages, 'support'}
+    for name, script in stages.items():
+        directory = ROOT / name
+        assert (directory / script).is_file() and not (directory / script).is_symlink()
+        # Check the committed study sources; optional atlas repositories have
+        # their own numbering and are outside the study script inventory.
+        inventory = (directory / 'README.md').read_text()
+        for entry in (path for path in tracked if path.startswith(name + '/')):
+            source = ROOT / entry
+            if source.suffix in {'.py', '.R', '.sh', '.slurm'} or source.name.endswith('_ants_registration'):
+                assert re.match(rf'{name[:2]}_\d{{2}}_', source.name), entry
+                assert f']({source.relative_to(directory)})' in inventory, entry
     assert not (ROOT / '01_upstream').exists()
     assert not (ROOT / '02_custom').exists()
-    names = ('config', 'workflow', 'tests', 'docs')
-    for number, name in enumerate(names, 3):
-        assert (ROOT / f'{number:02}_{name}').is_dir()
-        assert (ROOT / f'{number:02}_{name}').resolve() == ROOT / 'support' / name
-    stages = ['01-selection', '02-bids', '03-imaging', '04-harmonization']
-    former_scripts = ['01_select.py', '02_bids.py', '03_process.py', '04_harmonize.py']
-    for stage, script in zip(stages, former_scripts):
-        entry = ROOT / stage / 'run.py'
-        assert entry.is_file() and not entry.is_symlink()
-        assert (ROOT / 'start' / script).resolve() == entry
-        assert (ROOT / 'stages' / stage / 'run.py').resolve() == entry
+    for legacy, current in json.loads((ROOT / 'support/config/legacy-paths.json').read_text()).items():
+        assert (ROOT / legacy).is_symlink(), legacy
+        assert (ROOT / legacy).resolve() == ROOT / current, legacy
     for legacy, current in json.loads((ROOT / 'config/stage-paths.json').read_text()).items():
         source = ROOT / current
         assert not source.is_symlink() and (source / 'README.md').is_file()
@@ -44,7 +49,7 @@ def test_stage_layout_and_compatibility_paths():
     assert 'submodule "upstream/ADNI_fMRI_protocol"' not in module
     assert lock['distribution'] == 'integrated-source'
     entries = subprocess.check_output(['git', '-C', str(REPO), 'ls-files', '--stage', '--',
-                                      'RS-fMRI/support/' + lock['path'], 'RS-fMRI/03-imaging/atlas_bold'], text=True).splitlines()
+                                      'RS-fMRI/support/' + lock['path'], 'RS-fMRI/04-postprocessing/atlas_bold'], text=True).splitlines()
     assert len(entries) > 1
     gitlinks = [entry for entry in entries if entry.startswith('160000 ')]
     assert len(gitlinks) == 4
@@ -53,7 +58,7 @@ def test_stage_layout_and_compatibility_paths():
 
 
 def test_document_links_resolve_and_imported_code_hash_is_preserved():
-    files = [REPO / 'README.md', ROOT / 'README.md', *sorted((ROOT / 'support/docs').glob('*.md')), *(note for stage in ROOT.glob('0[1-4]-*') for note in [stage / 'README.md', *(stage / 'docs').glob('*.md')]),
+    files = [REPO / 'README.md', ROOT / 'README.md', *sorted((ROOT / 'support/docs').glob('*.md')), *(note for stage in ROOT.glob('0[1-7]-*') if (stage / 'README.md').is_file() for note in [stage / 'README.md', *(stage / 'docs').glob('*.md')]),
              *sorted((ROOT / 'pipeline').glob('*/README.md'))]
     for path in files:
         for target in re.findall(r'\]\(([^)]+)\)', path.read_text()):

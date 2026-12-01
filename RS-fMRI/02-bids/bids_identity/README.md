@@ -1,10 +1,10 @@
 # Stage 5.D — Verify and prepare one EPI–T1 pair
 
-For the [stage 2 walkthrough](../../README.md#convert), set your study path and run `python start/02_bids.py "$STUDY" bind` from `RS-fMRI/`.
+For the [stage 2 walkthrough](../../README.md#convert), set your study path and run `python 02-bids/02_00_prepare_bids.py "$STUDY" bind` from `RS-fMRI/`.
 
 The [direct converter](../dcm2niix/README.md) writes the required conversion fingerprints during stage 2.
 
-For existing BIDS with independent conversion records, run `python 02-bids/run.py "$STUDY" bind --bids "/path/to/rawdata" --evidence "/path/to/conversion-hashes.csv"`. If the original selection receipt is outside the study folder, add `--selection "/path/to/07.run-manifest.json"`.
+For existing BIDS with independent conversion records, run `python 02-bids/02_00_prepare_bids.py "$STUDY" bind --bids "/path/to/rawdata" --evidence "/path/to/conversion-hashes.csv"`. If the original selection receipt is outside the study folder, add `--selection "/path/to/07.run-manifest.json"`.
 
 Start here for an ADNI resting-state EPI and same-day T1w that have passed source review. The binding program checks participant, scan date, image IDs, series UIDs, hashes and headers. It checks the BOLD phase-encoding axis/sign (`PhaseEncodingDirection`) and the acquisition time of each slice (`SliceTiming`) separately.
 
@@ -38,7 +38,7 @@ PY
 ```
 
 ```sh
-python 02-bids/bids_identity/binding.py --config "$RESULTS/binding.json" &&
+python 02-bids/bids_identity/02_20_bind_images.py --config "$RESULTS/binding.json" &&
 export RECEIPT="$RESULTS/binding/07.binding-receipt.json"
 ```
 
@@ -46,7 +46,7 @@ export RECEIPT="$RESULTS/binding/07.binding-receipt.json"
 
 ### 2. Prepare a private runtime
 
-The preparation template supplies two host paths, `source_templateflow` and `freesurfer_license`. The published seed, images, output spaces and thread settings come from the [seeded configuration](../../03-imaging/config/local_batch.seeded.example.json). Run this block once for the new results folder.
+The preparation template supplies two host paths, `source_templateflow` and `freesurfer_license`. The published seed, images, output spaces and thread settings come from the [seeded configuration](../../03-preprocessing/config/local_batch.seeded.example.json). Run this block once for the new results folder.
 
 ```sh
 python - <<'PY'
@@ -77,22 +77,22 @@ if key not in keys:
 print(key)
 PY
 ) &&
-python 02-bids/bids_identity/guarded_runner_seeded.py prepare \
+python 02-bids/bids_identity/02_22_prepare_seeded_pair.py prepare \
   --receipt "$RECEIPT" --epi-key "$PAIR_KEY" --runtime "$RESULTS/pair" \
   --template "$RESULTS/preprocessing-template.yaml"
 ```
 
 ### 3. Check intake
 
-`CFG` points to the generated `pair/verified-config.yaml`. The guard rechecks the files; intake evaluates the scan protocol. Continue to [6 · MRIQC](../../03-imaging/mriqc/README.md) when `strict_upstream_eligible` is `True`. A held pair has details in `failed_checks`.
+`CFG` points to the generated `pair/verified-config.yaml`. The guard rechecks the files; intake evaluates the scan protocol. Continue to [6 · MRIQC](../../03-preprocessing/mriqc/README.md) when `strict_upstream_eligible` is `True`. A held pair has details in `failed_checks`.
 
 ```sh
-python 02-bids/bids_identity/guarded_runner_seeded.py check --config "$CFG" &&
-python 02-bids/bids_identity/guarded_runner_seeded.py intake --config "$CFG" &&
+python 02-bids/bids_identity/02_22_prepare_seeded_pair.py check --config "$CFG" &&
+python 02-bids/bids_identity/02_22_prepare_seeded_pair.py intake --config "$CFG" &&
 cat "$CASE/results/step5/intake_decisions.tsv"
 ```
 
-The template uses [seed 1123 and OMP1](../../03-imaging/docs/seed_reproducibility.md). Unresolved identity or source-review cases stay held.
+The template uses [seed 1123 and OMP1](../../03-preprocessing/docs/seed_reproducibility.md). Unresolved identity or source-review cases stay held.
 
 ## Readiness boundary
 
@@ -104,7 +104,7 @@ The current executable path requires a unique, eligible `same_day_proposed` pair
 
 `PREPROCESSING_READY` is a technical handoff decision. `ANALYSIS_READY` remains false; anatomical quality, BOLD–T1 registration, denoising, motion/coverage checks and clinical/final inclusion still require their respective stages. Original acquisition dates and source provenance remain unchanged.
 
-Prepare one runtime per EPI key. The [local batch](../../03-imaging/docs/local_batch.md) accepts a separately verified handoff with one pair per participant.
+Prepare one runtime per EPI key. The [local batch](../../03-preprocessing/docs/local_batch.md) accepts a separately verified handoff with one pair per participant.
 
 ## Evidence and limits
 

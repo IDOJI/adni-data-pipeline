@@ -43,20 +43,20 @@ Each link gives the function, outputs and commands; no separate command copy is 
 | <a id="s5ab"></a>5 | [Check converted images and scan parameters](../../02-bids/post_clinica_qc/README.md) |
 | <a id="s5c"></a>5.C | [Create MRIQC/fMRIPrep input lists](../../02-bids/validate_handoff/README.md) |
 | <a id="s5d"></a>5.D | [Verify an exact EPI–T1 pair](../../02-bids/bids_identity/README.md) |
-| <a id="s6"></a>6 | [Measure image quality](../../03-imaging/mriqc/README.md) |
-| <a id="s7"></a>7 | [Preprocess T1w and BOLD](../../03-imaging/fmriprep/README.md) |
-| <a id="s7a"></a>7.A | [Run the alternative volume/aCompCor profile](../../03-imaging/volume_workflow/README.md) |
-| <a id="s7b"></a>7.B | [Run sessionwise MRIQC/fMRIPrep in Docker](../../03-imaging/sessionwise_preprocessing/README.md) |
-| <a id="s7c"></a>7.C | [Record ANTs registration progress](../../03-imaging/ants_iteration_logging/README.md) |
-| <a id="s7d"></a>7.D | [Summarize processing time](../../03-imaging/processing_timing/README.md) |
-| <a id="s8"></a>8 | [Summarize motion and FreeSurfer Euler values](../../03-imaging/final_qc/README.md) |
-| <a id="s8a"></a>8.A | [Check retained low-motion duration](../../03-imaging/motion_duration_qc/README.md) |
-| <a id="s9"></a>9 | [Join imaging and cognitive scores](../../03-imaging/clinical_imaging_merge/README.md) |
-| <a id="s9a"></a>9.A | [Check diagnoses against scan dates](../../03-imaging/validate_clinical/README.md) |
-| <a id="s9b"></a>9.B | [Combine source and clinical eligibility](../../03-imaging/validate_inclusion/README.md) |
-| <a id="s10"></a>10 | [Denoise BOLD and review imaging QC](../../03-imaging/xcpd_integrated_qc/README.md) |
-| <a id="s11"></a>11 | [Extract BOLD means with a selected atlas](../../03-imaging/atlas_bold/README.md) |
-| <a id="s12"></a>12 | [Export analysis tables, FC matrices and archive summaries](../../03-imaging/metrics_summary/README.md) |
+| <a id="s6"></a>6 | [Measure image quality](../../03-preprocessing/mriqc/README.md) |
+| <a id="s7"></a>7 | [Preprocess T1w and BOLD](../../03-preprocessing/fmriprep/README.md) |
+| <a id="s7a"></a>7.A | [Run the alternative volume/aCompCor profile](../../03-preprocessing/volume_workflow/README.md) |
+| <a id="s7b"></a>7.B | [Run sessionwise MRIQC/fMRIPrep in Docker](../../03-preprocessing/sessionwise_preprocessing/README.md) |
+| <a id="s7c"></a>7.C | [Record ANTs registration progress](../../03-preprocessing/ants_iteration_logging/README.md) |
+| <a id="s7d"></a>7.D | [Summarize processing time](../../03-preprocessing/processing_timing/README.md) |
+| <a id="s8"></a>8 | [Summarize motion and FreeSurfer Euler values](../../06-quality-control/final_qc/README.md) |
+| <a id="s8a"></a>8.A | [Check retained low-motion duration](../../06-quality-control/motion_duration_qc/README.md) |
+| <a id="s9"></a>9 | [Join imaging and cognitive scores](../../06-quality-control/clinical_imaging_merge/README.md) |
+| <a id="s9a"></a>9.A | [Check diagnoses against scan dates](../../06-quality-control/validate_clinical/README.md) |
+| <a id="s9b"></a>9.B | [Combine source and clinical eligibility](../../06-quality-control/validate_inclusion/README.md) |
+| <a id="s10"></a>10 | [Denoise BOLD and review imaging QC](../../04-postprocessing/xcpd_integrated_qc/README.md) |
+| <a id="s11"></a>11 | [Extract BOLD means with a selected atlas](../../04-postprocessing/atlas_bold/README.md) |
+| <a id="s12"></a>12 | [Export analysis tables, FC matrices and archive summaries](../../05-export/metrics_summary/README.md) |
 
 ## Cross-host comparison
 

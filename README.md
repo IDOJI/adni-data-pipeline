@@ -1,14 +1,15 @@
 # ADNI Data Pipeline
 
-Follow a resting-state brain scan from download to analysis. Start by [setting up your study folder](RS-fMRI/support/docs/setup.md). Then open one step at a time.
+[Set up your RS-fMRI study](RS-fMRI/support/docs/setup.md). Use stages 01–03 for preprocessing. Continue from 04 when you need denoised time series and functional connectivity.
 
-| Step | What you get |
-|---|---|
-| [1 · 🔎 Choose the scans](RS-fMRI/01-selection/README.md) | A list of Image IDs to download |
-| [2 · 📦 Download and convert](RS-fMRI/02-bids/README.md) | Brain images matched to their original IDs |
-| [3 · 🧠 Process and check](RS-fMRI/03-imaging/README.md) | Cleaned scans, QC records, and [analysis tables and FC matrices](RS-fMRI/03-imaging/README.md#export-analysis-data) |
-| [4 · 📊 Adjust for scanner differences](RS-fMRI/04-harmonization/README.md) | A table of brain connections before and after adjustment |
+| Stage | Task | Output |
+|---|---|---|
+| [01 · Choose scans](RS-fMRI/01-selection/README.md) | Pair resting BOLD and T1w images by identity, source QC and acquisition date. | Download list and reviewed EPI–T1 pairs |
+| [02 · Prepare BIDS](RS-fMRI/02-bids/README.md) | Convert the downloads and verify the selected pairs. | BIDS images and binding receipt |
+| [03 · Preprocess with fMRIPrep](RS-fMRI/03-preprocessing/README.md) | Run MRIQC and fMRIPrep on verified pairs. | Preprocessed images, confounds and reports |
+| [04 · Postprocess with XCP-D](RS-fMRI/04-postprocessing/README.md) | Denoise each eligible run and calculate connectivity. | Retained BOLD, regional measures and FC |
+| [05 · Export analysis data](RS-fMRI/05-export/README.md) | Extract tables and labelled matrices. | Data frames and ROI × ROI Pearson FC |
+| [06 · Review the cohort](RS-fMRI/06-quality-control/README.md) | Review imaging quality and clinical eligibility. | Included, excluded and held scans |
+| [07 · Adjust for scanner differences](RS-fMRI/07-harmonization/README.md) | Audit scanner groups and fit ComBat. | Original and adjusted connectivity |
 
-Working with genetic data? Open the [SNP guide](SNP/README.md).
-
-[Practice data](RS-fMRI/support/reproducibility/README.md) · [Methods](RS-fMRI/support/docs/protocol-index.md) · [Credits](RS-fMRI/support/NOTICE.md) · [Citation](RS-fMRI/support/pipeline/CITATION.cff) · [License](LICENSE)
+[Genetic data (SNP)](SNP/README.md) · [Public example](RS-fMRI/support/reproducibility/README.md) · [Methods](RS-fMRI/support/docs/protocol-index.md) · [Credits](RS-fMRI/support/NOTICE.md) · [Citation](RS-fMRI/support/pipeline/CITATION.cff) · [License](LICENSE)

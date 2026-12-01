@@ -4,7 +4,7 @@
 
 **Output:** A mastersheet plus `final_heuristics.tsv`, `missing_t1w.tsv` and `missing_data.tsv`.
 
-The four-stage study command uses the [verified EPI–T1 pair check](../bids_identity/README.md) after direct conversion. This optional mastersheet workflow reads historical conversion tables.
+Stage 02 uses the [verified EPI–T1 pair check](../bids_identity/README.md) after direct conversion. This optional mastersheet workflow reads historical conversion tables.
 
 ## Run
 
@@ -17,7 +17,7 @@ mkdir -p "$RESULTS/qc/step5a/data"
   python "$ADNI_PIPELINE/s5_post_clinica_qc/create_mastersheet/main.py" \
     --config "$PIPELINE_CONFIG"
 )
-python 02-bids/post_clinica_qc/create_report/run_session_heuristics.py \
+python 02-bids/post_clinica_qc/create_report/02_14_run_session_heuristics.py \
   --input-csv "$RESULTS/qc/step5a/data/anchor_plus_dicom_nifti_struct.csv" \
   --output-dir "$RESULTS/qc/step5"
 ```

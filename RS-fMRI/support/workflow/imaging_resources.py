@@ -1,4 +1,9 @@
-"""Plan imaging limits from the Docker engine that will run the containers."""
+"""Measure the Docker engine, host allocation and filesystems used by imaging."""
+import json
+import os
+from pathlib import Path
+import re
+import shutil
 import subprocess
 
 GIB = 1 << 30
@@ -66,5 +71,151 @@ def tool_resources(plan, memory_key):
 
 
 def describe(plan):
-    return (f"Imaging resources: {plan['cpus_per_job']} CPUs and {plan['memory_gib_per_job']} GiB "
-            f"per container, up to {plan['concurrent_jobs']} concurrent job(s).")
+    message = (f"Imaging resources: {plan['cpus_per_job']} CPUs and {plan['memory_gib_per_job']} GiB "
+               f"per container, up to {plan['concurrent_jobs']} concurrent job(s).")
+    if 'available_jobs' in plan:
+        return f"{message} {plan['available_jobs']} available now ({', '.join(plan['limiting_factors'])})."
+    return message
+
+
+def byte_size(value):
+    """Parse the SI and binary units printed by Docker stats."""
+    match = re.fullmatch(r'(\d+(?:\.\d+)?)\s*([kmgt]?)(i?)(?:b)?', str(value).strip(), re.I)
+    if not match:
+        raise ValueError(f'Cannot parse Docker memory size {value!r}')
+    number, prefix, binary = match.groups()
+    power = ' kmgt'.index(prefix.lower() or ' ')
+    return int(float(number) * (1024 if binary else 1000) ** power)
+
+
+def docker_workloads():
+    def docker(*args):
+        try:
+            return subprocess.run(['docker', *args], check=True, capture_output=True,
+                                  text=True, timeout=15).stdout.strip()
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise ValueError('Cannot measure active Docker workloads. Check the selected Docker context.') from exc
+
+    # A container may stop between stats and inspect. Ignore just that vanished
+    # container, and still account for every container returned by inspect.
+    stats = docker('stats', '--no-stream', '--no-trunc', '--format', '{{.ID}} {{.CPUPerc}} {{.MemUsage}}')
+    rows = {}
+    for line in stats.splitlines():
+        identifier, cpu, memory, *_ = line.split()
+        rows[identifier] = (float(cpu.rstrip('%')) / 100, byte_size(memory))
+    if not rows:
+        return []
+    template = '{{.Id}} {{.HostConfig.NanoCpus}} {{.HostConfig.Memory}} {{json .Mounts}}'
+    cmd = ['docker', 'inspect', '--format', template, *rows]
+    try:
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise ValueError('Cannot inspect active Docker workloads.') from exc
+    if result.returncode and any('no such' not in line.lower() for line in result.stderr.splitlines()):
+        raise ValueError('Cannot inspect active Docker workloads.')
+    workloads = []
+    for line in result.stdout.splitlines():
+        if not line.strip():
+            continue
+        identifier, nano, memory, mounts = line.split(maxsplit=3)
+        cpu_used, memory_used = rows[identifier]
+        workloads.append(dict(cpu_used=cpu_used, memory_used=memory_used,
+                              cpus=max(cpu_used, int(nano) / 1e9), memory=max(memory_used, int(memory)),
+                              writes=[m['Source'] for m in json.loads(mounts) if m.get('RW') and m.get('Source')]))
+    return workloads
+
+
+def _cgroup_limits():
+    """Read cgroup v2 limits from the current group and its ancestors."""
+    path = Path('/proc/self/cgroup')
+    if not path.is_file():
+        return [], [], []
+    relative = next((line[3:] for line in path.read_text().splitlines() if line.startswith('0::')), None)
+    base = Path('/sys/fs/cgroup')
+    cpu, memory, available = [], [], []
+    if relative is None or not (base / 'cgroup.controllers').is_file():
+        return cpu, memory, available
+    # A container's cgroup namespace can mount its own group at the root.
+    group = (base / relative.lstrip('/')).resolve()
+    groups = [group, *group.parents] if group.is_relative_to(base) else [base]
+    for current in groups:
+        if not current.is_relative_to(base):
+            break
+        if (current / 'cpu.max').is_file():
+            quota, period = (current / 'cpu.max').read_text().split()
+            if quota != 'max':
+                cpu.append(max(1, int(quota) // int(period)))
+        if (current / 'memory.max').is_file():
+            limit = (current / 'memory.max').read_text().strip()
+            if limit != 'max':
+                memory.append(int(limit))
+                available.append(max(0, int(limit) - int((current / 'memory.current').read_text())))
+    return cpu, memory, available
+
+
+def path_list(value):
+    if isinstance(value, (str, os.PathLike)):
+        return [value]
+    return list(value or [])
+
+
+def disk_devices(folder, scratch=None, cache=None):
+    disks = {}
+    for path, work in [*((p, True) for p in [folder, *path_list(scratch)]),
+                       *((p, False) for p in path_list(cache))]:
+        anchor = Path(path).expanduser().resolve()
+        while not anchor.exists():
+            anchor = anchor.parent
+        device = str(anchor.stat().st_dev)
+        if device not in disks:
+            usage = shutil.disk_usage(anchor)
+            disks[device] = dict(paths=[], total=usage.total, free=usage.free, cache_only=True)
+        if work:
+            disks[device]['cache_only'] = False
+        disks[device]['paths'].append(str(Path(path).resolve()))
+    return disks
+
+
+def require_local_engine():
+    endpoint = os.environ.get('DOCKER_HOST') if not os.environ.get('DOCKER_CONTEXT') else None
+    if not endpoint:
+        result = subprocess.run(['docker', 'context', 'inspect', '--format', '{{.Endpoints.docker.Host}}'],
+                                capture_output=True, text=True, check=True, timeout=10)
+        endpoint = result.stdout.strip()
+    if not endpoint.startswith(('unix://', 'npipe://')):
+        raise ValueError('Imaging must run on the Docker host to measure its mounted storage and available CPU/RAM. '
+                         'Use the local Docker context or run this command on the remote host.')
+
+
+def probe(folder, scratch=None, cache=None):
+    import psutil
+
+    require_local_engine()
+    engine_cpus, engine_memory = docker_capacity()
+    logical = psutil.cpu_count() or 1
+    host = psutil.virtual_memory()
+    cpu = {'docker': engine_cpus, 'host': logical}
+    memory = {'docker': engine_memory, 'host': host.total}
+    if hasattr(os, 'sched_getaffinity'):
+        cpu['affinity'] = len(os.sched_getaffinity(0))
+    cgroup_cpu, cgroup_memory, cgroup_available = _cgroup_limits()
+    if cgroup_cpu:
+        cpu['cgroup'] = min(cgroup_cpu)
+    if cgroup_memory:
+        memory['cgroup'] = min(cgroup_memory)
+    for name in ('SLURM_CPUS_PER_TASK', 'SLURM_CPUS_ON_NODE'):
+        if os.environ.get(name):
+            # Slurm can append "(xN)" on homogeneous node groups.
+            cpu[name] = int(os.environ[name].split('(')[0])
+    local_cpus = min(cpu.values())
+    for name, count in [('SLURM_MEM_PER_NODE', 1), ('SLURM_MEM_PER_CPU', local_cpus)]:
+        if os.environ.get(name):
+            limit = int(os.environ[name]) * (1 << 20) * count
+            if limit > 0:  # Slurm uses zero to request all node memory.
+                memory[name] = limit
+    visible = os.sched_getaffinity(0) if hasattr(os, 'sched_getaffinity') else range(logical)
+    busy = psutil.cpu_percent(interval=0.15, percpu=True)
+    idle = sum(1 - busy[i] / 100 for i in visible if i < len(busy))
+    return dict(cpu_limits=cpu, memory_limits=memory, host_idle_cpus=idle,
+                host_available_memory=min(host.available, *cgroup_available) if cgroup_available else host.available,
+                disks=disk_devices(folder, scratch, cache), workloads=docker_workloads())

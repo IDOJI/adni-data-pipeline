@@ -1,12 +1,17 @@
 # Resting-state fMRI
 
-<a id="setup"></a>**First visit?** [Set up your study folder](support/docs/setup.md). You will use that same folder in all four steps.
+<a id="setup"></a>[Set up your study folder](support/docs/setup.md). Run the commands from this directory. Stop after 03 for native fMRIPrep outputs or continue from 04 with the same study.
 
-1. <a id="select"></a>[Choose the scans](01-selection/README.md) — get the Image IDs.
-2. <a id="convert"></a>[Download and convert](02-bids/README.md) — check each image against its ID.
-3. <a id="process"></a>[Process and check](03-imaging/README.md) — run on macOS, Linux, or Windows with WSL 2, [export analysis data](03-imaging/README.md#export-analysis-data), and review image quality.
-4. <a id="harmonize"></a>[Adjust for scanner differences](04-harmonization/README.md) — compare brain connections across scanners.
+<a id="select"></a><a id="convert"></a><a id="process"></a><a id="harmonize"></a><a id="structure"></a><a id="steps-and-commands"></a>
 
-<a id="structure"></a><a id="steps-and-commands"></a>[Methods and code](support/docs/protocol-index.md) · [Practice with public data](support/reproducibility/README.md) · [Validation](support/docs/validation.md) · [Credits](support/NOTICE.md)
+| Stage | Task | Output |
+|---|---|---|
+| [01 · Choose scans](01-selection/README.md) | Pair resting BOLD and T1w images by identity, source QC and acquisition date. | Download list and reviewed EPI–T1 pairs |
+| [02 · Prepare BIDS](02-bids/README.md) | Convert the downloads and verify the selected pairs. | BIDS images and binding receipt |
+| [03 · Preprocess with fMRIPrep](03-preprocessing/README.md) | Run MRIQC and fMRIPrep on verified pairs. | Preprocessed images, confounds and reports |
+| [04 · Postprocess with XCP-D](04-postprocessing/README.md) | Denoise each eligible run and calculate connectivity. | Retained BOLD, regional measures and FC |
+| [05 · Export analysis data](05-export/README.md) | Extract tables and labelled matrices. | Data frames and ROI × ROI Pearson FC |
+| [06 · Review the cohort](06-quality-control/README.md) | Review imaging quality and clinical eligibility. | Included, excluded and held scans |
+| [07 · Adjust for scanner differences](07-harmonization/README.md) | Audit scanner groups and fit ComBat. | Original and adjusted connectivity |
 
-[Support files](support/README.md)
+[Methods](support/docs/protocol-index.md) · [Public example](support/reproducibility/README.md) · [Validation](support/docs/validation.md) · [Support](support/README.md)

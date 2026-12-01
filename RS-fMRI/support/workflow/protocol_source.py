@@ -29,10 +29,17 @@ def inspect_protocol(root=None, *, require_clean=True):
         raise ValueError('Integrated protocol source directory is missing or redirected')
     prefix = protocol.relative_to(repository).as_posix()
     layout = json.loads((root / 'support/config/stage-paths.json').read_text())
+    aliases = json.loads((root / 'support/config/legacy-paths.json').read_text())
+    # Preserve upstream file identities across the ordered filename migration.
+    # Only the former basename next to an owned file identifies that source.
+    former_names = {str(root / current): Path(old).name for old, current in aliases.items()
+                    if Path(old).parent == Path(current).parent}
     roots = {prefix: ''}
+    stages = {'01-selection', '02-bids', '03-preprocessing', '04-postprocessing',
+              '05-export', '06-quality-control', '07-harmonization'}
     for legacy, destination in layout.items():
         target = root / destination
-        if (target.parent.name not in {'01-selection', '02-bids', '03-imaging', '04-harmonization'}
+        if (target.parent.name not in stages
                 or target.parent.parent != root or target.resolve() != target or not target.is_dir()):
             raise ValueError('Invalid stage compatibility path: ' + legacy)
         roots[target.relative_to(repository).as_posix()] = legacy + '/'
@@ -83,6 +90,8 @@ def inspect_protocol(root=None, *, require_clean=True):
         data = path.read_bytes()
         source_root = next(key for key in roots if name.startswith(key + '/'))
         local_name = roots[source_root] + name[len(source_root) + 1:]
+        if str(path) in former_names:
+            local_name = str(Path(local_name).with_name(former_names[str(path)]))
         digest = hashlib.sha256(data).hexdigest()
         source_hashes[local_name] = {'mode': mode, 'sha256': digest}
         blob = hashlib.sha1(b'blob ' + str(len(data)).encode() + b'\0' + data).hexdigest()
