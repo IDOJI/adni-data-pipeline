@@ -12,7 +12,7 @@ import yaml
 import binding
 
 
-PAIRED_SESSION_SCHEME = 'paired-acquisition-dates-v1'
+PAIRED_SESSION_SCHEME = 'paired-acquisition-dates-v2'
 
 
 def _acquisition_date(value):
@@ -36,13 +36,16 @@ def verified_pair_dates(plan):
 def paired_session_label(epi_date, t1_date):
     epi = _acquisition_date(epi_date).replace('-', '')
     t1 = _acquisition_date(t1_date).replace('-', '')
-    return f'EPI{epi}T1w{t1}'
+    # The validator bundled with fMRIPrep 25.2.7 treats any 'T1w' in a BOLD filename as anatomical.
+    return f'EPI{epi}T1W{t1}'
 
 
 def execution_session(plan, cfg=None):
     """Name a new pair, or verify the session recorded in an existing runtime."""
     if cfg is None or cfg.get('execution_session_scheme') == PAIRED_SESSION_SCHEME:
         expected = paired_session_label(*verified_pair_dates(plan))
+    elif cfg.get('execution_session_scheme') == 'paired-acquisition-dates-v1':
+        expected = paired_session_label(*verified_pair_dates(plan)).replace('T1W', 'T1w')
     elif 'execution_session_scheme' not in cfg:
         expected = plan.get('session')
         if not isinstance(expected, str) or not re.fullmatch(r'[A-Za-z0-9]+', expected):

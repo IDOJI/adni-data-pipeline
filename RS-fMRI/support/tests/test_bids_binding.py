@@ -183,22 +183,28 @@ def test_prepare_uses_exact_pair_and_real_backend(tmp_path, adapter):
     assert cfg['execution_session_scheme'] == g.PAIRED_SESSION_SCHEME
     plan = b.verify_plan(cfg['binding_receipt'], cfg['epi_key'])
     assert plan['session'] == '20200101'
-    assert g.execution_session(plan, cfg) == 'EPI20200101T1w20200101'
+    assert g.execution_session(plan, cfg) == 'EPI20200101T1W20200101'
     files = json.loads((path.parent / 'isolated-inputs.json').read_text())['files']
     assert len(files) == 4
     for item in files:
         assert 'ses-20200101' in Path(item['source']).parts
-        assert 'ses-EPI20200101T1w20200101' in Path(item['path']).parts
+        assert 'ses-EPI20200101T1W20200101' in Path(item['path']).parts
         assert b.sha(item['source']) == b.sha(item['path'])
     paths=adapter.backend().paths_for(cfg,cfg['runs'][0])
-    assert len(paths) == 4 and all('ses-EPI20200101T1w20200101' in p.parts for p in paths.values())
+    assert len(paths) == 4 and all('ses-EPI20200101T1W20200101' in p.parts for p in paths.values())
 
 
 def test_session_contract_uses_independent_acquisition_dates():
     plan = {'date': '2020-01-01', 'session': 'M03', 'epi': {'MRI_STUDY_DATE': '2020-01-01'},
             't1': {'MRI_STUDY_DATE': '2020-01-03'}}
-    paired = 'EPI20200101T1w20200103'
+    paired = 'EPI20200101T1W20200103'
     assert g.execution_session(plan) == paired
+    old_session = 'EPI20200101T1w20200103'
+    old_cfg = {'execution_session_scheme': 'paired-acquisition-dates-v1', 'runs': [{'session': old_session}]}
+    assert g.execution_session(plan, old_cfg) == old_session
+    for scheme, mismatch in [(g.PAIRED_SESSION_SCHEME, old_session), ('paired-acquisition-dates-v1', paired)]:
+        with pytest.raises(ValueError, match='pairing'):
+            g.execution_session(plan, {'execution_session_scheme': scheme, 'runs': [{'session': mismatch}]})
     assert g.execution_session(plan, {'runs': [{'session': 'M03'}]}) == 'M03'
     for scheme in ({}, {'execution_session_scheme': None}, {'execution_session_scheme': 'other'}):
         with pytest.raises(ValueError, match='session'):

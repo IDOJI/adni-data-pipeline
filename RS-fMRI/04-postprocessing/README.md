@@ -40,8 +40,8 @@ study/03-imaging/results/999_S_9999/EPI_20200101_MT1_20200101/
 ├── mriqc/                                         # source quality measures
 └── fmriprep/                                      ← XCP-D /input
     ├── dataset_description.json
-    ├── sourcedata/freesurfer/sub-ADNI999S9999_ses-EPI20200101T1w20200101/scripts/recon-all.log
-    └── sub-ADNI999S9999/ses-EPI20200101T1w20200101/
+    ├── sourcedata/freesurfer/sub-ADNI999S9999_ses-EPI20200101T1W20200101/scripts/recon-all.log
+    └── sub-ADNI999S9999/ses-EPI20200101T1W20200101/
         ├── anat/
         │   ├── *_desc-preproc_T1w.nii.gz
         │   ├── *_desc-brain_mask.nii.gz
