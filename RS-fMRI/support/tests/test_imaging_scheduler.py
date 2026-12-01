@@ -164,7 +164,9 @@ def test_pressure_between_admissions(runtime, monkeypatch):
                'memory' in row['limiting_factors'] for row in records)
 
 
-def test_slurm_docker_host_and_affinity_limits(tmp_path, monkeypatch):
+@pytest.mark.parametrize('affinity, expected_cpus', [(16, 6), (4, 4)])
+def test_slurm_docker_host_and_affinity_limits(tmp_path, monkeypatch, affinity, expected_cpus):
+    from types import SimpleNamespace
     import psutil
     actual_disks = probe.disk_devices(tmp_path, [tmp_path / 'output', tmp_path / 'cache'])
     assert len(actual_disks) == 1 and len(next(iter(actual_disks.values()))['paths']) == 3
@@ -174,11 +176,15 @@ def test_slurm_docker_host_and_affinity_limits(tmp_path, monkeypatch):
     monkeypatch.setattr(probe, '_cgroup_limits', lambda: ([12], [50 * GIB], [40 * GIB]))
     monkeypatch.setattr(psutil, 'cpu_count', lambda **kwargs: 32)
     monkeypatch.setattr(psutil, 'cpu_percent', lambda **kwargs: [0.] * 32)
+    monkeypatch.setattr(psutil, 'virtual_memory', lambda: SimpleNamespace(total=64 * GIB, available=48 * GIB))
+    monkeypatch.setattr(probe.os, 'sched_getaffinity', lambda pid: set(range(affinity)), raising=False)
+    for key in ('SLURM_CPUS_ON_NODE', 'SLURM_JOB_CPUS_PER_NODE', 'SLURM_MEM_PER_NODE'):
+        monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv('SLURM_CPUS_PER_TASK', '6')
     monkeypatch.setenv('SLURM_MEM_PER_CPU', '2048')
     snap = probe.probe(tmp_path)
-    assert min(snap['cpu_limits'].values()) == 6
-    assert min(snap['memory_limits'].values()) == 12 * GIB
+    assert min(snap['cpu_limits'].values()) == expected_cpus
+    assert min(snap['memory_limits'].values()) == 2 * expected_cpus * GIB
     assert snap['host_available_memory'] <= 40 * GIB
 
 
