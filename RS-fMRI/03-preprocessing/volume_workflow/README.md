@@ -28,7 +28,7 @@ if os.environ.get("BIDS_SESSION"):
 if len(sessions) != 1:
     raise SystemExit("Export BIDS_SESSION with one existing sub-label/ses-label and retry.")
 session, = sessions
-cfg = json.loads(Path("03-imaging/volume_workflow/config.seeded.example.json").read_text())
+cfg = json.loads(Path("03-preprocessing/volume_workflow/config.seeded.example.json").read_text())
 cfg["runs"] = [{"subject": session.parent.name[4:], "session": session.name[4:]}]
 cfg["paths"] = {k: str(out/k) for k in cfg["paths"]}
 cfg["paths"]["bids"] = str(bids)

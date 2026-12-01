@@ -2,11 +2,11 @@
 
 For the [stage 4 walkthrough](../../README.md#harmonize), set your study path and run `python 07-harmonization/07_00_harmonize.py "$STUDY" audit` from `RS-fMRI/`.
 
-Use this cohort-level stage for cross-sectional group comparisons after [final imaging QC in Step 10](../../04-postprocessing/xcpd_integrated_qc/README.md) and [clinical eligibility in Step 9.B](../../06-quality-control/validate_inclusion/README.md). It fits empirical-Bayes, parametric location-and-scale ComBat using a reviewed site/scanner batch, continuous scan age and categorical sex and diagnosis. It reads the archived XCP-D 4S256Parcels Pearson connectome and coverage file for each included resting-state run. Steps 11–13 are independent branches.
+Use this cohort-level stage for cross-sectional group comparisons after [final imaging QC in Step 10](../../04-postprocessing/xcpd_integrated_qc/README.md) and [clinical eligibility in Step 9.B](../../06-quality-control/validate_inclusion.md). It fits empirical-Bayes, parametric location-and-scale ComBat using a reviewed site/scanner batch, continuous scan age and categorical sex and diagnosis. It reads the archived XCP-D 4S256Parcels Pearson connectome and coverage file for each included resting-state run. Steps 11–13 are independent branches.
 
 ## Prepare private inputs
 
-Copy [the example JSON](../config/fc_harmonization.example.json) outside the repository. Use absolute paths for all inputs and a fresh output directory for each run.
+Copy [the example JSON](../fc_harmonization.example.json) outside the repository. Use absolute paths for all inputs and a fresh output directory for each run.
 
 | Field | Input |
 |---|---|
@@ -59,4 +59,4 @@ Set a different `output_dir` in `fit.json`. Review the audit first. The audit ca
 
 ## Evidence
 
-See the [stage source register](../../support/docs/stage_evidence.md#stage-14) and [method comparison, ADNI applications and software repositories](../docs/fc_harmonization.md). The baseline calls [neuroCombat](https://github.com/Jfortin1/neuroCombat) 0.2.12. Only synthetic data are used to test the model in this repository.
+See the [stage source register](../../support/docs/stage_evidence.md#stage-14) and [method comparison, ADNI applications and software repositories](../fc_harmonization.md). The baseline calls [neuroCombat](https://github.com/Jfortin1/neuroCombat) 0.2.12. Only synthetic data are used to test the model in this repository.

@@ -11,13 +11,14 @@ def setup(root: Path) -> int:
     stages = json.loads((config / 'stage-paths.json').read_text())
     links.update({f'support/pipeline/{old}': new for old, new in stages.items()})
 
-    # These two historical layouts now consist of several stage directories.
-    # A fresh checkout has neither directory until the compatibility view exists.
-    for name in ('03-imaging', '04-harmonization'):
-        projection = root / name
-        if projection.is_symlink():
-            raise ValueError(f'Compatibility directory is redirected: {projection}')
-        projection.mkdir(exist_ok=True)
+    # Historical method directories may contain only generated file links.
+    # Create their real directories before validating any directory aliases.
+    parents = {parent for name in links for parent in Path(name).parents if parent != Path('.')}
+    for parent in sorted(parents, key=lambda path: (len(path.parts), path)):
+        directory = root / parent
+        if parent.is_absolute() or '..' in parent.parts or directory.resolve() != directory:
+            raise ValueError(f'Compatibility directory is redirected: {directory}')
+        directory.mkdir(exist_ok=True)
 
     pending = []
     for legacy, current in links.items():
@@ -31,13 +32,16 @@ def setup(root: Path) -> int:
             # Previously installed aliases can still name a path which this run
             # will create, e.g. start/01_select.py -> 01-selection/run.py.
             previous = Path(os.path.normpath(link.parent / link.readlink()))
-            for ancestor in (previous, *previous.parents):
-                if ancestor.is_relative_to(root) and str(ancestor.relative_to(root)) in links:
-                    replacement = root / links[str(ancestor.relative_to(root))] / previous.relative_to(ancestor)
-                    if replacement == target:
-                        break
-            else:
-                raise ValueError(f'Unexpected compatibility link: {link}')
+            seen = set()
+            while previous != target:
+                if previous in seen or not previous.is_relative_to(root):
+                    raise ValueError(f'Unexpected compatibility link: {link}')
+                seen.add(previous)
+                relative = previous.relative_to(root)
+                ancestor = next((p for p in (relative, *relative.parents) if str(p) in links), None)
+                if ancestor is None:
+                    raise ValueError(f'Unexpected compatibility link: {link}')
+                previous = root / links[str(ancestor)] / relative.relative_to(ancestor)
             continue
         if link.exists() or link.is_symlink():
             raise ValueError(f'Move the existing path before setting up compatibility: {link}')

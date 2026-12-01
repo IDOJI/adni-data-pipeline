@@ -5,12 +5,33 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import subprocess
 
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 REPO = ROOT.parent
+
+
+def test_setup_migrates_links_from_an_existing_checkout(tmp_path):
+    root = tmp_path / 'RS-fMRI'
+    config = root / 'support/config'
+    config.mkdir(parents=True)
+    stage = root / '07-harmonization'
+    stage.mkdir()
+    settings = stage / 'profile.json'
+    settings.write_text('{}')
+    (config / 'stage-paths.json').write_text('{}')
+    aliases = {'04-harmonization/config': '07-harmonization/config',
+               '07-harmonization/config/profile.json': '07-harmonization/profile.json',
+               'support/config/old.json': '07-harmonization/profile.json'}
+    (config / 'legacy-paths.json').write_text(json.dumps(aliases))
+    (config / 'old.json').symlink_to('../../04-harmonization/config/profile.json')
+    setup = runpy.run_path(str(ROOT / 'support/setup.py'))['setup']
+    assert setup(root) == 2
+    assert setup(root) == 0
+    assert (config / 'old.json').resolve() == settings
 
 
 def test_stage_layout_and_compatibility_paths():
@@ -24,8 +45,19 @@ def test_stage_layout_and_compatibility_paths():
     }
     tracked = subprocess.check_output(['git', '-C', str(ROOT), 'ls-files', '-z', '--', '.'], text=True).split('\0')
     assert {entry.split('/', 1)[0] for entry in tracked if '/' in entry} == {*stages, 'support'}
+    # Dedicated directories are reserved for multi-file implementations and dependencies.
+    method_directories = {
+        '01-selection': {'image_selection', 'source_qc'},
+        '02-bids': {'bids_identity', 'post_clinica_qc'},
+        '03-preprocessing': {'sessionwise_preprocessing', 'volume_workflow'},
+        '04-postprocessing': {'atlas_bold', 'reproducibility', 'xcpd_integrated_qc'},
+        '05-export': set(), '06-quality-control': set(),
+        '07-harmonization': {'fc_harmonization'},
+    }
     for name, script in stages.items():
         directory = ROOT / name
+        assert {entry.split('/')[1] for entry in tracked
+                if entry.startswith(name + '/') and entry.count('/') >= 2} == method_directories[name]
         assert (directory / script).is_file() and not (directory / script).is_symlink()
         # Check the committed study sources; optional atlas repositories have
         # their own numbering and are outside the study script inventory.
@@ -62,8 +94,9 @@ def test_document_links_resolve_and_imported_code_hash_is_preserved():
     names = subprocess.check_output(['git', '-C', str(REPO), 'ls-files', '-z'], text=True).split('\0')
     visible = {REPO / name for name in names if name}
     visible.update(parent for path in tuple(visible) for parent in path.parents if parent.is_relative_to(REPO))
-    files = [REPO / 'README.md', ROOT / 'README.md', *sorted((ROOT / 'support/docs').glob('*.md')), *(note for stage in ROOT.glob('0[1-7]-*') if (stage / 'README.md').is_file() for note in [stage / 'README.md', *(stage / 'docs').glob('*.md')]),
-             *sorted((ROOT / 'pipeline').glob('*/README.md'))]
+    files = {REPO / 'README.md', ROOT / 'README.md', *(ROOT / 'support/docs').glob('*.md'),
+             *(path for path in visible if path.parent.parent == ROOT and path.parent.name[:2].isdigit()
+               and path.suffix == '.md'), *(ROOT / 'pipeline').glob('*/README.md')}
     for path in files:
         for target in re.findall(r'\]\(([^)]+)\)', path.read_text()):
             if '://' in target or target.startswith('#'):
@@ -96,11 +129,10 @@ def test_ci_pytest_and_private_configuration_paths_are_current():
 
 
 def test_protocol_document_links_resolve_to_owned_sources():
-    lock = json.loads((ROOT / '03_config/upstream.lock.json').read_text())
     index = ROOT / '06_docs/protocol-index.md'
     text = index.read_text()
-    linked = {(index.parent / url).resolve() for url in re.findall(r'\]\(([^)]+)\)', text)
-              if url.endswith('/README.md')}
+    linked = {(index.parent / url.partition('#')[0]).resolve() for url in re.findall(r'\]\(([^)]+)\)', text)
+              if url.partition('#')[0].endswith('.md')}
     for stage in (ROOT / 'pipeline').glob('s*'):
         if (stage / 'README.md').is_file():
             assert (stage / 'README.md').resolve() in linked

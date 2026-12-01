@@ -14,7 +14,7 @@ From `RS-fMRI/`, after [setup](../../support/docs/installation.md). In the priva
 mkdir -p "$RESULTS/qc/step5a/data"
 (
   cd "$RESULTS/qc/step5a"
-  python "$ADNI_PIPELINE/s5_post_clinica_qc/create_mastersheet/main.py" \
+  python "$RSFMRI_ROOT/02-bids/post_clinica_qc/create_mastersheet/02_05_build_mastersheet.py" \
     --config "$PIPELINE_CONFIG"
 )
 python 02-bids/post_clinica_qc/create_report/02_14_run_session_heuristics.py \
@@ -22,7 +22,7 @@ python 02-bids/post_clinica_qc/create_report/02_14_run_session_heuristics.py \
   --output-dir "$RESULTS/qc/step5"
 ```
 
-The mastersheet writes `data/` beneath its working directory. Pass the resulting `final_heuristics.tsv` to [5.C](../validate_handoff/README.md).
+The mastersheet writes `data/` beneath its working directory. Pass the resulting `final_heuristics.tsv` to [5.C](../validate_handoff.md).
 
 ## Evidence and limits
 

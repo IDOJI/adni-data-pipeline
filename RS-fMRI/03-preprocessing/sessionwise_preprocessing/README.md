@@ -1,6 +1,6 @@
 # Stage 7.B — Sessionwise preprocessing
 
-Use this route for surface-enabled ADNI processing after [5.D intake](../../02-bids/bids_identity/README.md) and [6 · MRIQC](../mriqc/README.md). fMRIPrep performs sessionwise anatomical reconstruction, motion and SyN distortion correction, and alignment to the output spaces. It produces preprocessed volumes, confounds, FreeSurfer surfaces and 91k CIFTI.
+Use this route for surface-enabled ADNI processing after [5.D intake](../../02-bids/bids_identity/README.md) and [6 · MRIQC](../mriqc.md). fMRIPrep performs sessionwise anatomical reconstruction, motion and SyN distortion correction, and alignment to the output spaces. It produces preprocessed volumes, confounds, FreeSurfer surfaces and 91k CIFTI.
 
 ### Run fMRIPrep
 
@@ -12,13 +12,13 @@ python 02-bids/bids_identity/02_22_prepare_seeded_pair.py dry-run --stage fmripr
 
 Read the preview from left to right. Docker mounts the verified input as `/data` and the derivatives as `/out`. After the image name, `/data /out participant` tells fMRIPrep to process the selected participant. The [option table](#what-the-fmriprep-options-do) explains the arguments that follow. For another pair, use its generated `CFG`.
 
-For standard logging, run the block below. To record ANTs iterations, choose the [7.C launch command](../ants_iteration_logging/README.md) instead. Launch fMRIPrep once per attempt.
+For standard logging, run the block below. To record ANTs iterations, choose the [7.C launch command](../ants_iteration_logging.md) instead. Launch fMRIPrep once per attempt.
 
 ```sh
 python 02-bids/bids_identity/02_22_prepare_seeded_pair.py run --stage fmriprep --config "$CFG"
 ```
 
-Check the native HTML report, `*_desc-preproc_bold.nii.gz` and `*_desc-confounds_timeseries.tsv` in `$CASE/derivatives/fmriprep/`. The latest fMRIPrep attempt under `$CASE/logs/` records the Docker command, source, exit code and input checks in `run.json`. Look for `execution_completed_QC_required`, `exit_code: 0` and `input_unchanged: true`. Then inspect [8 · motion and Euler values](../../06-quality-control/final_qc/README.md) and [8.A · retained duration](../../06-quality-control/motion_duration_qc/README.md).
+Check the native HTML report, `*_desc-preproc_bold.nii.gz` and `*_desc-confounds_timeseries.tsv` in `$CASE/derivatives/fmriprep/`. The latest fMRIPrep attempt under `$CASE/logs/` records the Docker command, source, exit code and input checks in `run.json`. Look for `execution_completed_QC_required`, `exit_code: 0` and `input_unchanged: true`. Then inspect [8 · motion and Euler values](../../06-quality-control/final_qc.md) and [8.A · retained duration](../../06-quality-control/motion_duration_qc.md).
 
 ### What the fMRIPrep options do
 
@@ -38,7 +38,7 @@ Head-motion estimation and BOLD-to-anatomy registration are part of the workflow
 
 ### Publish the completed pair
 
-For the manual 5.D route, `--root` is the results folder containing `pair/verified-config.yaml`. Run this after MRIQC and fMRIPrep succeed. The [publisher](03_06_publish_pairs.py) verifies both runs and their inputs, then writes `results/<PTID>/<scan-date-pair>/pair_metadata.json` and both derivative trees under that root. It uses clone copy on macOS and copies files on Linux and WSL 2. Use a filesystem supporting symbolic links. Keep the original work folders and logs for [10 · XCP-D](../../04-postprocessing/xcpd_integrated_qc/README.md). The [managed batch](../docs/local_batch.md) publishes its own pairs.
+For the manual 5.D route, `--root` is the results folder containing `pair/verified-config.yaml`. Run this after MRIQC and fMRIPrep succeed. The [publisher](03_06_publish_pairs.py) verifies both runs and their inputs, then writes `results/<PTID>/<scan-date-pair>/pair_metadata.json` and both derivative trees under that root. It uses clone copy on macOS and copies files on Linux and WSL 2. Use a filesystem supporting symbolic links. Keep the original work folders and logs for [10 · XCP-D](../../04-postprocessing/xcpd_integrated_qc/README.md). The [managed batch](../local_batch.md) publishes its own pairs.
 
 ```sh
 python 03-preprocessing/sessionwise_preprocessing/03_06_publish_pairs.py --root "$RESULTS"
@@ -46,7 +46,7 @@ python 03-preprocessing/sessionwise_preprocessing/03_06_publish_pairs.py --root 
 
 ### Standalone configuration
 
-If you already maintain a standalone seeded YAML, set `source_bids`, `source_manifest`, `source_phase_evidence`, `source_templateflow`, `freesurfer_license` and a fresh `runtime` in your private copy. `runs` must match the actual subject/session, PTID, EPI image ID and study phase. Supply `images`, `output_spaces` and the [seeded resource settings](../docs/seed_reproducibility.md). The input manifest and phase-evidence files must match the source. Run preparation and intake once:
+If you already maintain a standalone seeded YAML, set `source_bids`, `source_manifest`, `source_phase_evidence`, `source_templateflow`, `freesurfer_license` and a fresh `runtime` in your private copy. `runs` must match the actual subject/session, PTID, EPI image ID and study phase. Supply `images`, `output_spaces` and the [seeded resource settings](../seed_reproducibility.md). The input manifest and phase-evidence files must match the source. Run preparation and intake once:
 
 ```sh
 export STANDALONE_CFG="$DATA/config/preprocessing-seeded.yaml"

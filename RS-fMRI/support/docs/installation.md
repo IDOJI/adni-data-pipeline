@@ -27,7 +27,8 @@ export DATA="/absolute/path/to/your/input-folder"
 export RESULTS="/absolute/path/to/your/new-results-folder"
 export CFG="$RESULTS/pair/verified-config.yaml"
 export CASE="$RESULTS/pair/processing"
-export ADNI_PIPELINE="$PWD/pipeline"
+export RSFMRI_ROOT="$PWD"
+export ADNI_PIPELINE="$RSFMRI_ROOT/support/pipeline"
 export PYTHONPATH="$ADNI_PIPELINE${PYTHONPATH:+:$PYTHONPATH}"
 ```
 
@@ -48,7 +49,7 @@ Load the pinned Docker images once. This block reads their digests from the repo
 python - <<'PY'
 import json, subprocess
 from pathlib import Path
-batch = json.loads(Path("03-preprocessing/config/local_batch.seeded.example.json").read_text())
+batch = json.loads(Path("03-preprocessing/local_batch.seeded.example.json").read_text())
 for reference in batch["pinned_images"].values():
     subprocess.run(["docker", "pull", "--platform", "linux/amd64", reference], check=True)
 for stage, reference in batch["pinned_images"].items():
@@ -75,7 +76,7 @@ import json
 from pathlib import Path
 import subprocess
 
-profile = json.loads(Path("04-postprocessing/config/xcpd_linc.seeded.example.json").read_text())
+profile = json.loads(Path("04-postprocessing/xcpd_linc.seeded.example.json").read_text())
 subprocess.run(["docker", "pull", "--platform", "linux/amd64", profile["image"]], check=True)
 PYTHON
 ```
@@ -115,4 +116,4 @@ export PIPELINE_CONFIG="$DATA/config/run-001/pipeline.yaml"
 export ADNI_CONFIG="$PIPELINE_CONFIG"
 ```
 
-This YAML supplies paths to the optional utilities. The stage 02 conversion command reads its inputs from your study folder. Local Docker imaging uses the separate [batch JSON](../../03-preprocessing/docs/local_batch.md). See [host requirements](platform_execution.md) and [seed settings](../../03-preprocessing/docs/seed_reproducibility.md).
+This YAML supplies paths to the optional utilities. The stage 02 conversion command reads its inputs from your study folder. Local Docker imaging uses the separate [batch JSON](../../03-preprocessing/local_batch.md). See [host requirements](platform_execution.md) and [seed settings](../../03-preprocessing/seed_reproducibility.md).

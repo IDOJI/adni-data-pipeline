@@ -6,7 +6,7 @@ The preprocessing queue, XCP-D controller and offloader can use this repository 
 
 ## Execution boundaries
 
-- `workflow/queue_service.py` continues the existing queue/state/retry policy. Previously started subjects use their original runner until completion; newly admitted subjects use `pipeline/s7b_sessionwise_preprocessing`. Shared leases retain the current five-subject limit across preprocessing and XCP-D.
+- `workflow/queue_service.py` continues the existing queue/state/retry policy. Previously started subjects use their original runner until completion; newly admitted subjects use `03-preprocessing/sessionwise_preprocessing`. Shared leases retain the current five-subject limit across preprocessing and XCP-D.
 - `workflow/live_services.py` is an explicit XCP-D compatibility entry point. It verifies the historical configuration and pinned S8 semantics, preserves the existing config_id/hub, reconnects active attempts through a hash-verified frozen completion observer and uses integrated S10 for subsequent runs. Code deployment is recorded separately from scientific configuration.
 - `workflow/capture_exits.py` observes existing containers without changing them. Before replacing controllers, attach exit capture so a container exiting with `--rm` cannot lose its completion receipt during the handoff.
 - The integrated offloader continues using the existing root/settings and validated archival receipts. It never treats the service transition as scientific QC approval.

@@ -76,7 +76,7 @@ Use the same launcher with `--report-only` to regenerate this combined report.
 
 ## Run
 
-Copy [the example](../config/thread_reproducibility.example.json) outside the
+Copy [the example](../thread_reproducibility.example.json) outside the
 repository and replace its synthetic placeholders. Each source config must
 select exactly one visit and match its successful completion receipt.
 

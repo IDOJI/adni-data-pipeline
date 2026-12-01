@@ -34,29 +34,29 @@ Each link gives the function, outputs and commands; no separate command copy is 
 
 | Step | Guide |
 |---|---|
-| <a id="s1"></a>1 | [Obtain ADNI access](../../01-selection/setup_account/README.md) |
-| <a id="s2"></a>2 | [Download images and Study Files](../../02-bids/download/README.md) |
-| <a id="s3"></a>3 | [Inventory downloaded DICOMs](../../02-bids/organize/README.md) |
+| <a id="s1"></a>1 | [Obtain ADNI access](../../01-selection/setup_account.md) |
+| <a id="s2"></a>2 | [Download images and Study Files](../../02-bids/download.md) |
+| <a id="s3"></a>3 | [Inventory downloaded DICOMs](../../02-bids/organize.md) |
 | <a id="s3a"></a>3.A | [Check source QC, NFQ and image identity](../../01-selection/source_qc/README.md) |
-| <a id="s4"></a>4 | [Convert DICOM to BIDS](../../02-bids/dcm2niix/README.md) |
-| <a id="s4b"></a>4.B | [Fill verified Philips SliceTiming](../../02-bids/slice_timing/README.md) |
+| <a id="s4"></a>4 | [Convert DICOM to BIDS](../../02-bids/dcm2niix.md) |
+| <a id="s4b"></a>4.B | [Fill verified Philips SliceTiming](../../02-bids/slice_timing.md) |
 | <a id="s5ab"></a>5 | [Check converted images and scan parameters](../../02-bids/post_clinica_qc/README.md) |
-| <a id="s5c"></a>5.C | [Create MRIQC/fMRIPrep input lists](../../02-bids/validate_handoff/README.md) |
+| <a id="s5c"></a>5.C | [Create MRIQC/fMRIPrep input lists](../../02-bids/validate_handoff.md) |
 | <a id="s5d"></a>5.D | [Verify an exact EPI–T1 pair](../../02-bids/bids_identity/README.md) |
-| <a id="s6"></a>6 | [Measure image quality](../../03-preprocessing/mriqc/README.md) |
-| <a id="s7"></a>7 | [Preprocess T1w and BOLD](../../03-preprocessing/fmriprep/README.md) |
+| <a id="s6"></a>6 | [Measure image quality](../../03-preprocessing/mriqc.md) |
+| <a id="s7"></a>7 | [Preprocess T1w and BOLD](../../03-preprocessing/fmriprep.md) |
 | <a id="s7a"></a>7.A | [Run the alternative volume/aCompCor profile](../../03-preprocessing/volume_workflow/README.md) |
 | <a id="s7b"></a>7.B | [Run sessionwise MRIQC/fMRIPrep in Docker](../../03-preprocessing/sessionwise_preprocessing/README.md) |
-| <a id="s7c"></a>7.C | [Record ANTs registration progress](../../03-preprocessing/ants_iteration_logging/README.md) |
-| <a id="s7d"></a>7.D | [Summarize processing time](../../03-preprocessing/processing_timing/README.md) |
-| <a id="s8"></a>8 | [Summarize motion and FreeSurfer Euler values](../../06-quality-control/final_qc/README.md) |
-| <a id="s8a"></a>8.A | [Check retained low-motion duration](../../06-quality-control/motion_duration_qc/README.md) |
-| <a id="s9"></a>9 | [Join imaging and cognitive scores](../../06-quality-control/clinical_imaging_merge/README.md) |
-| <a id="s9a"></a>9.A | [Check diagnoses against scan dates](../../06-quality-control/validate_clinical/README.md) |
-| <a id="s9b"></a>9.B | [Combine source and clinical eligibility](../../06-quality-control/validate_inclusion/README.md) |
+| <a id="s7c"></a>7.C | [Record ANTs registration progress](../../03-preprocessing/ants_iteration_logging.md) |
+| <a id="s7d"></a>7.D | [Summarize processing time](../../03-preprocessing/timing-command.md) |
+| <a id="s8"></a>8 | [Summarize motion and FreeSurfer Euler values](../../06-quality-control/final_qc.md) |
+| <a id="s8a"></a>8.A | [Check retained low-motion duration](../../06-quality-control/motion_duration_qc.md) |
+| <a id="s9"></a>9 | [Join imaging and cognitive scores](../../06-quality-control/clinical_imaging_merge.md) |
+| <a id="s9a"></a>9.A | [Check diagnoses against scan dates](../../06-quality-control/validate_clinical.md) |
+| <a id="s9b"></a>9.B | [Combine source and clinical eligibility](../../06-quality-control/validate_inclusion.md) |
 | <a id="s10"></a>10 | [Denoise BOLD and review imaging QC](../../04-postprocessing/xcpd_integrated_qc/README.md) |
 | <a id="s11"></a>11 | [Extract BOLD means with a selected atlas](../../04-postprocessing/atlas_bold/README.md) |
-| <a id="s12"></a>12 | [Export analysis tables, FC matrices and archive summaries](../../05-export/metrics_summary/README.md) |
+| <a id="s12"></a>12 | [Export analysis tables, FC matrices and archive summaries](../../05-export/metrics_summary.md) |
 
 ## Cross-host comparison
 

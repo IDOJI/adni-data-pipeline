@@ -2,11 +2,11 @@
 
 For the [stage 3 walkthrough](../../README.md#process), set your study path and run `python 03-preprocessing/03_01_imaging.py "$STUDY" run` from `RS-fMRI/`.
 
-Start with a [published 7.B pair](../../03-preprocessing/sessionwise_preprocessing/README.md#publish-the-completed-pair) under `$RESULTS/results/`, or a completed pair delivered by the [batch runner](../../03-preprocessing/docs/local_batch.md). XCP-D checks preprocessed BOLD, confounds, MRIQC measures, FreeSurfer evidence and the successful execution receipts.
+Start with a [published 7.B pair](../../03-preprocessing/sessionwise_preprocessing/README.md#publish-the-completed-pair) under `$RESULTS/results/`, or a completed pair delivered by the [batch runner](../../03-preprocessing/local_batch.md). XCP-D checks preprocessed BOLD, confounds, MRIQC measures, FreeSurfer evidence and the successful execution receipts.
 
 ### Configure the input
 
-For the [manual layout](../../support/docs/installation.md#paths-for-a-manual-run), set `root` to the directory **containing** `results/` and `runs/`. `license` points to the FreeSurfer license file and `templateflow` to the prepared cache. This block creates a private copy of the [seeded XCP-D profile](../config/xcpd_linc.seeded.example.json) with those paths and the local-batch resource settings. If the batch or an earlier manual setup already created the JSON, use that file as `XCFG` and skip creation.
+For the [manual layout](../../support/docs/installation.md#paths-for-a-manual-run), set `root` to the directory **containing** `results/` and `runs/`. `license` points to the FreeSurfer license file and `templateflow` to the prepared cache. This block creates a private copy of the [seeded XCP-D profile](../xcpd_linc.seeded.example.json) with those paths and the local-batch resource settings. If the batch or an earlier manual setup already created the JSON, use that file as `XCFG` and skip creation.
 
 ```sh
 export XCFG="$RESULTS/xcpd.json"
@@ -53,7 +53,7 @@ python 04-postprocessing/xcpd_integrated_qc/04_01_seeded_xcpd.py --config "$XCFG
   --cohort-complete --mriqc-flags "$DATA/review/cohort-mriqc-flags.tsv"
 ```
 
-Pass the matching `final_included_runs.tsv` and `clinical_scan_links.tsv` from the same `finalizations/<timestamp>/` to [9.A · clinical validation](../../06-quality-control/validate_clinical/README.md).
+Pass the matching `final_included_runs.tsv` and `clinical_scan_links.tsv` from the same `finalizations/<timestamp>/` to [9.A · clinical validation](../../06-quality-control/validate_clinical.md).
 
 ### What the XCP-D options do
 
@@ -93,7 +93,7 @@ The default profile also produces an ALFF map (strength of slow BOLD fluctuation
 
 ### Why this profile uses 0.3 mm for frame censoring
 
-The 2024 XCP-D methods paper reported 0.3 mm as the default for censoring individual frames. In XCP-D 26.2.0, omitting `--fd-thresh` selects `auto`. In LINC mode this resolves to 0 and disables FD-based frame censoring. In ABCD and HBCD modes it resolves to 0.3 mm. This repository explicitly passes `--mode linc --fd-thresh 0.3`. [Mehta et al., §2.13](https://doi.org/10.1162/imag_a_00257) · [26.2.0 option reference](https://xcp-d.readthedocs.io/en/26.2.0/usage.html#censoring-and-scrubbing-options) · [26.2.0 mode defaults](https://github.com/PennLINC/xcp_d/blob/26.2.0/xcp_d/cli/parser.py) · [Seeded study profile](../config/xcpd_linc.seeded.example.json)
+The 2024 XCP-D methods paper reported 0.3 mm as the default for censoring individual frames. In XCP-D 26.2.0, omitting `--fd-thresh` selects `auto`. In LINC mode this resolves to 0 and disables FD-based frame censoring. In ABCD and HBCD modes it resolves to 0.3 mm. This repository explicitly passes `--mode linc --fd-thresh 0.3`. [Mehta et al., §2.13](https://doi.org/10.1162/imag_a_00257) · [26.2.0 option reference](https://xcp-d.readthedocs.io/en/26.2.0/usage.html#censoring-and-scrubbing-options) · [26.2.0 mode defaults](https://github.com/PennLINC/xcp_d/blob/26.2.0/xcp_d/cli/parser.py) · [Seeded study profile](../xcpd_linc.seeded.example.json)
 
 | Study | Individual frames | Whole scans or participants |
 |---|---|---|

@@ -29,7 +29,7 @@ These are administration commands, not another preprocessing stage. They do not 
 3. Wait for no managed imaging containers, no captured subject-worker locks, verified external archive manifests and S12 export manifests for successful subjects. Terminal failures remain failures with their original caches and receipts preserved; they are not silently relaunched under a different runner identity.
 4. At the idle boundary, disable the explicitly captured ADNI services, compare expected source hashes, install reviewed owned-source replacements, bind source paths and regenerate deployment fingerprints. Source changes by another owner hold the migration rather than being overwritten.
 5. Repoint all service interpreters to the new `.venv`, all executable Python sources to this repository, and the CPU service to `workflow/cpu_budget.py`. Keep every service disabled after the handoff. A later explicit request is required to resume subject admission.
-6. Run imports, `lab.py doctor`, the queue source check and the XCP-D compatibility check. On macOS these checks deny reads of the old checkout using a child-process sandbox, without moving or deleting it. Save private verification receipts and report completion only after the checks pass.
+6. Run imports, `python support/workflow/00_03_inspect_pipeline.py doctor`, the queue source check and the XCP-D compatibility check. On macOS these checks deny reads of the old checkout using a child-process sandbox, without moving or deleting it. Save private verification receipts and report completion only after the checks pass.
 
 ## Historical identity and effective source
 

@@ -72,19 +72,19 @@ Rows 03.07–03.19 cover Slurm, cohort QC, retries and logging. Rows 03.20–03.
 | 03.04 | [03_04_run_session.py](sessionwise_preprocessing/03_04_run_session.py) | Build and execute MRIQC and fMRIPrep commands. | Isolated BIDS and filters | Images, confounds and IQMs |
 | 03.05 | [03_05_observe_session.py](sessionwise_preprocessing/03_05_observe_session.py) | Record the status of existing containers. | Running containers | Observation records |
 | 03.06 | [03_06_publish_pairs.py](sessionwise_preprocessing/03_06_publish_pairs.py) | Publish verified MRIQC and fMRIPrep derivatives. | Verified stage outputs | Published pair |
-| 03.07 | [03_07_mriqc_participant.slurm](mriqc/03_07_mriqc_participant.slurm) | Run participant-level MRIQC on Slurm. | BIDS participant | Participant IQMs |
-| 03.08 | [03_08_mriqc_group.slurm](mriqc/03_08_mriqc_group.slurm) | Aggregate MRIQC reports on Slurm. | Participant IQMs | Group reports |
-| 03.09 | [03_09_mriqc_outliers.R](mriqc/03_09_mriqc_outliers.R) | Fit cohort MRIQC outlier models. | Cohort IQMs | Outlier flags |
-| 03.10 | [03_10_make_bids_filters.py](fmriprep/03_10_make_bids_filters.py) | Build participant and session BIDS filters. | BIDS session labels | BIDS filters |
-| 03.11 | [03_11_run_fmriprep_bids_filter_array_all.sh](fmriprep/03_11_run_fmriprep_bids_filter_array_all.sh) | Launch filtered fMRIPrep Slurm jobs. | Filters and BIDS | fMRIPrep array jobs |
-| 03.12 | [03_12_fmriprep_error_report.py](fmriprep/03_12_fmriprep_error_report.py) | Summarize fMRIPrep errors by cause. | fMRIPrep logs | Error summary |
-| 03.13 | [03_13_rerun_fmriprep_bold_create_job_array.sh](fmriprep/03_13_rerun_fmriprep_bold_create_job_array.sh) | Build a retry array for incomplete BOLD runs. | Incomplete runs | Retry array |
-| 03.14 | [03_14_fmriprep_rerun_synflag_array.slurm](fmriprep/03_14_fmriprep_rerun_synflag_array.slurm) | Retry the SyN-enabled Slurm profile. | Retry array and BIDS | SyN derivatives |
-| 03.15 | [03_15_fmriprep_rerun_nosynflag_array.slurm](fmriprep/03_15_fmriprep_rerun_nosynflag_array.slurm) | Retry the Slurm profile without the SyN flag. | Retry array and BIDS | Alternative derivatives |
-| 03.16 | [03_16_activate_when_idle.py](ants_iteration_logging/03_16_activate_when_idle.py) | Enable verbose registration logging when workers finish. | Worker state | Logging activation |
-| 03.17 | [03_17_log_registration.py](ants_iteration_logging/03_17_log_registration.py) | Run preprocessing with registration logging. | Preprocessing command | Registration logs |
-| 03.18 | [03_18_ants_registration](ants_iteration_logging/03_18_ants_registration) | Forward ANTs arguments and capture verbose output. | ANTs command arguments | Registration trace |
-| 03.19 | [03_19_export_processing_times.py](processing_timing/03_19_export_processing_times.py) | Summarize stage durations from execution records. | Attempt records | Timing tables |
+| 03.07 | [03_07_mriqc_participant.slurm](03_07_mriqc_participant.slurm) | Run participant-level MRIQC on Slurm. | BIDS participant | Participant IQMs |
+| 03.08 | [03_08_mriqc_group.slurm](03_08_mriqc_group.slurm) | Aggregate MRIQC reports on Slurm. | Participant IQMs | Group reports |
+| 03.09 | [03_09_mriqc_outliers.R](03_09_mriqc_outliers.R) | Fit cohort MRIQC outlier models. | Cohort IQMs | Outlier flags |
+| 03.10 | [03_10_make_bids_filters.py](03_10_make_bids_filters.py) | Build participant and session BIDS filters. | BIDS session labels | BIDS filters |
+| 03.11 | [03_11_run_fmriprep_bids_filter_array_all.sh](03_11_run_fmriprep_bids_filter_array_all.sh) | Launch filtered fMRIPrep Slurm jobs. | Filters and BIDS | fMRIPrep array jobs |
+| 03.12 | [03_12_fmriprep_error_report.py](03_12_fmriprep_error_report.py) | Summarize fMRIPrep errors by cause. | fMRIPrep logs | Error summary |
+| 03.13 | [03_13_rerun_fmriprep_bold_create_job_array.sh](03_13_rerun_fmriprep_bold_create_job_array.sh) | Build a retry array for incomplete BOLD runs. | Incomplete runs | Retry array |
+| 03.14 | [03_14_fmriprep_rerun_synflag_array.slurm](03_14_fmriprep_rerun_synflag_array.slurm) | Retry the SyN-enabled Slurm profile. | Retry array and BIDS | SyN derivatives |
+| 03.15 | [03_15_fmriprep_rerun_nosynflag_array.slurm](03_15_fmriprep_rerun_nosynflag_array.slurm) | Retry the Slurm profile without the SyN flag. | Retry array and BIDS | Alternative derivatives |
+| 03.16 | [03_16_activate_when_idle.py](03_16_activate_when_idle.py) | Enable verbose registration logging when workers finish. | Worker state | Logging activation |
+| 03.17 | [03_17_log_registration.py](03_17_log_registration.py) | Run preprocessing with registration logging. | Preprocessing command | Registration logs |
+| 03.18 | [03_18_ants_registration](03_18_ants_registration) | Forward ANTs arguments and capture verbose output. | ANTs command arguments | Registration trace |
+| 03.19 | [03_19_export_processing_times.py](03_19_export_processing_times.py) | Summarize stage durations from execution records. | Attempt records | Timing tables |
 | 03.20 | [03_20_seeded_volume_workflow.py](volume_workflow/03_20_seeded_volume_workflow.py) | Run the fixed-seed volume workflow. | Volume configuration | Seeded volume derivatives |
 | 03.21 | [03_21_volume_workflow.py](volume_workflow/03_21_volume_workflow.py) | Run the alternative volume-based pipeline. | Volume configuration | Volume derivatives |
 | 03.22 | [03_22_qc_images.py](volume_workflow/03_22_qc_images.py) | Check voxel values and render review images. | Volume derivatives | Review images and statistics |

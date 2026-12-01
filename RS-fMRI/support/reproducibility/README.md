@@ -44,7 +44,7 @@ python support/reproducibility/00_22_run_public_example.py export --root "$PUBLI
 | `analysis/` | Analysis tables and a labelled Pearson matrix from the stage 05 writers |
 | `logs/`, `comparison_identity.json` | Execution records, images, source and settings |
 
-Profile: fMRIPrep 25.2.7, sessionwise anatomy, FreeSurfer/CIFTI, SyN-SDC; XCP-D 26.2.0, 36P/GSR, FD 0.3 mm, minimum 240 s. [Seed 1123 and OMP1](../../03-preprocessing/docs/seed_reproducibility.md) apply. The public sample does not supply ADNI clinical/source-QC evidence or final research inclusion.
+Profile: fMRIPrep 25.2.7, sessionwise anatomy, FreeSurfer/CIFTI, SyN-SDC; XCP-D 26.2.0, 36P/GSR, FD 0.3 mm, minimum 240 s. [Seed 1123 and OMP1](../../03-preprocessing/seed_reproducibility.md) apply. The public sample does not supply ADNI clinical/source-QC evidence or final research inclusion.
 
 ## Compare two runs
 
