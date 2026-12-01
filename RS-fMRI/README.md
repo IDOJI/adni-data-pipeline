@@ -2,7 +2,7 @@
 
 ## Setup
 
-[Set up your study folder](support/docs/00_04_setup.md). Run the commands from this directory. Stop after 03 for native fMRIPrep outputs or continue from 04 with the same study.
+[Set up your study folder](support/docs/00_04_setup.md). Run the commands from this directory. Stages 03 and 04 run separately on the same study.
 
 <a id="select"></a><a id="convert"></a><a id="process"></a><a id="harmonize"></a><a id="structure"></a>
 
