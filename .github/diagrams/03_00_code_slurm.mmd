@@ -30,10 +30,5 @@ flowchart TB
     retry -. split retry list .-> syn
     retry -. split retry list .-> nosyn
 
-    classDef input fill:#C9E5FF,stroke:#356B9A,color:#15334D,stroke-width:2px
-    classDef process fill:#E6D8FA,stroke:#76549B,color:#39234D,stroke-width:2px
-    classDef review fill:#FFE1A3,stroke:#8A6019,color:#472F08,stroke-width:2px
-    classDef output fill:#ABE5CF,stroke:#2A745E,color:#123E32,stroke-width:2px
-    class participant,filter input
-    class group,outliers,errors review
-    class jobs,retry,syn,nosyn process
+    classDef statmind fill:#AFE1A6,stroke:#38723F,color:#16391B,stroke-width:2px
+    class participant,group,outliers,filter,jobs,errors,retry,syn,nosyn statmind

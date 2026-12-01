@@ -12,3 +12,4 @@
 | [02_06_review_clinica_conversion.md](02_06_review_clinica_conversion.md) | Review historical Clinica conversions using a metadata table and session QC checks. |
 | [02_07_validate_session_lists.md](02_07_validate_session_lists.md) | Check retained Clinica sessions against source QC and generate MRIQC input lists. |
 | [02_08_verify_image_pairs.md](02_08_verify_image_pairs.md) | Verify pair identities, hashes and headers, then prepare one isolated pair for preprocessing. |
+| [02_09_code_relationships.md](02_09_code_relationships.md) | BIDS preparation script roles, outputs and call diagrams. |
