@@ -164,7 +164,7 @@ def test_stage_layout_and_compatibility_paths():
         entry = code / script
         assert entry in members and entry.is_file() and not entry.is_symlink()
         code_guides = {p for p in members if p.is_relative_to(code) and p.suffix == '.md'}
-        assert code_guides == ({code / 'README.md'} if name == '03-preprocessing' else set())
+        assert code_guides == {code / 'README.md'}
         assert all(p.parent == docs and p.suffix == '.md' for p in members if p.is_relative_to(docs))
         # Check the committed study sources; optional atlas repositories have
         # their own numbering and are outside the study script inventory.
@@ -224,6 +224,13 @@ def test_stage_readmes_credit_the_pinned_protocol_and_tables_list_only_script_ro
         directory = ROOT / stage
         code = directory / 'code'
         tracked = {p for p in tracked_paths(code) if re.match(r'^\d\d_\d\d_', p.name)}
+        index = code / 'README.md'
+        table = index.read_text().split('| Script | Role |\n', 1)[1].split('\n\n', 1)[0]
+        rows = table.splitlines()[1:]
+        assert len(rows) == len(tracked), index
+        for row, source in zip(rows, sorted(tracked, key=lambda p: p.name)):
+            link, role = (cell.strip() for cell in row.strip('|').split('|'))
+            assert link == f'[{source.name}]({source.relative_to(code).as_posix()})' and role, row
         if any(names.get(path) in baseline['files'] for path in tracked):
             credited.add(stage)
             assert upstream in (directory / 'README.md').read_text(), stage
