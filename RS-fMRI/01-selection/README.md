@@ -20,7 +20,7 @@ On first use, [install the Python environment](../support/docs/00_03_installatio
 
 ## 🟩 Select image IDs
 
-Stage 02 creates the BIDS folder during conversion.
+The selection command uses `$BIDS` to locate the study’s CSV tables even before the `rawdata` folder exists.
 
 ```sh
 "$RSFMRI/.venv/bin/python" "$RSFMRI/01-selection/code/01_00_select_scans.py" "$BIDS"
