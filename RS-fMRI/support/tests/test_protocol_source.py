@@ -119,6 +119,27 @@ def test_redirected_canonical_source_and_generated_alias_are_rejected(checkout):
         source.inspect_protocol(root, require_clean=False)
 
 
+def test_numbered_method_guide_keeps_its_historical_identity(checkout):
+    repo, root = checkout
+    numbered = source.inspect_protocol(root)
+    alias_path = root / 'support/config/legacy-paths.json'
+    aliases = json.loads(alias_path.read_text())
+    historical_name = '01-selection/source_qc/README.md'
+    canonical_name = aliases.pop(historical_name)
+    (root / canonical_name).rename(root / historical_name)
+    for key, target in aliases.items():
+        if target == canonical_name:
+            aliases[key] = historical_name
+    alias_path.write_text(json.dumps(aliases))
+    git(repo, 'add', '-A')
+    git(repo, '-c', 'user.name=Test', '-c', 'user.email=synthetic@example.invalid',
+        'commit', '-qm', 'Synthetic original method documentation path')
+    (root / '01-selection/README.md').write_text('# A separate GitHub stage index\n')
+    previous = source.inspect_protocol(root)
+    for field in ('protocol_files', 'protocol_source_sha256', 'modified_from_import'):
+        assert previous[field] == numbered[field]
+
+
 def test_untracked_source_and_staged_deletion_are_rejected(checkout):
     repo, root = checkout
     protocol = root / 'support/pipeline'

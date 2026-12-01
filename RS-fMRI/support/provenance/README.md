@@ -7,4 +7,4 @@ The maintained executable pipeline is [../pipeline](../pipeline/README.md). This
 - [Local Mac references](local_mac_reference/README.md): historical source/test variants.
 - [S10 references](s10_local_reference/README.md): the former standalone postprocessing implementation.
 
-Import hashes and original commit metadata remain in `../03_config/`. See [source integration](../docs/source_integration.md) and [NOTICE](../NOTICE.md) for attribution and excluded private artifacts. These references do not participate in the current fixed-seed defaults.
+Import hashes and original commit metadata remain in `../03_config/`. See [source integration](../docs/00_12_source_integration.md) and [NOTICE](../NOTICE.md) for attribution and excluded private artifacts. These references do not participate in the current fixed-seed defaults.
