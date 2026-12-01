@@ -1,4 +1,4 @@
-# 🟥 07 · Harmonize connectivity
+# 🟥 07 · Harmonization
 
 ## 🟩 Overview
 

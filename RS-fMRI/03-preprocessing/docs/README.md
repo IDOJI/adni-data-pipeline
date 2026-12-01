@@ -1,4 +1,4 @@
-# 🟥 03 · Preprocessing guides
+# 🟥 03 · Preprocessing
 
 ## 🟩 Documents
 

@@ -1,4 +1,4 @@
-# 🟥 03 · Preprocess with fMRIPrep
+# 🟥 03 · Preprocessing
 
 ## 🟩 Overview
 

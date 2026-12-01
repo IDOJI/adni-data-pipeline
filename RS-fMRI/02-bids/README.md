@@ -1,4 +1,4 @@
-# 🟥 02 · Prepare BIDS
+# 🟥 02 · BIDS
 
 ## 🟩 Overview
 

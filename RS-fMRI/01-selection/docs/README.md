@@ -1,4 +1,4 @@
-# 🟥 01 · Scan selection guides
+# 🟥 01 · Selection
 
 ## 🟩 Documents
 

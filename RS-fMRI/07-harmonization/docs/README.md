@@ -1,4 +1,4 @@
-# 🟥 07 · Connectivity harmonization guides
+# 🟥 07 · Harmonization
 
 ## 🟩 Documents
 

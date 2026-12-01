@@ -1,4 +1,4 @@
-# 🟥 02 · BIDS preparation guides
+# 🟥 02 · BIDS
 
 ## 🟩 Documents
 

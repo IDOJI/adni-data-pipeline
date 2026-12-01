@@ -1,4 +1,4 @@
-# 🟥 06 · Review the cohort
+# 🟥 06 · Quality control
 
 ## 🟩 Overview
 
