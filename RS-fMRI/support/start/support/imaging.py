@@ -434,6 +434,7 @@ def postprocess(args, folder):
     config = folder / 'xcpd.json'
     stored = json.loads(config.read_text()) if config.exists() else None
     cfg = template('xcpd_linc.seeded.example.json')
+    cfg['random_seed'] = stored['random_seed'] if stored else prep.get('random_seed', cfg['random_seed'])
     tf = Path(args.templateflow or prep['source_templateflow']).expanduser().resolve()
     license_file = Path(args.license or prep['freesurfer_license']).expanduser().resolve()
     cfg.update(root=str(folder), license=str(license_file), templateflow=str(tf), verified_case_archives=True)
@@ -457,11 +458,11 @@ def postprocess(args, folder):
     remaining = list(expected)
     mounts = [pair / 's10' for pair in remaining]
     if stored:
-        config_id = cfg['run_id'] + '-' + xcpd.digest(dict(cfg, repo=str(PIPELINE.resolve())))[:12]
+        config_id = cfg['run_id'] + '-' + xcpd.digest(xcpd.run_configuration(cfg, PIPELINE.resolve()))[:12]
         for snapshot in (folder / 'postprocessing').glob('*/configuration.json'):
             prior = json.loads(snapshot.read_text())
             prior_id = prior.pop('_config_id')
-            if (prior == dict(cfg, repo=prior['repo']) and prior_id != config_id
+            if (prior == xcpd.run_configuration(cfg, prior['repo']) and prior_id != config_id
                     and prior_id == prior['run_id'] + '-' + xcpd.digest(prior)[:12]):
                 raise ValueError('Unfinished XCP-D work belongs to a different checkout. '
                                  f'Resume it using the original checkout recorded in {snapshot}.')

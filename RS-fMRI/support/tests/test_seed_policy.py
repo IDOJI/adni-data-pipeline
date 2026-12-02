@@ -3,6 +3,7 @@ import importlib.util
 import json
 from pathlib import Path
 import sys
+import tomllib
 
 import pytest
 
@@ -255,6 +256,14 @@ def test_volume_and_xcpd_real_builders_propagate_fixed_seed(tmp_path):
     assert args[args.index('--random-seed')+1] == '357'
     assert args[args.index('--omp-nthreads')+1] == '1'
     assert 'ANTS_RANDOM_SEED=357' in args
+    target = args[args.index('--config-file') + 1]
+    seed_file = Path(cfg['root']) / 'seed_policy/xcpd-seed.toml'
+    assert f'{seed_file}:{target}:ro' in args
+    assert tomllib.loads(seed_file.read_text()) == {'seeds': {'master': 357}}
+    seed_file.write_text('[seeds]\nmaster = 1\n')
+    with pytest.raises(ValueError, match='frozen configuration'):
+        post.command(cfg, row, tmp_path/'attempt', 'synthetic')
+
 
 
 def test_volume_refuses_historical_log_root_before_initializing_policy(tmp_path):

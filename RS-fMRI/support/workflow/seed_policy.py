@@ -1,6 +1,7 @@
 """Keep fixed-seed execution and cache identities stable across code moves."""
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -47,7 +48,21 @@ def receipt_path(source):
 
 
 def docker(argv, stage, seed, root, sources=()):
-    return original_docker(argv, stage, seed, root, [receipt_path(path) for path in sources])
+    command = original_docker(argv, stage, seed, root, [receipt_path(path) for path in sources])
+    if stage != 'xcpd':
+        return command
+    # XCP-D 26.2.0 loads seeds.master from TOML but ignores the CLI's random_seed key.
+    seed_file = Path(root).resolve() / 'seed_policy' / 'xcpd-seed.toml'
+    contents = f'[seeds]\nmaster = {seed}\n'
+    if not seed_file.exists():
+        with NamedTemporaryFile(mode='w', dir=seed_file.parent, delete=False) as tmp:
+            tmp.write(contents)
+        Path(tmp.name).replace(seed_file)
+    if seed_file.read_text() != contents:
+        raise ValueError('XCP-D seed file differs from the frozen configuration')
+    container_file = '/adni-xcpd-seed.toml'
+    command[2:2] = ['-v', f'{seed_file}:{container_file}:ro']
+    return [*command, '--config-file', container_file]
 
 
 core.docker = docker

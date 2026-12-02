@@ -8,6 +8,8 @@ Start with a [published 7.B pair](../../03-preprocessing/docs/03_04_process_sess
 
 For the [manual layout](../../support/docs/00_03_installation.md#paths-for-a-manual-run), set `root` to the directory **containing** `results/` and `runs/`. `license` points to the FreeSurfer license file and `templateflow` to the prepared cache. This block creates a private copy of the [seeded XCP-D profile](../code/xcpd_linc.seeded.example.json) with those paths and the local-batch resource settings. If the batch or an earlier manual setup already created the JSON, use that file as `XCFG` and skip creation.
 
+Stage 04 reuses the study’s configured seed. For a manual run, set `random_seed` in `XCFG`. The runner checks XCP-D’s recorded `seeds.master` before accepting the output.
+
 ```sh
 export XCFG="$RESULTS/xcpd.json"
 python - <<'PY'

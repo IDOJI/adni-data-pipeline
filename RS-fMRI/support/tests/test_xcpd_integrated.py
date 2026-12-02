@@ -209,6 +209,23 @@ def test_valid_output(tmp_path,cfg):
     assert q['remaining_duration_sec']==270 and q['functional_outputs_valid']
 
 
+@pytest.mark.parametrize(('configured', 'recorded', 'valid'), [
+    (357, 357, True), (0, 0, True), (357, 1123, False), (357, None, False), (1, True, False),
+])
+def test_confirm_configured_seed_from_xcpd_derivatives(tmp_path, cfg, configured, recorded, valid):
+    cfg.update(seed_policy='fixed-seed-v1', random_seed=configured)
+    case, _ = fixture_outputs(tmp_path, cfg)
+    if recorded is not None:
+        with (tmp_path / 'derivatives/xcp_d.toml').open('a') as stream:
+            stream.write(f'\n[seeds]\nmaster = {json.dumps(recorded)}\n')
+    result = p.validate_outputs(tmp_path, case, cfg, 0)
+    assert result['functional_outputs_valid'] is valid
+    assert result['expected_random_seed'] == configured
+    assert result['actual_random_seed'] == recorded
+    if not valid:
+        assert 'master seed' in result['xcpd_errors'][0]
+
+
 def test_auto_dummy_output_counts_match_original_confounds(tmp_path, cfg):
     cfg['dummy_scans'] = 'auto'
     r, folder = fixture_outputs(tmp_path, cfg)
