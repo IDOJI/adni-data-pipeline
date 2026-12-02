@@ -100,6 +100,9 @@ def inspect_protocol(root=None, *, require_clean=True):
     aliases = json.loads((root / 'support/config/legacy-paths.json').read_text())
     directories, flattened, canonical = source_layout(root, protocol, layout, aliases)
     scope = [str(path.relative_to(repository)) for path in (*directories, *sorted(flattened))]
+    # The folder index is separate from the historical source QC guide in docs/.
+    index = root / '01-selection/code/source_qc/README.md'
+    scope.append(':(exclude,literal)' + index.relative_to(repository).as_posix())
     # The local study launcher and batch examples now share a directory with
     # the imported session runner. They have never belonged to its source record.
     session = root / '03-preprocessing/code/sessionwise_preprocessing'

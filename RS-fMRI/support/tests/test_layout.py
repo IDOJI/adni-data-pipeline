@@ -86,6 +86,7 @@ def test_reader_guides_have_visible_github_outlines():
             guides.add(path)
 
     table_only = {ROOT / stage / 'code/README.md' for stage in STAGES}
+    table_only.add(ROOT / '01-selection/code/source_qc/README.md')
     problems = []
     for guide in sorted(guides):
         headings = []
@@ -204,7 +205,13 @@ def test_stage_layout_and_compatibility_paths():
         entry = code / script
         assert entry in members and entry.is_file() and not entry.is_symlink()
         code_guides = {p for p in members if p.is_relative_to(code) and p.suffix == '.md'}
-        assert code_guides == {code / 'README.md'}
+        indexes = {code / 'README.md'}
+        if name == '01-selection':
+            source_qc = code / 'source_qc'
+            index = source_qc / 'README.md'
+            indexes.add(index)
+            assert {p for p in members if p.parent == source_qc and p.suffix == '.py'} <= set(local_links(index))
+        assert code_guides == indexes
         assert all(p.parent == docs and p.suffix == '.md' for p in members if p.is_relative_to(docs))
         # Check the committed study sources; optional atlas repositories have
         # their own numbering and are outside the study script inventory.
