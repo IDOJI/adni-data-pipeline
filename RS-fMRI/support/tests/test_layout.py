@@ -40,10 +40,16 @@ def relationship_guide(stage):
 
 
 def assert_index_table(index, header, files, *, origins=None, guide=None):
+    selection = index == ROOT / '01-selection/code/README.md'
     preceding, found, table = index.read_text().partition(header + '\n')
     assert found, index
     if origins is not None:
         assert not preceding.strip(), index
+        if selection:
+            table, protocol = table.strip().split('\n\n')
+            upstream = json.loads((ROOT / 'support/config/protocol_sources.json').read_text())
+            assert protocol.startswith('| Related statMIND protocol | Scope |\n')
+            assert f"/blob/{upstream['upstream_commit']}/s2_download/README.md)" in protocol
         separator, *rows = table.strip().splitlines()
         assert re.fullmatch(r'\|(?:\s*:?-{3,}:?\s*\|){3}', separator), index
     else:
@@ -52,7 +58,13 @@ def assert_index_table(index, header, files, *, origins=None, guide=None):
     for row, target in zip(rows, sorted(files, key=lambda p: p.name)):
         cells = [cell.strip() for cell in row.strip('|').split('|')]
         if origins is not None:
-            assert cells.pop(0) == origins[target], (index, row)
+            origin = cells.pop(0)
+            if selection:
+                source = re.fullmatch(r'\[(🟡)\]\(https://github\.com/IDOJI/adni-data-pipeline/blob/'
+                                      r'[0-9a-f]{40}/RS-fMRI/[^)]+\.py\)', origin)
+                assert source, (index, origin)
+                origin = source[1]
+            assert origin == origins[target], (index, row)
         link, description = cells
         assert link == f'[{target.name}]({target.relative_to(index.parent).as_posix()})' and description, row
         if guide is not None:
@@ -260,7 +272,8 @@ def test_stage_readmes_credit_the_pinned_protocol_and_identify_script_origins(sc
         directory = ROOT / stage
         code = directory / 'code'
         tracked = {p for p in tracked_paths(code) if re.match(r'^\d\d_\d\d_', p.name)}
-        assert_index_table(code / 'README.md', '| Origin<br>🟢 statMIND<br>🟡 Project | Script | Role |',
+        origin_header = '🟡 First project version' if stage == '01-selection' else '🟢 statMIND<br>🟡 Project'
+        assert_index_table(code / 'README.md', f'| Origin<br>{origin_header} | Script | Role |',
                            tracked, origins=script_origins, guide=relationship_guide(stage))
         if any(script_origins[path] == '🟢' for path in tracked):
             credited.add(stage)
