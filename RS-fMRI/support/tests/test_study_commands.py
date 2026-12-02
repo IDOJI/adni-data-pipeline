@@ -189,7 +189,7 @@ def test_handoff_validates_every_acquisition_before_xcpd(imaging, tmp_path, monk
         intake = runtime / 'results/step5/intake_decisions.tsv'
         intake.parent.mkdir(parents=True)
         sub = plan['subject']
-        new_session = 'EPI20000101T1w' + date_code
+        new_session = 'EPI20000101T1W' + date_code
         assert imaging.case_session(case, plan) == new_session
         ses = plan['session'] if legacy else new_session
         intake.write_text(f"sub\tses\tstrict_upstream_eligible\nsub-{sub}\tses-{ses}\t{index == 0}\n")
@@ -198,7 +198,7 @@ def test_handoff_validates_every_acquisition_before_xcpd(imaging, tmp_path, monk
                'runs': [dict(subject=sub, session=ses, ptid=plan['ptid'], bold_image_id=plan['epi_image_id'],
                              t1_image_id=plan['t1_image_id'])]}
         if not legacy:
-            cfg['execution_session_scheme'] = 'paired-acquisition-dates-v1'
+            cfg['execution_session_scheme'] = imaging.gate.PAIRED_SESSION_SCHEME
         (case / 'pair/verified-config.yaml').write_text(yaml.safe_dump(cfg))
         assert runtime / 'work/fmriprep/test' / ('sub-' + sub) / ('ses-' + ses) in imaging.preprocess_storage(folder, plan, 'test')
         if index:
@@ -281,7 +281,7 @@ def test_preprocess_storage_resolves_redirected_work_mounts(imaging, tmp_path):
     external = tmp_path / 'external-work'
     external.mkdir()
     (work / 'fmriprep').symlink_to(external, target_is_directory=True)
-    assert external / 'fixed/sub-ADNI001S0001/ses-EPI20000101T1w20000101' in imaging.preprocess_storage(tmp_path, plan, 'fixed')
+    assert external / 'fixed/sub-ADNI001S0001/ses-EPI20000101T1W20000101' in imaging.preprocess_storage(tmp_path, plan, 'fixed')
     external.rmdir()
     with pytest.raises(ValueError, match='Writable mount is unavailable'):
         imaging.preprocess_storage(tmp_path, plan, 'fixed')
