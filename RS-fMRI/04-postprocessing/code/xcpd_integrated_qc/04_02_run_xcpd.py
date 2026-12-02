@@ -478,6 +478,11 @@ def validate_outputs(attempt, row, cfg, exit_code):
             raise ValueError('XCP-D version missing/mismatched')
         toml_file=exact_one(root.glob('**/xcp_d.toml'),'Actual XCP-D configuration')
         actual=tomllib.loads(toml_file.read_text())
+        if cfg.get('seed_policy') == 'fixed-seed-v1':
+            observed = actual.get('seeds', {}).get('master')
+            out.update(expected_random_seed=cfg['random_seed'], actual_random_seed=observed)
+            if type(observed) is not int or observed != cfg['random_seed']:
+                raise ValueError(f"XCP-D master seed {observed!r} differs from configured seed {cfg['random_seed']}")
         expected={'mode':cfg['mode'],'file_format':cfg['file_format'],'combine_runs':False,'fd_thresh':cfg['fd_threshold'],
                   'min_time':cfg['min_time'],'bandpass_filter':cfg['bandpass'],'high_pass':cfg['lower_bpf'],'low_pass':cfg['upper_bpf'],
                   'bpf_order':cfg['bpf_order'],'smoothing':cfg['smoothing'],'dummy_scans':cfg['dummy_scans'],'despike':cfg['despike'],
@@ -641,13 +646,19 @@ def decide_final(row, cohort_ready=False):
     return 'include', True, ''
 
 
+def run_configuration(cfg, repo):
+    identity = dict(cfg, repo=str(repo))
+    if cfg.get('seed_policy') == 'fixed-seed-v1':
+        identity['xcpd_seed_source'] = 'toml-master'
+    return identity
+
+
 class Pipeline:
     def __init__(self, path):
         self.config_path = Path(path).resolve()
-        self.cfg = load(path)
-        cfg = self.cfg
+        settings = load(path)
+        cfg = self.cfg = run_configuration(settings, Path(settings.get('repo') or DEFAULT_UPSTREAM).resolve())
         validate_qc_policy(cfg)
-        cfg['repo'] = str(Path(cfg.get('repo') or DEFAULT_UPSTREAM).resolve())
         if Path(cfg['repo']) != DEFAULT_UPSTREAM.resolve():
             raise ValueError('Use the integrated protocol source; do not substitute an unreviewed checkout')
         runtime = Path(cfg['root']).expanduser()
@@ -691,7 +702,10 @@ class Pipeline:
             raise ValueError('Redirected completed XCP-D configuration')
         frozen = load(hub / 'configuration.json')
         identity = {k: v for k, v in frozen.items() if k != '_config_id'}
-        if (identity != dict(requested, repo=requested.get('repo') or identity['repo'])
+        expected = dict(requested, repo=requested.get('repo') or identity['repo'])
+        if 'xcpd_seed_source' in identity:
+            expected = run_configuration(expected, expected['repo'])
+        if (identity != expected
                 or frozen.get('_config_id') != config_id
                 or config_id != identity['run_id'] + '-' + digest(identity)[:12]):
             raise ValueError('Completed XCP-D settings do not match the frozen study')
