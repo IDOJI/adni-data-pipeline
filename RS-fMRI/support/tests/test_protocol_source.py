@@ -204,6 +204,7 @@ def test_numbered_method_guide_keeps_its_historical_identity(checkout):
     git(repo, '-c', 'user.name=Test', '-c', 'user.email=synthetic@example.invalid',
         'commit', '-qm', 'Synthetic original method documentation path')
     (root / '01-selection/README.md').write_text('# A separate GitHub stage index\n')
+    (root / '01-selection/code/source_qc/README.md').write_text('Updated script descriptions\n')
     previous = source.inspect_protocol(root)
     for field in ('protocol_files', 'protocol_source_sha256', 'modified_from_import'):
         assert previous[field] == numbered[field]
