@@ -28,7 +28,7 @@
 
 **GitHub repositories**
 
-- ADNI resting-state fMRI protocol, at the revision used by this project. [statMINDlab/ADNI_fMRI_protocol](https://github.com/statMINDlab/ADNI_fMRI_protocol/tree/e8ed72ce1bd4e471a422ec4886ea536f5bb6f5c3)
+- statMINDlab/ADNI_fMRI_protocol. [Public copy of the original protocol at the cited revision](https://github.com/PRAGYA-1998/ADNI_fMRI_protocol/tree/e8ed72ce1bd4e471a422ec4886ea536f5bb6f5c3)
 - DICOM-to-NIfTI conversion. [rordenlab/dcm2niix](https://github.com/rordenlab/dcm2niix)
 - MRI quality assessment. [nipreps/mriqc](https://github.com/nipreps/mriqc)
 - fMRI preprocessing. [nipreps/fmriprep](https://github.com/nipreps/fmriprep)
