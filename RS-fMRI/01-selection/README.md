@@ -6,11 +6,11 @@ Pair resting-state BOLD with T1w using the IDA collections `collections/EPI.csv`
 
 ## 🟩 Set local paths
 
-Set `STUDY` to the private folder containing `collections/` and `LONI_download/`. If your checkout is elsewhere, update `REPO`. Run both blocks in the same terminal.
+Set `ADNI_WORK_DIR` to the private folder containing `collections/` and `LONI_download/`. If your checkout is elsewhere, update `REPO`. Run both blocks in the same terminal.
 
 ```sh
 REPO="$HOME/adni-data-pipeline"
-STUDY="/absolute/path/to/my ADNI study"
+ADNI_WORK_DIR="$HOME/adni-work"
 RSFMRI="$REPO/RS-fMRI"
 [ -e "$REPO/.git" ] || git clone https://github.com/IDOJI/adni-data-pipeline.git "$REPO"
 ```
@@ -20,7 +20,7 @@ On first use, [install the Python environment](../support/docs/00_03_installatio
 ## 🟩 Select image IDs
 
 ```sh
-"$RSFMRI/.venv/bin/python" "$RSFMRI/01-selection/code/01_00_select_scans.py" "$STUDY"
+"$RSFMRI/.venv/bin/python" "$RSFMRI/01-selection/code/01_00_select_scans.py" "$ADNI_WORK_DIR"
 ```
 
 ## 🟩 Review the download list

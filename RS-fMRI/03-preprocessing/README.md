@@ -6,12 +6,12 @@ MRIQC checks each verified BOLD–T1w pair from stage 02. fMRIPrep writes prepro
 
 ## 🟩 Set local paths
 
-Set `REPO` to your local checkout or its new location and `STUDY` to your private study folder outside the repository. Run the blocks in the same terminal.
+Set `REPO` to your code checkout. Set `ADNI_WORK_DIR` to the same private work folder used in stage 01 (the folder containing `01-selection/`). Run the blocks in the same terminal.
 
 ```sh
 REPO="$HOME/adni-data-pipeline"
-STUDY="/absolute/path/to/my ADNI study"
-BIDS="$STUDY/02-bids/rawdata"
+ADNI_WORK_DIR="$HOME/adni-work"
+BIDS="$ADNI_WORK_DIR/02-bids/rawdata"
 RSFMRI="$REPO/RS-fMRI"
 [ -e "$REPO/.git" ] || git clone https://github.com/IDOJI/adni-data-pipeline.git "$REPO"
 ```
@@ -20,7 +20,7 @@ On first use, [install the Python environment](../support/docs/00_03_installatio
 
 ## 🟩 Run preprocessing
 
-Load the [MRIQC and fMRIPrep images](../support/docs/00_03_installation.md#load-the-stage-03-preprocessing-images) and provide `$STUDY/license.txt` and `$STUDY/templateflow/`.
+Load the [MRIQC and fMRIPrep images](../support/docs/00_03_installation.md#load-the-stage-03-preprocessing-images) and provide `$ADNI_WORK_DIR/license.txt` and `$ADNI_WORK_DIR/templateflow/`.
 
 ```sh
 "$RSFMRI/.venv/bin/python" "$RSFMRI/03-preprocessing/code/03_00_preprocess.py" "$BIDS"

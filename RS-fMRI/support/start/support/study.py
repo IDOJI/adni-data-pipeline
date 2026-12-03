@@ -17,8 +17,8 @@ sys.path.insert(0, str(LAB / 'support/workflow'))
 
 def parser(description, actions=()):
     cli = argparse.ArgumentParser(description=description)
-    cli.add_argument('study', metavar='STUDY_OR_BIDS',
-                     help='Your private study folder or its 02-bids/rawdata path')
+    cli.add_argument('study', metavar='ADNI_WORK_DIR_OR_BIDS',
+                     help='Your private ADNI work directory or its 02-bids/rawdata path')
     if actions:
         cli.add_argument('action', choices=actions)
     return cli
@@ -51,7 +51,7 @@ def use_managed_bids(args, study):
 
 def locate_study(args):
     if not args.study.strip():
-        raise ValueError('Enter the study folder or its 02-bids/rawdata path.')
+        raise ValueError('Enter the ADNI work directory or its 02-bids/rawdata path.')
     path = Path(args.study).expanduser()
     suffix = ('02-bids', 'rawdata')
     if path.parts[-2:] != suffix:
@@ -59,12 +59,12 @@ def locate_study(args):
     managed = path.parts[-2:] == suffix
     root = (path.parent.parent if managed else path).resolve()
     if not root.is_dir() or root.is_relative_to(LAB.parent) or LAB.parent.is_relative_to(root):
-        raise ValueError('Choose an existing study folder outside the code repository.')
+        raise ValueError('Choose an existing ADNI work directory outside the code repository.')
     study_markers = ('collections', 'LONI_download', '02-bids', '03-imaging')
     raw_layout = (not managed and not any((root / m).is_dir() for m in study_markers)
                   and (root.name.casefold() == 'rawdata' or any(p.is_dir() for p in root.glob('sub-*'))))
     if raw_layout or any((p / 'dataset_description.json').is_file() for p in (root, *root.parents)):
-        raise ValueError('Use the study folder or STUDY/02-bids/rawdata. For external BIDS, pass the study folder '
+        raise ValueError('Use $ADNI_WORK_DIR or $ADNI_WORK_DIR/02-bids/rawdata. For external BIDS, pass $ADNI_WORK_DIR '
                          'and use --bids for binding or preprocessing.')
     if managed:
         use_managed_bids(args, root)

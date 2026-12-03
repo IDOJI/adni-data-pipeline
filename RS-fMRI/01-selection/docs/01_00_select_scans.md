@@ -1,6 +1,6 @@
 # 01 · Select resting-state fMRI and T1-weighted scans
 
-Place the IDA collections in `$STUDY/collections/{T1,EPI}.csv` and the applicable ADNI quality tables in `$STUDY/LONI_download/clindata/`. Include age for scanner harmonization. [Source tables](01_02_check_source_quality.md)
+Place the IDA collections in `$ADNI_WORK_DIR/collections/{T1,EPI}.csv` and the applicable ADNI quality tables in `$ADNI_WORK_DIR/LONI_download/clindata/`. Include age for scanner harmonization. [Source tables](01_02_check_source_quality.md)
 
 [Run this stage](../README.md)
 

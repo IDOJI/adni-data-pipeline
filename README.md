@@ -18,14 +18,14 @@
 
 ## 🟩 How the RS-fMRI study folder grows
 
-`$STUDY` is your private data folder outside this repository. The trees follow one synthetic participant, `999_S_9999`, with a resting-state EPI scan (`I901`) and a T1 scan (`I902`) acquired on 2020-01-01. Each tree shows the relevant branch at that point. Names in angle brackets depend on the download or run.
+`$ADNI_WORK_DIR` is your private data folder outside this repository. The trees follow one synthetic participant, `999_S_9999`, with a resting-state EPI scan (`I901`) and a T1 scan (`I902`) acquired on 2020-01-01. Each tree shows the relevant branch at that point. Names in angle brackets depend on the download or run.
 
 ### 01 · Select the Image IDs to download
 
 Stage 01 matches the EPI and T1 collection entries to ADNI acquisition and quality records. It records the source QC outcome for each image, proposes EPI–T1 pairs and writes the Image ID list for the download. An image selected for QC review can still be held for preprocessing.
 
 ```text
-$STUDY/
+$ADNI_WORK_DIR/
 ├── collections/                         # IDA collection exports
 │   ├── EPI.csv
 │   └── T1.csv
@@ -45,7 +45,7 @@ $STUDY/
 Use `09.download-candidates.txt` in ADNI IDA to download the selected images. Extract the downloads under `LONI_download/sourcedata/`. You can keep each batch in its own folder. Stage 02 searches recursively for each selected Image ID and checks its participant and acquisition date against stage 01.
 
 ```text
-$STUDY/LONI_download/sourcedata/
+$ADNI_WORK_DIR/LONI_download/sourcedata/
 ├── batch-a/ADNI/999_S_9999/Resting_State/2020-01-01/I901/
 │   ├── <instance-1>.dcm
 │   └── …
@@ -61,7 +61,7 @@ Pass a common download folder or a single participant folder with `original --di
 `dcm2niix` converts each verified series into one compressed NIfTI image and a JSON sidecar. Both filenames retain the participant ID, modality, acquisition date and ADNI Image ID. The audit lists which series converted and which need review.
 
 ```text
-$STUDY/Original/
+$ADNI_WORK_DIR/Original/
 ├── 999_S_9999/
 │   ├── EPI/
 │   │   ├── 999_S_9999_EPI_2020-01-01_I901.nii.gz
@@ -80,7 +80,7 @@ $STUDY/Original/
 If you already have the `Original/` layout above, start here. The command copies the NIfTI bytes, prepares the matching JSON and uses each scan's acquisition date for the BIDS session. EPI goes in `func/` and T1 in `anat/`. Repeat acquisitions on the same day receive run numbers in ascending Image ID order within each modality.
 
 ```text
-$STUDY/02-bids/rawdata/
+$ADNI_WORK_DIR/02-bids/rawdata/
 ├── dataset_description.json
 ├── sub-ADNI999S9999/ses-20200101/
 │   ├── func/
@@ -100,7 +100,7 @@ $STUDY/02-bids/rawdata/
 This project's `bind` command carries forward the ADNI QC decisions from stage 01. It checks the selected participant, date, Image IDs and series UIDs against the BIDS files, conversion hashes and image headers. The execution manifest gives the readiness decision and any reason for holding the pair. Binding a standalone BIDS import also requires the reviewed selection and independent conversion evidence. [Pair verification guide](RS-fMRI/02-bids/docs/02_08_verify_image_pairs.md)
 
 ```text
-$STUDY/02-bids/binding/
+$ADNI_WORK_DIR/02-bids/binding/
 ├── 02.image-validation.csv
 ├── 04.epi-execution-manifest.csv
 ├── 05.execution-plans.json
@@ -112,7 +112,7 @@ $STUDY/02-bids/binding/
 After a successful run, the pair folder contains MRIQC quality measures and fMRIPrep images, confounds and reports. Its name records the acquisition dates of both scans.
 
 ```text
-$STUDY/03-imaging/
+$ADNI_WORK_DIR/03-imaging/
 ├── preprocessed-pairs.json
 └── results/999_S_9999/EPI_20200101_MT1_20200101/
     ├── pair_metadata.json
@@ -125,7 +125,7 @@ $STUDY/03-imaging/
 XCP-D uses the fMRIPrep outputs from the same pair folder. Each successful attempt has its own derivatives, including denoised BOLD, regional time series and connectivity.
 
 ```text
-$STUDY/03-imaging/
+$ADNI_WORK_DIR/03-imaging/
 ├── processed-pairs.json
 └── results/999_S_9999/EPI_20200101_MT1_20200101/
     └── s10/<config-id>/runs/<run>/attempt-<id>/derivatives/
@@ -136,7 +136,7 @@ $STUDY/03-imaging/
 The default TSV export gives each pair a scan index. Each successful run has a labelled Pearson connectivity matrix for each exported atlas. Use `<run_dir>` from the scan index to find the matching matrix.
 
 ```text
-$STUDY/03-imaging/analysis/<config-id>/tsv/999_S_9999/EPI_20200101_MT1_20200101/
+$ADNI_WORK_DIR/03-imaging/analysis/<config-id>/tsv/999_S_9999/EPI_20200101_MT1_20200101/
 ├── scans.tsv
 └── <run_dir>/atlas-<atlas>/
     ├── roi_timeseries.tsv
@@ -148,7 +148,7 @@ $STUDY/03-imaging/analysis/<config-id>/tsv/999_S_9999/EPI_20200101_MT1_20200101/
 Review the cohort quality flags and finalize the imaging decisions. The clinical step links eligible scans to clinical assessments and records which sessions are retained, held or excluded.
 
 ```text
-$STUDY/03-imaging/
+$ADNI_WORK_DIR/03-imaging/
 ├── cohort-iqms/all_IQMs_with_QC_flags_clean.tsv
 ├── postprocessing/<config-id>/finalizations/<id>/final_qc_master.tsv
 ├── finalization.json                    # Points to the finalized imaging QC table
@@ -161,7 +161,7 @@ $STUDY/03-imaging/
 The audit uses the reviewed cohort and scanner labels. After the scanner groups pass review, the ComBat fit writes the original and adjusted connectivity values for the cohort.
 
 ```text
-$STUDY/
+$ADNI_WORK_DIR/
 ├── review/scanners.tsv                  # Reviewed scanner labels
 └── 04-harmonization/
     ├── audit/

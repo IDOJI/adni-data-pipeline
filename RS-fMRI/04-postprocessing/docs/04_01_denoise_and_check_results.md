@@ -1,6 +1,6 @@
 # Stage 10 — XCP-D denoising and imaging QC
 
-For a study with completed fMRIPrep derivatives, run `python 04-postprocessing/code/04_00_postprocess.py "$STUDY"` from `RS-fMRI/`. [Stage 04 guide](04_00_postprocess.md)
+For a study with completed fMRIPrep derivatives, run `python 04-postprocessing/code/04_00_postprocess.py "$ADNI_WORK_DIR"` from `RS-fMRI/`. [Stage 04 guide](04_00_postprocess.md)
 
 Start with a [published 7.B pair](../../03-preprocessing/docs/03_04_process_sessionwise.md#publish-the-completed-pair) under `$RESULTS/results/`, or a completed pair delivered by the [batch runner](../../03-preprocessing/docs/03_09_run_local_batch.md). XCP-D checks preprocessed BOLD, confounds, MRIQC measures, FreeSurfer evidence and the successful execution receipts.
 
