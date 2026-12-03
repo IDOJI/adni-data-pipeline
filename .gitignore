@@ -162,6 +162,7 @@ RS-fMRI/0[1-7]-*/**/*.ipynb
 /RS-fMRI/02-bids/bids_identity/guarded_runner_seeded.py
 /RS-fMRI/02-bids/bids_identity/review_continuation.py
 /RS-fMRI/02-bids/dcm2niix/convert.py
+/RS-fMRI/02-bids/dcm2niix/original_to_bids.py
 /RS-fMRI/02-bids/organize/create_dicom_dir_csv.sh
 /RS-fMRI/02-bids/organize/make_subject_list_for_conversions.sh
 /RS-fMRI/02-bids/post_clinica_qc/create_mastersheet/config/dicom_fields.py

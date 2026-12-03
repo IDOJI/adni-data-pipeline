@@ -1,22 +1,51 @@
 # 📦 Convert selected Image IDs to BIDS
 
-Install dcm2niix on your PATH. The [stage 02 commands](../README.md) read the download list and candidate registry from the same stage 01 receipt.
+Install dcm2niix on your PATH to convert DICOM downloads. The stage 01 selection receipt identifies the download list and candidate registry. [Stage 02 commands](../README.md)
 
-## What happens to one image?
+## Participant folders
 
-1. The script looks up the selected ID under `LONI_download/sourcedata/<participant>/<series>/<date>/I<number>/`. Unselected IDs are ignored. Both download tiers can be converted for inspection.
+After stage 01 selection and download, run the stage 02 `original` command. It reads the selected Image IDs from the receipt and converts their DICOM series directly. For a synthetic participant with two scans on the same day, the study folder contains these files.
+
+```text
+Original/
+└── 999_S_9999/
+    ├── EPI/
+    │   ├── 999_S_9999_EPI_2020-01-01_I901.nii.gz
+    │   └── 999_S_9999_EPI_2020-01-01_I901.json
+    └── T1/
+        ├── 999_S_9999_T1_2020-01-01_I902.nii.gz
+        └── 999_S_9999_T1_2020-01-01_I902.json
+```
+
+Each series uses its own acquisition date and Image ID. The Image ID distinguishes repeat acquisitions of the same modality on the same date. [Run the conversion](../README.md)
+
+## How an Image ID reaches BIDS
+
+1. `original` looks up the selected ID under `LONI_download/sourcedata/<participant>/<series>/<date>/I<number>/`. Unselected IDs are ignored. Both download tiers can be converted for inspection.
 2. It checks the folder identity and the series UID of **every DICOM instance** against the registry. Available DICOM dates, recognizable participant IDs and ADNI IDs in source filenames must agree. It records the original instance hashes and runs dcm2niix once on those staged inputs.
-3. One T1w or resting BOLD NIfTI and its JSON go to `sub-ADNI…/ses-YYYYMMDD/anat/` or `func/`. Each modality has its own run numbers, assigned by ascending Image ID across the full selected list for that day. This keeps repeat acquisitions distinct. The image header and geometry come from dcm2niix. The anonymized sidecar retains the verified series UID and Image ID for private linkage.
-4. Inspect `rawdata/sourcedata/conversion/conversion-audit.tsv` under `02-bids/`. It has one row per selected ID, including missing inputs and ambiguous outputs. In the same folder, `conversion-hashes.csv` links each converted ID to its BIDS path, NIfTI hash and original JSON hash. The `series/` directory holds per-ID converter logs and the list of source DICOM files with their hashes. A split series is held for review. A nonzero exit reports incomplete coverage; successfully converted files remain available to bind.
-5. `bind` reads the recorded fingerprints and checks the images, headers, acquisition identity and Stage 1 pairing policy. Missing phase direction, unverified slice timing or pending source QC can still hold a converted pair. See [pair verification](02_08_verify_image_pairs.md) and [Philips timing review](02_05_restore_philips_slice_timing.md).
+3. Review `Original/sourcedata/conversion/conversion-audit.tsv` for missing or held Image IDs. The `series/` folder beside the audit holds per-ID source evidence. If a download is incomplete, `original` returns a nonzero status and retains successfully converted pairs. Use a fresh output folder after correcting the input.
+4. Run `convert` on the resulting `Original/` folder. It places the T1w or resting BOLD NIfTI and its JSON in `sub-ADNI…/ses-YYYYMMDD/anat/` or `func/`. Each modality has its own run numbers, assigned by ascending Image ID across the full selected list for that day. This keeps repeat acquisitions distinct. The image header and geometry come from dcm2niix. The anonymized sidecar retains the verified series UID and Image ID for private linkage.
+5. Inspect `02-bids/rawdata/sourcedata/conversion/conversion-audit.tsv` for the BIDS result per selected ID. Use the adjacent `conversion-hashes.csv` to find the BIDS path and hashes for each converted pair.
+6. `bind` reads the recorded fingerprints and checks the images, headers, acquisition identity and Stage 1 pairing policy. Missing phase direction, unverified slice timing or pending source QC can still hold a converted pair. See [pair verification](02_08_verify_image_pairs.md) and [Philips timing review](02_05_restore_philips_slice_timing.md).
+
+## Start from existing participant folders
+
+From `RS-fMRI/`, run the following command on a study containing `Original/`. For a tree elsewhere, append `--original /path/to/Original`.
+
+```sh
+.venv/bin/python 02-bids/code/02_00_prepare_bids.py "$STUDY" convert
+```
+
+With a stage 01 receipt, the command matches the selected participant, modality, date and Image ID to the corresponding files. Without a receipt, it uses the participant folders and filenames to organize the scans as BIDS. To verify pairs from that standalone conversion, supply the reviewed stage 01 selection and independent conversion evidence to `bind`. [Pair verification](02_08_verify_image_pairs.md)
 
 ## Convert corrected downloads
 
-For corrected downloads, choose a fresh conversion directory inside your study.
+For corrected downloads, choose fresh participant and BIDS directories inside your study. Use the same `--original` path for both commands. To read an extracted DICOM download elsewhere, pass its participant-folder root to `original --dicom`. For an existing workflow that converts directly from DICOM to BIDS, pass `convert --dicom /path/to/extracted/DICOMs`.
 
 ```sh
 STUDY="/absolute/path/to/my ADNI study"
-.venv/bin/python 02-bids/code/02_00_prepare_bids.py "$STUDY" convert --bids "$STUDY/02-bids/revised-rawdata"
+.venv/bin/python 02-bids/code/02_00_prepare_bids.py "$STUDY" original --original "$STUDY/Original-revised"
+.venv/bin/python 02-bids/code/02_00_prepare_bids.py "$STUDY" convert --original "$STUDY/Original-revised" --bids "$STUDY/02-bids/revised-rawdata"
 ```
 
 Review its conversion audit before creating a fresh binding.

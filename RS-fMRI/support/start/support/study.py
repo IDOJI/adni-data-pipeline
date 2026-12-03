@@ -30,6 +30,8 @@ def use_managed_bids(args, study):
     if stage.resolve() != stage or (stage.exists() and not stage.is_dir()):
         raise ValueError('Use a local 02-bids study directory. Its rawdata folder may link to an external dataset.')
     action = getattr(args, 'action', None)
+    if action == 'original':
+        return  # This step only needs the study root, even before a BIDS dataset exists.
     linked = dataset.is_symlink()
     if action == 'convert' and (linked or dataset.exists()):
         raise ValueError('Conversion requires a new BIDS destination. Use bind for an existing dataset.')

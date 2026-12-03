@@ -491,7 +491,11 @@ for ext in ('.nii.gz', '.json'):
     env = dict(os.environ, PATH=str(tmp_path) + os.pathsep + os.environ['PATH'], STUDY_FIXTURE=str(bids))
     rawdata = tmp_path / 'BIDS outside study' if external_bids else study / '02-bids/rawdata'
     bids_args = ['--bids', rawdata] if external_bids else []
-    cli('02_bids.py', study if external_bids else managed, 'convert', *bids_args, env=env)
+    if external_bids:
+        cli('02_bids.py', study, 'convert', '--dicom', raw, *bids_args, env=env)
+    else:
+        cli('02_bids.py', managed, 'original', env=env)
+        cli('02_bids.py', managed, 'convert')
     if external_bids:
         managed.symlink_to(rawdata, target_is_directory=True)
     recorded = read(rawdata / 'sourcedata/conversion/conversion-hashes.csv')
@@ -531,6 +535,66 @@ for ext in ('.nii.gz', '.json'):
         (bids / 'dataset_description.json').write_text('{}')
         result = cli('03_process.py', managed, 'clinical', success=False)
         assert 'does not match the verified pairs' in result.stderr
+
+
+def make_existing_original(tmp_path, original, identity='complete'):
+    _, _, _, _, source = make_bids(tmp_path)
+    for iid, modality, kind in [('100', 'T1', 'anat'), ('200', 'EPI', 'func')]:
+        nii, = source.glob(f'sub-*/ses-*/{kind}/*.nii.gz')
+        stem = original / '999_S_9999' / modality / f'999_S_9999_{modality}_2020-01-01_I{iid}'
+        stem.parent.mkdir(parents=True)
+        shutil.copyfile(nii, stem.with_suffix('.nii.gz'))
+        meta = json.loads(nii.with_suffix('').with_suffix('.json').read_text())
+        if modality == 'EPI' and identity == 'missing_uid':
+            del meta['SeriesInstanceUID']
+        if modality == 'EPI' and identity == 'wrong_uid':
+            meta['SeriesInstanceUID'] = '1.2.999'
+        stem.with_suffix('.json').write_text(json.dumps(meta))
+    return {p: sha(p) for p in original.rglob('*') if p.is_file()}
+
+
+@pytest.mark.parametrize('identity', ['complete', 'missing_uid', 'wrong_uid'])
+def test_existing_original_to_bids(tmp_path, identity):
+    study = tmp_path / 'private study'
+    study_inputs(study)
+    cli('01_select.py', study)
+    original = study / 'Original'
+    source_hashes = make_existing_original(tmp_path, original, identity)
+    managed = study / '02-bids/rawdata'
+    result = cli('02_bids.py', managed, 'convert', success=identity != 'wrong_uid')
+    assert {p: sha(p) for p in original.rglob('*') if p.is_file()} == source_hashes
+    if identity == 'wrong_uid':
+        assert result.returncode != 0
+        assert not list(managed.glob('sub-*/ses-*/func/*.nii.gz'))
+        return
+    epi, = managed.glob('sub-*/ses-*/func/*.nii.gz')
+    source_epi, = original.glob('*/EPI/*.nii.gz')
+    assert sha(epi) == source_hashes[source_epi]
+    bind = cli('02_bids.py', managed, 'bind', success=identity == 'complete')
+    if identity == 'missing_uid':
+        assert 'SeriesInstanceUID' not in json.loads(epi.with_suffix('').with_suffix('.json').read_text())
+        assert 'Verified pairs: 0' in bind.stdout
+    else:
+        assert 'Verified pairs: 1' in bind.stdout
+
+
+def test_standalone_original_without_stage_one(tmp_path):
+    study = tmp_path / 'study'
+    original = study / 'Original'
+    make_existing_original(tmp_path, original)
+    managed = study / '02-bids/rawdata'
+    cli('02_bids.py', study, 'convert')
+    for kind, modality in [('anat', 'T1'), ('func', 'EPI')]:
+        converted, = managed.glob(f'sub-ADNI999S9999/ses-20200101/{kind}/*.nii.gz')
+        source, = original.glob(f'999_S_9999/{modality}/*.nii.gz')
+        assert sha(converted) == sha(source)
+        assert converted.with_suffix('').with_suffix('.json').is_file()
+    cli('02_bids.py', study, 'bind', success=False)
+    study_inputs(study)
+    cli('01_select.py', study)
+    assert 'independent --evidence' in cli('02_bids.py', study, 'bind', success=False).stderr
+    verified = cli('02_bids.py', study, 'bind', '--evidence', tmp_path / 'hashes.csv')
+    assert 'Verified pairs: 1' in verified.stdout
 
 
 def test_harmonize_existing_finalization_audit_and_fit(tmp_path):

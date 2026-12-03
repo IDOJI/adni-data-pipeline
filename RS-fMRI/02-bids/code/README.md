@@ -1,6 +1,6 @@
 | Origin<br>🟢 statMIND<br>🟡 Project | Script | Role |
 |:---:|---|---|
-| 🟡 | [02_00_prepare_bids.py](02_00_prepare_bids.py) | [Convert selected DICOM series to BIDS or verify BOLD–T1w pairs in existing BIDS.](../docs/02_09_code_relationships.md#script-02-00) |
+| 🟡 | [02_00_prepare_bids.py](02_00_prepare_bids.py) | [Convert DICOM series into participant folders, build BIDS and verify BOLD–T1w pairs.](../docs/02_09_code_relationships.md#script-02-00) |
 | 🟢 | [02_01_create_dicom_dir_csv.sh](02_01_create_dicom_dir_csv.sh) | [List downloaded DICOM directories in a CSV for review.](../docs/02_09_code_relationships.md#script-02-01) |
 | 🟢 | [02_02_make_subject_list_for_conversions.sh](02_02_make_subject_list_for_conversions.sh) | [List participants with extracted DICOMs for Clinica conversion.](../docs/02_09_code_relationships.md#script-02-02) |
 | 🟡 | [02_03_convert_dicom.py](02_03_convert_dicom.py) | [Convert selected series with dcm2niix and record image IDs and file hashes.](../docs/02_09_code_relationships.md#script-02-03) |
@@ -25,3 +25,4 @@
 | 🟡 | [02_22_prepare_seeded_pair.py](bids_identity/02_22_prepare_seeded_pair.py) | [Require fixed-seed settings when preparing or running an isolated pair.](../docs/02_09_code_relationships.md#script-02-22) |
 | 🟡 | [02_23_verify_continuation.py](bids_identity/02_23_verify_continuation.py) | [Verify an existing pair’s inputs and runtime before resuming or reusing its outputs.](../docs/02_09_code_relationships.md#script-02-23) |
 | 🟡 | [02_24_review_continuation.py](bids_identity/02_24_review_continuation.py) | [Authorize a documented technical retry for a pair flagged for protocol review.](../docs/02_09_code_relationships.md#script-02-24) |
+| 🟡 | [02_25_original_to_bids.py](02_25_original_to_bids.py) | [Organize selected participant NIfTI/JSON pairs as BIDS.](../docs/02_09_code_relationships.md#script-02-25) |

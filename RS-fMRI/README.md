@@ -11,7 +11,7 @@ Each stage README sets the local repository and study paths before its run comma
 | Stage | Task | Output |
 |---|---|---|
 | [01 · Select resting-state fMRI and T1-weighted scans](01-selection/README.md) | Pair resting BOLD and T1w images by identity, source QC and acquisition date. | Download list and reviewed EPI–T1 pairs |
-| [02 · Convert DICOM scans to BIDS](02-bids/README.md) | Convert the downloads and verify the selected pairs. | BIDS images and binding receipt |
+| [02 · Convert DICOM scans to BIDS](02-bids/README.md) | Convert selected DICOMs into participant folders, organize the images as BIDS and verify the pairs. | `Original/` NIfTI/JSON pairs, BIDS images and binding receipt |
 | [03 · Preprocess fMRI with fMRIPrep](03-preprocessing/README.md) | Run MRIQC and fMRIPrep on verified pairs. | Preprocessed images, confounds and reports |
 | [04 · Denoise fMRI and compute connectivity with XCP-D](04-postprocessing/README.md) | Run XCP-D to denoise each eligible run and calculate connectivity. | Retained BOLD, regional measures and FC |
 | [05 · Export analysis tables and connectivity matrices](05-export/README.md) | Extract tables and labelled matrices. | Data frames and ROI × ROI Pearson FC |

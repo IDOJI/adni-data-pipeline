@@ -89,6 +89,7 @@
   "02-bids/dcm2niix/02_03_convert_dicom.py": "02-bids/code/02_03_convert_dicom.py",
   "02-bids/dcm2niix/README.md": "02-bids/docs/02_04_convert_dicom.md",
   "02-bids/dcm2niix/convert.py": "02-bids/code/02_03_convert_dicom.py",
+  "02-bids/dcm2niix/original_to_bids.py": "02-bids/code/02_25_original_to_bids.py",
   "02-bids/docs/data_preparation.md": "02-bids/docs/02_02_download_images.md",
   "02-bids/download.md": "02-bids/docs/02_02_download_images.md",
   "02-bids/download/README.md": "02-bids/docs/02_02_download_images.md",

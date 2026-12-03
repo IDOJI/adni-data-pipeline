@@ -233,7 +233,7 @@ def commands(config, session_handoff=None, archive_root=None, metrics_status=Non
             'caveats': ['Step 6 is subject-scoped and may process other BIDS sessions; subset group IQMs before outlier fitting.',
                         'Upstream --dry-run can write job files; it is not a read-only command.',
                         'HPC settings are not fully honored by all upstream scripts. Inspect generated Slurm jobs.',
-                        'For Step 4 use start/02_bids.py STUDY convert with the Stage 1 selection receipt.',
+                        'For Step 4 run start/02_bids.py STUDY original on the selected DICOMs, then start/02_bids.py STUDY convert.',
                         'Step 4b defaults to dry-run; inspect identity and slice axis before applying.',
                         'Step 5b, MRIQC group/outliers, final QC and clinical merge require explicit input arguments; see README.']}
 
