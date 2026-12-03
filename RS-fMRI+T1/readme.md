@@ -1,16 +1,16 @@
-## 🟩 01 · Select resting-state fMRI and T1-weighted scans
+## 🟩 01-selection
 
-## 🟩 02 · Download DICOM images and convert them to BIDS
+## 🟩 02-bids
 
-## 🟩 03 · Preprocess fMRI and T1-weighted images
+## 🟩 03-preprocessing
 
-## 🟩 04 · Denoise resting-state fMRI and compute functional connectivity
+## 🟩 04-postprocessing
 
-## 🟩 05 · Export analysis tables and connectivity matrices
+## 🟩 05-export
 
-## 🟩 06 · Review scan quality and clinical eligibility
+## 🟩 06-quality-control
 
-## 🟩 07 · Harmonize connectivity across scanners
+## 🟩 07-harmonization
 
 ## 🟩 References
 
