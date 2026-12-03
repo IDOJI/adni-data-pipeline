@@ -1,20 +1,20 @@
 # RS-fMRI+T1
 
-## 01 · Select resting-state fMRI and T1-weighted scans
+## 🟩 01 · Select resting-state fMRI and T1-weighted scans
 
-## 02 · Download DICOM images and convert them to BIDS
+## 🟩 02 · Download DICOM images and convert them to BIDS
 
-## 03 · Preprocess fMRI and T1-weighted images
+## 🟩 03 · Preprocess fMRI and T1-weighted images
 
-## 04 · Denoise resting-state fMRI and compute functional connectivity
+## 🟩 04 · Denoise resting-state fMRI and compute functional connectivity
 
-## 05 · Export analysis tables and connectivity matrices
+## 🟩 05 · Export analysis tables and connectivity matrices
 
-## 06 · Review scan quality and clinical eligibility
+## 🟩 06 · Review scan quality and clinical eligibility
 
-## 07 · Harmonize connectivity across scanners
+## 🟩 07 · Harmonize connectivity across scanners
 
-## References
+## 🟩 References
 
 **Papers**
 
