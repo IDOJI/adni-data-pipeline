@@ -22,7 +22,7 @@ On first use, [install the Python environment](../support/docs/00_03_installatio
 
 ## 🟩 Convert downloaded DICOMs into participant folders
 
-After stage 01, extract the selected IDA downloads under `$STUDY/LONI_download/sourcedata/` and install dcm2niix. [Stage software](../support/docs/00_03_installation.md#stage-software)
+After stage 01, extract the selected IDA downloads under `$STUDY/LONI_download/sourcedata/` and install dcm2niix. You can keep batches inside separate subfolders of this download root. To convert from another location, add `--dicom /path/to/download` to the command below. [Download folder examples](docs/02_04_convert_dicom.md#download-folders) · [Stage software](../support/docs/00_03_installation.md#stage-software)
 
 ```sh
 "$RSFMRI/.venv/bin/python" "$RSFMRI/02-bids/code/02_00_prepare_bids.py" "$BIDS" original

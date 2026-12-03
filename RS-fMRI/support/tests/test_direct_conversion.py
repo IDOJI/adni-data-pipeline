@@ -73,8 +73,13 @@ def setup_selection(base, ids=('100','200','201')):
 def test_real_converter_repeat_acquisitions(tmp_path):
     receipt = setup_selection(tmp_path)
     dicom, dataset = tmp_path / 'download', tmp_path / 'rawdata'
-    for iid in ['100', '200', '201', '999']:
-        source(dicom, iid)
+    source(dicom, '100')
+    source(dicom / '200' / 'batch A', '200')
+    scan = source(dicom / 'batch B/IDA/ADNI', '201', label='visit/MRI/series')
+    download = scan.parent / 'DICOM'
+    download.mkdir()
+    scan.rename(download / scan.name)
+    source(dicom, '999')
     assert direct.convert(receipt, dicom, dataset) == (3,3)
     evidence = read(direct.verify_conversion(dataset, receipt))
     assert [r['SOURCE_IMAGE_ID'] for r in evidence if r['MODALITY'] == 'EPI'] == ['200','201']
@@ -92,7 +97,8 @@ def test_real_converter_repeat_acquisitions(tmp_path):
 
 
 @pytest.mark.skipif(not shutil.which('dcm2niix'), reason='dcm2niix executable required')
-def test_original_step_from_downloaded_dicom(tmp_path):
+@pytest.mark.parametrize('participant_root', [False, True])
+def test_original_step_from_downloaded_dicom(tmp_path, participant_root):
     receipt = setup_selection(tmp_path)
     stage_receipt = tmp_path / '01-selection/images/07.run-manifest.json'
     stage_receipt.parent.mkdir(parents=True)
@@ -103,6 +109,8 @@ def test_original_step_from_downloaded_dicom(tmp_path):
     source_hashes = {path: sha(path) for path in dicom.rglob('*.dcm')}
     command = Path(__file__).resolve().parents[2] / '02-bids/code/02_00_prepare_bids.py'
     args = [sys.executable, str(command), str(tmp_path), 'original']
+    if participant_root:
+        args.extend(['--dicom', str(dicom / '999_S_9999')])
     result = subprocess.run(args, text=True, capture_output=True)
     assert result.returncode == 0, result.stderr
 
@@ -155,7 +163,11 @@ def test_original_step_from_downloaded_dicom(tmp_path):
     assert not revised.exists()
 
 
-@pytest.mark.parametrize('failure', ['missing', 'duplicate', 'wrong_uid','mixed','wrong_patient','wrong_date','wrong_file_id'])
+@pytest.mark.parametrize('failure', [
+    'missing', 'duplicate', 'wrong_uid', 'mixed', 'wrong_patient', 'wrong_date', 'wrong_file_id',
+    'wrong_folder_patient', 'wrong_folder_date', 'ambiguous_folder_patient', 'ambiguous_folder_date',
+    'no_participant', 'no_date', 'nested_image_id',
+])
 def test_bad_source_never_reaches_converter(tmp_path, monkeypatch, failure):
     receipt = setup_selection(tmp_path, ('200',))
     dicom, dataset = tmp_path / 'dicom', tmp_path / 'raw'
@@ -165,7 +177,23 @@ def test_bad_source_never_reaches_converter(tmp_path, monkeypatch, failure):
                   'wrong_date':dict(AcquisitionDate='20200102')}.get(failure, {})
         original = source(dicom, **change)
         if failure == 'duplicate':
-            source(dicom, label='second')
+            source(dicom / 'another download/ADNI', label='second')
+        elif failure == 'no_participant':
+            (dicom / '999_S_9999').rename(dicom / 'delivery')
+        elif failure == 'no_date':
+            original.parent.rename(original.parent.with_name('visit'))
+        elif failure == 'nested_image_id':
+            (original / 'I199').mkdir()
+        elif failure == 'wrong_folder_patient':
+            participant = dicom / '999_S_9999'
+            participant.rename(participant.with_name('998_S_9998'))
+        elif failure == 'wrong_folder_date':
+            original.parent.rename(original.parent.with_name('2020-02-01_12_00'))
+        elif failure in ('ambiguous_folder_patient', 'ambiguous_folder_date'):
+            conflicting = '998_S_9998' if failure == 'ambiguous_folder_patient' else '2020-02-01_12_00'
+            nested = original.parent / conflicting
+            nested.mkdir()
+            original.rename(nested / original.name)
         elif failure == 'mixed':
             f = next(original.glob('*.dcm'))
             ds = pydicom.dcmread(f)
@@ -182,6 +210,7 @@ def test_bad_source_never_reaches_converter(tmp_path, monkeypatch, failure):
     assert direct.convert(receipt, dicom, dataset) == (0,1)
     row, = read(dataset / direct.EVIDENCE / 'conversion-audit.tsv')
     assert row['reason'] and row['status'] == ('missing_dicom' if failure == 'missing' else 'held')
+    assert json.loads(row['dicom_source_dirs']) == sorted(str(p) for p in dicom.rglob('I200'))
     assert not list(dataset.glob('sub-*'))
 
 

@@ -42,17 +42,19 @@ $STUDY/
 
 ### 02 · Download and extract the DICOM series
 
-Use `09.download-candidates.txt` in ADNI IDA to download the selected images. Extract the participant folders under `LONI_download/sourcedata/`. Each Image ID directory contains the DICOM instances for one series.
+Use `09.download-candidates.txt` in ADNI IDA to download the selected images. Extract the downloads under `LONI_download/sourcedata/`. You can keep each batch in its own folder. Stage 02 searches recursively for each selected Image ID and checks its participant and acquisition date against stage 01.
 
 ```text
-$STUDY/LONI_download/sourcedata/999_S_9999/
-├── <resting EPI series>/<date and time>/I901/
+$STUDY/LONI_download/sourcedata/
+├── batch-a/ADNI/999_S_9999/Resting_State/2020-01-01/I901/
 │   ├── <instance-1>.dcm
 │   └── …
-└── <T1 series>/<date and time>/I902/
+└── batch-b/999_S_9999/T1/2020-01-01/I902/
     ├── <instance-1>.dcm
     └── …
 ```
+
+Pass a common download folder or a single participant folder with `original --dicom /path/to/download`. Keep the participant ID, scan date and Image ID directory names intact. [DICOM input layouts](RS-fMRI/02-bids/docs/02_04_convert_dicom.md#download-folders)
 
 ### 02 · Convert DICOM to participant folders with `original`
 

@@ -1,6 +1,6 @@
 # 02 · Convert DICOM scans to BIDS
 
-Extract the selected DICOMs under `$STUDY/LONI_download/sourcedata/<participant>/<series>/<date>/I<number>/`.
+Extract the selected DICOMs under `$STUDY/LONI_download/sourcedata/`. Stage 02 searches each batch recursively and matches the participant, scan date and Image ID to the selection. [Download folder examples](02_04_convert_dicom.md#download-folders)
 
 [Run this stage](../README.md)
 

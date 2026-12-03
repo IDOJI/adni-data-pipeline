@@ -2,6 +2,17 @@
 
 Install dcm2niix on your PATH to convert DICOM downloads. The stage 01 selection receipt identifies the download list and candidate registry. [Stage 02 commands](../README.md)
 
+## Download folders
+
+Point `original --dicom` to the common root of the extracted downloads, or to a single participant directory. The default root is `$STUDY/LONI_download/sourcedata/`. The following examples show two selected series within that root.
+
+```text
+batch-a/ADNI/999_S_9999/Resting_State/2020-01-01_12_00/I901/
+batch-b/999_S_9999/2020-01-01/MPRAGE/I902/
+```
+
+The converter searches for the participant directory and the selected Image ID directory at any depth. Between them it needs one unambiguous acquisition date. The participant and date must match the stage 01 selection. An absent selected ID is reported as missing. Missing or conflicting folder identity or date evidence, and multiple folders for one selected Image ID, hold that series for review. In `Original/sourcedata/conversion/conversion-audit.tsv`, the `dicom_source_dirs` column lists the full matching folder paths for each selected ID. The adjacent per-series JSON record lists the DICOM files used in a successful conversion.
+
 ## Participant folders
 
 After stage 01 selection and download, run the stage 02 `original` command. It reads the selected Image IDs from the receipt and converts their DICOM series directly. For a synthetic participant with two scans on the same day, the study folder contains these files.
@@ -21,7 +32,7 @@ Each series uses its own acquisition date and Image ID. The Image ID distinguish
 
 ## How an Image ID reaches BIDS
 
-1. `original` looks up the selected ID under `LONI_download/sourcedata/<participant>/<series>/<date>/I<number>/`. Unselected IDs are ignored. Both download tiers can be converted for inspection.
+1. `original` looks up the selected Image ID recursively under the download root. Unselected IDs are ignored. Both download tiers can be converted for inspection.
 2. It checks the folder identity and the series UID of **every DICOM instance** against the registry. Available DICOM dates, recognizable participant IDs and ADNI IDs in source filenames must agree. It records the original instance hashes and runs dcm2niix once on those staged inputs.
 3. Review `Original/sourcedata/conversion/conversion-audit.tsv` for missing or held Image IDs. The `series/` folder beside the audit holds per-ID source evidence. If a download is incomplete, `original` returns a nonzero status and retains successfully converted pairs. Use a fresh output folder after correcting the input.
 4. Run `convert` on the resulting `Original/` folder. It places the T1w or resting BOLD NIfTI and its JSON in `sub-ADNI…/ses-YYYYMMDD/anat/` or `func/`. Each modality has its own run numbers, assigned by ascending Image ID across the full selected list for that day. This keeps repeat acquisitions distinct. The image header and geometry come from dcm2niix. The anonymized sidecar retains the verified series UID and Image ID for private linkage.
@@ -40,7 +51,7 @@ With a stage 01 receipt, the command matches the selected participant, modality,
 
 ## Convert corrected downloads
 
-For corrected downloads, choose fresh participant and BIDS directories inside your study. Use the same `--original` path for both commands. To read an extracted DICOM download elsewhere, pass its participant-folder root to `original --dicom`. For an existing workflow that converts directly from DICOM to BIDS, pass `convert --dicom /path/to/extracted/DICOMs`.
+For corrected downloads, choose fresh participant and BIDS directories inside your study. Use the same `--original` path for both commands. To read an extracted DICOM download elsewhere, pass the common download root or a participant directory to `original --dicom`. For an existing workflow that converts directly from DICOM to BIDS, pass `convert --dicom /path/to/extracted/DICOMs`.
 
 ```sh
 STUDY="/absolute/path/to/my ADNI study"
