@@ -8,7 +8,7 @@ Convert the selected DICOM series and verify each BOLD–T1w pair against its so
 
 ## 🟩 Set local paths
 
-Set `REPO` to your code checkout. Set `ADNI_WORK_DIR` to the private folder where the pipeline reads selection records and writes `Original/` and `02-bids/`. If you have run stage 01, use the folder containing `01-selection/`. If your downloaded DICOMs are elsewhere, pass their location with `--dicom`. Run the blocks in the same terminal.
+Set `REPO` to your code checkout. If you already have `Original/`, set `ADNI_WORK_DIR` to its **parent folder** outside the checkout. The example assumes `Original/` is at `$HOME/adni-work/Original/`. Replace `$HOME/adni-work` with the path to your own folder. If you have run stage 01, use the folder containing `01-selection/`. Run the blocks in the same terminal.
 
 ```sh
 REPO="$HOME/adni-data-pipeline"
@@ -32,11 +32,25 @@ Look under `$ADNI_WORK_DIR/Original/<participant>/EPI/` for resting-state images
 
 ## 🟩 Organize the converted images as BIDS
 
-Run `convert` to read the NIfTI/JSON pairs in `$ADNI_WORK_DIR/Original/` and build `$BIDS`. You can start here with an existing `Original/` tree, including when you have no stage 01 receipt. To read participant folders stored elsewhere, pass their root with `--original /path/to/Original`. [Input requirements](docs/02_04_convert_dicom.md#start-from-existing-participant-folders)
+If you already have participant NIfTI/JSON pairs in `Original/`, start here and skip the DICOM conversion above. Run `convert` to create the BIDS dataset. To read participant folders stored elsewhere, pass their root with `--original /path/to/Original`. [Input requirements](docs/02_04_convert_dicom.md#start-from-existing-participant-folders)
 
 ```sh
 "$RSFMRI/.venv/bin/python" "$RSFMRI/02-bids/code/02_00_prepare_bids.py" "$BIDS" convert
 ```
+
+Starting with only `Original/`, the work folder looks like this after `convert`.
+
+```text
+$HOME/adni-work/         # ADNI_WORK_DIR
+├── Original/            # Existing NIfTI/JSON input
+│   └── 999_S_9999/
+│       ├── EPI/
+│       └── T1/
+└── 02-bids/
+    └── rawdata/         # BIDS dataset created by convert
+```
+
+`01-selection/` appears only when you run stage 01 with the ADNI collection and QC tables. You can run `convert` before that step.
 
 ## 🟩 Verify the BOLD–T1w pairs
 
