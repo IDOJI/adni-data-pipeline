@@ -2,6 +2,7 @@
 from collections import Counter, defaultdict
 import json
 import math
+import os
 from pathlib import Path
 import re
 import shutil
@@ -19,6 +20,7 @@ from s5d_bids_identity import binding
 EVIDENCE = Path('sourcedata/conversion')
 GENERATOR = 'ADNI Image ID conversion'
 TIERS = {'source_qc_pass', 'for_qc_review'}
+PARTICIPANT = re.compile(r'\d{3}_S_\d{4,}')
 HASH_FIELDS = ['SOURCE_PTID', 'STUDY_DATE', 'MODALITY', 'SOURCE_IMAGE_ID', 'SERIES_UID',
                'NIFTI_SHA256', 'BIDS_NIFTI', 'CONVERTED_JSON_SHA256', 'DICOM_MANIFEST_SHA256']
 ORIGINAL_HASH_FIELDS = ['ORIGINAL_NIFTI' if field == 'BIDS_NIFTI' else field for field in HASH_FIELDS]
@@ -43,7 +45,7 @@ def selected_rows(proof):
     if not ids or len(set(ids)) != len(ids) or sorted('I' + i for i in ids) != sorted(download):
         raise ValueError('Download list and selected Image IDs are empty, duplicated or inconsistent.')
     for r in rows:
-        if (not re.fullmatch(r'\d{3}_S_\d{4,}', r['PTID']) or r['MODALITY'] not in ('T1', 'EPI')
+        if (not PARTICIPANT.fullmatch(r['PTID']) or r['MODALITY'] not in ('T1', 'EPI')
                 or r['IMAGE_ID'] != image_id(r['IMAGE_ID']) or r['MRI_STUDY_DATE'] != scan_date(r['MRI_STUDY_DATE'])):
             raise ValueError('Invalid identifier in the Stage 1 selection.')
     return sorted(rows, key=lambda r: (r['PTID'], r['MRI_STUDY_DATE'], r['MODALITY'], int(r['IMAGE_ID'])))
@@ -53,10 +55,38 @@ def source_index(root, ids):
     if not root.is_dir():
         raise ValueError(f'Missing extracted DICOM directory: {root}')
     locations = defaultdict(list)
-    for path in root.glob('*/*/*/*'):
-        if path.is_dir() and re.fullmatch(r'[Ii]?\d+', path.name) and image_id(path.name) in ids:
-            locations[image_id(path.name)].append(path)
+
+    def report_error(error):
+        raise error  # An unreadable branch could contain a second copy of a selected series.
+
+    for parent, directories, _ in os.walk(root, onerror=report_error):
+        for name in directories:
+            if re.fullmatch(r'[Ii]?[0-9]+', name):
+                iid = image_id(name)
+                if iid in ids:
+                    path = Path(parent) / name
+                    # A bare number can also name a delivery batch above the participant.
+                    if name.isdigit() and not any(PARTICIPANT.fullmatch(part) for part in
+                                                  (root.name, *path.parent.relative_to(root).parts)):
+                        continue
+                    locations[iid].append(path)
     return locations
+
+
+def check_source_path(root, src, row):
+    """Identify the participant and scan date within the supplied download tree."""
+    parts = (root.name, *src.parent.relative_to(root).parts)
+    participants = {part for part in parts if PARTICIPANT.fullmatch(part)}
+    if src.resolve() != src or participants != {row['PTID']}:
+        raise HeldSeries('Source path is redirected or its participant identity disagrees with Stage 1')
+    dates = set()
+    for part in parts[parts.index(row['PTID']) + 1:]:
+        try:
+            dates.add(scan_date(part.split('_', 1)[0]))
+        except ValueError:
+            continue  # Series names and download wrappers can occur at any depth.
+    if dates != {row['MRI_STUDY_DATE']}:
+        raise HeldSeries('Missing, conflicting or mismatched acquisition date in the source path')
 
 
 def snapshot_series(src, inputs, row):
@@ -69,6 +99,8 @@ def snapshot_series(src, inputs, row):
             continue
         if path.is_symlink():
             raise HeldSeries('Unexpected symbolic link in the source series')
+        if path.is_dir() and re.fullmatch(r'[Ii][0-9]+', path.name):
+            raise HeldSeries('Nested Image ID folder inside the source series')
         if not path.is_file() or path.suffix.lower() in ('.txt', '.xml', '.json', '.csv'):
             continue
         staged = inputs / f'{len(evidence):07}.dcm'
@@ -217,7 +249,7 @@ def convert(receipt, dicom, destination, *, original=False):
     uids = Counter(r['SERIES_UID'] for r in rows)
     path_field = 'ORIGINAL_NIFTI' if original else 'BIDS_NIFTI'
     hash_fields = ORIGINAL_HASH_FIELDS if original else HASH_FIELDS
-    audit_fields = [*AUDIT_FIELDS[:-1], path_field.lower()]
+    audit_fields = [*AUDIT_FIELDS[:-1], path_field.lower(), 'dicom_source_dirs']
     evidence, audits = [], []
     scans = defaultdict(list)
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -231,22 +263,17 @@ def convert(receipt, dicom, destination, *, original=False):
             report = {key: row[key] for key in AUDIT_FIELDS[:5]}
             report.update(status='held', reason='')
             report[path_field.lower()] = ''
+            matches = locations[iid]
+            report['dicom_source_dirs'] = json.dumps([str(p) for p in sorted(matches)], ensure_ascii=False)
             audits.append(report)
             try:
-                matches = locations[iid]
                 if not matches:
                     report['status'] = 'missing_dicom'
                     raise HeldSeries('Selected Image ID was not found in the download')
                 if len(matches) != 1:
                     raise HeldSeries('Multiple source folders for the same Image ID')
                 src = matches[0]
-                ptid, _, day, _ = src.relative_to(dicom).parts
-                try:
-                    folder_date = scan_date(day.split('_')[0])
-                except ValueError as exc:
-                    raise HeldSeries('Invalid date in the IDA source folder') from exc
-                if src.resolve() != src or ptid != row['PTID'] or folder_date != row['MRI_STUDY_DATE']:
-                    raise HeldSeries('Source folder participant or date differs from selection')
+                check_source_path(dicom, src, row)
                 if not row['SERIES_UID'] or uids[row['SERIES_UID']] != 1:
                     raise HeldSeries('Stage 1 series UID missing or ambiguous')
                 with TemporaryDirectory(dir=tmp) as work:

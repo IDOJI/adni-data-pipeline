@@ -30,7 +30,7 @@ Stage 01 takes `"$STUDY"` and reads the collection and QC tables there. Stages 0
 |---|---|
 | `collections/` | Scan lists exported from ADNI |
 | `LONI_download/clindata/` | ADNI quality and clinical tables |
-| `LONI_download/sourcedata/` | Unzipped DICOM images, starting with the participant folders |
+| `LONI_download/sourcedata/` | Extracted DICOM series, optionally grouped in download batch folders |
 | `Original/` | NIfTI/JSON pairs organized by participant, modality, acquisition date and Image ID for BIDS conversion |
 | `review/` | Reviewed exclusions, scanner labels and external conversion records |
 | `license.txt` and `templateflow/` | FreeSurfer license and downloaded templates for step 3 |

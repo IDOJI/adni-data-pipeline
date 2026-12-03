@@ -80,7 +80,7 @@ def bids(args):
 if __name__ == '__main__':
     cli = parser(__doc__, ('original', 'convert', 'bind'))
     for flag, label in [('selection', 'Existing Step 3.B selection receipt'),
-                        ('dicom', 'Extracted IDA DICOM directory (direct DICOM input when used with convert)'),
+                        ('dicom', 'Extracted IDA download root or participant directory to search recursively (direct DICOM input with convert)'),
                         ('original', 'Participant EPI/T1 directory (default: STUDY/Original)'),
                         ('bids', 'New conversion destination or existing BIDS dataset'),
                         ('evidence', 'Independent conversion hash CSV or source-mapping JSON'),
