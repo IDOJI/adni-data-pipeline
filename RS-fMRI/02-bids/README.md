@@ -8,12 +8,12 @@ Convert the selected DICOM series and verify each BOLD–T1w pair against its so
 
 ## 🟩 Set local paths
 
-Set `REPO` to your local checkout or its new location and `STUDY` to your private study folder outside the repository. Run the blocks in the same terminal.
+Set `REPO` to your code checkout. Set `ADNI_WORK_DIR` to the private folder where the pipeline reads selection records and writes `Original/` and `02-bids/`. If you have run stage 01, use the folder containing `01-selection/`. If your downloaded DICOMs are elsewhere, pass their location with `--dicom`. Run the blocks in the same terminal.
 
 ```sh
 REPO="$HOME/adni-data-pipeline"
-STUDY="/absolute/path/to/my ADNI study"
-BIDS="$STUDY/02-bids/rawdata"
+ADNI_WORK_DIR="$HOME/adni-work"
+BIDS="$ADNI_WORK_DIR/02-bids/rawdata"
 RSFMRI="$REPO/RS-fMRI"
 [ -e "$REPO/.git" ] || git clone https://github.com/IDOJI/adni-data-pipeline.git "$REPO"
 ```
@@ -22,17 +22,17 @@ On first use, [install the Python environment](../support/docs/00_03_installatio
 
 ## 🟩 Convert downloaded DICOMs into participant folders
 
-After stage 01, extract the selected IDA downloads under `$STUDY/LONI_download/sourcedata/` and install dcm2niix. You can keep batches inside separate subfolders of this download root. To convert from another location, add `--dicom /path/to/download` to the command below. [Download folder examples](docs/02_04_convert_dicom.md#download-folders) · [Stage software](../support/docs/00_03_installation.md#stage-software)
+After stage 01, extract the selected IDA downloads under `$ADNI_WORK_DIR/LONI_download/sourcedata/` and install dcm2niix. You can keep batches inside separate subfolders of this download root. To convert from another location, add `--dicom /path/to/download` to the command below. [Download folder examples](docs/02_04_convert_dicom.md#download-folders) · [Stage software](../support/docs/00_03_installation.md#stage-software)
 
 ```sh
 "$RSFMRI/.venv/bin/python" "$RSFMRI/02-bids/code/02_00_prepare_bids.py" "$BIDS" original
 ```
 
-Look under `$STUDY/Original/<participant>/EPI/` for resting-state images and `T1/` for structural images. Each NIfTI and its JSON sidecar share a filename stem containing the participant, modality, acquisition date and ADNI Image ID. [Example output](docs/02_04_convert_dicom.md#participant-folders)
+Look under `$ADNI_WORK_DIR/Original/<participant>/EPI/` for resting-state images and `T1/` for structural images. Each NIfTI and its JSON sidecar share a filename stem containing the participant, modality, acquisition date and ADNI Image ID. [Example output](docs/02_04_convert_dicom.md#participant-folders)
 
 ## 🟩 Organize the converted images as BIDS
 
-Run `convert` to read the NIfTI/JSON pairs in `$STUDY/Original/` and build `$BIDS`. You can start here with an existing `Original/` tree, including when you have no stage 01 receipt. To read participant folders stored elsewhere, pass their root with `--original /path/to/Original`. [Input requirements](docs/02_04_convert_dicom.md#start-from-existing-participant-folders)
+Run `convert` to read the NIfTI/JSON pairs in `$ADNI_WORK_DIR/Original/` and build `$BIDS`. You can start here with an existing `Original/` tree, including when you have no stage 01 receipt. To read participant folders stored elsewhere, pass their root with `--original /path/to/Original`. [Input requirements](docs/02_04_convert_dicom.md#start-from-existing-participant-folders)
 
 ```sh
 "$RSFMRI/.venv/bin/python" "$RSFMRI/02-bids/code/02_00_prepare_bids.py" "$BIDS" convert

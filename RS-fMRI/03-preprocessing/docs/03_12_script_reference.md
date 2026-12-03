@@ -1,6 +1,6 @@
 # 03.12 · Preprocessing scripts
 
-Preview concurrency with `--dry-run`, or cap it with `--max-cpus`, `--max-memory-gib` and `--max-jobs`. The scheduler records `validated_acquisitions_per_hour` in `$STUDY/03-imaging/resources/*-schedule.jsonl`.
+Preview concurrency with `--dry-run`, or cap it with `--max-cpus`, `--max-memory-gib` and `--max-jobs`. The scheduler records `validated_acquisitions_per_hour` in `$ADNI_WORK_DIR/03-imaging/resources/*-schedule.jsonl`.
 
 <a id="script-origins"></a>
 

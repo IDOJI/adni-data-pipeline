@@ -13,14 +13,14 @@ RSFMRI="$REPO/RS-fMRI"
 
 ## Choose a home for your data
 
-Reuse the `STUDY` path from your stage README. If you are starting here, replace the example with your private study folder.
+Choose a private folder outside the code checkout for your ADNI inputs, selection records and results. The example uses `$HOME/adni-work`. If you have already run stage 01, use the folder containing `01-selection/`.
 
 ```sh
-export STUDY="${STUDY:-/absolute/path/to/my ADNI study}"
-mkdir -p "$STUDY/collections" "$STUDY/LONI_download/clindata" "$STUDY/review"
+export ADNI_WORK_DIR="${ADNI_WORK_DIR:-$HOME/adni-work}"
+mkdir -p "$ADNI_WORK_DIR/collections" "$ADNI_WORK_DIR/LONI_download/clindata" "$ADNI_WORK_DIR/review"
 ```
 
-Stage 01 takes `"$STUDY"` and reads the collection and QC tables there. Stages 02–07 use `"$STUDY/02-bids/rawdata"` in their README commands.
+Stage 01 takes `"$ADNI_WORK_DIR"` and reads the collection and QC tables there. Stages 02–07 use `"$ADNI_WORK_DIR/02-bids/rawdata"` in their README commands.
 
 **[Start with stage 01](../../01-selection/README.md)**
 
@@ -41,17 +41,17 @@ The scripts create `01-selection/`, `02-bids/`, `03-imaging/` and `04-harmonizat
 
 ## BIDS stored outside the study folder
 
-If `<study>/02-bids/rawdata` links to an existing BIDS dataset on another drive, use that study-side path in the stage 02–07 commands. To bind a dataset elsewhere without a link, supply its path and the study folder. Stage 02 requires the stage 01 selection and conversion evidence. [Binding requirements](../../02-bids/docs/02_08_verify_image_pairs.md)
+If `$ADNI_WORK_DIR/02-bids/rawdata` links to an existing BIDS dataset on another drive, use that path in the stage 02–07 commands. To bind a dataset elsewhere without a link, supply its path and the ADNI work directory. Stage 02 requires the stage 01 selection and conversion evidence. [Binding requirements](../../02-bids/docs/02_08_verify_image_pairs.md)
 
 ```sh
 BIDS="/absolute/path/to/external/BIDS"
-"$RSFMRI/.venv/bin/python" "$RSFMRI/02-bids/code/02_00_prepare_bids.py" "$STUDY" bind --bids "$BIDS"
+"$RSFMRI/.venv/bin/python" "$RSFMRI/02-bids/code/02_00_prepare_bids.py" "$ADNI_WORK_DIR" bind --bids "$BIDS"
 ```
 
 To preprocess the verified pairs, run this in the same terminal.
 
 ```sh
-"$RSFMRI/.venv/bin/python" "$RSFMRI/03-preprocessing/code/03_00_preprocess.py" "$STUDY" --bids "$BIDS"
+"$RSFMRI/.venv/bin/python" "$RSFMRI/03-preprocessing/code/03_00_preprocess.py" "$ADNI_WORK_DIR" --bids "$BIDS"
 ```
 
-For stages 04–07, pass `"$STUDY"` as the first argument to use that study’s derivatives and review records.
+For stages 04–07, pass `"$ADNI_WORK_DIR"` as the first argument to use that study’s derivatives and review records.

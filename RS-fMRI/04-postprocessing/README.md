@@ -6,12 +6,12 @@ XCP-D denoises the eligible runs published by stage 03 and writes regional time 
 
 ## 🟩 Set local paths
 
-Set `REPO` to your local checkout or its new location and `STUDY` to your private study folder outside the repository. Run the blocks in the same terminal.
+Set `REPO` to your code checkout. Set `ADNI_WORK_DIR` to the same private work folder used in stage 01 (the folder containing `01-selection/`). Run the blocks in the same terminal.
 
 ```sh
 REPO="$HOME/adni-data-pipeline"
-STUDY="/absolute/path/to/my ADNI study"
-BIDS="$STUDY/02-bids/rawdata"
+ADNI_WORK_DIR="$HOME/adni-work"
+BIDS="$ADNI_WORK_DIR/02-bids/rawdata"
 RSFMRI="$REPO/RS-fMRI"
 [ -e "$REPO/.git" ] || git clone https://github.com/IDOJI/adni-data-pipeline.git "$REPO"
 ```

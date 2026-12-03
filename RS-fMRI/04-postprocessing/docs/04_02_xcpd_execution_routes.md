@@ -38,7 +38,7 @@ python 06-quality-control/code/06_06_validate_clinical.py \
 
 ## Use existing study results
 
-Pass `--binding` to `python 03-preprocessing/code/03_00_preprocess.py "$STUDY"` to reuse the stage 02 binding receipt. Once preprocessing is complete, run `python 04-postprocessing/code/04_00_postprocess.py "$STUDY"`. If multiple acquisitions share a dated output, review the scans and pass a text file with one reviewed EPI key per line via `--pairs`. Find per-scan logs under `03-imaging/cases/I<image-id>/` in the study folder.
+Pass `--binding` to `python 03-preprocessing/code/03_00_preprocess.py "$ADNI_WORK_DIR"` to reuse the stage 02 binding receipt. Once preprocessing is complete, run `python 04-postprocessing/code/04_00_postprocess.py "$ADNI_WORK_DIR"`. If multiple acquisitions share a dated output, review the scans and pass a text file with one reviewed EPI key per line via `--pairs`. Find per-scan logs under `03-imaging/cases/I<image-id>/` in the study folder.
 
 If the cohort quality flags are already reviewed, pass their TSV via `--mriqc-flags` to `finalize`. To run `clinical` from existing outputs, pass the cohort's finalized `final_qc_master.tsv` via `--final-qc`, the source-QC directory via `--source-qc`, and the audited image-date links with ages via `--scan-links`.
 

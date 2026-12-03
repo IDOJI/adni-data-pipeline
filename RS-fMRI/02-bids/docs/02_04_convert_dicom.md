@@ -4,7 +4,7 @@ Install dcm2niix on your PATH to convert DICOM downloads. The stage 01 selection
 
 ## Download folders
 
-Point `original --dicom` to the common root of the extracted downloads, or to a single participant directory. The default root is `$STUDY/LONI_download/sourcedata/`. The following examples show two selected series within that root.
+Point `original --dicom` to the common root of the extracted downloads, or to a single participant directory. The default root is `$ADNI_WORK_DIR/LONI_download/sourcedata/`. The following examples show two selected series within that root.
 
 ```text
 batch-a/ADNI/999_S_9999/Resting_State/2020-01-01_12_00/I901/
@@ -44,7 +44,7 @@ Each series uses its own acquisition date and Image ID. The Image ID distinguish
 From `RS-fMRI/`, run the following command on a study containing `Original/`. For a tree elsewhere, append `--original /path/to/Original`.
 
 ```sh
-.venv/bin/python 02-bids/code/02_00_prepare_bids.py "$STUDY" convert
+.venv/bin/python 02-bids/code/02_00_prepare_bids.py "$ADNI_WORK_DIR" convert
 ```
 
 With a stage 01 receipt, the command matches the selected participant, modality, date and Image ID to the corresponding files. Without a receipt, it uses the participant folders and filenames to organize the scans as BIDS. To verify pairs from that standalone conversion, supply the reviewed stage 01 selection and independent conversion evidence to `bind`. [Pair verification](02_08_verify_image_pairs.md)
@@ -54,15 +54,15 @@ With a stage 01 receipt, the command matches the selected participant, modality,
 For corrected downloads, choose fresh participant and BIDS directories inside your study. Use the same `--original` path for both commands. To read an extracted DICOM download elsewhere, pass the common download root or a participant directory to `original --dicom`. For an existing workflow that converts directly from DICOM to BIDS, pass `convert --dicom /path/to/extracted/DICOMs`.
 
 ```sh
-STUDY="/absolute/path/to/my ADNI study"
-.venv/bin/python 02-bids/code/02_00_prepare_bids.py "$STUDY" original --original "$STUDY/Original-revised"
-.venv/bin/python 02-bids/code/02_00_prepare_bids.py "$STUDY" convert --original "$STUDY/Original-revised" --bids "$STUDY/02-bids/revised-rawdata"
+ADNI_WORK_DIR="$HOME/adni-work"
+.venv/bin/python 02-bids/code/02_00_prepare_bids.py "$ADNI_WORK_DIR" original --original "$ADNI_WORK_DIR/Original-revised"
+.venv/bin/python 02-bids/code/02_00_prepare_bids.py "$ADNI_WORK_DIR" convert --original "$ADNI_WORK_DIR/Original-revised" --bids "$ADNI_WORK_DIR/02-bids/revised-rawdata"
 ```
 
 Review its conversion audit before creating a fresh binding.
 
 ```sh
-.venv/bin/python 02-bids/code/02_00_prepare_bids.py "$STUDY" bind --bids "$STUDY/02-bids/revised-rawdata" --binding-dir "$STUDY/02-bids/revised-binding"
+.venv/bin/python 02-bids/code/02_00_prepare_bids.py "$ADNI_WORK_DIR" bind --bids "$ADNI_WORK_DIR/02-bids/revised-rawdata" --binding-dir "$ADNI_WORK_DIR/02-bids/revised-binding"
 ```
 
 ## Evidence and references

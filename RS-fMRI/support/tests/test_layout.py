@@ -374,7 +374,7 @@ def test_numbered_markdown_and_github_stage_indexes():
         assert targets.intersection({directory / 'docs', primary}), landing
         commands = '\n'.join(re.findall(r'```sh\n(.*?)\n```', landing.read_text(), re.S))
         if stage == '01-selection':
-            assert f'{stage}/code/{entry}" "$STUDY"' in commands, landing
+            assert f'{stage}/code/{entry}" "$ADNI_WORK_DIR"' in commands, landing
             assert '02-bids/rawdata' not in commands and '$BIDS' not in commands, landing
         else:
             assert f'{stage}/code/{entry}" "$BIDS"' in commands and '/02-bids/rawdata' in commands, landing

@@ -1,12 +1,12 @@
 # 02 · Convert DICOM scans to BIDS
 
-Extract the selected DICOMs under `$STUDY/LONI_download/sourcedata/`. Stage 02 searches each batch recursively and matches the participant, scan date and Image ID to the selection. [Download folder examples](02_04_convert_dicom.md#download-folders)
+Extract the selected DICOMs under `$ADNI_WORK_DIR/LONI_download/sourcedata/`. Stage 02 searches each batch recursively and matches the participant, scan date and Image ID to the selection. [Download folder examples](02_04_convert_dicom.md#download-folders)
 
 [Run this stage](../README.md)
 
 Use `original` to create participant-organized NIfTI and JSON files directly from the selected DICOMs. Check each scan under `Original/<participant>/EPI/` or `Original/<participant>/T1/` by its acquisition date and Image ID. [Example output](02_04_convert_dicom.md#participant-folders)
 
-Next, `convert` reads `$STUDY/Original/`, writes the BIDS dataset and records each Image ID in `sourcedata/conversion/conversion-audit.tsv`. For an existing BIDS dataset, start with `bind` and supply its conversion evidence. [Binding existing BIDS](02_08_verify_image_pairs.md)
+Next, `convert` reads `$ADNI_WORK_DIR/Original/`, writes the BIDS dataset and records each Image ID in `sourcedata/conversion/conversion-audit.tsv`. For an existing BIDS dataset, start with `bind` and supply its conversion evidence. [Binding existing BIDS](02_08_verify_image_pairs.md)
 
 `02-bids/binding/04.epi-execution-manifest.csv` lists ready pairs. The binding receipt identifies their exact images and metadata. [03 · Preprocess fMRI with fMRIPrep](../../03-preprocessing/README.md)
 

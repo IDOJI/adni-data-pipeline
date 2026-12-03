@@ -12,8 +12,8 @@ For date-based sessions such as `ses-YYYYMMDD`, the NFQ row must match the parti
 
 ```sh
 python 02-bids/code/02_04_insert_philips_slicetiming.py --dry-run \
-  --bids-dir "$STUDY/02-bids/rawdata" --metadata-csv "$STUDY/LONI_download/clindata/NFQ.csv" \
-  --report-tsv "$STUDY/review/philips-slice-timing.tsv"
+  --bids-dir "$ADNI_WORK_DIR/02-bids/rawdata" --metadata-csv "$ADNI_WORK_DIR/LONI_download/clindata/NFQ.csv" \
+  --report-tsv "$ADNI_WORK_DIR/review/philips-slice-timing.tsv"
 ```
 
 If you use a private YAML, set `paths.clinica_bids_dir` to the converted BIDS tree, `paths.adni_fmri_metadata_csv` to the matching NFQ table and `slice_timing.report_tsv` to your audit filename. Keep the original sidecars. Inspect the dry-run report before applying changes to the working BIDS copy. `SliceTiming` gives per-slice acquisition times; `PhaseEncodingDirection` requires separate evidence for the axis and sign.
