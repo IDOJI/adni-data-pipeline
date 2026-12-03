@@ -1,4 +1,4 @@
-"""Convert exactly the downloaded, selected ADNI series to a new private BIDS dataset."""
+"""Convert selected ADNI DICOM series to a private Original or BIDS dataset."""
 from collections import Counter, defaultdict
 import json
 import math
@@ -21,6 +21,7 @@ GENERATOR = 'ADNI Image ID conversion'
 TIERS = {'source_qc_pass', 'for_qc_review'}
 HASH_FIELDS = ['SOURCE_PTID', 'STUDY_DATE', 'MODALITY', 'SOURCE_IMAGE_ID', 'SERIES_UID',
                'NIFTI_SHA256', 'BIDS_NIFTI', 'CONVERTED_JSON_SHA256', 'DICOM_MANIFEST_SHA256']
+ORIGINAL_HASH_FIELDS = ['ORIGINAL_NIFTI' if field == 'BIDS_NIFTI' else field for field in HASH_FIELDS]
 AUDIT_FIELDS = ['IMAGE_ID', 'PTID', 'MRI_STUDY_DATE', 'MODALITY', 'DOWNLOAD_TIER', 'status', 'reason', 'bids_nifti']
 HEADER_TAGS = ['SeriesInstanceUID', 'SOPInstanceUID', 'Modality', 'PatientID', 'StudyDate',
                'AcquisitionDate', 'AcquisitionDateTime']
@@ -98,26 +99,9 @@ def snapshot_series(src, inputs, row):
     return evidence
 
 
-def convert_one(exe, src, row, work, logs, dataset, stem):
-    inputs, products = work / 'inputs', work / 'outputs'
-    files = snapshot_series(src, inputs, row)
-    products.mkdir()
-    options = ['-g', 'i', '-b', 'y', '-ba', 'y', '-z', 'y', '-w', '2', '-f', '%j']
-    with (logs / ('I' + row['IMAGE_ID'] + '.log')).open('w') as log:
-        result = subprocess.run([exe, *options, '-o', products, inputs], stdout=log, stderr=subprocess.STDOUT)
-    if result.returncode:
-        raise HeldSeries(f'dcm2niix exited with code {result.returncode}')
-    images = list(products.glob('*.nii*'))
-    if len(images) != 1 or not images[0].name.endswith('.nii.gz') or list(products.glob('*.bv*')):
-        raise HeldSeries('Expected one compressed MR image; review split, diffusion or missing outputs')
-    nii = images[0]
-    sidecar = nii.with_suffix('').with_suffix('.json')
-    # %j is read independently by dcm2niix from the input DICOMs.
-    if (not re.fullmatch(re.escape(row['SERIES_UID']) + r'(?:_[A-Za-z0-9_-]+)?', nii.name[:-7])
-            or set(products.glob('*.json')) != {sidecar}):
-        raise HeldSeries('Converter output UID or matching sidecar is ambiguous')
+def validate_image(nii, meta, row):
+    """Check the converted image and acquisition metadata against the selected series."""
     try:
-        meta = json.loads(sidecar.read_text())
         shape = nib.load(nii).shape
         if not isinstance(meta, dict) or len(shape) != (3 if row['MODALITY'] == 'T1' else 4) or min(shape) < 1:
             raise HeldSeries('Converted dimensions or sidecar disagree with the selected modality')
@@ -140,9 +124,34 @@ def convert_one(exe, src, row, work, logs, dataset, stem):
             if shape[3] < 2 or not math.isfinite(tr) or tr <= 0:
                 raise HeldSeries('Resting BOLD needs multiple volumes and a positive repetition time')
             meta['TaskName'] = 'rest'
-        save(sidecar, meta)
+        return meta
     except (nib.filebasedimages.ImageFileError, ValueError, TypeError) as exc:
         raise HeldSeries(str(exc)) from exc
+
+
+def convert_one(exe, src, row, work, logs, dataset, stem):
+    inputs, products = work / 'inputs', work / 'outputs'
+    files = snapshot_series(src, inputs, row)
+    products.mkdir()
+    options = ['-g', 'i', '-b', 'y', '-ba', 'y', '-z', 'y', '-w', '2', '-f', '%j']
+    with (logs / ('I' + row['IMAGE_ID'] + '.log')).open('w') as log:
+        result = subprocess.run([exe, *options, '-o', products, inputs], stdout=log, stderr=subprocess.STDOUT)
+    if result.returncode:
+        raise HeldSeries(f'dcm2niix exited with code {result.returncode}')
+    images = list(products.glob('*.nii*'))
+    if len(images) != 1 or not images[0].name.endswith('.nii.gz') or list(products.glob('*.bv*')):
+        raise HeldSeries('Expected one compressed MR image; review split, diffusion or missing outputs')
+    nii = images[0]
+    sidecar = nii.with_suffix('').with_suffix('.json')
+    # %j is read independently by dcm2niix from the input DICOMs.
+    if (not re.fullmatch(re.escape(row['SERIES_UID']) + r'(?:_[A-Za-z0-9_-]+)?', nii.name[:-7])
+            or set(products.glob('*.json')) != {sidecar}):
+        raise HeldSeries('Converter output UID or matching sidecar is ambiguous')
+    try:
+        meta = json.loads(sidecar.read_text())
+    except ValueError as exc:
+        raise HeldSeries('Invalid converter sidecar JSON') from exc
+    save(sidecar, validate_image(nii, meta, row))
     source_record = logs / ('I' + row['IMAGE_ID'] + '.json')
     save(source_record, dict(image_id=row['IMAGE_ID'], source_dir=str(src), series_uid=row['SERIES_UID'],
                              options=options, instances=files))
@@ -151,11 +160,48 @@ def convert_one(exe, src, row, work, logs, dataset, stem):
     nii.rename(output)
     json_output = sidecar.rename(dataset / (str(stem) + '.json'))
     return dict(SOURCE_PTID=row['PTID'], STUDY_DATE=row['MRI_STUDY_DATE'], MODALITY=row['MODALITY'],
-                SOURCE_IMAGE_ID=row['IMAGE_ID'], SERIES_UID=row['SERIES_UID'], BIDS_NIFTI=str(output.relative_to(dataset)),
+                SOURCE_IMAGE_ID=row['IMAGE_ID'], SERIES_UID=row['SERIES_UID'],
                 NIFTI_SHA256=sha(output), CONVERTED_JSON_SHA256=sha(json_output), DICOM_MANIFEST_SHA256=sha(source_record))
 
 
-def convert(receipt, dicom, destination):
+def original_stem(row):
+    ptid, modality = row['PTID'], row['MODALITY']
+    filename = f"{ptid}_{modality}_{row['MRI_STUDY_DATE']}_I{row['IMAGE_ID']}"
+    return Path(ptid, modality, filename)
+
+
+def bids_stems(rows):
+    counts = Counter()
+    for row in rows:
+        sub = 'sub-ADNI' + row['PTID'].replace('_', '')
+        ses = 'ses-' + row['MRI_STUDY_DATE'].replace('-', '')
+        modality = row['MODALITY']
+        counts[sub, ses, modality] += 1
+        run = f'run-{counts[sub, ses, modality]:02d}'
+        leaf = f'{sub}_{ses}_task-rest_{run}_bold' if modality == 'EPI' else f'{sub}_{ses}_{run}_T1w'
+        yield sub, ses, Path(sub, ses, 'func' if modality == 'EPI' else 'anat', leaf)
+
+
+def write_bids_metadata(dataset, scans, generators):
+    for (sub, ses), files in scans.items():
+        write(dataset / sub / ses / f'{sub}_{ses}_scans.tsv', files)
+    save(dataset / 'dataset_description.json', dict(Name='ADNI resting-state study', BIDSVersion='1.10.0',
+         DatasetType='raw', GeneratedBy=generators))
+    (dataset / 'README').write_text(
+        'Private ADNI structural T1w and resting-state BOLD acquisitions. Sessions use the original scan date. '
+        'Repeat acquisitions within a modality and session are ordered by Image ID. The table '
+        'sourcedata/conversion/conversion-audit.tsv links each selected ID to its conversion outcome.\n')
+
+
+def write_evidence(out, rows_evidence, audits, hash_fields, audit_fields, receipt, selection_hash, **provenance):
+    write(out / 'conversion-hashes.csv', rows_evidence, hash_fields)
+    write(out / 'conversion-audit.tsv', audits, audit_fields)
+    save(out / 'conversion.json', dict(selection=str(receipt) if receipt else None, selection_sha256=selection_hash,
+         evidence_sha256=sha(out / 'conversion-hashes.csv'), audit_sha256=sha(out / 'conversion-audit.tsv'),
+         **provenance))
+
+
+def convert(receipt, dicom, destination, *, original=False):
     selection_hash = sha(receipt)
     proof = binding.proof_files(receipt)
     rows = selected_rows(proof)
@@ -169,24 +215,22 @@ def convert(receipt, dicom, destination):
         raise ValueError('Could not identify the installed dcm2niix version.')
     locations = source_index(dicom, {r['IMAGE_ID'] for r in rows})
     uids = Counter(r['SERIES_UID'] for r in rows)
-    counts = Counter()
+    path_field = 'ORIGINAL_NIFTI' if original else 'BIDS_NIFTI'
+    hash_fields = ORIGINAL_HASH_FIELDS if original else HASH_FIELDS
+    audit_fields = [*AUDIT_FIELDS[:-1], path_field.lower()]
     evidence, audits = [], []
     scans = defaultdict(list)
     destination.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=destination.parent, prefix='.adni-convert-') as tmp:
-        dataset = Path(tmp) / 'rawdata'
+        dataset = Path(tmp) / 'dataset'
         logs = dataset / EVIDENCE / 'series'
         logs.mkdir(parents=True)
-        for row in rows:
-            iid, modality = row['IMAGE_ID'], row['MODALITY']
-            sub = 'sub-ADNI' + row['PTID'].replace('_', '')
-            ses = 'ses-' + row['MRI_STUDY_DATE'].replace('-', '')
-            counts[sub, ses, modality] += 1
-            run = f'run-{counts[sub, ses, modality]:02d}'
-            leaf = f'{sub}_{ses}_task-rest_{run}_bold' if modality == 'EPI' else f'{sub}_{ses}_{run}_T1w'
-            stem = Path(sub, ses, 'func' if modality == 'EPI' else 'anat', leaf)
+        for row, (sub, ses, bids_stem) in zip(rows, bids_stems(rows)):
+            iid = row['IMAGE_ID']
+            stem = original_stem(row) if original else bids_stem
             report = {key: row[key] for key in AUDIT_FIELDS[:5]}
-            report.update(status='held', reason='', bids_nifti='')
+            report.update(status='held', reason='')
+            report[path_field.lower()] = ''
             audits.append(report)
             try:
                 matches = locations[iid]
@@ -210,23 +254,17 @@ def convert(receipt, dicom, destination):
             except HeldSeries as exc:
                 report['reason'] = str(exc)
                 continue
+            relative = str(stem) + '.nii.gz'
+            record[path_field] = relative
             evidence.append(record)
-            report.update(status='converted', bids_nifti=record['BIDS_NIFTI'])
-            scans[sub, ses].append({'filename': str(Path(record['BIDS_NIFTI']).relative_to(Path(sub, ses)))})
-        for (sub, ses), files in scans.items():
-            write(dataset / sub / ses / f'{sub}_{ses}_scans.tsv', files)
-        save(dataset / 'dataset_description.json', dict(Name='ADNI resting-state study', BIDSVersion='1.10.0',
-             DatasetType='raw', GeneratedBy=[{'Name': GENERATOR}, {'Name': 'dcm2niix', 'Version': match.group()}]))
-        (dataset / 'README').write_text(
-            'Private ADNI structural T1w and resting-state BOLD acquisitions. Sessions use the original scan date. '
-            'Repeat acquisitions within a modality and session are ordered by Image ID. The table '
-            'sourcedata/conversion/conversion-audit.tsv links each selected ID to its conversion outcome.\n')
-        out = dataset / EVIDENCE
-        write(out / 'conversion-hashes.csv', evidence, HASH_FIELDS)
-        write(out / 'conversion-audit.tsv', audits, AUDIT_FIELDS)
-        save(out / 'conversion.json', dict(selection=str(receipt), selection_sha256=selection_hash, executable=exe,
-                                            version=match.group(), evidence_sha256=sha(out / 'conversion-hashes.csv'),
-                                            audit_sha256=sha(out / 'conversion-audit.tsv')))
+            report['status'] = 'converted'
+            report[path_field.lower()] = relative
+            if not original:
+                scans[sub, ses].append({'filename': str(Path(relative).relative_to(Path(sub, ses)))})
+        if not original:
+            write_bids_metadata(dataset, scans, [{'Name': GENERATOR}, {'Name': 'dcm2niix', 'Version': match.group()}])
+        write_evidence(dataset / EVIDENCE, evidence, audits, hash_fields, audit_fields, receipt, selection_hash,
+                       executable=exe, version=match.group())
         binding.proof_files(receipt)
         if sha(receipt) != selection_hash or destination.exists():
             raise ValueError('Selection changed or output already exists. Use a fresh conversion directory.')
@@ -238,6 +276,9 @@ def verify_conversion(dataset, receipt):
     directory = dataset / EVIDENCE
     run = binding.read_json(directory / 'conversion.json')
     hashes = directory / 'conversion-hashes.csv'
+    if run.get('source_layout') == 'Original' and not run.get('selection_sha256'):
+        raise ValueError('BIDS was organized without a Stage 1 selection. Convert Original into a fresh '
+                         'BIDS directory with the selection receipt before binding.')
     if (sha(receipt) != run['selection_sha256'] or sha(hashes) != run['evidence_sha256']
             or sha(directory / 'conversion-audit.tsv') != run['audit_sha256']):
         raise ValueError('Direct conversion evidence or selection receipt changed.')
@@ -247,8 +288,13 @@ def verify_conversion(dataset, receipt):
         if not output.resolve().is_relative_to(dataset.resolve()) or not output.is_file():
             raise ValueError('Recorded BIDS file is missing or moved for I' + iid)
         meta = binding.read_json(output.with_suffix('').with_suffix('.json'))
-        if meta.get('ImageID') != iid or meta.get('SeriesInstanceUID') != row['SERIES_UID']:
+        if meta.get('ImageID') != iid or meta.get('SeriesInstanceUID', '') != row['SERIES_UID']:
             raise ValueError('Image ID or series UID changed at the recorded BIDS path for I' + iid)
+        if run.get('source_layout') == 'Original':
+            if sha(output) != row['NIFTI_SHA256']:
+                raise ValueError('Original-to-BIDS image changed for I' + iid)
+            if not row['DICOM_MANIFEST_SHA256']:
+                continue  # An externally prepared Original pair has no DICOM instance manifest.
         path = directory / 'series' / ('I' + iid + '.json')
         if sha(path) != row['DICOM_MANIFEST_SHA256']:
             raise ValueError('DICOM source evidence changed for I' + iid)

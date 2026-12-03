@@ -1,7 +1,9 @@
 """Source identity and acquisition preservation for direct ADNI DICOM conversion."""
 import json
+import os
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 from types import SimpleNamespace
 
@@ -87,6 +89,70 @@ def test_real_converter_repeat_acquisitions(tmp_path):
             assert meta['TaskName'] == 'rest' and arr.shape == (16,16,4,3)
             assert sorted(set(arr.ravel())) == list(range(1,13))
     assert len(list(dataset.glob('sub-*/ses-*/func/*_run-0?_bold.nii.gz'))) == 2
+
+
+@pytest.mark.skipif(not shutil.which('dcm2niix'), reason='dcm2niix executable required')
+def test_original_step_from_downloaded_dicom(tmp_path):
+    receipt = setup_selection(tmp_path)
+    stage_receipt = tmp_path / '01-selection/images/07.run-manifest.json'
+    stage_receipt.parent.mkdir(parents=True)
+    receipt.rename(stage_receipt)
+    dicom = tmp_path / 'LONI_download/sourcedata'
+    for iid in ('100', '200', '201', '999'):
+        source(dicom, iid)
+    source_hashes = {path: sha(path) for path in dicom.rglob('*.dcm')}
+    command = Path(__file__).resolve().parents[2] / '02-bids/code/02_00_prepare_bids.py'
+    args = [sys.executable, str(command), str(tmp_path), 'original']
+    result = subprocess.run(args, text=True, capture_output=True)
+    assert result.returncode == 0, result.stderr
+
+    original = tmp_path / 'Original'
+    expected_images = {}
+    for iid, modality in [('100', 'T1'), ('200', 'EPI'), ('201', 'EPI')]:
+        participant = '999_S_9999'
+        stem = original / participant / modality / f'{participant}_{modality}_2020-01-01_I{iid}'
+        nii = stem.with_suffix('.nii.gz')
+        expected_images[iid] = nii
+        values = np.asarray(nib.load(nii).dataobj)
+        shape = (16, 16, 4) if modality == 'T1' else (16, 16, 4, 3)
+        assert values.shape == shape
+        assert sorted(set(values.ravel())) == list(range(1, 5 if modality == 'T1' else 13))
+        meta = json.loads(stem.with_suffix('.json').read_text())
+        assert meta['ImageID'] == iid and meta['SeriesInstanceUID'] == '1.2.' + iid
+        assert 'PatientName' not in meta and 'PatientID' not in meta
+    assert set(original.rglob('*.nii.gz')) == set(expected_images.values())
+    assert {path: sha(path) for path in dicom.rglob('*.dcm')} == source_hashes
+
+    # Preparing BIDS from Original should need neither dcm2niix nor the source download.
+    dicom.rename(dicom.with_name('archived-download'))
+    convert = [sys.executable, str(command), str(tmp_path), 'convert']
+    env = dict(os.environ, PATH=str(tmp_path))
+    result = subprocess.run(convert, env=env, text=True, capture_output=True)
+    assert result.returncode == 0, result.stderr
+    bids = tmp_path / '02-bids/rawdata'
+    records = read(direct.verify_conversion(bids, stage_receipt))
+    assert {row['SOURCE_IMAGE_ID'] for row in records} == set(expected_images)
+    for row in records:
+        original_image = expected_images[row['SOURCE_IMAGE_ID']]
+        bids_image = bids / row['BIDS_NIFTI']
+        assert sha(bids_image) == sha(original_image)
+        bids_sidecar = bids_image.with_suffix('').with_suffix('.json')
+        original_sidecar = original_image.with_suffix('').with_suffix('.json')
+        assert json.loads(bids_sidecar.read_text()) == json.loads(original_sidecar.read_text())
+
+    # A second invocation must preserve an existing file at an output path.
+    dicom.with_name('archived-download').rename(dicom)
+    existing = expected_images['200'].with_suffix('').with_suffix('.json')
+    existing.write_text('private review')
+    result = subprocess.run(args, text=True, capture_output=True)
+    assert result.returncode != 0
+    assert existing.read_text() == 'private review'
+
+    # A revised destination cannot make a changed Original sidecar valid.
+    revised = tmp_path / '02-bids/revised-rawdata'
+    result = subprocess.run([*convert, '--bids', str(revised)], env=env, text=True, capture_output=True)
+    assert result.returncode != 0
+    assert not revised.exists()
 
 
 @pytest.mark.parametrize('failure', ['missing', 'duplicate', 'wrong_uid','mixed','wrong_patient','wrong_date','wrong_file_id'])

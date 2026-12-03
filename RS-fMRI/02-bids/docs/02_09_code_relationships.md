@@ -6,18 +6,19 @@ Solid arrows show code dependencies. Dotted arrows show data or configuration pa
 
 ## 🟩 Conversion and binding
 
-The entry point runs either conversion or binding. The inventory and Philips slice-timing tools run separately.
+The entry point runs `original` for DICOM conversion, `convert` for BIDS organization and `bind` for pair verification. The inventory and Philips slice-timing tools run separately.
 
 | Script | Role | Output |
 |---|---|---|
-| <a id="script-02-00"></a>[02_00](../code/02_00_prepare_bids.py) | Convert selected DICOM series to BIDS or verify BOLD–T1w pairs in existing BIDS. | BIDS dataset or binding receipt |
+| <a id="script-02-00"></a>[02_00](../code/02_00_prepare_bids.py) | Convert DICOM series into participant folders, build BIDS and verify BOLD–T1w pairs. | Participant NIfTI/JSON files, BIDS dataset or binding receipt |
 | <a id="script-02-01"></a>[02_01](../code/02_01_create_dicom_dir_csv.sh) | List downloaded DICOM directories in a CSV for review. | Directory inventory |
 | <a id="script-02-02"></a>[02_02](../code/02_02_make_subject_list_for_conversions.sh) | List participants with extracted DICOMs for Clinica conversion. | Participant list |
 | <a id="script-02-03"></a>[02_03](../code/02_03_convert_dicom.py) | Convert selected series with dcm2niix and record image IDs and file hashes. | NIfTI, sidecars and conversion audit |
 | <a id="script-02-04"></a>[02_04](../code/02_04_insert_philips_slicetiming.py) | Fill missing Philips BOLD slice timings from matched ADNI acquisition records. | Sidecar audit TSV and updated JSON when applied |
 | <a id="script-02-20"></a>[02_20](../code/bids_identity/02_20_bind_images.py) | Match selected image IDs and hashes to BIDS files and write the verification receipt. | Verified pairs and receipt |
+| <a id="script-02-25"></a>[02_25](../code/02_25_original_to_bids.py) | Organize selected participant NIfTI/JSON pairs as BIDS. | BIDS dataset and conversion evidence |
 
-[![02_00 dispatches convert or bind. Inventory and Philips timing scripts are separate commands.](../../../.github/diagrams/02_00_code_conversion.png)](../../../.github/diagrams/02_00_code_conversion.png)
+[![02_00 dispatches original, convert or bind. Inventory and Philips timing scripts are separate commands.](../../../.github/diagrams/02_00_code_conversion.png)](../../../.github/diagrams/02_00_code_conversion.png)
 
 [Mermaid source](../../../.github/diagrams/02_00_code_conversion.mmd)
 

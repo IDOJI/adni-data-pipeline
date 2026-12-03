@@ -12,19 +12,22 @@ config:
     wrappingWidth: 112
 ---
 flowchart TB
-    bids["02_00<br/>Prepare BIDS"]
-    bids -->|convert| convert["02_03<br/>Convert<br/>DICOMs"]
-    bids -->|bind| bind["02_20<br/>Verify pairs"]
-    convert -->|runs| dcm["dcm2niix"]
-    convert -->|check receipt| bind
-    files["Downloaded<br/>DICOMs"] -. input .-> convert
-    files -. input .-> lists["02_01 List<br/>directories<br/>02_02 List<br/>participants"]
-    convert -. sidecars .-> timing["02_04<br/>Philips slice<br/>timing"]
+    files["Downloaded<br/>DICOMs"] -. input .-> original["original<br/>02_03<br/>dcm2niix"]
+    files -. inventory .-> lists["02_01 List<br/>directories<br/>02_02 List<br/>participants"]
+    original -. writes .-> series["Original/<br/>EPI and T1<br/>NIfTI + JSON"]
+    series -. input .-> convert["convert<br/>02_25<br/>Build BIDS"]
+    convert -. writes .-> raw["BIDS rawdata<br/>and evidence"]
+    raw -. input .-> bind["bind<br/>02_20<br/>Verify pairs"]
+    raw -. sidecars .-> timing["02_04<br/>Philips slice<br/>timing"]
     bind -. writes .-> receipt["Binding receipt<br/>for stage 03"]
+
+    bids["02_00<br/>Prepare BIDS"] --> original
+    bids --> convert
+    bids --> bind
 
     classDef statmind fill:#AFE1A6,stroke:#38723F,color:#16391B,stroke-width:2px
     class lists,timing statmind
     classDef project fill:#FFEB91,stroke:#846914,color:#3E3106,stroke-width:2px
-    class bids,convert,bind project
+    class bids,original,convert,bind project
     classDef neutral fill:#E6E9ED,stroke:#66717C,color:#26313A,stroke-width:2px
-    class dcm,files,receipt neutral
+    class files,series,raw,receipt neutral

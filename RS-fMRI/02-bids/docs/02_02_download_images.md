@@ -11,7 +11,7 @@ Download the matching clinical, MRI QC, NFQ and deletion Study Files. Review eve
 ## Run
 
 1. Download the images in `09.download-candidates.txt` from IDA and preserve the original filenames. `10.download-for-qc-review.csv` identifies candidates needing QC inspection. Existing downloads can be reconciled by image identity.
-2. Convert each selected DICOM series and verify the Image ID, date, UID, hashes and headers against the binding receipt. Resolve SliceTiming only with unambiguous source evidence. Hold missing or conflicting inputs. [DICOM inventory](02_03_inventory_dicom.md) · [Conversion](02_04_convert_dicom.md) · [Pair verification](02_08_verify_image_pairs.md)
+2. Run `original` to convert selected DICOM series into participant folders. Run `convert` on these folders to build BIDS, then `bind` to verify the Image ID, date, UID, hashes and headers against the binding receipt. Resolve SliceTiming only with unambiguous source evidence. Hold missing or conflicting inputs. [DICOM inventory](02_03_inventory_dicom.md) · [Conversion](02_04_convert_dicom.md) · [Pair verification](02_08_verify_image_pairs.md)
 3. Keep session and run identities linked to their source series through imaging QC and scan-date clinical review. The upstream preparation scope covers ADNI GO/2/3. [Cohort review](../../06-quality-control/docs/06_00_review_cohort.md)
 
 Keep the source archives, metadata and processing outputs outside Git.
@@ -23,6 +23,7 @@ ADNI_DATA/                         # Outside this Git repository
 │   ├── meta_data/                 # Collection and download metadata
 │   ├── sourcedata/                # DICOM
 │   └── clindata/                  # Original clinical, QC and NFQ tables
+├── Original/                      # Participant EPI and T1 NIfTI/JSON pairs from the original command
 ├── 02-bids/rawdata/               # BIDS images and sourcedata/conversion evidence
 ├── derivatives/{mriqc,fmriprep}/
 ├── config/                        # Generated actual upstream configuration

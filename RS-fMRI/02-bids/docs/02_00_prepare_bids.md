@@ -4,18 +4,20 @@ Extract the selected DICOMs under `$STUDY/LONI_download/sourcedata/<participant>
 
 [Run this stage](../README.md)
 
-`convert` records each Image ID in `sourcedata/conversion/conversion-audit.tsv`. For an existing BIDS dataset, start with `bind` and supply its conversion evidence. [Binding existing BIDS](02_08_verify_image_pairs.md)
+Use `original` to create participant-organized NIfTI and JSON files directly from the selected DICOMs. Check each scan under `Original/<participant>/EPI/` or `Original/<participant>/T1/` by its acquisition date and Image ID. [Example output](02_04_convert_dicom.md#participant-folders)
+
+Next, `convert` reads `$STUDY/Original/`, writes the BIDS dataset and records each Image ID in `sourcedata/conversion/conversion-audit.tsv`. For an existing BIDS dataset, start with `bind` and supply its conversion evidence. [Binding existing BIDS](02_08_verify_image_pairs.md)
 
 `02-bids/binding/04.epi-execution-manifest.csv` lists ready pairs. The binding receipt identifies their exact images and metadata. [03 · Preprocess fMRI with fMRIPrep](../../03-preprocessing/README.md)
 
 ## Scripts
 
-The standard route uses conversion and binding. Rows 02.05–02.19 document the optional legacy review route.
+The standard route runs `original`, `convert` and `bind` in order. Rows 02.05–02.19 document the optional legacy review route.
 
 <!-- scripts -->
 | Order | Code | Task | Input | Output |
 |---|---|---|---|---|
-| 02.00 | [02_00_prepare_bids.py](../code/02_00_prepare_bids.py) | Convert selected series or verify an existing BIDS dataset. | DICOM or existing BIDS | BIDS and binding receipt |
+| 02.00 | [02_00_prepare_bids.py](../code/02_00_prepare_bids.py) | Convert DICOMs to participant NIfTI/JSON pairs, organize the pairs as BIDS and verify them. | Selected DICOM series and selection receipt, or existing BIDS with evidence | Participant folders, BIDS dataset and binding receipt |
 | 02.01 | [02_01_create_dicom_dir_csv.sh](../code/02_01_create_dicom_dir_csv.sh) | List downloaded DICOM directories. | DICOM directories | Directory inventory |
 | 02.02 | [02_02_make_subject_list_for_conversions.sh](../code/02_02_make_subject_list_for_conversions.sh) | Write participant lists for conversion. | Directory inventory | Participant list |
 | 02.03 | [02_03_convert_dicom.py](../code/02_03_convert_dicom.py) | Convert selected series with dcm2niix and record hashes. | DICOM and selection receipt | NIfTI, sidecars and conversion audit |
@@ -40,6 +42,7 @@ The standard route uses conversion and binding. Rows 02.05–02.19 document the 
 | 02.22 | [02_22_prepare_seeded_pair.py](../code/bids_identity/02_22_prepare_seeded_pair.py) | Apply the fixed-seed processing profile. | Pair and seed profile | Seeded runner configuration |
 | 02.23 | [02_23_verify_continuation.py](../code/bids_identity/02_23_verify_continuation.py) | Verify prior outputs before resuming a pair. | Prior attempt records | Verified continuation status |
 | 02.24 | [02_24_review_continuation.py](../code/bids_identity/02_24_review_continuation.py) | Apply reviewed retry decisions. | Prior attempts and review | Retry decisions |
+| 02.25 | [02_25_original_to_bids.py](../code/02_25_original_to_bids.py) | Organize selected EPI/T1 files as BIDS. | Participant NIfTI/JSON pairs and an optional selection receipt | BIDS dataset and conversion records |
 <!-- /scripts -->
 
 [All stage guides](./)

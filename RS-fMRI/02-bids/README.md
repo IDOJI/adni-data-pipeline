@@ -20,9 +20,19 @@ RSFMRI="$REPO/RS-fMRI"
 
 On first use, [install the Python environment](../support/docs/00_03_installation.md#install-the-python-environment) and [set up the study folder](../support/docs/00_04_setup.md#choose-a-home-for-your-data).
 
-## 🟩 Convert new DICOMs
+## 🟩 Convert downloaded DICOMs into participant folders
 
-Install dcm2niix and extract new DICOMs under `$STUDY/LONI_download/sourcedata/` before converting them. [Stage software](../support/docs/00_03_installation.md#stage-software)
+After stage 01, extract the selected IDA downloads under `$STUDY/LONI_download/sourcedata/` and install dcm2niix. [Stage software](../support/docs/00_03_installation.md#stage-software)
+
+```sh
+"$RSFMRI/.venv/bin/python" "$RSFMRI/02-bids/code/02_00_prepare_bids.py" "$BIDS" original
+```
+
+Look under `$STUDY/Original/<participant>/EPI/` for resting-state images and `T1/` for structural images. Each NIfTI and its JSON sidecar share a filename stem containing the participant, modality, acquisition date and ADNI Image ID. [Example output](docs/02_04_convert_dicom.md#participant-folders)
+
+## 🟩 Organize the converted images as BIDS
+
+Run `convert` to read the NIfTI/JSON pairs in `$STUDY/Original/` and build `$BIDS`. You can start here with an existing `Original/` tree, including when you have no stage 01 receipt. To read participant folders stored elsewhere, pass their root with `--original /path/to/Original`. [Input requirements](docs/02_04_convert_dicom.md#start-from-existing-participant-folders)
 
 ```sh
 "$RSFMRI/.venv/bin/python" "$RSFMRI/02-bids/code/02_00_prepare_bids.py" "$BIDS" convert
@@ -30,7 +40,7 @@ Install dcm2niix and extract new DICOMs under `$STUDY/LONI_download/sourcedata/`
 
 ## 🟩 Verify the BOLD–T1w pairs
 
-Review `sourcedata/conversion/conversion-audit.tsv` inside BIDS, then verify the pairs. For an existing BIDS conversion, start here with the [conversion evidence](docs/02_08_verify_image_pairs.md).
+Review `sourcedata/conversion/conversion-audit.tsv` inside BIDS, then verify the pairs. Binding a standalone conversion requires a reviewed stage 01 selection and independent conversion evidence. For an existing BIDS conversion, start here with the [conversion evidence](docs/02_08_verify_image_pairs.md).
 
 ```sh
 "$RSFMRI/.venv/bin/python" "$RSFMRI/02-bids/code/02_00_prepare_bids.py" "$BIDS" bind

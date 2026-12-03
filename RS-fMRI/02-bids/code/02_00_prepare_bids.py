@@ -1,4 +1,4 @@
-"""Convert a downloaded IDA collection to BIDS, then verify the resulting image pairs."""
+"""Convert selected DICOMs to Original, organize Original as BIDS and verify BOLD–T1w pairs."""
 from pathlib import Path
 import sys
 
@@ -7,26 +7,49 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "support/start"))
 from support.study import existing, parser, run, selection_receipt, settings, stage_folder
 from _shared import new_output
 from s4_dcm2niix.convert import EVIDENCE, GENERATOR, convert, verify_conversion
+from s4_dcm2niix.original_to_bids import convert_original_to_bids
 from s5d_bids_identity import binding
 
 
+def convert_images(args, bids_root):
+    original = (args.original or args.study / 'Original').expanduser().resolve()
+    writing_original = args.action == 'original'
+    destination = original if writing_original else bids_root
+    if writing_original or args.dicom:
+        if not writing_original and args.original:
+            raise ValueError('Choose one conversion source: --original or --dicom.')
+        receipt, _ = selection_receipt(args.study, args.selection)
+        dicom = (args.dicom or args.study / 'LONI_download/sourcedata').expanduser().resolve()
+        done, total = convert(receipt, dicom, destination, original=writing_original)
+    else:
+        receipt = args.selection or args.study / '01-selection/images/07.run-manifest.json'
+        if not args.selection and not receipt.exists():
+            manifest = original / EVIDENCE / 'conversion.json'
+            receipt = binding.read_json(manifest)['selection'] if manifest.is_file() else None
+        done, total = convert_original_to_bids(existing(receipt) if receipt else None, original, destination)
+    print(f'Converted {done}/{total} Image IDs. See {destination / EVIDENCE / "conversion-audit.tsv"}')
+    if done != total:
+        raise ValueError('Some images are held or missing. Review the conversion audit.')
+
+
 def bids(args):
-    receipt, selection = selection_receipt(args.study, args.selection)
-    outputs = selection['outputs']
     with stage_folder(args.study, '02-bids') as folder:
         bids_root = (args.bids or folder / 'rawdata').expanduser().resolve()
-        if args.action == 'convert':
-            dicom = (args.dicom or args.study / 'LONI_download/sourcedata').expanduser().resolve()
-            done, total = convert(receipt, dicom, bids_root)
-            print(f'Converted {done}/{total} selected Image IDs. See {bids_root / EVIDENCE / "conversion-audit.tsv"}')
-            if done != total:
-                raise ValueError('Some selected images are held or missing. Review the audit before binding the available files.')
-            return
+        if args.action != 'bind':
+            return convert_images(args, bids_root)
+        receipt, selection = selection_receipt(args.study, args.selection)
+        outputs = selection['outputs']
         if not bids_root.is_dir():
             raise ValueError(f'Missing BIDS directory: {bids_root}')
         description = bids_root / 'dataset_description.json'
         generators = binding.read_json(description).get('GeneratedBy', []) if description.is_file() else []
-        if any(g.get('Name') == GENERATOR for g in generators) or (bids_root / EVIDENCE / 'conversion.json').is_file():
+        manifest = bids_root / EVIDENCE / 'conversion.json'
+        conversion = binding.read_json(manifest) if manifest.is_file() else {}
+        if conversion.get('source_layout') == 'Original' and conversion['selection_sha256'] is None:
+            if not args.evidence or existing(args.evidence).is_relative_to(bids_root):
+                raise ValueError('Binding a standalone Original import requires independent --evidence from outside BIDS.')
+            evidence = existing(args.evidence)
+        elif any(g.get('Name') == GENERATOR for g in generators) or manifest.is_file():
             evidence = verify_conversion(bids_root, receipt)
             if args.evidence and existing(args.evidence) != evidence:
                 raise ValueError('Use the conversion evidence recorded with this BIDS dataset.')
@@ -55,9 +78,10 @@ def bids(args):
 
 
 if __name__ == '__main__':
-    cli = parser(__doc__, ('convert', 'bind'))
+    cli = parser(__doc__, ('original', 'convert', 'bind'))
     for flag, label in [('selection', 'Existing Step 3.B selection receipt'),
-                        ('dicom', 'Extracted IDA DICOM directory'),
+                        ('dicom', 'Extracted IDA DICOM directory (direct DICOM input when used with convert)'),
+                        ('original', 'Participant EPI/T1 directory (default: STUDY/Original)'),
                         ('bids', 'New conversion destination or existing BIDS dataset'),
                         ('evidence', 'Independent conversion hash CSV or source-mapping JSON'),
                         ('binding-dir', 'Fresh folder for revised binding results')]:
