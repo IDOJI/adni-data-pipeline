@@ -1,5 +1,3 @@
-# RS-fMRI+T1
-
 ## 🟩 01 · Select resting-state fMRI and T1-weighted scans
 
 ## 🟩 02 · Download DICOM images and convert them to BIDS
