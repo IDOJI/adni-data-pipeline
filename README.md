@@ -18,7 +18,11 @@
 
 ## 🟩 How the RS-fMRI study folder grows
 
-`$ADNI_WORK_DIR` is your private data folder outside this repository. The trees follow one synthetic participant, `999_S_9999`, with a resting-state EPI scan (`I901`) and a T1 scan (`I902`) acquired on 2020-01-01. Each tree shows the relevant branch at that point. Names in angle brackets depend on the download or run.
+`ADNI_WORK_DIR` points to your existing data folder outside this repository. If your NIfTI and JSON files are already organized under `Original/`, choose its parent. For example, if you have `/data/ADNI/Original/`, set `ADNI_WORK_DIR="/data/ADNI"`. The folder can have any name.
+
+Run each stage when you need its outputs. Stage 01 reads the ADNI collection and QC tables and creates `01-selection/`. With an existing `Original/`, you can go straight to stage 02 `convert`. It creates `$ADNI_WORK_DIR/02-bids/rawdata/` and skips stage 01. [Stage 02 instructions](RS-fMRI/02-bids/README.md#set-the-bids-path)
+
+The trees follow one synthetic participant, `999_S_9999`, with a resting-state EPI scan (`I901`) and a T1 scan (`I902`) acquired on 2020-01-01. Each tree shows the relevant branch at that point. Names in angle brackets depend on the download or run.
 
 ### 01 · Select the Image IDs to download
 
