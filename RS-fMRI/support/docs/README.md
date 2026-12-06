@@ -17,3 +17,4 @@
 | [00_15_repository_independence.md](00_15_repository_independence.md) | How to move the runtime off a historical checkout while preserving analysis identities. |
 | [00_16_live_service_handoff.md](00_16_live_service_handoff.md) | Checks for moving preprocessing, XCP-D and archive services to this repository. |
 | [00_17_repository_cleanup.md](00_17_repository_cleanup.md) | What was preserved and verified when the standalone checkout was retired. |
+| [00_18_study_folder_by_stage.md](00_18_study_folder_by_stage.md) | Example study trees and file handoffs for stages 01–07. |

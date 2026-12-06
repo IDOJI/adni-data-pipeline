@@ -1,12 +1,16 @@
 # 🟥 06 · Review scan quality and clinical eligibility
 
-## 🟩 Overview
+<a id="input"></a>
 
-Review image quality across the completed cohort, then link eligible scans to clinical assessments.
+## 🟩 Input
 
-## 🟩 Set local paths
+Use completed imaging runs, MRIQC measures and the cohort’s `visual_review.tsv`. Clinical eligibility also needs `DXSUM.csv` and `PTDEMOG.csv` in `LONI_download/clindata/` and the reviewed `review/confirmed-st-absence.csv`.
 
-Set `REPO` to your code checkout. Set `ADNI_WORK_DIR` to the same private work folder used in stage 01 (the folder containing `01-selection/`). Run the blocks in the same terminal.
+<a id="run"></a>
+
+## 🟩 Run
+
+Set `REPO` and `ADNI_WORK_DIR` to your local paths and run the blocks in the same terminal. On a new checkout, [install the Python environment](../support/docs/00_03_installation.md#install-the-python-environment) after cloning.
 
 ```sh
 REPO="$HOME/adni-data-pipeline"
@@ -16,32 +20,42 @@ RSFMRI="$REPO/RS-fMRI"
 [ -e "$REPO/.git" ] || git clone https://github.com/IDOJI/adni-data-pipeline.git "$REPO"
 ```
 
-On first use, [install the Python environment](../support/docs/00_03_installation.md#install-the-python-environment) and [set up the study folder](../support/docs/00_04_setup.md#choose-a-home-for-your-data).
+<a id="compute-cohort-mriqc-flags"></a>
 
-## 🟩 Compute cohort MRIQC flags
+### 🟨 Compute cohort MRIQC flags
 
-Install R and the [cohort QC packages](../support/docs/00_03_installation.md#stage-software) before computing the flags.
+Install R and the [cohort QC packages](../support/docs/00_03_installation.md#stage-software).
 
 ```sh
 "$RSFMRI/.venv/bin/python" "$RSFMRI/06-quality-control/code/06_00_review_cohort.py" "$BIDS" iqms
 ```
 
-## 🟩 Finalize imaging decisions
+<a id="finalize-imaging-decisions"></a>
 
-Inspect the flags and complete `visual_review.tsv` from stage 04. Once cohort review is complete, finalize the imaging decisions.
+### 🟨 Finalize imaging decisions
+
+Review the flags and complete `visual_review.tsv` before confirming cohort review.
 
 ```sh
 "$RSFMRI/.venv/bin/python" "$RSFMRI/06-quality-control/code/06_00_review_cohort.py" "$BIDS" finalize --cohort-complete
 ```
 
-## 🟩 Assess clinical eligibility
+<a id="assess-clinical-eligibility"></a>
 
-For clinical eligibility, supply `DXSUM.csv` and `PTDEMOG.csv` in `LONI_download/clindata/` and complete `review/confirmed-st-absence.csv`.
+### 🟨 Assess clinical eligibility
 
 ```sh
 "$RSFMRI/.venv/bin/python" "$RSFMRI/06-quality-control/code/06_00_review_cohort.py" "$BIDS" clinical
 ```
 
-[Code](code/) · [Guide](docs/06_00_review_cohort.md)
+<a id="results"></a>
 
-We kept 06.03, 06.05 and 06.10 unchanged and adapted 06.02, 06.04 and 06.08–06.09 from the [statMIND ADNI fMRI protocol](https://github.com/statMINDlab/ADNI_fMRI_protocol/tree/e8ed72ce1bd4e471a422ec4886ea536f5bb6f5c3).
+## 🟩 Results
+
+Find cohort flags in `03-imaging/cohort-iqms/` and open `03-imaging/finalization.json` for the finalized imaging QC table. The clinical step records retained, held and excluded scans in `03-imaging/inclusion/inclusion_audit.tsv`.
+
+## 🟩 Code and guides
+
+[Code](code/) · [Stage guide](docs/06_00_review_cohort.md) · [All guides](docs/)
+
+Scripts 06.03, 06.05 and 06.10 are unchanged and 06.02, 06.04 and 06.08–06.09 are adapted from the [statMIND ADNI fMRI protocol](https://github.com/statMINDlab/ADNI_fMRI_protocol/tree/e8ed72ce1bd4e471a422ec4886ea536f5bb6f5c3).

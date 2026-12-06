@@ -1,10 +1,52 @@
 # 04.00 · XCP-D postprocessing scripts
 
-[Run XCP-D](../README.md) · <a id="input"></a>[Input paths](../README.md#input) · <a id="processing-order"></a>[Processing order](../README.md#processing-order)
+[Run postprocessing and find the results](../README.md#run).
+
+<a id="input"></a><a id="input-paths"></a>
+
+## 🟩 Input paths
+
+The BIDS path identifies the study. The runner verifies the stage 03 handoff and mounts each pair’s complete `fmriprep/` directory read-only at `/input`. The session name comes from `execution_session_label` in `pair_metadata.json`. Here `*` stands for the BIDS filename prefix.
+
+```text
+study/03-imaging/results/999_S_9999/EPI_20200101_MT1_20200101/
+├── pair_metadata.json
+├── mriqc/                                         # source quality measures
+└── fmriprep/                                      ← XCP-D /input
+    ├── dataset_description.json
+    ├── sourcedata/freesurfer/sub-ADNI999S9999_ses-EPI20200101T1W20200101/scripts/recon-all.log
+    └── sub-ADNI999S9999/ses-EPI20200101T1W20200101/
+        ├── anat/
+        │   ├── *_desc-preproc_T1w.nii.gz
+        │   ├── *_desc-brain_mask.nii.gz
+        │   ├── *_dseg.nii.gz
+        │   ├── *_space-MNI152NLin6Asym*_desc-brain_mask.nii.gz
+        │   ├── *_from-T1w_to-MNI152NLin6Asym_mode-image_xfm.h5
+        │   └── *_from-MNI152NLin6Asym_to-T1w_mode-image_xfm.h5
+        └── func/
+            ├── *_space-MNI152NLin6Asym_res-2_desc-preproc_bold.nii.gz
+            ├── *_space-MNI152NLin6Asym_res-2_desc-preproc_bold.json
+            ├── *_space-MNI152NLin6Asym_res-2_boldref.nii.gz
+            ├── *_space-MNI152NLin6Asym_res-2_desc-brain_mask.nii.gz
+            ├── *_desc-confounds_timeseries.tsv
+            └── *_desc-confounds_timeseries.json
+```
+
+<a id="processing-order"></a>
+
+## 🟩 Processing order
+
+[![Runs that pass motion and duration checks proceed to denoising, censoring, regional measures and connectivity.](../../../.github/diagrams/04_00_postprocessing.png)](../../../.github/diagrams/04_00_postprocessing.png)
+
+[Mermaid source](../../../.github/diagrams/04_00_postprocessing.mmd)
+
+The study profile uses an FD threshold of 0.3 mm and requires 240 seconds of retained data. Stage 06 records final cohort inclusion. [XCP-D 26.2.0 methods](https://xcp-d.readthedocs.io/en/26.2.0/workflows.html)
 
 Add `--dry-run` to preview available slots and the limiting resource. Cap this run with `--max-cpus`, `--max-memory-gib` or `--max-jobs`. The scheduler measures the first eligible acquisition and rechecks CPU, memory and free space before starting another.
 
-## Scripts
+<a id="scripts"></a>
+
+## 🟩 Scripts
 
 Rows 04.07–04.12 cover optional atlas analyses. Rows 04.13–04.16 cover thread reproducibility experiments.
 

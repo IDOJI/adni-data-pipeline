@@ -1,16 +1,32 @@
 ## 🟩 01-selection
 
+[Selection inputs and download records](../RS-fMRI/support/docs/00_18_study_folder_by_stage.md#stage-01) · [Run](../RS-fMRI/01-selection/README.md#run)
+
 ## 🟩 02-bids
+
+[DICOM, NIfTI and BIDS layouts](../RS-fMRI/support/docs/00_18_study_folder_by_stage.md#stage-02) · [Run](../RS-fMRI/02-bids/README.md#run)
 
 ## 🟩 03-preprocessing
 
+[MRIQC and fMRIPrep output folders](../RS-fMRI/support/docs/00_18_study_folder_by_stage.md#stage-03) · [Run](../RS-fMRI/03-preprocessing/README.md#run)
+
 ## 🟩 04-postprocessing
+
+[XCP-D output folders](../RS-fMRI/support/docs/00_18_study_folder_by_stage.md#stage-04) · [Run](../RS-fMRI/04-postprocessing/README.md#run)
 
 ## 🟩 05-export
 
+[Analysis tables and FC matrices](../RS-fMRI/support/docs/00_18_study_folder_by_stage.md#stage-05) · [Run](../RS-fMRI/05-export/README.md#run)
+
 ## 🟩 06-quality-control
 
+[Imaging QC and clinical eligibility records](../RS-fMRI/support/docs/00_18_study_folder_by_stage.md#stage-06) · [Run](../RS-fMRI/06-quality-control/README.md#run)
+
 ## 🟩 07-harmonization
+
+[Scanner audit and ComBat results](../RS-fMRI/support/docs/00_18_study_folder_by_stage.md#stage-07) · [Run](../RS-fMRI/07-harmonization/README.md#run)
+
+<a id="references"></a>
 
 ## 🟩 References
 

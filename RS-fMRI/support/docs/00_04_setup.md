@@ -35,7 +35,7 @@ Stage 01 takes `"$ADNI_WORK_DIR"` and reads the collection and QC tables there. 
 | `review/` | Reviewed exclusions, scanner labels and external conversion records |
 | `license.txt` and `templateflow/` | FreeSurfer license and downloaded templates for step 3 |
 
-The scripts create `01-selection/`, `02-bids/`, `03-imaging/` and `04-harmonization/` here as you run them. These data paths also apply to earlier studies. The repository groups the commands into [seven stages](../../README.md).
+The scripts create `01-selection/`, `02-bids/`, `03-imaging/` and `04-harmonization/` here as you run them. These data paths also apply to earlier studies. The [stage folder examples](00_18_study_folder_by_stage.md) show where each handoff and result lands.
 
 <a id="external-bids"></a>
 
