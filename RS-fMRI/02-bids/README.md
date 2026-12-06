@@ -60,4 +60,6 @@ Review `sourcedata/conversion/conversion-audit.tsv` inside BIDS and confirm the 
 
 [Code](code/) · [Stage guide](docs/02_00_prepare_bids.md) · [All guides](docs/)
 
+[Review historical Clinica conversions](docs/02_09_review_historical_clinica.md)
+
 Scripts 02.06–02.18 are unchanged and 02.01–02.02 and 02.04–02.05 are adapted from the [statMIND ADNI fMRI protocol](https://github.com/statMINDlab/ADNI_fMRI_protocol/tree/e8ed72ce1bd4e471a422ec4886ea536f5bb6f5c3).
