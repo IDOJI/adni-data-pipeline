@@ -606,6 +606,38 @@ def make_existing_original(tmp_path, original, identity='complete'):
     return {p: sha(p) for p in original.rglob('*') if p.is_file()}
 
 
+def test_bind_reports_unsigned_epi_and_keeps_other_pair(tmp_path):
+    study = tmp_path / 'study'
+    tables = study_inputs(study)
+    files = {
+        study / 'collections/EPI.csv': collection('201', Phase='ADNI3', Description='Resting State fMRI', Age='70'),
+        tables / 'MRIQC.csv': dict(spine('201'), SeriesInstanceUID='1.2.201',
+                                  SeriesType='BOLD', SeriesDescription='Resting State fMRI'),
+        tables / 'MAYO_ADNI3.csv': quality('201', SERIES_TYPE='BOLD', SERIESINSTANCEUID='1.2.201'),
+        tables / 'NFQ.csv': dict(LONIImage='I201', RID='9999', StudyDate='2020-01-01',
+                                 SeriesInstanceUID='1.2.201', OVERALLQC='2', SLICETIMING=''),
+    }
+    for path, row in files.items():
+        write(path, [*read(path), row])
+    original = study / 'nifti_from_dicom'
+    make_existing_original(tmp_path, original)
+    first, = original.glob('*/EPI/*.json')
+    second = first.with_name(first.name.replace('I200', 'I201'))
+    meta = json.loads(first.read_text())
+    meta.pop('PhaseEncodingDirection')
+    second.write_text(json.dumps(dict(meta, SeriesInstanceUID='1.2.201', ImageID='201')))
+    shutil.copyfile(first.with_suffix('.nii.gz'), second.with_suffix('.nii.gz'))
+
+    cli('01_select.py', study)
+    cli('02_bids.py', study, 'convert')
+    for _ in range(2):
+        bound = cli('02_bids.py', study, 'bind')
+        assert 'Verified pairs: 1' in bound.stdout
+        assert 'EPI I201: missing or invalid PhaseEncodingDirection' in bound.stderr
+    plans = json.loads((study / '02-bids/binding/05.execution-plans.json').read_text())
+    assert [plan['epi_image_id'] for plan in plans] == ['200']
+
+
 def test_pair_layout_is_independent_of_nifti_directory_name(tmp_path):
     study = tmp_path / 'study'
     study_inputs(study)

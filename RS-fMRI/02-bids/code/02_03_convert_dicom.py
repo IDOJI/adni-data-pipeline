@@ -339,6 +339,8 @@ def philips_repairs(dataset, proof, records, nfq_path, *, recorded=None):
         if before != (entry['original_json_sha256'] if entry else record['CONVERTED_JSON_SHA256']):
             raise ValueError('Original Philips sidecar changed.')
         meta = json.loads(raw)
+        if not entry and meta.get('PhaseEncodingDirection') not in ('i', 'i-', 'j', 'j-', 'k', 'k-'):
+            continue  # Binding records the unverified direction and holds only this pair.
         if 'philips' not in str(meta.get('Manufacturer', '')).lower() or meta.get('SliceTiming'):
             if entry:
                 raise ValueError('Unexpected repair of an existing timing or non-Philips scan.')
