@@ -15,5 +15,4 @@
 | [03_08_volume_profile_evidence.md](03_08_volume_profile_evidence.md) | Trace the volume pilot’s parameter choices to studies and software documentation. |
 | [03_09_run_local_batch.md](03_09_run_local_batch.md) | Prepare, run and monitor a local batch of verified scan pairs. |
 | [03_10_summarize_processing_times.md](03_10_summarize_processing_times.md) | Export per-attempt and per-case timings from execution records. |
-| [03_12_script_reference.md](03_12_script_reference.md) | Look up each preprocessing script’s task, inputs and outputs. |
-| [03_13_code_relationships.md](03_13_code_relationships.md) | Preprocessing script roles, outputs and call diagrams. |
+| [03_12_script_reference.md](03_12_script_reference.md) | Look up each preprocessing script’s task, inputs and outputs Includes the call diagrams. |

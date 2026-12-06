@@ -659,3 +659,4 @@ RS-fMRI/0[1-7]-*/**/*.ipynb
 /RS-fMRI/07-harmonization/fc_harmonization/07_03_combat_model.py
 /RS-fMRI/07-harmonization/fc_harmonization/requirements.txt
 /RS-fMRI/04-postprocessing/atlas_bold/02_atlases/
+/RS-fMRI/04-postprocessing/code/atlas_bold/02_atlases/
