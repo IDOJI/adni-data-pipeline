@@ -33,7 +33,15 @@ Each verified EPI–T1 pair has its own `ses-…/` folder. Keep the stage 01 and
 
 ## 🟩 Run
 
-Set `REPO` and `ADNI_WORK_DIR` to your local paths and run the blocks in the same terminal. On a new checkout, [install the Python environment](../support/docs/00_03_installation.md#install-the-python-environment) after cloning.
+Set the first two paths to match your computer. In the examples, `$HOME` is your home folder.
+
+- **`REPO`** — the folder where you keep the `adni-data-pipeline` code. If you already cloned the repository, use the folder that contains `RS-fMRI/`.
+- **`ADNI_WORK_DIR`** — the private study folder you used in stages 01 and 02. Choose the folder that contains both `bids/` and `02-bids/`, shown as `adni-work/` in the [input tree](#input).
+
+The next two paths are built from those values in the shell block below.
+
+- **`BIDS`** — the verified scan dataset at `$ADNI_WORK_DIR/bids`. It contains `dataset_description.json` and the `sub-…/` participant folders. This is the input you pass to preprocessing.
+- **`RSFMRI`** — the code folder at `$REPO/RS-fMRI`. It contains the project's Python interpreter (`.venv/bin/python`) and the stage 03 script (`03-preprocessing/code/03_00_preprocess.py`).
 
 ```sh
 REPO="$HOME/adni-data-pipeline"
@@ -44,6 +52,8 @@ RSFMRI="$REPO/RS-fMRI"
 ```
 
 <a id="run-preprocessing"></a>
+
+On a new checkout, [install the Python environment](../support/docs/00_03_installation.md#install-the-python-environment) after cloning. Then run this command in the same terminal so it can use the paths you set above.
 
 ```sh
 "$RSFMRI/.venv/bin/python" "$RSFMRI/03-preprocessing/code/03_00_preprocess.py" "$BIDS"
