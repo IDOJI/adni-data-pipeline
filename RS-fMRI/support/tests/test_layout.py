@@ -53,14 +53,18 @@ def assert_index_table(index, header, files, *, origins=None, guide=None):
             assert f"/blob/{upstream['upstream_commit']}/s2_download/README.md)" in protocol
         separator, *rows = table.strip().splitlines()
         assert re.fullmatch(r'\|(?:\s*:?-{3,}:?\s*\|){4}', separator), index
-        uses = [row.split('|')[3].strip() for row in rows]
-        assert uses[0] == '**Default** · entry point', index
+    else:
+        rows = table.split('\n\n', 1)[0].splitlines()[1:]
+    has_use = '| Use |' in header
+    if has_use:
+        link_column = 2 if origins is not None else 1
+        uses = [row.split('|')[link_column + 1].strip() for row in rows]
+        first = 'entry point' if origins is not None else 'start here'
+        assert uses[0] == f'**Default** · {first}', index
         assert all(re.fullmatch(r'\*\*Default\*\*(?: · .+)?|As needed · .+', use) for use in uses), index
         optional = [use.startswith('As needed') for use in uses]
         assert optional == sorted(optional), index
-        rows.sort(key=lambda row: row.split('|')[2])
-    else:
-        rows = table.split('\n\n', 1)[0].splitlines()[1:]
+        rows.sort(key=lambda row: row.split('|')[link_column])
     assert len(rows) == len(files), index
     for row, target in zip(rows, sorted(files, key=lambda p: p.name)):
         cells = [cell.strip() for cell in row.strip('|').split('|')]
@@ -72,6 +76,7 @@ def assert_index_table(index, header, files, *, origins=None, guide=None):
                 assert source, (index, origin)
                 origin = source[1]
             assert origin == origins[target], (index, row)
+        if has_use:
             cells.pop(1)
         link, description = cells
         assert link == f'[{target.name}]({target.relative_to(index.parent).as_posix()})' and description, row
@@ -323,7 +328,8 @@ def test_docs_folder_indexes_cover_every_guide():
         index = folder / 'README.md'
         guides = {p for p in tracked if p.parent == folder and p.suffix == '.md' and p != index}
         assert index in tracked and not index.is_symlink(), index
-        assert_index_table(index, '| Document | Contents |', guides)
+        header = '| Document | Use | Contents |' if folder.is_relative_to(ROOT) else '| Document | Contents |'
+        assert_index_table(index, header, guides)
 
 
 def diagram_script_ids(diagram, classes_by_script):
