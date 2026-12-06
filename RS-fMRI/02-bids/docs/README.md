@@ -9,6 +9,7 @@
 | [02_04_convert_dicom.md](02_04_convert_dicom.md) | **Default** · conversion commands | DICOM, NIfTI and BIDS layouts with conversion commands. |
 | [02_03_inventory_dicom.md](02_03_inventory_dicom.md) | As needed · DICOM inventory | Optional DICOM folder inventory and participant list. |
 | [02_05_restore_philips_slice_timing.md](02_05_restore_philips_slice_timing.md) | As needed · Philips slice timing | Repair missing Philips BOLD slice timing with matched NFQ records. |
-| [02_06_review_clinica_conversion.md](02_06_review_clinica_conversion.md) | As needed · Clinica review | Review Clinica conversions with metadata and session QC. |
-| [02_07_validate_session_lists.md](02_07_validate_session_lists.md) | As needed · Clinica handoff | Check Clinica session lists against source QC before MRIQC. |
+| [02_09_review_historical_clinica.md](02_09_review_historical_clinica.md) | As needed · Historical Clinica review | Install optional dependencies and find the historical review tools. |
+| [02_06_review_clinica_conversion.md](02_06_review_clinica_conversion.md) | As needed · Historical Clinica QC | Review Clinica conversions with metadata and session QC. |
+| [02_07_validate_session_lists.md](02_07_validate_session_lists.md) | As needed · Historical Clinica handoff | Check Clinica session lists against source QC before MRIQC. |
 | [02_08_verify_image_pairs.md](02_08_verify_image_pairs.md) | As needed · Manual pair verification | Verify pair IDs, hashes and headers for an isolated run. |

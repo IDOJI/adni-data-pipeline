@@ -438,6 +438,11 @@ def test_ci_pytest_and_private_configuration_paths_are_current():
     commands = [step['run'] for step in job['steps'] if 'run' in step]
     assert commands.index('python support/setup.py') < commands.index('python support/workflow/lab.py doctor')
     assert not any('submodule update' in step.get('run', '') for step in job['steps'])
+    clinica = '02-bids/code/post_clinica_qc/requirements.txt'
+    default_suite = commands.index('python -m pytest -q')
+    assert all(clinica not in command for command in commands[:default_suite])
+    assert commands.index(f'python -m pip install -r {clinica}') > default_suite
+    assert clinica not in (ROOT / 'support/docs/00_03_installation.md').read_text()
     for suffix in ('yaml', 'json'):
         path = f'RS-fMRI/support/config/lab_config.local.{suffix}'
         result = subprocess.run(['git', '-C', str(REPO), 'check-ignore', '--no-index', path], capture_output=True, text=True)

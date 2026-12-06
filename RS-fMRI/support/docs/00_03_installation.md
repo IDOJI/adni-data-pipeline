@@ -20,17 +20,21 @@ cd "$REPO/RS-fMRI" &&
 python3 -m venv .venv &&
 . .venv/bin/activate &&
 python support/00_00_setup.py &&
-python -m pip install -r requirements.txt -r 02-bids/code/post_clinica_qc/requirements.txt -r 07-harmonization/code/fc_harmonization/requirements.txt &&
+python -m pip install -r requirements.txt -r 07-harmonization/code/fc_harmonization/requirements.txt &&
 python support/workflow/00_03_inspect_pipeline.py doctor
 ```
 
 For an existing study, update the checkout in place and keep the absolute study path used by its execution records. Run `python3 support/00_00_setup.py` once after updating. This creates the local paths used by earlier commands. If setup reports a conflict, move the named file or folder to a safe location before retrying.
+
+Use the [optional Clinica review setup](../../02-bids/docs/02_09_review_historical_clinica.md) for existing Clinica exports.
 
 ## Stage software
 
 For imaging, install Docker Desktop (macOS) or Docker Engine (Linux), obtain a FreeSurfer license and load the pinned container images. fMRIPrep runs inside Docker; a separate host fMRIPrep installation is unnecessary. Cloning the repository alone does not install these dependencies. Stage 2 calls the dcm2niix executable. Install it once (macOS: `brew install dcm2niix`, Ubuntu: `sudo apt install dcm2niix`) and check that `command -v dcm2niix` prints its path. [dcm2niix installation](https://github.com/rordenlab/dcm2niix#install)
 
 Stage 06 cohort MRIQC flags require Rscript with tidyverse, ggrain, shadowtext, patchwork and an rrobot build with `iso_seed` support. Stage 05 RDS export also requires Rscript. [Cohort IQM settings](../../03-preprocessing/docs/03_02_measure_image_quality.md)
+
+For optional stage 06 clinical visit plots, install Plotly with `python -m pip install plotly` in the study environment.
 
 [Set up your private study folder](00_04_setup.md#choose-a-home-for-your-data).
 
