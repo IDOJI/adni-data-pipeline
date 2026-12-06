@@ -34,9 +34,9 @@ def local_links(markdown):
             yield Path(os.path.normpath(markdown.parent / relative))
 
 
-def relationship_guide(stage):
-    guide, = (ROOT / stage / 'docs').glob(f'{stage[:2]}_[0-9][0-9]_code_relationships.md')
-    return guide
+def script_guide(stage):
+    name = '03_12_script_reference.md' if stage == '03-preprocessing' else Path(STAGES[stage]).with_suffix('.md').name
+    return ROOT / stage / 'docs' / name
 
 
 def assert_index_table(index, header, files, *, origins=None, guide=None):
@@ -223,7 +223,7 @@ def test_stage_layout_and_compatibility_paths():
             assert {p for p in members if p.parent == code} == {entry, code_index}
             folders = {code / folder for folder in method_directories[name]}
             assert entry in set(local_links(code_index))
-            assert folders <= set(local_links(relationship_guide(name)))
+            assert folders <= set(local_links(script_guide(name)))
             reference = docs / '03_12_script_reference.md'
             landing = directory / 'README.md'
             assert landing in inventory and reference in tracked and reference in set(local_links(landing))
@@ -257,6 +257,10 @@ def test_stage_layout_and_compatibility_paths():
     assert len(gitlinks) == 4
     assert all('/atlas_bold/01_sources/' in entry for entry in gitlinks)
     assert len(module.sections()) == 5  # SNP and the four optional atlas sources remain submodules.
+    cache = ROOT / '04-postprocessing/code/atlas_bold/02_atlases'
+    assert all(not path.is_relative_to(cache) for path in tracked)
+    subprocess.run(['git', '-C', str(REPO), 'check-ignore', '-q', '--no-index',
+                    str(cache / 'templateflow/example.nii.gz')], check=True)
 
 
 @pytest.fixture(scope='module')
@@ -281,12 +285,11 @@ def test_stage_readmes_credit_the_pinned_protocol_and_identify_script_origins(sc
         tracked = {p for p in tracked_paths(code) if re.match(r'^\d\d_\d\d_', p.name)}
         origin_header = '🟡 First project version' if stage == '01-selection' else '🟢 statMIND<br>🟡 Project'
         assert_index_table(code / 'README.md', f'| Origin<br>{origin_header} | Script | Role |',
-                           tracked, origins=script_origins, guide=relationship_guide(stage))
+                           tracked, origins=script_origins, guide=script_guide(stage))
         if any(script_origins[path] == '🟢' for path in tracked):
             credited.add(stage)
             assert upstream in (directory / 'README.md').read_text(), stage
-        guide = directory / 'docs' / ('03_12_script_reference.md' if stage == '03-preprocessing'
-                                      else Path(script).with_suffix('.md').name)
+        guide = script_guide(stage)
         rows = guide.read_text().split('<!-- scripts -->')[1].split('<!-- /scripts -->')[0].strip().splitlines()
         expected = ['Order', 'Code', 'Task', 'Input', 'Output']
         assert [cell.strip() for cell in rows[0].strip('|').split('|')] == expected
@@ -294,9 +297,10 @@ def test_stage_readmes_credit_the_pinned_protocol_and_identify_script_origins(sc
         for position, line in enumerate(rows[2:], start=1):
             cells = [cell.strip() for cell in line.strip('|').split('|')]
             assert len(cells) == len(expected) and all(cells), (guide, line)
-            link = re.fullmatch(r'\[[^\]]+\]\(([^)]+)\)', cells[1])
+            link = re.fullmatch(r'<a id="(script-\d\d-\d\d)"></a>\[[^\]]+\]\(([^)]+)\)', cells[1])
             assert link, cells[1]
-            path = Path(os.path.normpath(guide.parent / link[1]))
+            path = Path(os.path.normpath(guide.parent / link[2]))
+            assert link[1] == 'script-' + path.name[:5].replace('_', '-'), line
             order = str(position) if stage == '03-preprocessing' else path.name[:5].replace('_', '.')
             assert path not in checked and cells[0] == order, line
             checked.add(path)
@@ -329,28 +333,19 @@ def diagram_script_ids(diagram, classes_by_script):
 def test_code_relationship_diagrams_cover_the_script_index(script_origins):
     classes = {p.name[:5]: 'statmind' if origin == '🟢' else 'project' for p, origin in script_origins.items()}
     for stage in STAGES:
-        guide = relationship_guide(stage)
-        scripts = {p.name[:5]: p for p in script_origins if p.is_relative_to(ROOT / stage / 'code')}
+        guide = script_guide(stage)
+        scripts = {p.name[:5] for p in script_origins if p.is_relative_to(ROOT / stage / 'code')}
+        _, heading, relationships = guide.read_text().partition('## 🟩 Code relationships\n')
+        assert heading, guide
         seen = set()
-        for section in re.split(r'(?=^## )', guide.read_text(), flags=re.M)[1:]:
-            rows = list(re.finditer(r'^\|\s*<a id="script-(\d\d)-(\d\d)"></a>'
-                                    r'\[([^\]]+)\]\(([^)]+)\)\s*\|\s*([^|]+)\|', section, re.M))
-            if not rows:
-                continue
-            assert section.startswith('## 🟩'), guide
-            after_rows = section[rows[-1].end():]
-            image, = re.findall(r'!\[[^\]]*\]\(([^)]+\.png)\)', after_rows)
-            source, = re.findall(r'\]\(([^)]+\.mmd)\)', after_rows)
+        for section in re.split(r'(?=^### )', relationships, flags=re.M)[1:]:
+            assert section.startswith('### 🟨'), guide
+            image, = re.findall(r'!\[[^\]]*\]\(([^)]+\.png)\)', section)
+            source, = re.findall(r'\]\(([^)]+\.mmd)\)', section)
             diagram = guide.parent / source
             assert diagram.with_suffix('.png') == guide.parent / image and (guide.parent / image).is_file(), guide
-            shown = diagram_script_ids(diagram, classes)
-            for row in rows:
-                script = f'{row[1]}_{row[2]}'
-                assert row[3] == script and (guide.parent / row[4]).resolve() == scripts[script], row[0]
-                assert row[5].strip(), row[0]
-                assert script not in seen and script in shown, (guide, script)
-                seen.add(script)
-        assert seen == scripts.keys(), guide
+            seen.update(diagram_script_ids(diagram, classes) & scripts)
+        assert seen == scripts, (guide, scripts - seen)
 
 
 def test_numbered_markdown_and_github_stage_indexes():
