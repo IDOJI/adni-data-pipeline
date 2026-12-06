@@ -8,13 +8,11 @@
 
 ### 🟨 Raw BIDS input
 
-Stage 02 records the exact files and their individual acquisition dates in the binding receipt. For the synthetic pair below, EPI I901 was acquired on January 1 and T1 I902 on January 4. Both files belong to one session in the raw BIDS dataset. [License and TemplateFlow setup](../../support/docs/00_03_installation.md) · [External BIDS](../../support/docs/00_04_setup.md#external-bids)
+Stage 02 records the exact files and their acquisition dates in `02-bids/binding/07.binding-receipt.json` under the study folder. For the synthetic pair below, EPI I901 was acquired on January 1 and T1 I902 on January 4. Both files belong to one session in the raw BIDS dataset. [License and TemplateFlow setup](../../support/docs/00_03_installation.md) · [External BIDS](../../support/docs/00_04_setup.md#external-bids)
 
 ```text
-study/
-├── 02-bids/binding/07.binding-receipt.json
-├── metadata/bids_session_mapping.tsv
-└── bids/sub-999S9999/ses-EPII901T1I902/
+bids/
+└── sub-999S9999/ses-EPII901T1I902/
     ├── anat/sub-999S9999_ses-EPII901T1I902_T1w.{nii.gz,json}
     └── func/sub-999S9999_ses-EPII901T1I902_task-rest_bold.{nii.gz,json}
 ```

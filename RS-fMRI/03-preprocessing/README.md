@@ -19,13 +19,12 @@ adni-work/                                      # Pass this study folder to stag
 │           └── anat/                           # T1-weighted MRI, Image ID I902
 │               ├── sub-999S9999_ses-EPII901T1I902_T1w.nii.gz
 │               └── sub-999S9999_ses-EPII901T1I902_T1w.json
-├── 02-bids/binding/07.binding-receipt.json      # Stage 02 verification record
 ├── metadata/bids_session_mapping.tsv            # Image IDs and acquisition dates
 ├── license.txt                                  # FreeSurfer license
 └── templateflow/                                # Populated TemplateFlow cache
 ```
 
-Each verified EPI–T1 pair has its own `ses-…/` folder. Keep the stage 01 and 02 outputs in place so preprocessing can verify the files listed in the receipt. Before running, [load the MRIQC and fMRIPrep images](../support/docs/00_03_installation.md#load-the-stage-03-preprocessing-images).
+Each verified EPI–T1 pair has its own `ses-…/` folder. The stage 02 `bind` command writes the verification record at `02-bids/binding/07.binding-receipt.json` under the study folder. Stage 03 reads it automatically. Before running, load the required container images. [MRIQC and fMRIPrep setup](../support/docs/00_03_installation.md#load-the-stage-03-preprocessing-images)
 
 <a id="input-paths"></a>[Raw BIDS and paired-session trees](docs/03_00_preprocess.md#input-paths) · [External BIDS](../support/docs/00_04_setup.md#external-bids)
 
@@ -36,7 +35,7 @@ Each verified EPI–T1 pair has its own `ses-…/` folder. Keep the stage 01 and
 Set these two paths to match your local checkout and study. In the examples, `$HOME` is your home folder.
 
 - **`REPO`** — the existing local `adni-data-pipeline` folder that contains `RS-fMRI/`.
-- **`ADNI_WORK_DIR`** — the private study folder that contains `bids/` and `02-bids/`. See the [input tree](#input).
+- **`ADNI_WORK_DIR`** — the private study folder that contains the `bids/` image dataset. See the [input tree](#input).
 
 ```sh
 REPO="$HOME/adni-data-pipeline"
