@@ -8,42 +8,24 @@
 
 ### 🟨 Raw BIDS input
 
-The stage 02 converter puts each scan in a `ses-YYYYMMDD` folder using that scan’s acquisition date. The binding receipt identifies the BOLD and T1w files. [License and TemplateFlow setup](../../support/docs/00_03_installation.md) · [Using an external BIDS dataset](../../support/docs/00_04_setup.md#external-bids)
+Stage 02 records the exact files and their individual acquisition dates in the binding receipt. For the synthetic pair below, EPI I901 was acquired on January 1 and T1 I902 on January 4. Both files belong to one session in the raw BIDS dataset. [License and TemplateFlow setup](../../support/docs/00_03_installation.md) · [External BIDS](../../support/docs/00_04_setup.md#external-bids)
 
 ```text
-study/02-bids/
-├── binding/07.binding-receipt.json
-└── rawdata/                                      ← input path
-    ├── dataset_description.json
-    └── sub-ADNI999S9999/ses-20200101/
-        ├── anat/
-        │   ├── sub-ADNI999S9999_ses-20200101_run-01_T1w.nii.gz
-        │   └── sub-ADNI999S9999_ses-20200101_run-01_T1w.json
-        └── func/
-            ├── sub-ADNI999S9999_ses-20200101_task-rest_run-01_bold.nii.gz
-            └── sub-ADNI999S9999_ses-20200101_task-rest_run-01_bold.json
+study/
+├── 02-bids/binding/07.binding-receipt.json
+├── metadata/bids_session_mapping.tsv
+└── bids/sub-999S9999/ses-EPII901T1I902/
+    ├── anat/sub-999S9999_ses-EPII901T1I902_T1w.{nii.gz,json}
+    └── func/sub-999S9999_ses-EPII901T1I902_task-rest_bold.{nii.gz,json}
 ```
 
-### 🟨 Paired session at `/data`
+### 🟨 Processing one verified pair
 
-For each newly prepared pair, the runner builds `ses-EPIYYYYMMDDT1WYYYYMMDD` from the verified BOLD and T1w acquisition dates and mounts the pair read-only at `/data`. To retry a failed `T1w`-labelled session, prepare the same verified inputs in a new study folder.
+The runner mounts an isolated read-only copy of the four verified files at `/data`. The subject and session retain their raw BIDS labels. MRIQC and fMRIPrep use the selected T1, including when other sessions from the same participant use a different T1. After validation, functional derivatives appear under `derivatives/fmriprep/sub-999S9999/ses-EPII901T1I902/func/`. Historical bindings use the execution scheme recorded with their own runtime.
 
-| BOLD date | T1w date | Label from the two dates | Stage 03 |
-|---|---|---|---|
-| 2020-01-01 | 2020-01-01 | `ses-EPI20200101T1W20200101` | Mounted after verification |
-| 2020-01-01 | 2020-01-02 | `ses-EPI20200101T1W20200102` | Held for cross-date review before folder creation |
+The imported Step 5 intake code also puts the execution label (for example, `EPII901T1I902`) in its internal `VISCODE` column to group processing jobs. Its `identity_map.tsv` retains the historical wording “BIDS date session” for that column. For clinical joins, use the EPI Image ID and its acquisition date in `metadata/bids_session_mapping.tsv` and the ADNI visit evidence from stage 01. A clinical visit code such as `bl` or `m24` comes from the study records.
 
-```text
-/data/                                             # verified same-day pair
-├── dataset_description.json
-└── sub-ADNI999S9999/ses-EPI20200101T1W20200101/
-    ├── anat/
-    │   ├── sub-ADNI999S9999_ses-EPI20200101T1W20200101_T1w.nii.gz
-    │   └── sub-ADNI999S9999_ses-EPI20200101T1W20200101_T1w.json
-    └── func/
-        ├── sub-ADNI999S9999_ses-EPI20200101T1W20200101_task-rest_bold.nii.gz
-        └── sub-ADNI999S9999_ses-EPI20200101T1W20200101_task-rest_bold.json
-```
+The sessionwise fMRIPrep profile stores each T1 reconstruction in `sub-<subject>/ses-<pair>/anat/` and its FreeSurfer subject in `sourcedata/freesurfer/sub-<subject>_ses-<pair>/` within the derivative dataset. The participant HTML index links to the original report for each pair, including the figures from that execution. [fMRIPrep 25.2.7 processing workflow](https://github.com/nipreps/fmriprep/blob/25.2.7/fmriprep/workflows/base.py)
 
 <a id="processing-order"></a>
 

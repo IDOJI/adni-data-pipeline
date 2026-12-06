@@ -2,7 +2,9 @@
 from datetime import datetime
 import re
 
-VERSION = 'date_based_selection_v3'
+VERSION = 'image_pair_selection_v4'
+MAPPING_FIELDS = ('subject_id', 'bids_subject_id', 'bids_session_id', 'epi_image_id', 't1_image_id',
+                  'epi_date', 't1_date', 'interval_days', 'epi_visit', 't1_visit')
 
 
 def image_id(value):
@@ -11,6 +13,10 @@ def image_id(value):
         raise ValueError('Image ID must be a numeric LONI image identifier')
     token = token.removeprefix('I').removeprefix('i')
     return str(int(token))
+
+
+def pair_session_id(epi_image_id, t1_image_id):
+    return f'ses-EPII{image_id(epi_image_id)}T1I{image_id(t1_image_id)}'
 
 
 def scan_date(value):

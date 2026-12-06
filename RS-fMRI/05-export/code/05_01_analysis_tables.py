@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 
 from _shared import sha
+from session_mapping import mapped_pair, session_index
 from s10_xcpd_integrated_qc import offload_completed, pipeline as s10
 from .run import Row, freesurfer
 
@@ -152,7 +153,11 @@ def completed_attempt(pair, stage, row, entry, evidence, sources):
 def shared_tables(pair, row, validation, product, sources):
     conf = s10.file_for(pair / "fmriprep", row, "*_desc-confounds_timeseries.tsv")
     prior = row["source_confounds_file"]
-    require(Path(prior).name == conf.name, "Recorded fMRIPrep confounds identity differs")
+    if row.get("fmriprep_root"):
+        recorded = Path(row["fmriprep_root"]) / conf.relative_to(pair / "fmriprep")
+        require(Path(prior) == recorded, "Recorded fMRIPrep confounds path differs from the selected session")
+    else:
+        require(Path(prior).name == conf.name, "Recorded fMRIPrep confounds identity differs")
     confounds = read_tsv(record_source(pair, sources, conf, row["input_files"][prior]))
     motion, censor, design = (read_tsv(product(pattern)) for pattern in (
         "*_motion.tsv", "*_outliers.tsv", "*_desc-preproc_design.tsv"))
@@ -302,9 +307,11 @@ def export_study(folder, file_format):
             raise ValueError(f"Parquet export requires a compatible pyarrow in the study Python environment: {exc}") from exc
     if file_format == "rds" and not shutil.which("Rscript"):
         raise ValueError("Install R and make Rscript available for RDS export")
+    mapping = session_index(folder.parent, (Path(entry).name for entry in pairs))
     for entry in pairs:
         link = Path(entry)
         meta = s10.load(link / "pair_metadata.json")
+        mapped_pair(mapping, meta)
         epi = str(meta["epi_image_id"])
         case = folder / "cases" / ("I" + epi)
         pair = case / "results" / link.parent.name / link.name

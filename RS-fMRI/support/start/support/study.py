@@ -18,19 +18,26 @@ sys.path.insert(0, str(LAB / 'support/workflow'))
 def parser(description, actions=()):
     cli = argparse.ArgumentParser(description=description)
     cli.add_argument('study', metavar='ADNI_WORK_DIR_OR_BIDS',
-                     help='Your private ADNI work directory or its 02-bids/rawdata path')
+                     help='Your private study folder (also accepts its bids/ or 02-bids/rawdata path)')
     if actions:
         cli.add_argument('action', choices=actions)
     return cli
 
 
-def use_managed_bids(args, study):
-    dataset = study / '02-bids/rawdata'
+def study_bids(study):
+    """Find the standard BIDS location, with a fallback for earlier studies."""
+    for dataset in (study / 'bids', study / '02-bids/rawdata'):
+        if dataset.exists() or dataset.is_symlink():
+            return dataset
+    return None
+
+
+def use_managed_bids(args, study, dataset):
     stage = dataset.parent
     if stage.resolve() != stage or (stage.exists() and not stage.is_dir()):
         raise ValueError('Use a local 02-bids study directory. Its rawdata folder may link to an external dataset.')
     action = getattr(args, 'action', None)
-    if action == 'original':
+    if action == 'nifti':
         return  # This step only needs the study root, even before a BIDS dataset exists.
     linked = dataset.is_symlink()
     if action == 'convert' and (linked or dataset.exists()):
@@ -43,7 +50,7 @@ def use_managed_bids(args, study):
         if args.bids is not None and args.bids.expanduser().resolve() != dataset:
             raise ValueError('The positional BIDS path and --bids specify different datasets.')
         args.bids = dataset
-    elif linked and action and (study / '03-imaging/cohort.json').is_file():
+    elif action and (study / '03-imaging/cohort.json').is_file():
         from .imaging import check_bids_root, cohort_inputs
         _, plans = cohort_inputs(study / '03-imaging')
         check_bids_root(plans, dataset)
@@ -51,28 +58,33 @@ def use_managed_bids(args, study):
 
 def locate_study(args):
     if not args.study.strip():
-        raise ValueError('Enter the ADNI work directory or its 02-bids/rawdata path.')
+        raise ValueError('Enter the study folder or its BIDS path.')
     path = Path(args.study).expanduser()
-    suffix = ('02-bids', 'rawdata')
-    if path.parts[-2:] != suffix:
-        path = path.resolve()
-    managed = path.parts[-2:] == suffix
-    root = (path.parent.parent if managed else path).resolve()
+    study_markers = ('collections', 'LONI_download', '01-selection', '02-bids', '03-imaging', 'bids')
+    marked_study = any((path / marker).is_dir() for marker in study_markers)
+    legacy = path.parts[-2:] == ('02-bids', 'rawdata')
+    named_dataset = legacy or path.name == 'bids'
+    managed = named_dataset and (not marked_study or (path / 'dataset_description.json').is_file())
+    if managed:
+        path = path.parent.parent if legacy else path.parent
+    root = path.resolve()
     if not root.is_dir() or root.is_relative_to(LAB.parent) or LAB.parent.is_relative_to(root):
         raise ValueError('Choose an existing ADNI work directory outside the code repository.')
-    study_markers = ('collections', 'LONI_download', '02-bids', '03-imaging')
-    raw_layout = (not managed and not any((root / m).is_dir() for m in study_markers)
+    raw_layout = (not managed and not marked_study
                   and (root.name.casefold() == 'rawdata' or any(p.is_dir() for p in root.glob('sub-*'))))
     if raw_layout or any((p / 'dataset_description.json').is_file() for p in (root, *root.parents)):
-        raise ValueError('Use $ADNI_WORK_DIR or $ADNI_WORK_DIR/02-bids/rawdata. For external BIDS, pass $ADNI_WORK_DIR '
+        raise ValueError('Use the study folder, its bids directory or its earlier 02-bids/rawdata path. For external BIDS, pass the study folder '
                          'and use --bids for binding or preprocessing.')
     if managed:
-        use_managed_bids(args, root)
+        use_managed_bids(args, root, root / ('02-bids/rawdata' if legacy else 'bids'))
+    elif getattr(args, 'action', None) in ('run', 'preprocess') and args.bids is None:
+        args.bids = study_bids(root)
     return root
 
 
-def run(cli, entry):
-    args = cli.parse_args()
+def run(cli, entry, *, args=None):
+    if args is None:
+        args = cli.parse_args()
     try:
         args.study = locate_study(args)
     except (ValueError, KeyError, OSError, RuntimeError) as exc:

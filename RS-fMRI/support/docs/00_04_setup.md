@@ -8,7 +8,6 @@ Follow [installation](00_03_installation.md) once. Set `REPO` to that checkout i
 
 ```sh
 REPO="$HOME/adni-data-pipeline"
-RSFMRI="$REPO/RS-fMRI"
 ```
 
 ## Choose a home for your data
@@ -20,7 +19,7 @@ export ADNI_WORK_DIR="${ADNI_WORK_DIR:-$HOME/adni-work}"
 mkdir -p "$ADNI_WORK_DIR/collections" "$ADNI_WORK_DIR/LONI_download/clindata" "$ADNI_WORK_DIR/review"
 ```
 
-Stage 01 takes `"$ADNI_WORK_DIR"` and reads the collection and QC tables there. Stages 02–07 use `"$ADNI_WORK_DIR/02-bids/rawdata"` in their README commands.
+Pass `"$ADNI_WORK_DIR"` to all seven stages. Stage 01 reads the collection and QC tables there. Stage 02 creates and verifies the `bids/` dataset. Stage 03 finds that dataset and its binding receipt in the study folder. Stages 04–07 use the processing records and results from the same study.
 
 **[Start with stage 01](../../01-selection/README.md)**
 
@@ -31,7 +30,11 @@ Stage 01 takes `"$ADNI_WORK_DIR"` and reads the collection and QC tables there. 
 | `collections/` | Scan lists exported from ADNI |
 | `LONI_download/clindata/` | ADNI quality and clinical tables |
 | `LONI_download/sourcedata/` | Extracted DICOM series, optionally grouped in download batch folders |
-| `Original/` | NIfTI/JSON pairs organized by participant, modality, acquisition date and Image ID for BIDS conversion |
+| `nifti_from_dicom/` | Default location for converted NIfTI and JSON by participant and modality. To choose another folder, pass its path after `nifti` and `convert`. |
+| `metadata/` | Approved subject list and Image ID session mapping with both acquisition dates |
+| `bids/` | Raw BIDS dataset with one session per approved EPI–T1 pair |
+| `derivatives/{fmriprep,xcp_d}/` | Validated preprocessing and postprocessing outputs |
+| `work/{fmriprep,xcp_d}/` | Execution-specific intermediate files |
 | `review/` | Reviewed exclusions, scanner labels and external conversion records |
 | `license.txt` and `templateflow/` | FreeSurfer license and downloaded templates for step 3 |
 
@@ -41,17 +44,19 @@ The scripts create `01-selection/`, `02-bids/`, `03-imaging/` and `04-harmonizat
 
 ## BIDS stored outside the study folder
 
-If `$ADNI_WORK_DIR/02-bids/rawdata` links to an existing BIDS dataset on another drive, use that path in the stage 02–07 commands. To bind a dataset elsewhere without a link, supply its path and the ADNI work directory. Stage 02 requires the stage 01 selection and conversion evidence. [Binding requirements](../../02-bids/docs/02_08_verify_image_pairs.md)
+Earlier studies can keep BIDS in `02-bids/rawdata`. If `bids/` or `02-bids/rawdata` links to an existing dataset on another drive, pass the study folder as usual. To bind a dataset elsewhere without a link, supply its path and the ADNI work directory. Stage 02 requires the stage 01 selection and conversion evidence. [Binding requirements](../../02-bids/docs/02_08_verify_image_pairs.md)
 
 ```sh
 BIDS="/absolute/path/to/external/BIDS"
-"$RSFMRI/.venv/bin/python" "$RSFMRI/02-bids/code/02_00_prepare_bids.py" "$ADNI_WORK_DIR" bind --bids "$BIDS"
+"$REPO/RS-fMRI/.venv/bin/python" \
+  "$REPO/RS-fMRI/02-bids/code/02_00_prepare_bids.py" "$ADNI_WORK_DIR" bind --bids "$BIDS"
 ```
 
 To preprocess the verified pairs, run this in the same terminal.
 
 ```sh
-"$RSFMRI/.venv/bin/python" "$RSFMRI/03-preprocessing/code/03_00_preprocess.py" "$ADNI_WORK_DIR" --bids "$BIDS"
+"$REPO/RS-fMRI/.venv/bin/python" \
+  "$REPO/RS-fMRI/03-preprocessing/code/03_00_preprocess.py" "$ADNI_WORK_DIR" --bids "$BIDS"
 ```
 
 For stages 04–07, pass `"$ADNI_WORK_DIR"` as the first argument to use that study’s derivatives and review records.

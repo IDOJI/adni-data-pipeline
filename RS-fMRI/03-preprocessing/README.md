@@ -4,7 +4,28 @@
 
 ## 🟩 Input
 
-Use `02-bids/rawdata/` and the binding receipt at `02-bids/binding/07.binding-receipt.json`. Put `license.txt` and `templateflow/` in the study folder and [load the MRIQC and fMRIPrep images](../support/docs/00_03_installation.md#load-the-stage-03-preprocessing-images).
+Pass the **`$ADNI_WORK_DIR`** study folder to the preprocessing command. It finds the BIDS dataset under `bids/` and checks it against the stage 02 binding receipt. The layout below shows one synthetic participant and one verified session.
+
+```text
+adni-work/                                      # Pass this study folder to stage 03
+├── bids/                                       # Raw BIDS dataset found by stage 03
+│   ├── dataset_description.json
+│   ├── participants.tsv
+│   └── sub-999S9999/
+│       └── ses-EPII901T1I902/
+│           ├── func/                           # Resting-state EPI, Image ID I901
+│           │   ├── sub-999S9999_ses-EPII901T1I902_task-rest_bold.nii.gz
+│           │   └── sub-999S9999_ses-EPII901T1I902_task-rest_bold.json
+│           └── anat/                           # T1-weighted MRI, Image ID I902
+│               ├── sub-999S9999_ses-EPII901T1I902_T1w.nii.gz
+│               └── sub-999S9999_ses-EPII901T1I902_T1w.json
+├── 02-bids/binding/07.binding-receipt.json      # Stage 02 verification record
+├── metadata/bids_session_mapping.tsv            # Image IDs and acquisition dates
+├── license.txt                                  # FreeSurfer license
+└── templateflow/                                # Populated TemplateFlow cache
+```
+
+Each verified EPI–T1 pair has its own `ses-…/` folder. Keep the stage 01 and 02 outputs in place so preprocessing can verify the files listed in the receipt. Before running, [load the MRIQC and fMRIPrep images](../support/docs/00_03_installation.md#load-the-stage-03-preprocessing-images).
 
 <a id="input-paths"></a>[Raw BIDS and paired-session trees](docs/03_00_preprocess.md#input-paths) · [External BIDS](../support/docs/00_04_setup.md#external-bids)
 
@@ -12,27 +33,31 @@ Use `02-bids/rawdata/` and the binding receipt at `02-bids/binding/07.binding-re
 
 ## 🟩 Run
 
-Set `REPO` and `ADNI_WORK_DIR` to your local paths and run the blocks in the same terminal. On a new checkout, [install the Python environment](../support/docs/00_03_installation.md#install-the-python-environment) after cloning.
+Set these two paths to match your local checkout and study. In the examples, `$HOME` is your home folder.
+
+- **`REPO`** — the existing local `adni-data-pipeline` folder that contains `RS-fMRI/`.
+- **`ADNI_WORK_DIR`** — the private study folder that contains `bids/` and `02-bids/`. See the [input tree](#input).
 
 ```sh
 REPO="$HOME/adni-data-pipeline"
 ADNI_WORK_DIR="$HOME/adni-work"
-BIDS="$ADNI_WORK_DIR/02-bids/rawdata"
-RSFMRI="$REPO/RS-fMRI"
-[ -e "$REPO/.git" ] || git clone https://github.com/IDOJI/adni-data-pipeline.git "$REPO"
 ```
 
 <a id="run-preprocessing"></a>
 
+If you still need the Python environment, follow the [Python setup instructions](../support/docs/00_03_installation.md#install-the-python-environment). Run the command in the same terminal. It finds Python and the preprocessing script under `$REPO/RS-fMRI` and reads the verified dataset at `$ADNI_WORK_DIR/bids`.
+
 ```sh
-"$RSFMRI/.venv/bin/python" "$RSFMRI/03-preprocessing/code/03_00_preprocess.py" "$BIDS"
+"$REPO/RS-fMRI/.venv/bin/python" \
+  "$REPO/RS-fMRI/03-preprocessing/code/03_00_preprocess.py" \
+  "$ADNI_WORK_DIR"
 ```
 
 <a id="results"></a>
 
 ## 🟩 Results
 
-For each verified pair, find MRIQC measures in `03-imaging/results/<PTID>/<pair>/mriqc/` and preprocessed images, confounds and HTML reports in the adjacent `fmriprep/`. The study records completed pairs in `03-imaging/preprocessed-pairs.json`.
+Find the preprocessed images, confounds and participant reports in `derivatives/fmriprep/`. Each functional output keeps the verified Image ID session label. The case archive under `03-imaging/results/<PTID>/<pair>/` retains the MRIQC measures and the preprocessing evidence. Completed pairs are listed in `03-imaging/preprocessed-pairs.json`.
 
 ## 🟩 Code and guides
 

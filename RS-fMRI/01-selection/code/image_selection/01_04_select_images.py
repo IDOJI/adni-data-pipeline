@@ -7,27 +7,32 @@ preprocessing or scientific inclusion. Visit labels are retained as provenance.
 from __future__ import annotations
 
 import argparse
-from collections import Counter
+from collections import Counter, defaultdict
+from contextlib import contextmanager
 from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
 import re
+import shutil
 import sys
+from tempfile import TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'pipeline'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _shared import new_output, read, sha, snapshot, unchanged, verify_bundle, write
+from _shared import REPO, new_output, read, sha, snapshot, unchanged, verify_bundle, write
 import pairing
 from series_evidence import equipment, series_class
 
-from selection_identity import VERSION, image_id, scan_date
+from selection_identity import MAPPING_FIELDS, VERSION, image_id, pair_session_id, scan_date
 
 NAMES = {'candidates': '00.candidate-images.csv', 'policy': '01.pairing-policy.json',
          'pool': '02.t1-reference-pool.csv', 'links': '03.epi-t1-candidates.csv',
          'epi': '04.epi-analysis-manifest.csv', 'review': '05.pairing-review.csv',
          'summary': '06.summary.json', 'receipt': '07.run-manifest.json',
          'rows': '08.collection-row-audit.csv', 'download': '09.download-candidates.txt',
-         'pending_download': '10.download-for-qc-review.csv'}
+         'pending_download': '10.download-for-qc-review.csv',
+         'selected_subjects': 'selected_subject_list.csv', 'mapping': 'bids_session_mapping.tsv'}
 ALIASES = {
     'IMAGE_ID': ('IMAGE_ID', 'Image Data ID', 'Image ID', 'Image_ID', 'image_id'),
     'PTID': ('PTID', 'Subject', 'Subject ID', 'Subject_ID', 'ParticipantID'),
@@ -65,7 +70,10 @@ def cell(row, name, columns):
             raise ValueError('Date mapping must identify an imaging acquisition date')
         if columns[name] not in row:
             raise ValueError('Mapped collection column is missing: ' + columns[name])
-        return str(row[columns[name]]).strip()
+        value = str(row[columns[name]]).strip()
+        if name == 'VISCODE':
+            return json.dumps({columns[name]: value} if value else {})
+        return value
     found = [str(row[k]).strip() for k in ALIASES[name] if str(row.get(k, '')).strip()]
     # VISCODE and Visit are distinct source labels, not competing identity keys.
     if name == 'VISCODE':
@@ -226,10 +234,85 @@ def classify_download(row):
     row['DOWNLOAD_REASONS'] = ';'.join(dict.fromkeys(blockers + gaps)) or 'target_exact_identity_and_source_qc_pass'
 
 
-def run(config):
+def selected_pairs(epis, row_audit):
+    visits = defaultdict(set)
+    for source in row_audit:
+        labels = json.loads(source['VISIT_LABELS'])
+        label = labels.get('Visit') or labels.get('VISCODE2') or labels.get('VISCODE')
+        if not label and labels:
+            label = next(iter(labels.values()))  # An explicitly mapped collection column.
+        if label:
+            visits[source['IMAGE_ID']].add(label)
+
+    def visit(iid):
+        labels = sorted(visits[iid])
+        if len(labels) > 1:
+            return json.dumps(labels, ensure_ascii=False)
+        return labels[0] if labels else ''
+
+    pairs = []
+    for epi in epis:
+        if epi['PAIRING_REVIEW_REQUIRED']:
+            continue
+        ptid, eid, tid = epi['PTID'], epi['EPI_IMAGE_ID'], epi['PROPOSED_T1_IMAGE_ID']
+        pairs.append(dict(subject_id=ptid, bids_subject_id='sub-' + ptid.replace('_', ''),
+                          bids_session_id=pair_session_id(eid, tid), epi_image_id='I' + eid,
+                          t1_image_id='I' + tid, epi_date=epi['MRI_STUDY_DATE'], t1_date=epi['PROPOSED_T1_DATE'],
+                          interval_days=epi['SIGNED_T1_MINUS_EPI_DAYS'], epi_visit=visit(eid), t1_visit=visit(tid)))
+    return pairs
+
+
+@contextmanager
+def lock_directory(path):
+    import fcntl
+    fd = os.open(path, os.O_RDONLY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)
+
+
+def publish_bundle(stage, out, metadata, paths):
+    if metadata == out:
+        stage.rename(out)
+        return
+    # The two metadata files can reside on a different filesystem from the receipt.
+    metadata.mkdir(parents=True, exist_ok=True)
+    keys = ('selected_subjects', 'mapping')
+    with TemporaryDirectory(dir=metadata, prefix='.selection-') as tmp:
+        for key in keys:
+            source = stage / NAMES[key]
+            dest = Path(tmp) / NAMES[key]
+            shutil.copyfile(source, dest)
+            source.unlink()
+        with lock_directory(metadata):
+            missing = []
+            for key in keys:
+                dest = paths[key]
+                source = Path(tmp) / NAMES[key]
+                if dest.is_symlink() or dest.exists():
+                    if dest.is_symlink() or not dest.is_file() or sha(dest) != sha(source):
+                        raise ValueError(f'Selection metadata already differs at {dest}')
+                else:
+                    missing.append((source, dest))
+            # A retry can reuse complete files from a run interrupted before the receipt.
+            published = []
+            try:
+                for source, dest in missing:
+                    source.rename(dest)
+                    published.append(dest)
+                stage.rename(out)
+            except BaseException:
+                for path in published:
+                    path.unlink()
+                raise
+
+
+def run(config, *, metadata_dir=None):
     config = Path(config).resolve()
     cfg = json.loads(config.read_text())
-    if set(cfg) - {'collections', 'source_qc', 'output_dir', 'policy', 'confirmed_exclusions'}:
+    if set(cfg) - {'collections', 'source_qc', 'output_dir', 'metadata_dir', 'policy', 'confirmed_exclusions'}:
         raise ValueError('Unsupported selection configuration key')
     collections = cfg['collections']
     if not isinstance(collections, list) or not collections:
@@ -245,6 +328,17 @@ def run(config):
     if cfg.get('confirmed_exclusions'):
         inputs['confirmed_exclusions'] = Path(cfg['confirmed_exclusions']).resolve()
     out = new_output(cfg['output_dir'], inputs.values())
+    metadata = Path(metadata_dir or cfg.get('metadata_dir') or out).resolve()
+    metadata_keys = ('selected_subjects', 'mapping')
+    if metadata != out and metadata.is_relative_to(out):
+        raise ValueError('Use a metadata directory outside the selection audit directory')
+    if metadata == REPO or REPO in metadata.parents or metadata in REPO.parents:
+        raise ValueError('Selection metadata must be outside the repository')
+    paths = {key: (metadata if key in metadata_keys else out) / name for key, name in NAMES.items()}
+    if any(paths[k] == out or paths[k] in out.parents for k in metadata_keys):
+        raise ValueError('Selection metadata file paths overlap the audit directory')
+    if any(paths[k].resolve() in inputs.values() for k in metadata_keys):
+        raise ValueError('Selection metadata and input files must be disjoint')
     hashes = snapshot(inputs.values())
     quality = load_quality(qdir)
     images, row_audit = normalize_collections(collections, quality)
@@ -253,9 +347,15 @@ def run(config):
     for row in images:
         classify_download(row)
     policy = pairing.load_policy(cfg.get('policy'))
-    pool, links, epis = pairing.build_pairs([r for r in images if r['SERIES_CLASS'] != 'non_target'], policy)
+    pool, links, epis = pairing.build_pairs(images, policy)
+    pairs = selected_pairs(epis, row_audit)
+    selected_ids = {row[key] for row in pairs for key in ('epi_image_id', 't1_image_id')}
+    for row in images:
+        row['PAIR_SELECTED'] = 'I' + row['IMAGE_ID'] in selected_ids
     summary = {'images': len(images), 'collection_rows': len(row_audit), 'epi_images': len(epis),
-               'download_by_modality': dict(Counter(r['MODALITY'] for r in images if r['DOWNLOAD_ELIGIBLE'])),
+               'selected_pairs': len(pairs),
+               'selected_participants': len({r['subject_id'] for r in pairs}),
+               'download_by_modality': dict(Counter(r['MODALITY'] for r in images if r['PAIR_SELECTED'])),
                'download_tiers': dict(Counter(r['DOWNLOAD_TIER'] for r in images)),
                'series_class': dict(Counter(r['SERIES_CLASS'] for r in images)),
                'participants': len({r['PTID'] for r in epis}),
@@ -263,30 +363,36 @@ def run(config):
                'preprocessing_ready': 0, 'analysis_ready': 0,
                'scope': 'Source metadata and T1 reference proposals; clinical, physical and final imaging QC remain separate'}
     unchanged(hashes)
-    out.mkdir(parents=True)
-    write(out / NAMES['candidates'], images)
-    write(out / NAMES['rows'], row_audit)
-    write(out / NAMES['pool'], pool, list(pool[0]) if pool else ['IMAGE_ID', 'REFERENCE_ELIGIBLE'])
-    write(out / NAMES['links'], links, list(links[0]) if links else ['EPI_KEY', 'T1_IMAGE_ID'])
-    write(out / NAMES['epi'], epis, pairing.EPI_FIELDS)
-    write(out / NAMES['review'], [r for r in epis if truth(r['PAIRING_REVIEW_REQUIRED'])], pairing.EPI_FIELDS)
-    for key, data in [('policy', policy), ('summary', summary)]:
-        (out / NAMES[key]).write_text(json.dumps(data, indent=2) + '\n')
-    # Retrieval for local QC is allowed only for confirmed target acquisitions.
-    (out / NAMES['download']).write_text(''.join('I' + r['IMAGE_ID'] + '\n' for r in images if r['DOWNLOAD_ELIGIBLE']))
-    pending_fields = ['IMAGE_ID', 'PTID', 'MRI_STUDY_DATE', 'MODALITY', 'SEARCH_PHASE', 'MRI_PROTOCOL_PHASE',
-                      'DOWNLOAD_TIER', 'DOWNLOAD_REASONS', 'SOURCE_QC_STATUS', 'QC_REASON', 'QC_SOURCE_ROWS',
-                      'NFQ_RAW_REASON', 'NFQ_RAW_SOURCE_ROWS']
-    write(out / NAMES['pending_download'], [{k: r[k] for k in pending_fields} for r in images
-                                            if r['DOWNLOAD_TIER'] == 'for_qc_review'], pending_fields)
-    unchanged(hashes)
-    receipt = {'kind': VERSION, 'created_utc': datetime.now(timezone.utc).isoformat(),
-               'inputs': {k: {'path': str(p), 'sha256': hashes[str(p)]} for k, p in inputs.items()},
-               'outputs': {k: {'path': str(out / name), 'sha256': sha(out / name)} for k, name in NAMES.items() if k != 'receipt'},
-               'implementation_sha256': {**{name: sha(Path(__file__).with_name(name)) for name in ('run.py', 'pairing.py', 'series_evidence.py', 'selection_identity.py')},
-                                         '../scanner_evidence.py': sha(Path(__file__).resolve().parents[3] / 'pipeline/scanner_evidence.py')},
-               'analysis_ready': False, 'summary': summary}
-    (out / NAMES['receipt']).write_text(json.dumps(receipt, indent=2) + '\n')
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=out.parent, prefix='.selection-') as tmp:
+        stage = Path(tmp) / 'images'
+        stage.mkdir()
+        write(stage / NAMES['candidates'], images)
+        write(stage / NAMES['rows'], row_audit)
+        write(stage / NAMES['pool'], pool, list(pool[0]) if pool else ['IMAGE_ID', 'REFERENCE_ELIGIBLE'])
+        write(stage / NAMES['links'], links, list(links[0]) if links else ['EPI_KEY', 'T1_IMAGE_ID'])
+        write(stage / NAMES['epi'], epis, pairing.EPI_FIELDS)
+        write(stage / NAMES['review'], [r for r in epis if truth(r['PAIRING_REVIEW_REQUIRED'])], pairing.EPI_FIELDS)
+        for key, data in [('policy', policy), ('summary', summary)]:
+            (stage / NAMES[key]).write_text(json.dumps(data, indent=2) + '\n')
+        write(stage / NAMES['mapping'], pairs, MAPPING_FIELDS)
+        selected_fields = ('subject_id', 'epi_image_id', 't1_image_id', 'epi_date', 't1_date')
+        write(stage / NAMES['selected_subjects'], [{k: p[k] for k in selected_fields} for p in pairs], selected_fields)
+        (stage / NAMES['download']).write_text(''.join('I' + r['IMAGE_ID'] + '\n' for r in images if r['PAIR_SELECTED']))
+        pending_fields = ['IMAGE_ID', 'PTID', 'MRI_STUDY_DATE', 'MODALITY', 'SEARCH_PHASE', 'MRI_PROTOCOL_PHASE',
+                          'DOWNLOAD_TIER', 'DOWNLOAD_REASONS', 'SOURCE_QC_STATUS', 'QC_REASON', 'QC_SOURCE_ROWS',
+                          'NFQ_RAW_REASON', 'NFQ_RAW_SOURCE_ROWS']
+        write(stage / NAMES['pending_download'], [{k: r[k] for k in pending_fields} for r in images
+                                                if r['DOWNLOAD_TIER'] == 'for_qc_review'], pending_fields)
+        unchanged(hashes)
+        receipt = {'kind': VERSION, 'created_utc': datetime.now(timezone.utc).isoformat(),
+                   'inputs': {k: {'path': str(p), 'sha256': hashes[str(p)]} for k, p in inputs.items()},
+                   'outputs': {k: {'path': str(paths[k]), 'sha256': sha(stage / name)} for k, name in NAMES.items() if k != 'receipt'},
+                   'implementation_sha256': {**{name: sha(Path(__file__).with_name(name)) for name in ('run.py', 'pairing.py', 'series_evidence.py', 'selection_identity.py')},
+                                             '../scanner_evidence.py': sha(Path(__file__).resolve().parents[3] / 'pipeline/scanner_evidence.py')},
+                   'analysis_ready': False, 'summary': summary}
+        (stage / NAMES['receipt']).write_text(json.dumps(receipt, indent=2) + '\n')
+        publish_bundle(stage, out, metadata, paths)
     return summary
 
 

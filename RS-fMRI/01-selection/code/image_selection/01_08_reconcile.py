@@ -12,8 +12,8 @@ from _shared import finish, new_output, read, sha, snapshot, unchanged, write
 
 def reconcile(receipt, legacy, output):
     proof = json.loads(Path(receipt).read_text())
-    if proof['kind'] != VERSION or set(legacy) != {'EPI', 'T1'}:
-        raise ValueError('Expected current selection receipt and both legacy modalities')
+    if proof['kind'] not in {VERSION, 'date_based_selection_v3'} or set(legacy) != {'EPI', 'T1'}:
+        raise ValueError('Expected a supported selection receipt and both legacy modalities')
     data = proof['outputs']['candidates']
     download = proof['outputs']['download']
     inputs = [receipt, data['path'], download['path'], *legacy.values()]
@@ -22,9 +22,10 @@ def reconcile(receipt, legacy, output):
     if any(sha(item['path']) != item['sha256'] for item in (data, download)):
         raise ValueError('Selection evidence changed')
     listed = [image_id(s) for s in Path(download['path']).read_text().splitlines()]
-    rows = read(data['path'], ('IMAGE_ID', 'PTID', 'MRI_STUDY_DATE', 'MODALITY', 'DOWNLOAD_ELIGIBLE', 'DOWNLOAD_REASONS'))
+    selected_col = 'PAIR_SELECTED' if proof['kind'] == VERSION else 'DOWNLOAD_ELIGIBLE'
+    rows = read(data['path'], ('IMAGE_ID', 'PTID', 'MRI_STUDY_DATE', 'MODALITY', selected_col, 'DOWNLOAD_REASONS'))
     current = {image_id(r['IMAGE_ID']): r for r in rows}
-    eligible = {i for i,r in current.items() if r['DOWNLOAD_ELIGIBLE'] == 'True'}
+    eligible = {i for i,r in current.items() if r[selected_col] == 'True'}
     if len(rows) != len(current) or len(listed) != len(set(listed)) or set(listed) != eligible:
         raise ValueError('Download list and unique registry decisions disagree')
     old = {}
@@ -42,6 +43,8 @@ def reconcile(receipt, legacy, output):
         prior, now = key in old, key in eligible
         change = ('retained' if prior else 'added') if now else ('removed' if prior else 'neither')
         reason = row.get('DOWNLOAD_REASONS', 'absent_from_supplied_search_exports')
+        if row and selected_col == 'PAIR_SELECTED' and not now and row['DOWNLOAD_ELIGIBLE'] == 'True':
+            reason = 'not_in_selected_pair;' + reason
         if not reason.strip():
             raise ValueError('Unexplained selection decision')
         if change == 'added':
@@ -60,7 +63,7 @@ def reconcile(receipt, legacy, output):
     counts = {m:dict(Counter(r['CHANGE'] for r in report if r['MODALITY']==m)) for m in legacy}
     return finish(out, 'historical_search_comparison_v1', hashes,
                   {'by_modality':counts,'changed':len(changes),'unexplained':0,
-                   'comparison':'historical Search/QC membership vs manual download, before pairing or clinical selection'})
+                   'comparison':'historical Search/QC membership vs receipt-bound IDA download list'})
 
 
 if __name__ == '__main__':

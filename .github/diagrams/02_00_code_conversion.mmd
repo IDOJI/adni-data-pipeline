@@ -12,22 +12,28 @@ config:
     wrappingWidth: 112
 ---
 flowchart TB
-    files["Downloaded<br/>DICOMs"] -. input .-> original["original<br/>02_03<br/>dcm2niix"]
-    files -. inventory .-> lists["02_01 List<br/>directories<br/>02_02 List<br/>participants"]
-    original -. writes .-> series["Original/<br/>EPI and T1<br/>NIfTI + JSON"]
-    series -. input .-> convert["convert<br/>02_25<br/>Build BIDS"]
-    convert -. writes .-> raw["BIDS rawdata<br/>and evidence"]
-    raw -. input .-> bind["bind<br/>02_20<br/>Verify pairs"]
-    raw -. sidecars .-> timing["02_04<br/>Philips slice<br/>timing"]
-    bind -. writes .-> receipt["Binding receipt<br/>for stage 03"]
+    map["Stage 01<br/>Pair mapping<br/>and receipt"] -.-> bids["02_00<br/>Prepare BIDS"]
+    bids --> nifti["nifti<br/>02_03<br/>dcm2niix"]
+    bids --> convert["convert<br/>02_25<br/>Build BIDS"]
+    bids --> direct["convert<br/>--dicom<br/>02_03<br/>Build BIDS"]
+    bids --> bind["bind<br/>02_26<br/>Verify pairs"]
 
-    bids["02_00<br/>Prepare BIDS"] --> original
-    bids --> convert
-    bids --> bind
+    files["Downloaded<br/>DICOMs"] -.-> nifti
+    files -.-> direct
+    files -. inventory .-> lists["02_01 List<br/>directories<br/>02_02 List<br/>participants"]
+    nifti -. writes .-> series["nifti_from_dicom/<br/>EPI and T1<br/>NIfTI + JSON"]
+    series -.-> convert
+    convert --> timing["02_04<br/>Optional<br/>--philips-nfq<br/>Match slice timing"]
+    direct --> timing
+    convert -.-> raw["bids/<br/>Pair sessions<br/>and evidence"]
+    direct -.-> raw
+    raw -.-> bind
+    bind --> checks["02_20<br/>Image checks<br/>and legacy<br/>receipts"]
+    bind -. writes .-> receipt["Binding receipt<br/>for stage 03"]
 
     classDef statmind fill:#AFE1A6,stroke:#38723F,color:#16391B,stroke-width:2px
     class lists,timing statmind
     classDef project fill:#FFEB91,stroke:#846914,color:#3E3106,stroke-width:2px
-    class bids,original,convert,bind project
+    class bids,nifti,direct,convert,bind,checks project
     classDef neutral fill:#E6E9ED,stroke:#66717C,color:#26313A,stroke-width:2px
-    class files,series,raw,receipt neutral
+    class files,series,raw,receipt,map neutral

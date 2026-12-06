@@ -13,6 +13,7 @@ import binding
 
 
 PAIRED_SESSION_SCHEME = 'paired-acquisition-dates-v2'
+IMAGE_ID_SCHEME = 'image_ids'
 
 
 def _acquisition_date(value):
@@ -30,6 +31,8 @@ def verified_pair_dates(plan):
     t1 = _acquisition_date(plan['t1'].get('MRI_STUDY_DATE'))
     if plan.get('date', epi) != epi:
         raise ValueError('EPI acquisition date differs from the verified plan')
+    if plan.get('t1_date', t1) != t1:
+        raise ValueError('T1 acquisition date differs from the verified plan')
     return epi, t1
 
 
@@ -42,7 +45,15 @@ def paired_session_label(epi_date, t1_date):
 
 def execution_session(plan, cfg=None):
     """Name a new pair, or verify the session recorded in an existing runtime."""
-    if cfg is None or cfg.get('execution_session_scheme') == PAIRED_SESSION_SCHEME:
+    if plan.get('session_scheme') == IMAGE_ID_SCHEME:
+        verified_pair_dates(plan)
+        epi, t1 = plan['epi_image_id'], plan['t1_image_id']
+        if not all(re.fullmatch(r'[0-9]+', value) for value in (epi, t1)):
+            raise ValueError('Invalid Image ID in the verified pair')
+        expected = f'EPII{epi}T1I{t1}'
+        if plan['session'] != expected or (cfg is not None and cfg.get('execution_session_scheme') != IMAGE_ID_SCHEME):
+            raise ValueError('Image ID session differs from the verified pair')
+    elif cfg is None or cfg.get('execution_session_scheme') == PAIRED_SESSION_SCHEME:
         expected = paired_session_label(*verified_pair_dates(plan))
     elif cfg.get('execution_session_scheme') == 'paired-acquisition-dates-v1':
         expected = paired_session_label(*verified_pair_dates(plan)).replace('T1W', 'T1w')
@@ -114,6 +125,7 @@ def prepare(receipt, epi_key, base, template):
     cfg = yaml.safe_load(Path(template).read_text())
     mod = backend()
     sub, ses = plan['subject'], execution_session(plan)
+    scheme = plan.get('session_scheme', PAIRED_SESSION_SCHEME)
     source = base / 'isolated_source'
     stem = f'sub-{sub}_ses-{ses}'
     copies = []
@@ -143,12 +155,12 @@ def prepare(receipt, epi_key, base, template):
                  'bids_metadata_sha256': plan['epi']['JSON_SHA256']}]
     evidence_path = base / 'phase-evidence.json'
     evidence_path.write_text(json.dumps(evidence, indent=2))
-    cfg.update(runtime=str(base / 'processing'), source_bids=str(source), execution_session_scheme=PAIRED_SESSION_SCHEME,
+    cfg.update(runtime=str(base / 'processing'), source_bids=str(source), execution_session_scheme=scheme,
                source_manifest=str(base / 'source-manifest.json'), source_phase_evidence=str(evidence_path),
                binding_receipt=str(Path(receipt).resolve()), binding_receipt_sha256=binding.sha(receipt), epi_key=epi_key,
                runs=[{'subject': sub, 'session': ses, 'ptid': plan['ptid'], 'bold_image_id': plan['epi_image_id'],
                       't1_image_id': plan['t1_image_id'], 'phase': plan['phase']}])
-    manifest = {'epi_key': epi_key, 'files': copies, 'execution_session_scheme': PAIRED_SESSION_SCHEME,
+    manifest = {'epi_key': epi_key, 'files': copies, 'execution_session_scheme': scheme,
                 'analysis_ready': False}
     (base / 'isolated-inputs.json').write_text(json.dumps(manifest, indent=2))
     config_path = base / 'verified-config.yaml'

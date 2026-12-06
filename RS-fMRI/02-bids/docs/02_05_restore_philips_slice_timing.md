@@ -4,7 +4,20 @@
 
 **Output:** Updated BIDS JSON sidecars and a slice-timing audit TSV, including the selected metadata row, available UID/date and match basis.
 
-## Run
+## Mapped Image ID sessions
+
+For a Philips EPI with missing timing, review the Stage 1 NFQ table, the series UID, EPI date, slice axis and acquisition order. Supply the reviewed NFQ file when converting to a fresh BIDS destination.
+
+```sh
+.venv/bin/python 02-bids/code/02_00_prepare_bids.py "$ADNI_WORK_DIR" convert \
+  --bids "$ADNI_WORK_DIR/bids-reviewed" --philips-nfq "$ADNI_WORK_DIR/LONI_download/clindata/NFQ.csv"
+```
+
+The converter verifies the NFQ fingerprint recorded during source QC. For each mapped Philips EPI with missing timing, it requires one matching participant, series UID, EPI date and available series number. It checks repetition time, slice count, axis and timing range against the image. An unresolved match stops this conversion before publication.
+
+The private `sourcedata/conversion/conversion.json` records the NFQ path, hash, matched row and hashes of the original and repaired JSON. The original sidecar bytes are saved under `sourcedata/conversion/series/`. Binding replays the change against the same NFQ table and verifies both hashes. Use the neighboring `conversion-hashes.csv` for the final BIDS filenames and hashes.
+
+## Historical date- and visit-labeled BIDS
 
 From `RS-fMRI/`, after [setup](../../support/docs/00_03_installation.md). Replace example paths and IDs with your inputs.
 

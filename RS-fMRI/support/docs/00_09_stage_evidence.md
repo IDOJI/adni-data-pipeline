@@ -46,15 +46,15 @@ Method guides link to their evidence entries here. Source IDs resolve to the exa
 
 **Evidence and location:** A01 distinguishes visit labels from dates. A02 directly discusses acquisition-date T1 choice and possible adjacent-time alternatives. [A01](#a01), [A02](#a02).
 
-**Implementation and limits:** Same-day automatic eligibility, QC → chosen → grade ranking, preserved ties/all EPI, a T1 pool independent of the clinical window, and no cross-date auto-launch are project policies. A02 does not require same-day-only use or specify an acceptable gap. [P18 §§2.6–2.8](#p18) distinguishes ASL and diffusion from task-free BOLD and describes phase/vendor variation. The four-key Search/spine intersection, positive rest evidence, per-row Phase, scanner normalization and the private Image ID change ledger are project rules. Separate retrieval for local inspection from source-QC pass: [A08](#a08) is scoped to ADNI4 ARC, and [A04](#a04) does not make the older NFQ schema universal; see the [checkpoint table](../../01-selection/docs/01_04_pairing_criteria.md#selection-checkpoints-and-their-evidence).
+**Implementation and limits:** The project prioritizes same-day references and uses its documented QC and date ranking to select a unique T1 within the configured window. An earlier or later T1 can qualify. Ties remain in review, and physical binding precedes preprocessing. A02 does not require same-day-only use or specify an acceptable gap. [P18 §§2.6–2.8](#p18) distinguishes ASL and diffusion from task-free BOLD and describes phase/vendor variation. The four-key Search/spine intersection, positive rest evidence, per-row Phase, scanner normalization and the private Image ID change ledger are project rules. The approved-pair download list requires passing source QC. Missing evidence is recorded for review. [A08](#a08) is scoped to ADNI4 ARC, and [A04](#a04) does not make the older NFQ schema universal; see the [checkpoint table](../../01-selection/docs/01_04_pairing_criteria.md#selection-checkpoints-and-their-evidence).
 
 <a id="stage-4"></a>
 
 ### Stage 4 — s4_dcm2niix
 
-The converter reads one selected IDA series at a time. `original` uses dcm2niix to extract the NIfTI and acquisition metadata into participant folders. The next command, `convert`, organizes these pairs as BIDS and records the original Image ID, DICOM instance hashes, series UID and NIfTI hash. Each selected ID gets an audit row. [Converter and options](https://github.com/rordenlab/dcm2niix) · [BIDS MRI specification](https://bids-specification.readthedocs.io/en/stable/modality-specific-files/magnetic-resonance-imaging-data.html) · [Implementation](../../02-bids/docs/02_04_convert_dicom.md)
+The converter reads one selected IDA series at a time. `nifti` uses dcm2niix to extract the NIfTI and acquisition metadata into participant folders. The next command, `convert`, organizes these pairs as BIDS and records the original Image ID, DICOM instance hashes, series UID and NIfTI hash. Each selected ID gets an audit row. [Converter and options](https://github.com/rordenlab/dcm2niix) · [BIDS MRI specification](https://bids-specification.readthedocs.io/en/stable/modality-specific-files/magnetic-resonance-imaging-data.html) · [Implementation](../../02-bids/docs/02_04_convert_dicom.md)
 
-The project assigns separate run numbers to same-day repeats and holds ambiguous outputs for review. Published ADNI workflows provide historical context for auditing scan retention. [Rutherford et al., Step 4](#p01) · [Routier et al.](#p03)
+The project assigns separate Image ID sessions to distinct selected EPI acquisitions on the same day and holds ambiguous outputs for review. Published ADNI workflows provide historical context for auditing scan retention. [Rutherford et al., Step 4](#p01) · [Routier et al.](#p03)
 
 <a id="stage-4-b"></a>
 
@@ -210,9 +210,9 @@ Yu et al. evaluated ComBat on multisite FC. Blujus et al. used upper-triangle Fi
 
 | Current decision | Source-supported point | Exact status in this project |
 |---|---|---|
-| Acquisition date, not VISCODE equality | A01/A02 | Direct rationale. Same-day-only automatic execution is stricter than A02, which allows considering adjacent-time anatomy. |
+| Acquisition date, not VISCODE equality | A01/A02 | Direct rationale. A02 allows considering adjacent-time anatomy. The project records the signed T1-minus-EPI interval. |
 | QC → chosen → grade; keep all top ties | A05/A09 describe grading/chosen evidence | The combined ranking and tie policy are ours. Neither source prescribes Image-ID sorting or an acceleration preference. |
-| Cross-date review window = null | No source establishes a universally safe maximum gap | Inventory only; never unrestricted execution. Future anatomy and prediction-time availability require study review. |
+| Cross-date review window = null | No source establishes a universally safe maximum gap | All acquisition dates are candidates under the default window. Unique ranking, source QC and verified file identity remain required. The signed interval identifies later anatomy for analyses with prediction-time constraints. |
 | EPI clinical nearest 28 days | A03 supports a researcher-defined window; P01 Step 9 uses 180 days | 28 days is a project policy. It is not a T1 reference-pool cutoff. |
 | Stage 5 TR 0.5–1.0 or 2.9–3.1 s; depth 155–180 mm; total duration ≥ 300 s; no BODY/Q-Body | P01 Table 2 | Inherited GO/2/3 heuristics. P18 §2.8 shows why automatic application to ADNI4 is inappropriate. |
 | Stage 5 PercentPhaseFOV > 72 | P01 Table 2 excludes < 72 | Existing implementation differs exactly at 72; this reference update records that discrepancy without changing selection behavior. |

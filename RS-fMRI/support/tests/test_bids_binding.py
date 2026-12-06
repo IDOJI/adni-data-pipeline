@@ -23,13 +23,13 @@ def csvwrite(p, rows):
         w = csv.DictWriter(stream, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
 
 
-def fixture(tmp):
-    root = tmp / 'source'; folder = root / 'sub-999S9999/ses-20200101'
+def fixture(tmp, session='20200101'):
+    root = tmp / 'source'; folder = root / 'sub-999S9999' / ('ses-' + session)
     (folder / 'anat').mkdir(parents=True); (folder / 'func').mkdir()
     (root / 'dataset_description.json').write_text('{"Name":"Synthetic","BIDSVersion":"1.10.0"}')
     images, evidence = [], []
     for mod, image_id, kind, suffix, shape in [('T1', '100', 'anat', 'T1w', (4,4,4)), ('EPI','200','func','task-rest_bold',(4,4,4,8))]:
-        stem = folder / kind / ('sub-999S9999_ses-20200101_' + suffix)
+        stem = folder / kind / (f'sub-999S9999_ses-{session}_' + suffix)
         path = Path(str(stem) + '.nii.gz')
         img = nib.Nifti1Image(np.zeros(shape, dtype=np.float32), np.eye(4))
         img.header.set_xyzt_units('mm', 'sec'); img.header.set_dim_info(slice=2)
@@ -266,3 +266,60 @@ def test_scanner_evidence_controls_physical_pair(tmp_path,change,reason):
         p.write_text(json.dumps(meta))
     _,files,linked,plans=b.bind(images,[epi],[root],b.load_expected(cfg['hash_evidence']))
     assert not plans and (reason in linked[0]['READINESS_BLOCKERS'] or any(reason in f['REASON'] for f in files))
+
+
+@pytest.mark.parametrize('missing_second_t1', [False, True])
+def test_v4_binds_each_epi_to_its_own_cross_date_session(tmp_path, missing_second_t1):
+    from test_image_selection import collection, quality, selection, setup
+    first, second = 'EPII200T1I100', 'EPII201T1I100'
+    cfg, config, _, _, root = fixture(tmp_path, session=first)
+    directory = root / 'sub-999S9999'
+    source = directory / ('ses-' + first)
+    anat, = source.glob('anat/*.json')
+    meta = json.loads(anat.read_text())
+    meta['AcquisitionDateTime'] = '2019-12-30T12:00:00'
+    anat.write_text(json.dumps(meta))
+    target = directory / ('ses-' + second)
+    for f in source.glob('*/*'):
+        if f.parent.name == 'anat' and missing_second_t1:
+            continue
+        path = target / f.parent.name / f.name.replace(first, second)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(f, path)
+        if path.name.endswith('bold.json'):
+            meta = json.loads(path.read_text())
+            meta['SeriesInstanceUID'] = '1.2.201'
+            path.write_text(json.dumps(meta))
+    hashes = Path(cfg['hash_evidence'][0])
+    evidence = b.read_csv(hashes)
+    evidence[0]['STUDY_DATE'] = '2019-12-30'
+    csvwrite(hashes, [*evidence, {**evidence[1], 'SOURCE_IMAGE_ID': 'I201'}])
+    opts, sp, _ = setup(tmp_path, [collection('100', '12/30/2019'), collection('200'), collection('201')],
+                        [quality('100', 'T1', '2019-12-30'), quality('200', 'EPI'), quality('201', 'EPI')])
+    selection.run(sp)
+    out = Path(opts['output_dir'])
+    cfg.update(images=str(out / selection.NAMES['candidates']), epi_manifest=str(out / selection.NAMES['epi']),
+               pairing_receipt=str(out / selection.NAMES['receipt']))
+    config.write_text(json.dumps(cfg))
+    summary = b.run(config)
+    assert summary['preprocessing_ready'] == (1 if missing_second_t1 else 2)
+    receipt = Path(cfg['output_dir']) / b.NAMES['receipt']
+    plans = b.read_json(Path(cfg['output_dir']) / b.NAMES['plans'])
+    for entry in plans:
+        plan = b.verify_plan(receipt, entry['epi_key'])
+        assert plan['session_scheme'] == 'image_ids'
+        assert plan['date'] == '2020-01-01' and plan['t1_date'] == '2019-12-30'
+        for role in ('epi', 't1'):
+            assert 'ses-' + plan['session'] in Path(plan[role]['BIDS_NIFTI_PATH']).parts
+    if missing_second_t1:
+        assert plans[0]['session'] == first
+
+
+def test_historical_binding_api_remains_available():
+    import inspect
+    # Both historical module paths are used in private pipeline scripts.
+    from s5d_bids_identity import binding as packaged
+    released = {name for name, fn in inspect.getmembers(b.legacy, inspect.isfunction)
+                if fn.__module__ == b.legacy.__name__ and not name.startswith('_')}
+    for api in (b, packaged):
+        assert all(callable(getattr(api, name, None)) for name in released)

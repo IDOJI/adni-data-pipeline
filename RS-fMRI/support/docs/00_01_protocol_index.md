@@ -20,16 +20,16 @@ These IDs identify methods in the integrated protocol. Use the [seven study stag
 | 2 | Download images and Study Files | DICOM, metadata and clinical CSVs | [Manual portal step](../../02-bids/docs/02_02_download_images.md) |
 | 3 | Inventory downloaded DICOMs | Inventory CSV and subject list | [DICOM inventory](../../02-bids/docs/02_03_inventory_dicom.md) |
 | 3.A | Check source QC, NFQ and image identity | image_qc.tsv | [Source QC](../../01-selection/docs/01_02_check_source_quality.md) |
-| 3.B | Preserve collection images and propose T1 references by actual scan date | Row-level phase/scanner inventory, strict download list, pairing manifest and optional historical ID comparison | [Scan selection](../../01-selection/docs/01_03_pair_epi_t1w.md) |
-| 4 | Convert selected DICOM series into participant folders (`original`), then build BIDS from those folders (`convert`) | Participant NIfTI/JSON pairs, followed by BIDS with conversion records for binding | [Convert each Image ID with dcm2niix](../../02-bids/docs/02_04_convert_dicom.md) |
+| 3.B | Select unique QC-qualified EPI–T1 pairs using both acquisition dates | Approved pairs, Image ID session mapping, deduplicated download list and held candidates | [Scan selection](../../01-selection/docs/01_03_pair_epi_t1w.md) |
+| 4 | Convert selected DICOM series into a chosen folder (`nifti "$NIFTI_DIR"`), then build BIDS from that folder (`convert "$NIFTI_DIR"`) | Participant NIfTI/JSON pairs, followed by BIDS with conversion records for binding | [Convert each Image ID with dcm2niix](../../02-bids/docs/02_04_convert_dicom.md) |
 | 4.B | Fill verified Philips SliceTiming | Updated sidecars and audit TSV | [Philips slice timing](../../02-bids/docs/02_05_restore_philips_slice_timing.md) |
 | 5 | Optional historical mastersheet and scan-parameter checks | Mastersheet and final_heuristics.tsv | [Mastersheet and session heuristics](../../02-bids/docs/02_06_review_clinica_conversion.md) |
 | 5.C | Audit source eligibility and generate session lists | Subject/session CSVs | [Handoff audit](../../02-bids/docs/02_07_validate_session_lists.md) |
-| 5.D | Verify a same-day EPI–T1 pair and scanner consistency | Binding receipt and prepared runtime | [BIDS identity](../../02-bids/docs/02_08_verify_image_pairs.md) |
+| 5.D | Verify both selected Image IDs, their individual acquisition dates, file fingerprints and scanner consistency | Binding receipt and prepared runtime | [BIDS identity](../../02-bids/docs/02_08_verify_image_pairs.md) |
 | 6 | Measure image quality | IQM tables and HTML reports | [MRIQC](../../03-preprocessing/docs/03_02_measure_image_quality.md) |
 | 7 | Preprocess T1w and BOLD | Aligned images, confounds and reports | [Choose the fMRIPrep profile](../../03-preprocessing/docs/03_03_choose_fmriprep_profile.md) |
 | 7.A | Run the alternative volume/aCompCor profile | Volume derivatives and denoised BOLD | [Volume workflow](../../03-preprocessing/docs/03_06_run_volume_profile.md) |
-| 7.B | Run sessionwise preprocessing and deliver the pair | Volume, surface/CIFTI and FreeSurfer outputs | [Sessionwise preprocessing](../../03-preprocessing/docs/03_04_process_sessionwise.md) |
+| 7.B | Run sessionwise preprocessing and deliver the pair | Validated `derivatives/fmriprep/`, including volume, surface/CIFTI and FreeSurfer outputs | [Sessionwise preprocessing](../../03-preprocessing/docs/03_04_process_sessionwise.md) |
 | 7.C | Record ANTs registration progress | Iteration logs and progress.json | [ANTs logging](../../03-preprocessing/docs/03_05_log_ants_iterations.md) |
 | 7.D | Summarize processing time | attempts.tsv, cases.tsv, summary.json | [Processing times](../../03-preprocessing/docs/03_10_summarize_processing_times.md) |
 | 8 | Summarize motion and FreeSurfer Euler values | motion_summary.tsv, euler_summary.tsv | [Imaging quality](../../06-quality-control/docs/06_02_review_imaging_quality.md) |
@@ -37,7 +37,7 @@ These IDs identify methods in the integrated protocol. Use the [seven study stag
 | 9 | Join imaging and cognitive scores | Merged CSV and clinical HTML plots | [Imaging and clinical scores](../../06-quality-control/docs/06_03_link_clinical_scores.md) |
 | 9.A | Check diagnoses against scan dates | clinical_validation.tsv | [Clinical validation](../../06-quality-control/docs/06_04_validate_clinical_matches.md) |
 | 9.B | Combine source and clinical eligibility | Retained, held and excluded tables | [Eligibility](../../06-quality-control/docs/06_05_audit_eligibility.md) |
-| 10 | Denoise BOLD and review imaging QC | Denoised BOLD, ROI/FC, ReHo/ALFF and QC | [XCP-D and integrated QC](../../04-postprocessing/docs/04_01_denoise_and_check_results.md) |
+| 10 | Denoise BOLD and review imaging QC | `derivatives/xcp_d/` with denoised BOLD, ROI/FC, ReHo/ALFF and QC | [XCP-D and integrated QC](../../04-postprocessing/docs/04_01_denoise_and_check_results.md) |
 | 11 | Extract BOLD means with a selected atlas | timeseries.tsv and ROI coverage | [Atlas extraction](../../04-postprocessing/docs/04_06_extract_regional_timeseries.md) |
 | 12 | Export analysis tables, FC matrices and archive summaries | Volume and ROI data frames, labelled FC matrix, manifest and archive metrics | [Analysis export](../../05-export/docs/05_01_load_analysis_outputs.md) |
 | 13 | Compare isolated OMP/ITK thread trials against frozen repeat-run tolerances | Actual execution evidence, stage timings, comparison policies and HTML/JSON reports | [Thread reproducibility](../../04-postprocessing/docs/04_07_compare_thread_settings.md) |

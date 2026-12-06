@@ -16,11 +16,12 @@ from _shared import read, unchanged, verify_bundle
 from s3b_image_selection.selection_identity import image_id, scan_date
 from s9a_validate_clinical import run as clinical
 from s9b_validate_inclusion import run as inclusion
+from session_mapping import mapped_scan, session_index, study_selection
 
 
 def add_scan_age(study, links, folder):
     """Carry original scan-age evidence across the S10 to S9.A handoff."""
-    _, proof = selection_receipt(study)
+    _, proof = selection_receipt(study, study_selection(study))
     sources = {m['path']: read(m['path']) for k, m in proof['inputs'].items() if k.startswith('collection_')}
     series = {(r['PTID'], r['IMAGE_ID'], r['MRI_STUDY_DATE']): r['SERIES_UID']
               for r in read(proof['outputs']['candidates']['path']) if r['MODALITY'] == 'EPI'}
@@ -38,8 +39,12 @@ def add_scan_age(study, links, folder):
     fields = ['Age', 'Phase', 'SERIES_UID', 'collection_file', 'collection_row']
     writer = csv.DictWriter(stream, fieldnames=list(dict.fromkeys([*scans[0], *fields])), delimiter='\t')
     writer.writeheader()
+    mapping = session_index(study, (scan['ses'] for scan in scans))
     for scan in scans:
+        approved = mapped_scan(mapping, scan['sub'], scan['ses'], scan['Image_ID'], scan['Scan_Date'])
         key = (clinical.link_subject(scan), image_id(scan['Image_ID']), scan_date(scan['Scan_Date']))
+        if approved:
+            key = (approved['subject_id'], image_id(approved['epi_image_id']), approved['epi_date'])
         if key not in epi:
             raise ValueError(f'Finalized EPI does not match the selected participant, image and date: {key}')
         for source in epi[key]:
@@ -53,6 +58,13 @@ def clinical_qc(args, folder):
     tables = (args.tables or args.study / 'LONI_download/clindata').expanduser().resolve()
     links = (existing(args.scan_links) if args.scan_links else
              add_scan_age(args.study, master.with_name('clinical_scan_links.tsv'), folder))
+    if args.scan_links:
+        scans = read(links)
+        mapping = session_index(args.study, (clinical.link_session(scan) for scan in scans))
+        for scan in scans:
+            if mapping is not None or clinical.link_session(scan).startswith('ses-EPII'):
+                mapped_scan(mapping, 'sub-' + clinical.link_subject(scan).replace('_', ''),
+                            clinical.link_session(scan), clinical.image_id(scan), scan['Scan_Date'])
     source = (args.source_qc or args.study / '01-selection/source-qc').expanduser().resolve()
     dxsum, demog = existing(tables / 'DXSUM.csv'), existing(tables / 'PTDEMOG.csv')
     absence = existing(args.st_absence or args.study / 'review/confirmed-st-absence.csv')

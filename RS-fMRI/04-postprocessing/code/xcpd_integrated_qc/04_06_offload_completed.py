@@ -91,9 +91,21 @@ def latest_stage(root,subject,stage):
 def verify_completed_pair(root,source,active=()):
     root,source=Path(root),Path(source)
     meta=json.loads((source/'pair_metadata.json').read_text());sub=meta['subject']
-    if not re.fullmatch(r'\d{3}_S_\d{4,}',meta['ptid']) or not re.fullmatch(r'EPI_\d{8}_MT1_\d{8}',meta['pair_id']):
+    if not re.fullmatch(r'\d{3}_S_\d{4,}',meta['ptid']):
         raise ValueError('Invalid pair identity')
-    if sub!='ADNI'+meta['ptid'].replace('_','') or source!=root/'results'/meta['ptid']/meta['pair_id']:
+    expected_subject = meta['ptid'].replace('_', '')
+    if meta.get('session_scheme') == 'image_ids':
+        ids = [str(meta.get(k, '')) for k in ('epi_image_id', 'mt1_image_id')]
+        if not all(re.fullmatch(r'0|[1-9][0-9]*', image) for image in ids):
+            raise ValueError('Invalid pair Image IDs')
+        expected_pair = f'EPII{ids[0]}T1I{ids[1]}'
+        if meta['pair_id'] != expected_pair or meta['execution_session_label'] != expected_pair:
+            raise ValueError('Pair identity differs from Image IDs')
+    else:
+        expected_subject = 'ADNI' + expected_subject
+        if not re.fullmatch(r'EPI_\d{8}_MT1_\d{8}',meta['pair_id']):
+            raise ValueError('Invalid pair identity')
+    if sub!=expected_subject or source!=root/'results'/meta['ptid']/meta['pair_id']:
         raise ValueError('Source path is not the exact registered pair')
     if sub in active:raise ValueError('Subject still has an active container')
     if meta.get('delivery_status')!='processing_complete_QC_pending':raise ValueError('Pair is not published complete')

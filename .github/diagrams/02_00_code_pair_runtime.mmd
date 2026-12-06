@@ -19,9 +19,10 @@ flowchart TB
     batch["Optional<br/>batch worker"] -->|route| resume
     resume -->|session ID| gate
     resume -->|retry| review["02_24<br/>Check retry"]
-    resume -->|standard| bind["02_20<br/>Verify pairs"]
+    resume -->|standard| bind["02_26<br/>Verify pair<br/>and session"]
+    bind --> checks["02_20<br/>Image checks<br/>and legacy<br/>receipts"]
     review --> bind
     gate --> bind
 
     classDef project fill:#FFEB91,stroke:#846914,color:#3E3106,stroke-width:2px
-    class stage,seed,gate,resume,batch,review,bind project
+    class stage,seed,gate,resume,batch,review,bind,checks project

@@ -4,15 +4,15 @@ Extract the selected DICOMs under `$ADNI_WORK_DIR/LONI_download/sourcedata/`. St
 
 [Run this stage](../README.md)
 
-Use `original` to create participant-organized NIfTI and JSON files directly from the selected DICOMs. Check each scan under `Original/<participant>/EPI/` or `Original/<participant>/T1/` by its acquisition date and Image ID. [Example output](02_04_convert_dicom.md#participant-folders)
+Use `nifti "$NIFTI_DIR"` to write the selected scans to your chosen folder. Each `<participant>/EPI/` or `<participant>/T1/` subfolder contains NIfTI and JSON files named by acquisition date and Image ID. [Example output](02_04_convert_dicom.md#participant-folders)
 
-Next, `convert` reads `$ADNI_WORK_DIR/Original/`, writes the BIDS dataset and records each Image ID in `sourcedata/conversion/conversion-audit.tsv`. For an existing BIDS dataset, start with `bind` and supply its conversion evidence. [Binding existing BIDS](02_08_verify_image_pairs.md)
+Next, `convert "$NIFTI_DIR"` reads that same folder. Both commands default to `$ADNI_WORK_DIR/nifti_from_dicom/` when the path is omitted. The converter uses `metadata/bids_session_mapping.tsv` to write the two images into each Image ID session in `bids/` and records each Image ID in `sourcedata/conversion/conversion-audit.tsv`. For an existing BIDS dataset, start with `bind` and supply its conversion evidence. [Binding existing BIDS](02_08_verify_image_pairs.md)
 
 `02-bids/binding/04.epi-execution-manifest.csv` lists ready pairs. The binding receipt identifies their exact images and metadata. [03 · Preprocess fMRI with fMRIPrep](../../03-preprocessing/README.md)
 
 ## Scripts
 
-The standard route runs `original`, `convert` and `bind` in order. Rows 02.05–02.19 document the optional legacy review route.
+The standard route runs `nifti`, `convert` and `bind` in order. Rows 02.05–02.19 document the optional legacy review route.
 
 <!-- scripts -->
 | Order | Code | Task | Input | Output |
@@ -37,12 +37,13 @@ The standard route runs `original`, `convert` and `bind` in order. Rows 02.05–
 | 02.17 | <a id="script-02-17"></a>[02_17_plots.py](../code/post_clinica_qc/create_report/scripts/02_17_plots.py) | Plot acquisition measures such as repetition time, scan depth and duration. | Session QC values | Review plots |
 | 02.18 | <a id="script-02-18"></a>[02_18_session_pipeline.py](../code/post_clinica_qc/create_report/scripts/02_18_session_pipeline.py) | Apply QC filters in phases and summarize which sessions pass each phase. | Checks and plots | Session report |
 | 02.19 | <a id="script-02-19"></a>[02_19_validate_handoff.py](../code/02_19_validate_handoff.py) | Validate the Clinica session list and export MRIQC input lists. | Conversion and scan evidence | Handoff audit |
-| 02.20 | <a id="script-02-20"></a>[02_20_bind_images.py](../code/bids_identity/02_20_bind_images.py) | Match selected image IDs and hashes to BIDS files and write the verification receipt. | Selection, BIDS and conversion evidence | Verified pairs and receipt |
+| 02.20 | <a id="script-02-20"></a>[02_20_bind_images.py](../code/bids_identity/02_20_bind_images.py) | Verify historical bindings with the released validator. | Selection, BIDS and conversion evidence | Verified pairs and receipt |
 | 02.21 | <a id="script-02-21"></a>[02_21_prepare_pair.py](../code/bids_identity/02_21_prepare_pair.py) | Verify one BOLD–T1w pair and prepare its isolated BIDS dataset. | Receipt and EPI key | Isolated BIDS pair |
 | 02.22 | <a id="script-02-22"></a>[02_22_prepare_seeded_pair.py](../code/bids_identity/02_22_prepare_seeded_pair.py) | Require fixed-seed settings when preparing or running an isolated pair. | Pair and seed profile | Seeded runner configuration |
 | 02.23 | <a id="script-02-23"></a>[02_23_verify_continuation.py](../code/bids_identity/02_23_verify_continuation.py) | Verify an existing pair’s inputs and runtime before resuming or reusing its outputs. | Prior attempt records | Verified continuation status |
 | 02.24 | <a id="script-02-24"></a>[02_24_review_continuation.py](../code/bids_identity/02_24_review_continuation.py) | Authorize a documented technical retry for a pair flagged for protocol review. | Prior attempts and review | Retry decisions |
 | 02.25 | <a id="script-02-25"></a>[02_25_original_to_bids.py](../code/02_25_original_to_bids.py) | Organize selected participant NIfTI/JSON pairs as BIDS. | Participant NIfTI/JSON pairs and an optional selection receipt | BIDS dataset and conversion records |
+| 02.26 | <a id="script-02-26"></a>[02_26_bind_pairs.py](../code/bids_identity/02_26_bind_pairs.py) | Check each mapped pair against its two acquisition dates and exact BIDS files. | Selection receipt, mapping, BIDS and conversion evidence | Verified pair plans and binding receipt |
 <!-- /scripts -->
 
 ## 🟩 Code relationships
@@ -53,9 +54,9 @@ Solid arrows show code dependencies. Dotted arrows show data or configuration pa
 
 ### 🟨 Conversion and binding
 
-The entry point runs `original` for DICOM conversion, `convert` for BIDS organization and `bind` for pair verification. The inventory and Philips slice-timing tools run separately.
+The entry point runs `nifti` for DICOM conversion, `convert` for BIDS organization and `bind` for pair verification. The inventory and Philips slice-timing tools run separately.
 
-[![02_00 dispatches original, convert or bind. Inventory and Philips timing scripts are separate commands.](../../../.github/diagrams/02_00_code_conversion.png)](../../../.github/diagrams/02_00_code_conversion.png)
+[![02_00 dispatches nifti, convert or bind. Convert accepts participant NIfTI folders or a DICOM download and can apply reviewed Philips slice timing.](../../../.github/diagrams/02_00_code_conversion.png)](../../../.github/diagrams/02_00_code_conversion.png)
 
 [Mermaid source](../../../.github/diagrams/02_00_code_conversion.mmd)
 

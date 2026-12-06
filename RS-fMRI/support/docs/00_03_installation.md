@@ -2,13 +2,12 @@
 
 Use Git and Python 3.11 or 3.12. On Windows, use a WSL 2 terminal. [Platform notes](00_02_platform_execution.md)
 
-## Download the repository
+## Locate the local repository
 
-If you already set `REPO` in a stage README, continue with the Python environment below.
+Set `REPO` to the existing local checkout that contains `RS-fMRI/`. If you already set it in a stage README, continue with the Python environment below.
 
 ```sh
 REPO="$HOME/adni-data-pipeline"
-[ -e "$REPO/.git" ] || git clone https://github.com/IDOJI/adni-data-pipeline.git "$REPO"
 ```
 
 ## Install the Python environment
@@ -30,7 +29,7 @@ Use the [optional Clinica review setup](../../02-bids/docs/02_09_review_historic
 
 ## Stage software
 
-For imaging, install Docker Desktop (macOS) or Docker Engine (Linux), obtain a FreeSurfer license and load the pinned container images. fMRIPrep runs inside Docker; a separate host fMRIPrep installation is unnecessary. Cloning the repository alone does not install these dependencies. Stage 2 calls the dcm2niix executable. Install it once (macOS: `brew install dcm2niix`, Ubuntu: `sudo apt install dcm2niix`) and check that `command -v dcm2niix` prints its path. [dcm2niix installation](https://github.com/rordenlab/dcm2niix#install)
+For imaging, install Docker Desktop (macOS) or Docker Engine (Linux), obtain a FreeSurfer license and load the pinned container images. fMRIPrep runs inside Docker; a separate host fMRIPrep installation is unnecessary. Stage 2 calls the dcm2niix executable. Install it once (macOS: `brew install dcm2niix`, Ubuntu: `sudo apt install dcm2niix`) and check that `command -v dcm2niix` prints its path. [dcm2niix installation](https://github.com/rordenlab/dcm2niix#install)
 
 Stage 06 cohort MRIQC flags require Rscript with tidyverse, ggrain, shadowtext, patchwork and an rrobot build with `iso_seed` support. Stage 05 RDS export also requires Rscript. [Cohort IQM settings](../../03-preprocessing/docs/03_02_measure_image_quality.md)
 

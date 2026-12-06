@@ -4,20 +4,20 @@
 
 ## 🟩 Input
 
-Use completed imaging runs, MRIQC measures and the cohort’s `visual_review.tsv`. Clinical eligibility also needs `DXSUM.csv` and `PTDEMOG.csv` in `LONI_download/clindata/` and the reviewed `review/confirmed-st-absence.csv`.
+Use completed imaging runs, MRIQC measures and the cohort’s `visual_review.tsv`. For Image ID sessions, both cohort QC commands check the EPI and T1 IDs and their acquisition dates against `metadata/bids_session_mapping.tsv`. Clinical eligibility also needs `DXSUM.csv` and `PTDEMOG.csv` in `LONI_download/clindata/` and the reviewed `review/confirmed-st-absence.csv`.
 
 <a id="run"></a>
 
 ## 🟩 Run
 
-Set `REPO` and `ADNI_WORK_DIR` to your local paths and run the blocks in the same terminal. On a new checkout, [install the Python environment](../support/docs/00_03_installation.md#install-the-python-environment) after cloning.
+Set the paths below and run the commands in the same terminal. The commands use the Python environment under `$REPO/RS-fMRI`. [Python setup instructions](../support/docs/00_03_installation.md#install-the-python-environment)
+
+- **`REPO`** — the existing local `adni-data-pipeline` folder that contains `RS-fMRI/`.
+- **`ADNI_WORK_DIR`** — the private study folder that holds the completed imaging runs and clinical review files.
 
 ```sh
 REPO="$HOME/adni-data-pipeline"
 ADNI_WORK_DIR="$HOME/adni-work"
-BIDS="$ADNI_WORK_DIR/02-bids/rawdata"
-RSFMRI="$REPO/RS-fMRI"
-[ -e "$REPO/.git" ] || git clone https://github.com/IDOJI/adni-data-pipeline.git "$REPO"
 ```
 
 <a id="compute-cohort-mriqc-flags"></a>
@@ -27,7 +27,8 @@ RSFMRI="$REPO/RS-fMRI"
 Install R and the [cohort QC packages](../support/docs/00_03_installation.md#stage-software).
 
 ```sh
-"$RSFMRI/.venv/bin/python" "$RSFMRI/06-quality-control/code/06_00_review_cohort.py" "$BIDS" iqms
+"$REPO/RS-fMRI/.venv/bin/python" \
+  "$REPO/RS-fMRI/06-quality-control/code/06_00_review_cohort.py" "$ADNI_WORK_DIR" iqms
 ```
 
 <a id="finalize-imaging-decisions"></a>
@@ -37,7 +38,8 @@ Install R and the [cohort QC packages](../support/docs/00_03_installation.md#sta
 Review the flags and complete `visual_review.tsv` before confirming cohort review.
 
 ```sh
-"$RSFMRI/.venv/bin/python" "$RSFMRI/06-quality-control/code/06_00_review_cohort.py" "$BIDS" finalize --cohort-complete
+"$REPO/RS-fMRI/.venv/bin/python" \
+  "$REPO/RS-fMRI/06-quality-control/code/06_00_review_cohort.py" "$ADNI_WORK_DIR" finalize --cohort-complete
 ```
 
 <a id="assess-clinical-eligibility"></a>
@@ -45,7 +47,8 @@ Review the flags and complete `visual_review.tsv` before confirming cohort revie
 ### 🟨 Assess clinical eligibility
 
 ```sh
-"$RSFMRI/.venv/bin/python" "$RSFMRI/06-quality-control/code/06_00_review_cohort.py" "$BIDS" clinical
+"$REPO/RS-fMRI/.venv/bin/python" \
+  "$REPO/RS-fMRI/06-quality-control/code/06_00_review_cohort.py" "$ADNI_WORK_DIR" clinical
 ```
 
 <a id="results"></a>

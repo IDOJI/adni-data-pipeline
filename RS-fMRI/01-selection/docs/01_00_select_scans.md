@@ -4,7 +4,7 @@ Place the IDA collections in `$ADNI_WORK_DIR/collections/{T1,EPI}.csv` and the a
 
 [Run this stage](../README.md)
 
-Download the Image IDs in `01-selection/images/09.download-candidates.txt`. Review uncertain pairs in `05.pairing-review.csv` and QC holds in `10.download-for-qc-review.csv`. [02 · Convert DICOM scans to BIDS](../../02-bids/README.md)
+Download the Image IDs in `01-selection/images/09.download-candidates.txt`. Each selected pair has one row in `metadata/selected_subject_list.csv` and `metadata/bids_session_mapping.tsv`. A T1 used by multiple EPI scans appears once in the download list. Review uncertain pairs in `01-selection/images/05.pairing-review.csv` and QC holds in `01-selection/images/10.download-for-qc-review.csv`. [02 · Convert DICOM scans to BIDS](../../02-bids/README.md)
 
 ## Scripts
 

@@ -144,10 +144,17 @@ def same_run(path, row):
 
 def input_runs(pair, cfg):
     """Union of confounds and selected-space BOLD detects missing counterparts."""
-    root = Path(pair) / 'fmriprep'
-    confounds = list(root.glob('sub-*/**/func/*_desc-confounds_timeseries.tsv'))
+    root = Path(cfg.get('fmriprep_root') or Path(pair) / 'fmriprep')
+    scope = 'sub-*/**/func/'
+    if cfg.get('fmriprep_root'):
+        meta = load(Path(pair) / 'pair_metadata.json')
+        sub, ses = meta['subject'], meta['execution_session_label']
+        if not re.fullmatch(r'\d{3}S\d{4,}', sub) or not re.fullmatch(r'EPII\d+T1I\d+', ses):
+            raise ValueError('Invalid participant or session in shared fMRIPrep inputs')
+        scope = f'sub-{sub}/ses-{ses}/func/'
+    confounds = list(root.glob(scope + '*_desc-confounds_timeseries.tsv'))
     extension = '.nii.gz' if cfg['file_format'] == 'nifti' else '.dtseries.nii'
-    bolds = [p for p in root.glob('sub-*/**/func/*bold' + extension)
+    bolds = [p for p in root.glob(scope + '*bold' + extension)
              if entities(p).get('space') == cfg['space']
              and (cfg['file_format'] != 'nifti' or entities(p).get('res', '') == cfg['resolution'])
              and (cfg['file_format'] != 'cifti' or entities(p).get('den', '') == cfg['density'])
@@ -272,7 +279,9 @@ def inspect_run(group, pair, cfg, config_id, s8dir):
         conf = exact_one(group['confounds'], 'Confounds TSV')
         row['source_bold_file'] = str(bold)
         row['source_confounds_file'] = str(conf)
-        root = Path(pair) / 'fmriprep'
+        root = Path(cfg.get('fmriprep_root') or Path(pair) / 'fmriprep')
+        if cfg.get('fmriprep_root'):
+            row['fmriprep_root'] = str(root)
         desc = root / 'dataset_description.json'
         dd = load(desc)
         row['fmriprep_version'] = next((x.get('Version') for x in dd.get('GeneratedBy', []) if x.get('Name', '').lower() == 'fmriprep'), None)
@@ -365,7 +374,8 @@ def inspect_run(group, pair, cfg, config_id, s8dir):
                 if known == 1 or (row['mriqc_exclude_flag'] is None and not cfg.get('mriqc_flags_file') and embedded_complete):
                     row['mriqc_exclude_flag'] = known
                     row['mriqc_flag_status'] = 'available'
-        report = root / (row['sub'] + '.html')
+        report_root = root / 'logs/reports' / row['sub'] / row['ses'] if cfg.get('fmriprep_root') else root
+        report = report_root / (row['sub'] + '.html')
         if not report.is_file():
             raise ValueError('fMRIPrep HTML report missing')
         row['fmriprep_report'] = str(report)
@@ -411,9 +421,21 @@ def xcp_args(cfg, row):
     return args
 
 
+def attempt_work(cfg, row, attempt):
+    if cfg.get('work_root'):
+        return Path(cfg['work_root']) / cfg['_config_id'] / row['sub'] / row['ses'] / run_key(row) / attempt.name
+    return attempt / 'work'
+
+
 def command(cfg, row, attempt, name, create=True):
     cache = Path(cfg['root']) / 'postprocessing/cache' / name
     cache.mkdir(parents=True, exist_ok=True)
+    input_root = Path(cfg.get('fmriprep_root') or Path(row['source_pair']) / 'fmriprep')
+    work_mount = []
+    if cfg.get('work_root'):
+        work = attempt_work(cfg, row, attempt)
+        work.mkdir(parents=True, exist_ok=True)
+        work_mount = ['-v', str(work.resolve()) + ':/job/work']
     return ['docker', 'create' if create else 'run', '--platform', 'linux/amd64', '--name', name,
             '--label', 'adni.config_id=' + cfg['_config_id'], '--label', 'adni.run_key=' + run_key(row),
             '--cpus', str(cfg['resources']['cpus']), '--memory', cfg['resources']['docker_memory'],
@@ -421,8 +443,8 @@ def command(cfg, row, attempt, name, create=True):
             '-e', 'OPENBLAS_NUM_THREADS=1', '-e', 'MKL_NUM_THREADS=1',
             '-e', 'OMP_NUM_THREADS=' + str(cfg['resources']['omp_nthreads']),
             '-e', 'ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS=' + str(cfg['resources']['omp_nthreads']),
-            '-v', str((Path(row['source_pair']) / 'fmriprep').resolve()) + ':/input:ro',
-            '-v', str(attempt.resolve()) + ':/job', '-v', str(cache) + ':/cache',
+            '-v', str(input_root.resolve()) + ':/input:ro',
+            '-v', str(attempt.resolve()) + ':/job', *work_mount, '-v', str(cache) + ':/cache',
             '-v', cfg['templateflow'] + ':/templateflow', '-v', cfg['license'] + ':/license.txt:ro',
             '--entrypoint', 'python', cfg['image'], '/job/container_entry.py', *xcp_args(cfg, row)]
 
@@ -809,8 +831,9 @@ class Pipeline:
             for d in ('derivatives', 'work'):
                 (attempt / d).mkdir()
             save(attempt / 'bids_filter.json', bids_filter(row, self.cfg))
-            save(attempt / 'expected_input.json', {'relative_bold': str(Path(row['source_bold_file']).relative_to(Path(row['source_pair']) / 'fmriprep')),
-                 'relative_confounds':str(exact_one([Path(p) for p in row['input_files'] if p.endswith('_desc-confounds_timeseries.tsv')],'Exact selected confounds').relative_to(Path(row['source_pair'])/'fmriprep')),
+            input_root = Path(self.cfg.get('fmriprep_root') or Path(row['source_pair']) / 'fmriprep')
+            save(attempt / 'expected_input.json', {'relative_bold': str(Path(row['source_bold_file']).relative_to(input_root)),
+                 'relative_confounds':str(exact_one([Path(p) for p in row['input_files'] if p.endswith('_desc-confounds_timeseries.tsv')],'Exact selected confounds').relative_to(input_root)),
                  'subject': row['sub'].removeprefix('sub-'), 'session': row['ses'].removeprefix('ses-') or None,
                  'file_format': self.cfg['file_format'], 'atlases': self.cfg['atlases'],
                  'expected_rois': self.cfg['expected_rois'], 'space': self.cfg['space'],

@@ -10,20 +10,21 @@ Use completed XCP-D runs in the study and their `03-imaging/processed-pairs.json
 
 ## 🟩 Run
 
-Set `REPO` and `ADNI_WORK_DIR` to your local paths and run the blocks in the same terminal. On a new checkout, [install the Python environment](../support/docs/00_03_installation.md#install-the-python-environment) after cloning.
+Set the paths below and run the commands in the same terminal. The commands use the Python environment under `$REPO/RS-fMRI`. [Python setup instructions](../support/docs/00_03_installation.md#install-the-python-environment)
+
+- **`REPO`** — the existing local `adni-data-pipeline` folder that contains `RS-fMRI/`.
+- **`ADNI_WORK_DIR`** — the private study folder from stage 04. The command finds completed XCP-D runs through `03-imaging/processed-pairs.json`.
 
 ```sh
 REPO="$HOME/adni-data-pipeline"
 ADNI_WORK_DIR="$HOME/adni-work"
-BIDS="$ADNI_WORK_DIR/02-bids/rawdata"
-RSFMRI="$REPO/RS-fMRI"
-[ -e "$REPO/.git" ] || git clone https://github.com/IDOJI/adni-data-pipeline.git "$REPO"
 ```
 
 <a id="export-the-tables"></a>
 
 ```sh
-"$RSFMRI/.venv/bin/python" "$RSFMRI/05-export/code/05_00_export.py" "$BIDS"
+"$REPO/RS-fMRI/.venv/bin/python" \
+  "$REPO/RS-fMRI/05-export/code/05_00_export.py" "$ADNI_WORK_DIR"
 ```
 
 Add `--format parquet` for typed tables or `--format rds` for R data frames and a named numeric FC matrix. RDS export requires Rscript.

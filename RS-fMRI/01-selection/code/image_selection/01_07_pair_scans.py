@@ -15,13 +15,13 @@ import re
 
 
 DEFAULT_POLICY = {
-    "version": "2026-11-17-date-image-selection-v1",
+    "version": "image_pair_selection_v4",
     "preserve_every_epi": True,
     "t1_pool": "all_source_T1_candidates_independent_of_T1_clinical_cutoff",
     "same_day_priority": ["documented_QC", "Mayo_chosen", "quality_grade"],
     "cross_date_priority": ["documented_QC", "absolute_date_gap", "Mayo_chosen", "quality_grade"],
     "cross_date_candidate_window_days": None,
-    "cross_date_automatic_assignment": False,
+    "cross_date_automatic_assignment": True,
     "ties": "retain_all_top_candidates_no_image_ID_tiebreak",
     "acceleration": "record_only_not_a_quality_rank",
     "unknown_quality": "retain_pending_never_promote_to_pass",
@@ -170,12 +170,6 @@ def make_link(epi, t1, policy):
     within = same or window is None or abs(signed) <= window
     allowed = reference_allowed(t1)
     flags = ["t1_source:" + flag for flag in _flags(t1.get("REVIEW_FLAGS"))]
-    if not same:
-        flags.append("cross_date_requires_review")
-        if signed > 0:
-            flags.append("future_anatomy_requires_research_timepoint_review")
-        if window is None:
-            flags.append("cross_date_window_not_authorized_inventory_only")
     phase_e, phase_t = _phase(epi.get("SEARCH_PHASE")), _phase(t1.get("SEARCH_PHASE"))
     if phase_e and phase_t and phase_e != phase_t:
         flags.append("phase_mismatch")
@@ -231,41 +225,50 @@ def propose(links):
         row["TOP_METADATA_CANDIDATE"] = ranks[rank(row)] == 1
     # Sorting is for stable output only; all tied top candidates are retained.
     top = sorted((row for row in short if row["TOP_METADATA_CANDIDATE"]), key=lambda r: int(r["T1_IMAGE_ID"]))
-    if not same_day:
-        status = "cross_date_review"
-    elif len(top) > 1:
-        status = "same_day_tie_review"
+    timing = "same_day" if same_day else "cross_date"
+    if len(top) > 1:
+        status = timing + "_tie_review"
     elif top[0]["T1_QC_STATUS"] != "pass":
-        status = "same_day_qc_pending"
+        status = timing + "_qc_pending"
     else:
-        status = "same_day_proposed"
+        status = timing + "_proposed"
     return top, status
 
 
 def build_pairs(images, policy=None):
     """Return (all T1 pool rows, all within-subject links, one row per EPI).
 
-    Neither a proposal nor a finite review window authorizes cross-date use.
     Clinical date matching and physical BIDS validation are separate stages.
     Caller input dictionaries are never modified.
     """
     policy = load_policy(policy)
     images = _normalize(images)
+    uid_counts = Counter(r["SERIES_UID"] for r in images if r.get("SERIES_UID"))
     by_subject, pool = defaultdict(list), []
     for row in images:
+        flags = _flags(row.get("REVIEW_FLAGS"))
+        uid = row.get("SERIES_UID")
+        if not uid:
+            flags.append("series_uid_missing")
+        elif uid_counts[uid] > 1:
+            flags.append("duplicate_series_uid_review")
+        if row.get("DOWNLOAD_TIER", "source_qc_pass") != "source_qc_pass":
+            flags.append("source_download_tier_not_passing")
+        row["REVIEW_FLAGS"] = ";".join(flags)
+        if row.get("SERIES_CLASS") == "non_target":
+            continue
         if row["MODALITY"] == "T1":
             pool.append({**row, "REFERENCE_ELIGIBLE": reference_allowed(row),
                          "SOURCE_QC_STATE": source_qc_state(row)})
             by_subject[row["PTID"]].append(row)
-    epis = [row for row in images if row["MODALITY"] == "EPI"]
-    uid_counts = Counter((r["PTID"], _text(r.get("SERIES_UID"))) for r in epis if _text(r.get("SERIES_UID")))
+    epis = [row for row in images if row["MODALITY"] == "EPI" and row.get("SERIES_CLASS") != "non_target"]
     all_links, manifest = [], []
     for epi in epis:
         links = [make_link(epi, t1, policy) for t1 in by_subject[epi["PTID"]]]
         top, status = propose(links)
         chosen = top[0] if len(top) == 1 else {}
         flags = ["epi_source:" + flag for flag in _flags(epi.get("REVIEW_FLAGS"))]
-        if status != "same_day_proposed":
+        if status not in {"same_day_proposed", "cross_date_proposed"}:
             flags.append(status)
         for row in top:
             flags.extend(_flags(row["REVIEW_FLAGS"]))
@@ -280,7 +283,7 @@ def build_pairs(images, policy=None):
         uid = _text(epi.get("SERIES_UID"))
         if not uid:
             flags.append("epi_series_uid_missing")
-        elif uid_counts[(epi["PTID"], uid)] > 1:
+        elif uid_counts[uid] > 1:
             flags.append("duplicate_epi_series_uid_review")
         flags = sorted(set(flags))
         blockers = ["metadata_stage_not_an_execution_authorization", "verified_BIDS_mapping_pending",

@@ -466,6 +466,7 @@ RS-fMRI/0[1-7]-*/**/*.ipynb
 /RS-fMRI/02-bids/bids_identity/02_22_prepare_seeded_pair.py
 /RS-fMRI/02-bids/bids_identity/02_23_verify_continuation.py
 /RS-fMRI/02-bids/bids_identity/02_24_review_continuation.py
+/RS-fMRI/02-bids/bids_identity/02_26_bind_pairs.py
 /RS-fMRI/02-bids/code/bids_identity/binding.py
 /RS-fMRI/02-bids/code/bids_identity/continuation.py
 /RS-fMRI/02-bids/code/bids_identity/guarded_runner.py

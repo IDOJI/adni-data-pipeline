@@ -14,11 +14,12 @@ import time
 import yaml
 
 from .study import LAB, PIPELINE, existing, fixed_text, settings, template
+from .derivatives import publish as publish_derivatives, raw_reference
 from _shared import read, sha
 import imaging_resources
 from imaging_scheduler import allocate_stage, run_jobs
 from s5d_bids_identity import binding
-from s7b_sessionwise_preprocessing.publish_pairs import pair_id_for_dates, publish_verified_pair
+from s7b_sessionwise_preprocessing.publish_pairs import archive_id, publish_verified_pair
 
 sys.path.insert(0, str(PIPELINE / 's5d_bids_identity'))
 import guarded_runner_seeded as gate
@@ -32,6 +33,8 @@ def check_bids_root(plans, bids):
     verified_roots = {Path(plan[scan]['BIDS_ROOT']).resolve() for plan in plans for scan in ('epi', 't1')}
     if verified_roots != {root}:
         raise ValueError(f'BIDS directory does not match the verified pairs: {root}. Run step 2 bind for this directory.')
+    if not (root / 'dataset_description.json').is_file():
+        raise ValueError(f'Missing BIDS dataset_description.json: {root}')
 
 
 def cohort_plans(receipt, pairs, bids=None, *, selected_keys=None):
@@ -46,12 +49,21 @@ def cohort_plans(receipt, pairs, bids=None, *, selected_keys=None):
         raise ValueError('No verified pairs for imaging.')
     if bids is not None:
         check_bids_root(plans, bids)
-    if any(p['subject'] != 'ADNI' + p['ptid'].replace('_', '') for p in plans):
-        raise ValueError('The local publisher requires ADNI subject labels of the form sub-ADNI... .')
-    for fields in [('ptid', 'date'), ('subject', 'session')]:
+    schemes = {p.get('session_scheme') for p in plans}
+    if len(schemes) != 1:
+        raise ValueError('Bound cohort mixes different BIDS session schemes.')
+    paired = schemes == {'image_ids'}
+    prefix = '' if paired else 'ADNI'
+    if any(p['subject'] != prefix + p['ptid'].replace('_', '') for p in plans):
+        raise ValueError('The BIDS subject label must match the verified ADNI participant.')
+    if paired:
+        for plan in plans:
+            archive_id(plan, gate.verified_pair_dates(plan))
+    pair_key = ('epi_image_id',) if paired else ('ptid', 'date')
+    for fields in (pair_key, ('subject', 'session')):
         identities = {tuple(p[f] for f in fields) for p in plans}
         if len(identities) != len(plans):
-            raise ValueError('Multiple scans share a dated pair or BIDS visit. Review and supply --pairs.')
+            raise ValueError('Multiple scans share a pair or BIDS visit. Review and supply --pairs.')
     return plans
 
 
@@ -173,7 +185,7 @@ def case_path(folder, plan):
 
 
 def pair_link(folder, plan):
-    return folder / 'results' / plan['ptid'] / pair_id_for_dates(*gate.verified_pair_dates(plan))
+    return folder / 'results' / plan['ptid'] / archive_id(plan, gate.verified_pair_dates(plan))
 
 
 def case_session(case, plan):
@@ -200,10 +212,12 @@ def preprocess_storage(folder, plan, revision):
     runtime = case / 'pair/processing'
     outputs = runtime / 'derivatives'
     session = case_session(case, plan)
-    return writable_paths([case, case / 'results' / plan['ptid'], runtime / 'templateflow',
+    work = folder.parent / 'work' if plan.get('session_scheme') == 'image_ids' else runtime / 'work'
+    publish = [folder.parent / 'derivatives/fmriprep'] if plan.get('session_scheme') == 'image_ids' else []
+    return writable_paths([*publish, case, case / 'results' / plan['ptid'], runtime / 'templateflow',
                            outputs / 'fmriprep/sourcedata/freesurfer',
                            *(outputs / stage for stage in continuation.STAGES),
-                           *(runtime / 'work' / stage / revision / ('sub-' + plan['subject']) / ('ses-' + session)
+                           *(work / stage / revision / ('sub-' + plan['subject']) / ('ses-' + session)
                              for stage in continuation.STAGES)])
 
 
@@ -211,7 +225,9 @@ def postprocess_storage(app, row):
     attempt, record = app.latest(row)
     if not record or record['status'] not in ('prepared', 'running'):
         attempt, _ = app.plan_attempt(row)
-    return writable_paths([app.attempt_root(row), attempt, attempt / 'work', attempt / 'derivatives'])
+    from s10_xcpd_integrated_qc.pipeline import attempt_work
+    publish = [Path(app.cfg['fmriprep_root']).with_name('xcp_d')] if app.cfg.get('fmriprep_root') else []
+    return writable_paths([*publish, app.attempt_root(row), attempt, attempt_work(app.cfg, row, attempt), attempt / 'derivatives'])
 
 def intake_status(case, plan, session):
     path = case / 'pair/processing/results/step5/intake_decisions.tsv'
@@ -315,6 +331,14 @@ def verified_handoff(folder, *, persist=True):
         raise ValueError('Published archive entries differ from the bound cohort.')
     result = dict(schema=1, cohort_sha256=sha(folder / 'cohort.json'), preprocessing_sha256=sha(prep_path),
                   binding_receipt=str(receipt), binding_sha256=sha(receipt), acquisitions=cases, pairs=pairs)
+    if pairs and plans[0].get('session_scheme') == 'image_ids':
+        sources = [('sub-' + item['subject'], 'ses-' + item['session'], Path(item['pair']) / 'fmriprep',
+                    {name.removeprefix('fmriprep/'): digest for name, digest in item['artifacts_sha256'].items()
+                     if name.startswith('fmriprep/')}) for item in cases if item['status'] == 'published']
+        completed_keys = {item['epi_key'] for item in cases if item['status'] == 'published'}
+        raw = raw_reference(folder, [p for p in plans if p['epi_key'] in completed_keys], persist=persist)
+        result['fmriprep_root'] = str(publish_derivatives(folder.parent, 'fmriprep', sources, persist=persist,
+                                      dataset_links={'raw': raw, 'templateflow': prep['source_templateflow']}))
     if output.exists():
         if json.loads(output.read_text()) != result:
             raise ValueError(f'Preprocessing evidence changed since completion: {output}')
@@ -404,6 +428,8 @@ def preprocess(args, folder):
         return
     prep = batch['preprocessing_template']
     prep.update(source_templateflow=str(tf), freesurfer_license=str(license_file))
+    if plans[0].get('session_scheme') == 'image_ids':
+        prep['work_root'] = str(args.study / 'work')
     if config.exists():
         prep['resources'] = fixed
     else:
@@ -438,6 +464,8 @@ def postprocess(args, folder):
     tf = Path(args.templateflow or prep['source_templateflow']).expanduser().resolve()
     license_file = Path(args.license or prep['freesurfer_license']).expanduser().resolve()
     cfg.update(root=str(folder), license=str(license_file), templateflow=str(tf), verified_case_archives=True)
+    if handoff.get('fmriprep_root'):
+        cfg.update(fmriprep_root=handoff['fmriprep_root'], work_root=str(args.study / 'work/xcp_d'))
     if stored is not None:
         cfg['resources'] = stored['resources']
         if cfg != stored:
@@ -546,6 +574,7 @@ def postprocess(args, folder):
 def verify_processed(output, pairs, app):
     from s10_xcpd_integrated_qc import pipeline_seeded as xcpd
 
+    sources = []
     for pair in pairs:
         ready = json.loads(existing(app.stage_dir(pair) / 'archive_ready.json').read_text())
         if (ready.get('status') != 'postprocessing_complete_final_QC_pending'
@@ -564,9 +593,22 @@ def verify_processed(output, pairs, app):
         for row in rows:
             if row.get('xcpd_status') == 'success':
                 app.verify_final_output_files(row)
-            elif row.get('xcpd_status') != 'skipped_insufficient_time' and row['pre_xcpd_qc_status'] != 'fail':
+                if app.cfg.get('fmriprep_root'):
+                    attempt = Path(row['xcpd_attempt'])
+                    sources.append((row['sub'], row['ses'], attempt / 'derivatives',
+                                    json.loads((attempt / 'output_manifest.json').read_text())))
+            elif row.get('xcpd_status') != 'skipped_insufficient_time' and not (
+                    row['pre_xcpd_qc_status'] == 'fail' and row.get('xcpd_status') == 'skipped_pre_qc_fail'):
                 raise ValueError(f'Incomplete XCP-D execution: {pair}')
     receipt = dict(config_id=app.config_id, pairs=list(map(str, pairs)))
+    if sources:
+        publish_derivatives(output.parent.parent, 'xcp_d', sources, dataset_links={
+            'preprocessed': app.cfg['fmriprep_root'], 'templateflow': app.cfg['templateflow']})
+    elif app.cfg.get('fmriprep_root'):
+        target = output.parent.parent / 'derivatives/xcp_d'
+        if target.exists() or target.is_symlink() or (output.parent / 'xcp_d-publication.json').exists():
+            raise ValueError('An XCP-D derivative dataset exists without successful runs.')
+        print('All XCP-D runs were skipped by QC. No derivative dataset was published.')
     if output.is_file():
         if json.loads(output.read_text()) != receipt:
             raise ValueError('Published inputs differ from the completed XCP-D cohort.')
@@ -580,14 +622,28 @@ def run_images(args, folder):
         postprocess(args, folder)
 
 
+def qc_pairs(folder, app):
+    from session_mapping import mapped_pair, session_index
+
+    pairs = list(app.pairs())
+    processed = json.loads(existing(folder / 'processed-pairs.json').read_text())
+    if processed != dict(config_id=app.config_id, pairs=list(map(str, pairs))):
+        raise ValueError('Published cohort differs from the completed run.')
+    mapping = session_index(folder.parent, (pair.name for pair in pairs))
+    identities = {}
+    for pair in pairs:
+        meta = app.verify_complete_pair(pair)
+        mapped_pair(mapping, meta)
+        identities[pair] = 'sub-' + meta['subject'], 'ses-' + meta['execution_session_label']
+    return identities
+
+
 def cohort_iqms(args, folder):
     """Build the two wide metric tables used by the native seeded R fitter."""
     from s10_xcpd_integrated_qc import pipeline_seeded as xcpd
     xcpd.inspect_protocol(LAB)
     app = xcpd.Pipeline.completed_study(existing(folder / 'xcpd.json'))
-    processed = json.loads(existing(folder / 'processed-pairs.json').read_text())
-    if processed != dict(config_id=app.config_id, pairs=list(map(str, app.pairs()))):
-        raise ValueError('The MRIQC population differs from the processed cohort.')
+    identities = qc_pairs(folder, app)
     cfg = {}
     for modality, modality_dir, metrics in [
             ('bold', 'func', 'aor aqi efc fd_mean dvars_std fwhm_avg snr tsnr'),
@@ -598,9 +654,7 @@ def cohort_iqms(args, folder):
         writer = csv.DictWriter(stream, fieldnames=['participant_id', 'ses_id', *fields.values()], delimiter='\t',
                                 lineterminator='\n')
         writer.writeheader()
-        for pair in app.pairs():
-            meta = app.verify_complete_pair(pair)
-            sub, ses = 'sub-' + meta['subject'], 'ses-' + meta['execution_session_label']
+        for pair, (sub, ses) in identities.items():
             base = pair / 'mriqc' / sub / ses / modality_dir
             files = list(base.glob(f'{sub}_{ses}_*{modality}.json'))
             if len(files) != 1:
@@ -621,9 +675,7 @@ def finalize(args, folder):
     from s10_xcpd_integrated_qc import pipeline_seeded as xcpd
     xcpd.inspect_protocol(LAB)
     app = xcpd.Pipeline.completed_study(existing(folder / 'xcpd.json'))
-    processed = json.loads(existing(folder / 'processed-pairs.json').read_text())
-    if processed != dict(config_id=app.config_id, pairs=list(map(str, app.pairs()))):
-        raise ValueError('Published cohort differs from the completed run.')
+    qc_pairs(folder, app)
     pointer = folder / 'finalization.json'
     if pointer.exists():
         raise ValueError(f'A finalization is already recorded in {pointer}. Use clinical to continue.')

@@ -6,7 +6,7 @@ The [direct converter](02_04_convert_dicom.md) writes the required conversion fi
 
 For existing BIDS, put the independent conversion hashes in `review/conversion-hashes.csv` inside the study or pass `--evidence "/path/to/conversion-hashes.csv"` to `bind`. For an external BIDS directory, use the study folder as the positional argument and add `--bids "/path/to/rawdata"`. Use `--selection` for a selection receipt outside the study.
 
-Start here for an ADNI resting-state EPI and same-day T1w that have passed source review. The binding program checks participant, scan date, image IDs, series UIDs, hashes and headers. It checks the BOLD phase-encoding axis/sign (`PhaseEncodingDirection`) and the acquisition time of each slice (`SliceTiming`) separately.
+Start here for an ADNI resting-state EPI and selected T1w that have passed source review. The binding program checks participant, scan date, image IDs, series UIDs, hashes and headers. It checks the BOLD phase-encoding axis/sign (`PhaseEncodingDirection`) and the acquisition time of each slice (`SliceTiming`) separately.
 
 ## 1. Choose the binding receipt
 
@@ -37,7 +37,7 @@ PY
 ```
 
 ```sh
-python 02-bids/code/bids_identity/02_20_bind_images.py --config "$RESULTS/binding.json" &&
+python 02-bids/code/bids_identity/02_26_bind_pairs.py --config "$RESULTS/binding.json" &&
 export RECEIPT="$RESULTS/binding/07.binding-receipt.json"
 ```
 
@@ -97,7 +97,7 @@ Binding verifies the exact EPI and proposed T1, including actual dates, unique U
 
 Scan-level source/JSON contradictions and scanner differences across EPI and T1 block execution. Both physical files must report comparable manufacturer and field strength; model is compared when available and otherwise recorded as unknown. Compare normalized vendor names and numeric strengths. A scanner match is not registration QC. Rebuild old 3.B v1 and 5.D receipts before using this path; unversioned Research pairing receipts still require the current physical checks.
 
-The current executable path requires a unique, eligible `same_day_proposed` pair, documented EPI QC, no pairing-review hold and the reviewed GO/2/3 protocol scope. Cross-date candidates, top ties and protocol extensions remain held even if files exist. A 3.B review window does not authorize cross-date execution. See the [date-based selection guide](../../01-selection/docs/01_04_pairing_criteria.md) for the distinction between inventory, proposal and execution.
+The Image ID mapping produced by Stage 1 identifies each eligible same-day or cross-date pair. The binder checks both dates against the source acquisitions, exact Image IDs and series UIDs, hashes, scan headers, physical scanner evidence, documented EPI QC and protocol scope. Each reused T1 is resolved at its own pair's path. Top ties and outstanding source-review flags are recorded as held. Earlier binding receipts use their original validator and eligibility rules. [Pairing criteria](../../01-selection/docs/01_04_pairing_criteria.md)
 
 `PREPROCESSING_READY` is a technical handoff decision. `ANALYSIS_READY` remains false; anatomical quality, BOLD–T1 registration, denoising, motion/coverage checks and clinical/final inclusion still require their respective stages. Original acquisition dates and source provenance remain unchanged.
 

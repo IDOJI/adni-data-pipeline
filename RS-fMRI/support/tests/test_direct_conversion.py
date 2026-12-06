@@ -98,23 +98,26 @@ def test_real_converter_repeat_acquisitions(tmp_path):
 
 @pytest.mark.skipif(not shutil.which('dcm2niix'), reason='dcm2niix executable required')
 @pytest.mark.parametrize('participant_root', [False, True])
-def test_original_step_from_downloaded_dicom(tmp_path, participant_root):
-    receipt = setup_selection(tmp_path)
-    stage_receipt = tmp_path / '01-selection/images/07.run-manifest.json'
+def test_nifti_step_from_downloaded_dicom(tmp_path, participant_root):
+    study = tmp_path / 'study'
+    study.mkdir()
+    receipt = setup_selection(study)
+    stage_receipt = study / '01-selection/images/07.run-manifest.json'
     stage_receipt.parent.mkdir(parents=True)
     receipt.rename(stage_receipt)
-    dicom = tmp_path / 'LONI_download/sourcedata'
+    dicom = study / 'LONI_download/sourcedata'
     for iid in ('100', '200', '201', '999'):
         source(dicom, iid)
     source_hashes = {path: sha(path) for path in dicom.rglob('*.dcm')}
     command = Path(__file__).resolve().parents[2] / '02-bids/code/02_00_prepare_bids.py'
-    args = [sys.executable, str(command), str(tmp_path), 'original']
+    path_args = ['chosen NIfTI folder'] if participant_root else []
+    args = [sys.executable, command, study, 'nifti', *path_args]
     if participant_root:
         args.extend(['--dicom', str(dicom / '999_S_9999')])
-    result = subprocess.run(args, text=True, capture_output=True)
+    result = subprocess.run(args, cwd=tmp_path, text=True, capture_output=True)
     assert result.returncode == 0, result.stderr
 
-    original = tmp_path / 'Original'
+    original = tmp_path / 'chosen NIfTI folder' if participant_root else study / 'nifti_from_dicom'
     expected_images = {}
     for iid, modality in [('100', 'T1'), ('200', 'EPI'), ('201', 'EPI')]:
         participant = '999_S_9999'
@@ -131,13 +134,13 @@ def test_original_step_from_downloaded_dicom(tmp_path, participant_root):
     assert set(original.rglob('*.nii.gz')) == set(expected_images.values())
     assert {path: sha(path) for path in dicom.rglob('*.dcm')} == source_hashes
 
-    # Preparing BIDS from Original should need neither dcm2niix nor the source download.
+    # Building BIDS from saved NIfTIs requires only the chosen NIfTI directory.
     dicom.rename(dicom.with_name('archived-download'))
-    convert = [sys.executable, str(command), str(tmp_path), 'convert']
+    convert = [sys.executable, command, study, 'convert', *path_args]
     env = dict(os.environ, PATH=str(tmp_path))
-    result = subprocess.run(convert, env=env, text=True, capture_output=True)
+    result = subprocess.run(convert, cwd=tmp_path, env=env, text=True, capture_output=True)
     assert result.returncode == 0, result.stderr
-    bids = tmp_path / '02-bids/rawdata'
+    bids = study / '02-bids/rawdata'
     records = read(direct.verify_conversion(bids, stage_receipt))
     assert {row['SOURCE_IMAGE_ID'] for row in records} == set(expected_images)
     for row in records:
@@ -152,13 +155,13 @@ def test_original_step_from_downloaded_dicom(tmp_path, participant_root):
     dicom.with_name('archived-download').rename(dicom)
     existing = expected_images['200'].with_suffix('').with_suffix('.json')
     existing.write_text('private review')
-    result = subprocess.run(args, text=True, capture_output=True)
+    result = subprocess.run(args, cwd=tmp_path, text=True, capture_output=True)
     assert result.returncode != 0
     assert existing.read_text() == 'private review'
 
-    # A revised destination cannot make a changed Original sidecar valid.
-    revised = tmp_path / '02-bids/revised-rawdata'
-    result = subprocess.run([*convert, '--bids', str(revised)], env=env, text=True, capture_output=True)
+    # A revised destination cannot make a changed NIfTI sidecar valid.
+    revised = study / '02-bids/revised-rawdata'
+    result = subprocess.run([*convert, '--bids', revised], cwd=tmp_path, env=env, text=True, capture_output=True)
     assert result.returncode != 0
     assert not revised.exists()
 
@@ -248,4 +251,149 @@ def test_partial_and_split_conversion_keeps_only_verified_outputs(tmp_path, monk
     sidecar.write_text(original)
     (dataset / direct.EVIDENCE / 'series/I100.json').write_text('{}')
     with pytest.raises(ValueError, match='DICOM source evidence changed'):
+        direct.verify_conversion(dataset, receipt)
+
+
+def mapped_selection(base):
+    from s3b_image_selection.selection_identity import pair_session_id
+    receipt = setup_selection(base)
+    proof = json.loads(receipt.read_text())
+    outputs = proof['outputs']
+    registry = Path(outputs['candidates']['path'])
+    rows = read(registry)
+    for r in rows:
+        r['PAIR_SELECTED'] = 'True'
+        if r['MODALITY'] == 'T1':
+            r['MRI_STUDY_DATE'] = '2019-12-30'
+    rows.append({**rows[-1], 'IMAGE_ID': '901', 'SERIES_UID': '1.2.901', 'PAIR_SELECTED': 'False'})
+    write(registry, rows)
+    outputs['candidates']['sha256'] = sha(registry)
+    mapping = base / 'metadata/bids_session_mapping.tsv'
+    mapping.parent.mkdir()
+    write(mapping, [dict(subject_id='999_S_9999', bids_subject_id='sub-999S9999',
+                         bids_session_id=pair_session_id(iid, '100'), epi_image_id='I' + iid, t1_image_id='I100',
+                         epi_date='2020-01-01', t1_date='2019-12-30', interval_days=-2,
+                         epi_visit='v1', t1_visit='v1') for iid in ('200', '201')])
+    outputs['mapping'] = dict(path=str(mapping), sha256=sha(mapping))
+    selected = base / '01-selection/images/07.run-manifest.json'
+    selected.parent.mkdir(parents=True)
+    selected.write_text(json.dumps({**proof, 'kind': 'image_pair_selection_v4'}))
+    return selected
+
+
+@pytest.mark.skipif(not shutil.which('dcm2niix'), reason='dcm2niix executable required')
+@pytest.mark.parametrize('direct_dicom', [False, True])
+def test_v4_pair_layout_preserves_cross_date_and_reused_t1(tmp_path, direct_dicom):
+    receipt = mapped_selection(tmp_path)
+    dicom = tmp_path / 'downloads/batch A/ADNI'
+    t1 = source(dicom, '100', StudyDate='20191230', AcquisitionDate='20191230')
+    t1.parent.rename(t1.parent.with_name('2019-12-30_12_31_36.0'))
+    for iid in ('200', '201', '901'):
+        source(dicom, iid)
+    command = Path(__file__).resolve().parents[2] / '02-bids/code/02_00_prepare_bids.py'
+    args = [sys.executable, str(command), str(tmp_path)]
+    if direct_dicom:
+        subprocess.run([*args, 'convert', '--dicom', dicom], check=True)
+    else:
+        subprocess.run([*args, 'nifti', '--dicom', dicom], check=True)
+        prepared = tmp_path / 'nifti_from_dicom/999_S_9999'
+        assert sorted(p.name for p in prepared.glob('T1/*')) == [
+            '999_S_9999_T1_2019-12-30_I100.json', '999_S_9999_T1_2019-12-30_I100.nii.gz']
+        assert len(list(prepared.glob('EPI/*.nii.gz'))) == 2
+        subprocess.run([*args, 'convert'], check=True)
+    dataset = tmp_path / 'bids'
+    evidence = read(direct.verify_conversion(dataset, receipt))
+    assert len(evidence) == 4 and {r['SOURCE_IMAGE_ID'] for r in evidence} == {'100', '200', '201'}
+    assert read(dataset / 'participants.tsv') == [{'participant_id': 'sub-999S9999'}]
+    t1_hashes = set()
+    for iid in ('200', '201'):
+        ses = 'ses-EPII' + iid + 'T1I100'
+        prefix = f'sub-999S9999_{ses}'
+        folder = dataset / 'sub-999S9999' / ses
+        expected = {f'anat/{prefix}_T1w.nii.gz', f'func/{prefix}_task-rest_bold.nii.gz'}
+        assert {r['filename'] for r in read(folder / (prefix + '_scans.tsv'))} == expected
+        for path in expected:
+            assert (folder / path).with_suffix('').with_suffix('.json').is_file()
+        t1_hashes.add(sha(folder / f'anat/{prefix}_T1w.nii.gz'))
+    assert len(t1_hashes) == 1
+
+
+@pytest.mark.skipif(not shutil.which('dcm2niix'), reason='dcm2niix executable required')
+def test_paired_dataset_never_publishes_half_a_session(tmp_path):
+    receipt = mapped_selection(tmp_path)
+    dicom, dataset = tmp_path / 'download', tmp_path / 'bids'
+    source(dicom, '200')
+    assert direct.convert(receipt, dicom, dataset) == (0, 3)
+    assert not list(dataset.glob('sub-*')) and not (dataset / '.acquisitions').exists()
+    audits = read(dataset / direct.EVIDENCE / 'conversion-audit.tsv')
+    assert len(audits) == 4 and all(not r['bids_nifti'] for r in audits)
+    assert any(r['IMAGE_ID'] == '200' and 'Paired acquisition' in r['reason'] for r in audits)
+
+
+def test_philips_repair_is_pinned_to_mapped_epi_and_stage_one_nfq(tmp_path):
+    from test_bids_binding import fixture
+    from s4_dcm2niix.original_to_bids import convert_original_to_bids
+    receipt = mapped_selection(tmp_path)
+    _, _, _, _, template = fixture(tmp_path)
+    original = tmp_path / 'nifti_from_dicom'
+    for iid, mod, folder, day in [('100', 'T1', 'anat', '2019-12-30'),
+                                  ('200', 'EPI', 'func', '2020-01-01'), ('201', 'EPI', 'func', '2020-01-01')]:
+        root = original / '999_S_9999' / mod
+        root.mkdir(parents=True, exist_ok=True)
+        src, = template.glob(f'sub-*/ses-*/{folder}/*.nii.gz')
+        name = root / f'999_S_9999_{mod}_{day}_I{iid}'
+        shutil.copyfile(src, name.with_suffix('.nii.gz'))
+        meta = json.loads(src.with_suffix('').with_suffix('.json').read_text())
+        meta.update(Manufacturer='Philips', ImageID=iid, SeriesInstanceUID='1.2.' + iid, AcquisitionDateTime=day + 'T12:00:00')
+        if iid == '200':
+            meta.pop('SliceTiming')
+        name.with_suffix('.json').write_text(json.dumps(meta))
+
+    nfq = tmp_path / 'nfq.csv'
+    write(nfq, [dict(RID=9999, MANUFACTURER='Philips', SERIES_UID='1.2.200', STUDYDATE='20200101',
+                     REPETITIONTIME=2000, SLICETIMING='10_10.5_11_11.5')])
+    qc = tmp_path / 'qc-receipt.json'
+    qc.write_text(json.dumps(dict(kind='source_qc_v1', inputs_sha256={str(nfq): sha(nfq)})))
+    proof = json.loads(receipt.read_text())
+    proof['inputs']['source_qc_receipt'] = dict(path=str(qc), sha256=sha(qc))
+    receipt.write_text(json.dumps(proof))
+
+    dataset = tmp_path / 'bids'
+    assert convert_original_to_bids(receipt, original, dataset, philips_nfq=nfq) == (3, 3)
+    direct.verify_conversion(dataset, receipt)
+    evidence = json.loads((dataset / direct.EVIDENCE / 'conversion.json').read_text())['philips_nfq']
+    audit = evidence['repairs']['200']
+    assert set(evidence['repairs']) == {'200'} and evidence['sha256'] == sha(nfq)
+    assert audit['nfq_row'] == 2 and audit['original_json_sha256'] != audit['repaired_json_sha256']
+    src, = original.glob('*/EPI/*I200.json')
+    assert 'SliceTiming' not in json.loads(src.read_text())
+    target, = dataset.glob('sub-*/ses-EPII200T1I100/func/*.json')
+    content = target.read_bytes()
+    assert json.loads(content)['SliceTiming'] == [0, .5, 1, 1.5]
+    target.write_text(json.dumps({**json.loads(content), 'SliceTiming': [0, .1, .2, .3]}))
+    with pytest.raises(ValueError, match='verified NFQ repair'):
+        direct.verify_conversion(dataset, receipt)
+    target.write_bytes(content)
+    nfq.write_text(nfq.read_text().replace('10.5', '10.7'))
+    with pytest.raises(ValueError, match='Stage 1 QC input'):
+        direct.verify_conversion(dataset, receipt)
+
+
+def test_unreviewed_timing_change_fails_paired_conversion_verification(tmp_path):
+    from test_bids_binding import fixture
+    receipt = mapped_selection(tmp_path)
+    _, _, _, _, dataset = fixture(tmp_path)
+    sidecar, = dataset.glob('sub-*/ses-*/func/*.json')
+    image = sidecar.with_suffix('.nii.gz')
+    meta = {**json.loads(sidecar.read_text()), 'ImageID': '200'}
+    sidecar.write_text(json.dumps(meta))
+    record = dict(SOURCE_PTID='999_S_9999', STUDY_DATE='2020-01-01', MODALITY='EPI', SOURCE_IMAGE_ID='200',
+                  SERIES_UID='1.2.200', BIDS_NIFTI=str(image.relative_to(dataset)), NIFTI_SHA256=sha(image),
+                  CONVERTED_JSON_SHA256=sha(sidecar), DICOM_MANIFEST_SHA256='')
+    where = dataset / direct.EVIDENCE
+    where.mkdir(parents=True)
+    direct.write_evidence(where, [record], [], direct.HASH_FIELDS, direct.AUDIT_FIELDS, receipt, sha(receipt),
+                          source_layout='Original', session_scheme='image_ids')
+    sidecar.write_text(json.dumps({**meta, 'SliceTiming': [0, .3, .8, 1.3]}))
+    with pytest.raises(ValueError, match='changed at the recorded pair path'):
         direct.verify_conversion(dataset, receipt)
