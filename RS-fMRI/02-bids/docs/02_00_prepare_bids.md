@@ -4,9 +4,9 @@ Extract the selected DICOMs under `$ADNI_WORK_DIR/LONI_download/sourcedata/`. St
 
 [Run this stage](../README.md)
 
-Use `nifti` to create participant-organized NIfTI and JSON files directly from the selected DICOMs. Check each scan under `nifti_from_dicom/<participant>/EPI/` or `nifti_from_dicom/<participant>/T1/` by its acquisition date and Image ID. [Example output](02_04_convert_dicom.md#participant-folders)
+Use `nifti "$NIFTI_DIR"` to write the selected scans to your chosen folder. Each `<participant>/EPI/` or `<participant>/T1/` subfolder contains NIfTI and JSON files named by acquisition date and Image ID. [Example output](02_04_convert_dicom.md#participant-folders)
 
-Next, `convert` reads `$ADNI_WORK_DIR/nifti_from_dicom/`, uses `metadata/bids_session_mapping.tsv` to write the two images into each Image ID session in `bids/` and records each Image ID in `sourcedata/conversion/conversion-audit.tsv`. For an existing BIDS dataset, start with `bind` and supply its conversion evidence. [Binding existing BIDS](02_08_verify_image_pairs.md)
+Next, `convert "$NIFTI_DIR"` reads that same folder. Both commands default to `$ADNI_WORK_DIR/nifti_from_dicom/` when the path is omitted. The converter uses `metadata/bids_session_mapping.tsv` to write the two images into each Image ID session in `bids/` and records each Image ID in `sourcedata/conversion/conversion-audit.tsv`. For an existing BIDS dataset, start with `bind` and supply its conversion evidence. [Binding existing BIDS](02_08_verify_image_pairs.md)
 
 `02-bids/binding/04.epi-execution-manifest.csv` lists ready pairs. The binding receipt identifies their exact images and metadata. [03 · Preprocess fMRI with fMRIPrep](../../03-preprocessing/README.md)
 
@@ -56,7 +56,7 @@ Solid arrows show code dependencies. Dotted arrows show data or configuration pa
 
 The entry point runs `nifti` for DICOM conversion, `convert` for BIDS organization and `bind` for pair verification. The inventory and Philips slice-timing tools run separately.
 
-[![02_00 dispatches original, convert or bind. Inventory and Philips timing scripts are separate commands.](../../../.github/diagrams/02_00_code_conversion.png)](../../../.github/diagrams/02_00_code_conversion.png)
+[![02_00 dispatches nifti, convert or bind. Convert accepts participant NIfTI folders or a DICOM download and can apply reviewed Philips slice timing.](../../../.github/diagrams/02_00_code_conversion.png)](../../../.github/diagrams/02_00_code_conversion.png)
 
 [Mermaid source](../../../.github/diagrams/02_00_code_conversion.mmd)
 

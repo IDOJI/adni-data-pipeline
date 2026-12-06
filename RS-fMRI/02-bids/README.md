@@ -4,18 +4,19 @@
 
 ## 🟩 Input
 
-Use extracted ADNI DICOMs under `LONI_download/sourcedata/` with the stage 01 selection, or start with participant NIfTI/JSON pairs in `nifti_from_dicom/`. To verify an existing BIDS dataset, supply the selection and [independent conversion evidence](docs/02_08_verify_image_pairs.md). [DICOM and NIfTI folder examples](docs/02_04_convert_dicom.md)
+Use extracted ADNI DICOMs under `LONI_download/sourcedata/` with the stage 01 selection, or start with a folder containing participant NIfTI/JSON pairs. To verify an existing BIDS dataset, supply the selection and [independent conversion evidence](docs/02_08_verify_image_pairs.md). [DICOM and NIfTI folder examples](docs/02_04_convert_dicom.md)
 
 <a id="run"></a>
 
 ## 🟩 Run
 
-Set `REPO` and `ADNI_WORK_DIR` to your local paths and run the blocks in the same terminal. On a new checkout, [install the Python environment](../support/docs/00_03_installation.md#install-the-python-environment) after cloning.
+Set `NIFTI_DIR` to the folder where you want to save the converted images. Adjust the study and repository paths and run the blocks in the same terminal. On a new checkout, [install the Python environment](../support/docs/00_03_installation.md#install-the-python-environment) after cloning.
 
 ```sh
 REPO="$HOME/adni-data-pipeline"
 ADNI_WORK_DIR="$HOME/adni-work"
 BIDS="$ADNI_WORK_DIR/bids"
+NIFTI_DIR="$ADNI_WORK_DIR/nifti_from_dicom"
 RSFMRI="$REPO/RS-fMRI"
 [ -e "$REPO/.git" ] || git clone https://github.com/IDOJI/adni-data-pipeline.git "$REPO"
 ```
@@ -24,20 +25,20 @@ RSFMRI="$REPO/RS-fMRI"
 
 ### 🟨 Convert DICOM to NIfTI
 
-Install [dcm2niix](../support/docs/00_03_installation.md#stage-software). Add `--dicom "/path/to/download"` for downloads elsewhere.
+Pass the output folder directly after `nifti`. If you omit the folder, the command uses `$ADNI_WORK_DIR/nifti_from_dicom/`. Install [dcm2niix](../support/docs/00_03_installation.md#stage-software). Add `--dicom "/path/to/download"` for downloads elsewhere.
 
 ```sh
-"$RSFMRI/.venv/bin/python" "$RSFMRI/02-bids/code/02_00_prepare_bids.py" "$BIDS" nifti
+"$RSFMRI/.venv/bin/python" "$RSFMRI/02-bids/code/02_00_prepare_bids.py" "$BIDS" nifti "$NIFTI_DIR"
 ```
 
 <a id="organize-the-converted-images-as-bids"></a>
 
 ### 🟨 Build the BIDS dataset
 
-Start here if the participant folders already contain converted scans. To use another location, add `--nifti-dir "/path/to/participant/folders"`. The earlier `Original/` directory and `--original` option are also supported.
+Pass the same folder after `convert`. If the scans were converted previously, set `NIFTI_DIR` to their existing location and start here.
 
 ```sh
-"$RSFMRI/.venv/bin/python" "$RSFMRI/02-bids/code/02_00_prepare_bids.py" "$BIDS" convert
+"$RSFMRI/.venv/bin/python" "$RSFMRI/02-bids/code/02_00_prepare_bids.py" "$BIDS" convert "$NIFTI_DIR"
 ```
 
 <a id="verify-the-boldt1w-pairs"></a>
@@ -54,7 +55,7 @@ Review `sourcedata/conversion/conversion-audit.tsv` inside BIDS and confirm the 
 
 ## 🟩 Results
 
-`nifti` writes `nifti_from_dicom/<PTID>/{EPI,T1}/`, naming each scan with its own date and Image ID. `convert` reads the Stage 1 session mapping and writes one BOLD and one T1w under `bids/sub-<PTID without underscores>/ses-EPII<epi digits>T1I<t1 digits>/`. `bind` writes the execution manifest and `02-bids/binding/07.binding-receipt.json`.
+`nifti` writes `$NIFTI_DIR/<PTID>/{EPI,T1}/`, naming each scan with its own date and Image ID. `convert` reads the Stage 1 session mapping and writes one BOLD and one T1w under `bids/sub-<PTID without underscores>/ses-EPII<epi digits>T1I<t1 digits>/`. `bind` writes the execution manifest and `02-bids/binding/07.binding-receipt.json`.
 
 ## 🟩 Code and guides
 

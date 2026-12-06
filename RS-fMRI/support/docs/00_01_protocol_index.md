@@ -21,7 +21,7 @@ These IDs identify methods in the integrated protocol. Use the [seven study stag
 | 3 | Inventory downloaded DICOMs | Inventory CSV and subject list | [DICOM inventory](../../02-bids/docs/02_03_inventory_dicom.md) |
 | 3.A | Check source QC, NFQ and image identity | image_qc.tsv | [Source QC](../../01-selection/docs/01_02_check_source_quality.md) |
 | 3.B | Select unique QC-qualified EPI–T1 pairs using both acquisition dates | Approved pairs, Image ID session mapping, deduplicated download list and held candidates | [Scan selection](../../01-selection/docs/01_03_pair_epi_t1w.md) |
-| 4 | Convert selected DICOM series into participant folders (`nifti`), then build BIDS from those folders (`convert`) | Participant NIfTI/JSON pairs, followed by BIDS with conversion records for binding | [Convert each Image ID with dcm2niix](../../02-bids/docs/02_04_convert_dicom.md) |
+| 4 | Convert selected DICOM series into a chosen folder (`nifti "$NIFTI_DIR"`), then build BIDS from that folder (`convert "$NIFTI_DIR"`) | Participant NIfTI/JSON pairs, followed by BIDS with conversion records for binding | [Convert each Image ID with dcm2niix](../../02-bids/docs/02_04_convert_dicom.md) |
 | 4.B | Fill verified Philips SliceTiming | Updated sidecars and audit TSV | [Philips slice timing](../../02-bids/docs/02_05_restore_philips_slice_timing.md) |
 | 5 | Optional historical mastersheet and scan-parameter checks | Mastersheet and final_heuristics.tsv | [Mastersheet and session heuristics](../../02-bids/docs/02_06_review_clinica_conversion.md) |
 | 5.C | Audit source eligibility and generate session lists | Subject/session CSVs | [Handoff audit](../../02-bids/docs/02_07_validate_session_lists.md) |

@@ -29,7 +29,7 @@ def use_managed_bids(args, study, dataset):
     if stage.resolve() != stage or (stage.exists() and not stage.is_dir()):
         raise ValueError('Use a local 02-bids study directory. Its rawdata folder may link to an external dataset.')
     action = getattr(args, 'action', None)
-    if action in ('original', 'nifti'):
+    if action == 'nifti':
         return  # This step only needs the study root, even before a BIDS dataset exists.
     linked = dataset.is_symlink()
     if action == 'convert' and (linked or dataset.exists()):
@@ -68,8 +68,9 @@ def locate_study(args):
     return root
 
 
-def run(cli, entry):
-    args = cli.parse_args()
+def run(cli, entry, *, args=None):
+    if args is None:
+        args = cli.parse_args()
     try:
         args.study = locate_study(args)
     except (ValueError, KeyError, OSError, RuntimeError) as exc:

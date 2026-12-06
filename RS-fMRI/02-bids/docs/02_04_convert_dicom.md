@@ -11,11 +11,11 @@ batch-a/ADNI/999_S_9999/Resting_State/2020-01-01_12_00/I901/
 batch-b/ADNI/999_S_9999/MPRAGE/2019-12-30_12_31_36.0/I902/
 ```
 
-The converter searches for the participant directory and the selected Image ID directory at any depth. Between them it needs one unambiguous acquisition date. The participant and date must match the stage 01 selection. An absent selected ID is reported as missing. Missing or conflicting folder identity or date evidence, and multiple folders for one selected Image ID, hold that series for review. In `nifti_from_dicom/sourcedata/conversion/conversion-audit.tsv`, the `dicom_source_dirs` column lists the full matching folder paths for each selected ID. The adjacent per-series JSON record lists the DICOM files used in a successful conversion.
+The converter searches for the participant directory and the selected Image ID directory at any depth. Between them it needs one unambiguous acquisition date. The participant and date must match the stage 01 selection. An absent selected ID is reported as missing. Missing or conflicting folder identity or date evidence, and multiple folders for one selected Image ID, hold that series for review. In the chosen NIfTI folder’s `sourcedata/conversion/conversion-audit.tsv`, the `dicom_source_dirs` column lists the full matching folder paths for each selected ID. The adjacent per-series JSON record lists the DICOM files used in a successful conversion.
 
 ## Participant folders
 
-After stage 01 selection and download, run the stage 02 `nifti` command. It reads the selected Image IDs from the receipt and converts their DICOM series directly. For a synthetic participant with an EPI and a T1w acquired two days earlier, the study folder contains these files.
+After stage 01 selection and download, run the stage 02 `nifti` command. It reads the selected Image IDs from the receipt and converts their DICOM series directly. The example below uses the default output folder and a synthetic participant with an EPI and a T1w acquired two days earlier.
 
 ```text
 nifti_from_dicom/
@@ -34,8 +34,8 @@ Each series uses its own acquisition date and Image ID. The Image ID distinguish
 
 1. `nifti` looks up the selected Image ID recursively under the download root. The Stage 1 download list contains the unique Image IDs in the approved pairs. A T1 used by two EPI scans is converted once.
 2. It checks the folder identity and the series UID of **every DICOM instance** against the registry. Available DICOM dates, recognizable participant IDs and ADNI IDs in source filenames must agree. It records the original instance hashes and runs dcm2niix once on those staged inputs.
-3. Review `nifti_from_dicom/sourcedata/conversion/conversion-audit.tsv` for missing or held Image IDs. The `series/` folder beside the audit holds per-ID source evidence. If a download is incomplete, `nifti` returns a nonzero status and retains successfully converted pairs. Use a fresh output folder after correcting the input.
-4. Run `convert` on the resulting `nifti_from_dicom/` folder. Each row of the Stage 1 mapping names one session. A session is published when both acquisitions pass conversion checks. Repeated EPI acquisitions on the same day get separate sessions, and a shared T1w appears in each mapped session.
+3. In your NIfTI folder, review `sourcedata/conversion/conversion-audit.tsv` for missing or held Image IDs. The `series/` folder beside the audit holds per-ID source evidence. If a download is incomplete, `nifti` returns a nonzero status and retains successfully converted pairs. Use a fresh output folder after correcting the input.
+4. Pass the same folder to `convert`. Each row of the Stage 1 mapping names one session. A session is published when both acquisitions pass conversion checks. Repeated EPI acquisitions on the same day get separate sessions, and a shared T1w appears in each mapped session.
 5. Inspect `bids/sourcedata/conversion/conversion-audit.tsv` for the status of each session and Image ID. The adjacent `conversion-hashes.csv` links each published BIDS path to the corresponding source and hashes.
 6. `bind` reads the recorded fingerprints and checks the images, headers, acquisition identity and Stage 1 pairing policy. Missing phase direction, unverified slice timing or pending source QC can still hold a converted pair. For reviewed Philips timing, prepare a fresh conversion with `--philips-nfq` and the Stage 1 NFQ file. See [pair verification](02_08_verify_image_pairs.md) and [Philips timing review](02_05_restore_philips_slice_timing.md).
 
@@ -58,22 +58,24 @@ bids/
 
 ## Start from existing participant folders
 
-From `RS-fMRI/`, run the following command on a study containing `Original/`. For a tree elsewhere, append `--nifti-dir /path/to/Original`.
+From `RS-fMRI/`, set `NIFTI_DIR` to the folder containing the participant directories and pass it directly to `convert`. A relative path starts in your current working directory. For example, if your images are in your study’s `Original/` folder, use its path.
 
 ```sh
-.venv/bin/python 02-bids/code/02_00_prepare_bids.py "$ADNI_WORK_DIR" convert
+NIFTI_DIR="$ADNI_WORK_DIR/Original"
+.venv/bin/python 02-bids/code/02_00_prepare_bids.py "$ADNI_WORK_DIR/bids" convert "$NIFTI_DIR"
 ```
 
 With a stage 01 receipt, the command matches the selected participant, modality, date and Image ID to the corresponding files. Without a selection receipt, a historical standalone import uses date-based sessions because the filenames carry no pairing decision. To verify pairs from that standalone conversion, supply the reviewed stage 01 selection and independent conversion evidence to `bind`. [Pair verification](02_08_verify_image_pairs.md)
 
 ## Convert corrected downloads
 
-For corrected downloads, choose fresh participant and BIDS directories inside your study. Use the same `--nifti-dir` path for both commands. To read an extracted DICOM download elsewhere, pass the common download root or a participant directory to `nifti --dicom`. For an existing workflow that converts directly from DICOM to BIDS, pass `convert --dicom /path/to/extracted/DICOMs`.
+For corrected downloads, choose a fresh NIfTI folder and a fresh BIDS destination. The commands below write to and read from the same NIfTI folder. To read an extracted DICOM download elsewhere, pass the common download root or a participant directory to `nifti --dicom`. For an existing workflow that converts directly from DICOM to BIDS, pass `convert --dicom /path/to/extracted/DICOMs`.
 
 ```sh
 ADNI_WORK_DIR="$HOME/adni-work"
-.venv/bin/python 02-bids/code/02_00_prepare_bids.py "$ADNI_WORK_DIR" nifti --nifti-dir "$ADNI_WORK_DIR/nifti-revised"
-.venv/bin/python 02-bids/code/02_00_prepare_bids.py "$ADNI_WORK_DIR" convert --nifti-dir "$ADNI_WORK_DIR/nifti-revised" --bids "$ADNI_WORK_DIR/02-bids/revised-rawdata"
+NIFTI_DIR="$ADNI_WORK_DIR/revised NIfTI"
+.venv/bin/python 02-bids/code/02_00_prepare_bids.py "$ADNI_WORK_DIR" nifti "$NIFTI_DIR"
+.venv/bin/python 02-bids/code/02_00_prepare_bids.py "$ADNI_WORK_DIR" convert "$NIFTI_DIR" --bids "$ADNI_WORK_DIR/02-bids/revised-rawdata"
 ```
 
 Review its conversion audit before creating a fresh binding.

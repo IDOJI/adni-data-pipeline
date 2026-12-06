@@ -358,6 +358,7 @@ def cli(script, study, *args, success=True, env=None):
 
 @pytest.mark.parametrize(('script', 'action'), [
     ('01-selection/code/01_00_select_scans.py', None),
+    ('02-bids/code/02_00_prepare_bids.py', 'nifti'),
     ('02-bids/code/02_00_prepare_bids.py', 'convert'),
     ('02-bids/code/02_00_prepare_bids.py', 'bind'),
     ('03-preprocessing/code/03_00_preprocess.py', 'preprocess'),
@@ -371,14 +372,14 @@ def test_managed_bids_positional_dispatch(tmp_path, monkeypatch, script, action,
     monkeypatch.syspath_prepend(str(START))
     from support import study
     raw = tmp_path / relative_bids
-    if action not in (None, 'convert'):
+    if action not in (None, 'nifti', 'convert'):
         raw.mkdir(parents=True)
         (raw / 'dataset_description.json').write_text('{"Name":"Synthetic BIDS","BIDSVersion":"1.10.0"}')
     received = []
     dispatch = study.run
-    monkeypatch.setattr(study, 'run', lambda cli, entry: dispatch(cli, received.append))
+    monkeypatch.setattr(study, 'run', lambda cli, entry, **kwargs: dispatch(cli, received.append, **kwargs))
     argv = [str(LAB / script), str(raw)]
-    if action in ('convert', 'bind', 'iqms', 'audit'):
+    if action in ('nifti', 'convert', 'bind', 'iqms', 'audit'):
         argv.append(action)
     monkeypatch.setattr(sys, 'argv', argv)
     runpy.run_path(argv[0], run_name='__main__')
@@ -495,8 +496,11 @@ for ext in ('.nii.gz', '.json'):
     if external_bids:
         cli('02_bids.py', study, 'convert', '--dicom', raw, *bids_args, env=env)
     else:
-        cli('02_bids.py', managed, 'original', env=env)
-        cli('02_bids.py', managed, 'convert')
+        nifti = tmp_path / 'converted scan files'
+        cli('02_bids.py', managed, 'nifti', nifti, env=env)
+        assert len(list(nifti.glob('999_S_9999/*/*.nii.gz'))) == 2
+        assert not (study / 'nifti_from_dicom').exists()
+        cli('02_bids.py', managed, 'convert', nifti)
     if external_bids:
         managed.symlink_to(rawdata, target_is_directory=True)
     recorded = read(rawdata / 'sourcedata/conversion/conversion-hashes.csv')
@@ -598,10 +602,13 @@ def test_pair_layout_is_independent_of_nifti_directory_name(tmp_path):
     first = study / 'bids'
     cli('02_bids.py', first, 'convert')
     default.rename(legacy)
+    missing = study / 'absent-default'
+    assert str(default) in cli('02_bids.py', study, 'convert', '--bids', missing, success=False).stderr
+    assert not missing.exists()
     outputs = [first]
-    for name, flags in [('external', ['--nifti-dir', custom]), ('older', []), ('alias', ['--original', legacy])]:
+    for name, nifti in [('external', custom.relative_to(tmp_path)), ('older', legacy)]:
         output = study / name
-        cli('02_bids.py', study, 'convert', '--bids', output, *flags)
+        cli('02_bids.py', study, 'convert', nifti, '--bids', output)
         outputs.append(output)
     def acquisitions(root):
         return {p.relative_to(root): sha(p) for p in root.glob('sub-*/ses-*/*/*') if p.is_file()}
@@ -609,6 +616,27 @@ def test_pair_layout_is_independent_of_nifti_directory_name(tmp_path):
     assert len(expected) == 4
     assert {p.parts[:2] for p in expected} == {('sub-999S9999', 'ses-EPII200T1I100')}
     assert all(acquisitions(output) == expected for output in outputs)
+
+
+@pytest.mark.parametrize('arguments', [
+    ('original',), ('nifti', '--original', 'chosen'), ('convert', '--nifti-dir', 'chosen'),
+])
+def test_removed_nifti_path_spellings_are_rejected(tmp_path, arguments):
+    result = cli('02_bids.py', tmp_path, *arguments, success=False)
+    assert result.returncode == 2
+    assert not (tmp_path / '02-bids').exists()
+
+
+@pytest.mark.parametrize(('arguments', 'message'), [
+    (('bind', 'chosen'), 'bind'), (('convert', 'chosen', '--dicom', 'download'), '--dicom'),
+])
+def test_unusable_nifti_path_is_rejected(tmp_path, arguments, message):
+    study = tmp_path / 'study'
+    study.mkdir()
+    result = cli('02_bids.py', study, *arguments, success=False)
+    assert message in result.stderr
+    assert not (tmp_path / 'chosen').exists()
+    assert not (study / 'bids').exists()
 
 
 @pytest.mark.parametrize('identity', ['complete', 'missing_uid', 'wrong_uid'])
@@ -619,7 +647,7 @@ def test_existing_original_to_bids(tmp_path, identity):
     original = study / 'Original'
     source_hashes = make_existing_original(tmp_path, original, identity)
     managed = study / '02-bids/rawdata'
-    result = cli('02_bids.py', managed, 'convert', success=identity != 'wrong_uid')
+    result = cli('02_bids.py', managed, 'convert', original, success=identity != 'wrong_uid')
     assert {p: sha(p) for p in original.rglob('*') if p.is_file()} == source_hashes
     if identity == 'wrong_uid':
         assert result.returncode != 0
@@ -641,7 +669,7 @@ def test_standalone_original_without_stage_one(tmp_path):
     original = study / 'Original'
     make_existing_original(tmp_path, original)
     managed = study / '02-bids/rawdata'
-    cli('02_bids.py', study, 'convert')
+    cli('02_bids.py', study, 'convert', original)
     for kind, modality in [('anat', 'T1'), ('func', 'EPI')]:
         converted, = managed.glob(f'sub-ADNI999S9999/ses-20200101/{kind}/*.nii.gz')
         source, = original.glob(f'999_S_9999/{modality}/*.nii.gz')

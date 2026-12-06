@@ -98,23 +98,26 @@ def test_real_converter_repeat_acquisitions(tmp_path):
 
 @pytest.mark.skipif(not shutil.which('dcm2niix'), reason='dcm2niix executable required')
 @pytest.mark.parametrize('participant_root', [False, True])
-def test_original_step_from_downloaded_dicom(tmp_path, participant_root):
-    receipt = setup_selection(tmp_path)
-    stage_receipt = tmp_path / '01-selection/images/07.run-manifest.json'
+def test_nifti_step_from_downloaded_dicom(tmp_path, participant_root):
+    study = tmp_path / 'study'
+    study.mkdir()
+    receipt = setup_selection(study)
+    stage_receipt = study / '01-selection/images/07.run-manifest.json'
     stage_receipt.parent.mkdir(parents=True)
     receipt.rename(stage_receipt)
-    dicom = tmp_path / 'LONI_download/sourcedata'
+    dicom = study / 'LONI_download/sourcedata'
     for iid in ('100', '200', '201', '999'):
         source(dicom, iid)
     source_hashes = {path: sha(path) for path in dicom.rglob('*.dcm')}
     command = Path(__file__).resolve().parents[2] / '02-bids/code/02_00_prepare_bids.py'
-    args = [sys.executable, str(command), str(tmp_path), 'original']
+    path_args = ['chosen NIfTI folder'] if participant_root else []
+    args = [sys.executable, command, study, 'nifti', *path_args]
     if participant_root:
         args.extend(['--dicom', str(dicom / '999_S_9999')])
-    result = subprocess.run(args, text=True, capture_output=True)
+    result = subprocess.run(args, cwd=tmp_path, text=True, capture_output=True)
     assert result.returncode == 0, result.stderr
 
-    original = tmp_path / 'nifti_from_dicom'
+    original = tmp_path / 'chosen NIfTI folder' if participant_root else study / 'nifti_from_dicom'
     expected_images = {}
     for iid, modality in [('100', 'T1'), ('200', 'EPI'), ('201', 'EPI')]:
         participant = '999_S_9999'
@@ -131,13 +134,13 @@ def test_original_step_from_downloaded_dicom(tmp_path, participant_root):
     assert set(original.rglob('*.nii.gz')) == set(expected_images.values())
     assert {path: sha(path) for path in dicom.rglob('*.dcm')} == source_hashes
 
-    # Preparing BIDS from Original should need neither dcm2niix nor the source download.
+    # Building BIDS from saved NIfTIs requires only the chosen NIfTI directory.
     dicom.rename(dicom.with_name('archived-download'))
-    convert = [sys.executable, str(command), str(tmp_path), 'convert']
+    convert = [sys.executable, command, study, 'convert', *path_args]
     env = dict(os.environ, PATH=str(tmp_path))
-    result = subprocess.run(convert, env=env, text=True, capture_output=True)
+    result = subprocess.run(convert, cwd=tmp_path, env=env, text=True, capture_output=True)
     assert result.returncode == 0, result.stderr
-    bids = tmp_path / '02-bids/rawdata'
+    bids = study / '02-bids/rawdata'
     records = read(direct.verify_conversion(bids, stage_receipt))
     assert {row['SOURCE_IMAGE_ID'] for row in records} == set(expected_images)
     for row in records:
@@ -152,13 +155,13 @@ def test_original_step_from_downloaded_dicom(tmp_path, participant_root):
     dicom.with_name('archived-download').rename(dicom)
     existing = expected_images['200'].with_suffix('').with_suffix('.json')
     existing.write_text('private review')
-    result = subprocess.run(args, text=True, capture_output=True)
+    result = subprocess.run(args, cwd=tmp_path, text=True, capture_output=True)
     assert result.returncode != 0
     assert existing.read_text() == 'private review'
 
-    # A revised destination cannot make a changed Original sidecar valid.
-    revised = tmp_path / '02-bids/revised-rawdata'
-    result = subprocess.run([*convert, '--bids', str(revised)], env=env, text=True, capture_output=True)
+    # A revised destination cannot make a changed NIfTI sidecar valid.
+    revised = study / '02-bids/revised-rawdata'
+    result = subprocess.run([*convert, '--bids', revised], cwd=tmp_path, env=env, text=True, capture_output=True)
     assert result.returncode != 0
     assert not revised.exists()
 

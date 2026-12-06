@@ -1,4 +1,4 @@
-"""Arrange selected NIfTI/JSON pairs from the private Original tree as BIDS."""
+"""Arrange selected NIfTI/JSON pairs from a participant directory as BIDS."""
 from collections import Counter, defaultdict
 import gzip
 import hashlib
@@ -34,14 +34,14 @@ def discover_rows(original):
         stem = path.name.removesuffix('.json').removesuffix('.nii.gz')
         match = pattern.fullmatch(stem)
         if not match or path.parent.parts[-2:] != match.groups()[:2]:
-            raise ValueError(f'Original file name disagrees with the expected participant/modality layout: {path}')
+            raise ValueError(f'File name disagrees with the expected participant/modality layout: {path}')
         ptid, modality, day, iid = match.groups()
         row = dict(PTID=ptid, MODALITY=modality, MRI_STUDY_DATE=scan_date(day), IMAGE_ID=iid,
                    DOWNLOAD_TIER='', SERIES_UID=None)
         if by_id.setdefault(iid, row) != row:
-            raise ValueError(f'Multiple acquisitions for Original Image ID I{iid}')
+            raise ValueError(f'Multiple NIfTI acquisitions for Image ID I{iid}')
     if not by_id:
-        raise ValueError(f'No Original NIfTI/JSON acquisitions found in {original}')
+        raise ValueError(f'No NIfTI/JSON acquisitions found in {original}')
     return sorted(by_id.values(), key=lambda r: (r['PTID'], r['MRI_STUDY_DATE'], r['MODALITY'], int(r['IMAGE_ID'])))
 
 
@@ -103,7 +103,7 @@ def bids_sidecar(staged, meta, row, external):
         if not isinstance(meta, dict):
             raise HeldSeries('Expected a JSON object')
         if meta.get('Modality', 'MR') != 'MR':
-            raise HeldSeries('Non-MR sidecar in Original')
+            raise HeldSeries('Non-MR sidecar in the NIfTI input directory')
         patient = re.fullmatch(r'(?:ADNI[_-]?)?(\d{3})_?S_?(\d{4,})', str(meta.get('PatientID', '')), re.I)
         if patient and '_S_'.join(patient.groups()) != row['PTID']:
             raise HeldSeries('Original sidecar participant differs from the Original file name')
@@ -180,7 +180,7 @@ def import_pair(original, dataset, row, bids_stem, managed, work):
 
 def convert_original_to_bids(receipt, original, destination, *, philips_nfq=None):
     if not original.is_dir():
-        raise ValueError(f'Missing Original directory: {original}')
+        raise ValueError(f'Missing NIfTI directory: {original}')
     new_output(destination, [original, receipt.parent] if receipt else [original])
     selection_hash = sha(receipt) if receipt else None
     proof = binding.proof_files(receipt) if receipt else None

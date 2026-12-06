@@ -1,4 +1,4 @@
-"""Convert selected ADNI DICOM series to a private Original or BIDS dataset."""
+"""Convert selected ADNI DICOM series to participant NIfTI folders or a BIDS dataset."""
 from collections import Counter, defaultdict
 from datetime import date
 import hashlib
@@ -477,7 +477,7 @@ def verify_conversion(dataset, receipt):
     run = binding.read_json(directory / 'conversion.json')
     hashes = directory / 'conversion-hashes.csv'
     if run.get('source_layout') == 'Original' and not run.get('selection_sha256'):
-        raise ValueError('BIDS was organized without a Stage 1 selection. Convert Original into a fresh '
+        raise ValueError('BIDS was organized without a Stage 1 selection. Convert the NIfTI files into a fresh '
                          'BIDS directory with the selection receipt before binding.')
     if (sha(receipt) != run['selection_sha256'] or sha(hashes) != run['evidence_sha256']
             or sha(directory / 'conversion-audit.tsv') != run['audit_sha256']):

@@ -13,29 +13,25 @@ from s5d_bids_identity import binding
 
 
 def input_paths(args):
-    original = (args.nifti_dir or args.study / 'nifti_from_dicom').expanduser().resolve()
-    if args.action == 'convert' and not args.nifti_dir and not original.exists() and (args.study / 'Original').is_dir():
-        original = args.study / 'Original'
+    nifti_dir = (args.nifti_dir or args.study / 'nifti_from_dicom').expanduser().resolve()
     receipt = args.selection or args.study / '01-selection/images/07.run-manifest.json'
     if not args.selection and not receipt.is_file() and args.action == 'convert' and not args.dicom:
-        manifest = original / EVIDENCE / 'conversion.json'
+        manifest = nifti_dir / EVIDENCE / 'conversion.json'
         if manifest.is_file():
             receipt = existing(binding.read_json(manifest)['selection'])
-    return original, receipt.expanduser().resolve()
+    return nifti_dir, receipt.expanduser().resolve()
 
 
-def convert_images(args, bids_root, original, selection):
-    writing_original = args.action in ('original', 'nifti')
-    destination = original if writing_original else bids_root
-    if writing_original or args.dicom:
-        if not writing_original and args.nifti_dir:
-            raise ValueError('Choose one conversion source: --nifti-dir or --dicom.')
+def convert_images(args, bids_root, nifti_dir, selection):
+    writing_nifti = args.action == 'nifti'
+    destination = nifti_dir if writing_nifti else bids_root
+    if writing_nifti or args.dicom:
         receipt, _ = selection_receipt(args.study, args.selection)
         dicom = (args.dicom or args.study / 'LONI_download/sourcedata').expanduser().resolve()
-        done, total = convert(receipt, dicom, destination, original=writing_original, philips_nfq=args.philips_nfq)
+        done, total = convert(receipt, dicom, destination, original=writing_nifti, philips_nfq=args.philips_nfq)
     else:
         receipt = existing(selection) if args.selection or selection.is_file() else None
-        done, total = convert_original_to_bids(receipt, original, destination, philips_nfq=args.philips_nfq)
+        done, total = convert_original_to_bids(receipt, nifti_dir, destination, philips_nfq=args.philips_nfq)
     print(f'Converted {done}/{total} Image IDs. See {destination / EVIDENCE / "conversion-audit.tsv"}')
     if done != total:
         raise ValueError('Some images are held or missing. Review the conversion audit.')
@@ -45,7 +41,7 @@ def bids(args):
     with stage_folder(args.study, '02-bids') as folder:
         if args.philips_nfq and args.action != 'convert':
             raise ValueError('Use --philips-nfq with convert to prepare a new BIDS dataset.')
-        original, selection_path = input_paths(args)
+        nifti_dir, selection_path = input_paths(args)
         canonical, historical = args.study / 'bids', folder / 'rawdata'
         if args.bids:
             bids_root = args.bids
@@ -56,7 +52,7 @@ def bids(args):
             bids_root = canonical if paired else historical
         bids_root = bids_root.expanduser().resolve()
         if args.action != 'bind':
-            return convert_images(args, bids_root, original, selection_path)
+            return convert_images(args, bids_root, nifti_dir, selection_path)
         receipt, selection = selection_receipt(args.study, args.selection)
         outputs = selection['outputs']
         if not bids_root.is_dir():
@@ -67,7 +63,7 @@ def bids(args):
         conversion = binding.read_json(manifest) if manifest.is_file() else {}
         if conversion.get('source_layout') == 'Original' and conversion['selection_sha256'] is None:
             if not args.evidence or existing(args.evidence).is_relative_to(bids_root):
-                raise ValueError('Binding a standalone Original import requires independent --evidence from outside BIDS.')
+                raise ValueError('Binding a standalone NIfTI import requires independent --evidence from outside BIDS.')
             evidence = existing(args.evidence)
         elif any(g.get('Name') == GENERATOR for g in generators) or manifest.is_file():
             if conversion.get('session_scheme') == 'image_ids' and selection.get('kind') == SELECTION_VERSION:
@@ -101,9 +97,9 @@ def bids(args):
 
 
 if __name__ == '__main__':
-    cli = parser(__doc__, ('nifti', 'original', 'convert', 'bind'))
-    cli.add_argument('--nifti-dir', '--original', type=Path,
-                     help='Participant EPI/T1 directory (default: study/nifti_from_dicom)')
+    cli = parser(__doc__, ('nifti', 'convert', 'bind'))
+    cli.add_argument('nifti_dir', metavar='NIFTI_DIR', nargs='?', type=Path,
+                     help='Directory to write with nifti or read with convert (default: study/nifti_from_dicom)')
     for flag, label in [('selection', 'Existing Step 3.B selection receipt'),
                         ('dicom', 'Extracted IDA download root or participant directory to search recursively (direct DICOM input with convert)'),
                         ('philips-nfq', 'Stage 1 NFQ table for reviewed Philips slice timing in a fresh paired dataset'),
@@ -111,4 +107,10 @@ if __name__ == '__main__':
                         ('evidence', 'Independent conversion hash CSV or source-mapping JSON'),
                         ('binding-dir', 'Fresh folder for revised binding results')]:
         cli.add_argument('--' + flag, type=Path, help=label)
-    run(cli, bids)
+    args = cli.parse_intermixed_args()
+    if args.nifti_dir is not None:
+        if args.action == 'bind':
+            cli.error('bind reads the BIDS dataset. Supply NIFTI_DIR with nifti or convert.')
+        if args.action == 'convert' and args.dicom:
+            cli.error('Choose one conversion source: NIFTI_DIR or --dicom.')
+    run(cli, bids, args=args)

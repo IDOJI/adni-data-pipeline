@@ -2,7 +2,7 @@
 
 ## 🟩 Start a study
 
-[Install the software](support/docs/00_03_installation.md) and [set up a private study folder](support/docs/00_04_setup.md). Start at 01 to select the EPI–T1 pairs and generate their Image ID mapping. With previously converted NIfTI/JSON files, stage 02 `convert --nifti-dir /path/to/images` can read any participant directory in the supported layout. For fMRIPrep derivatives, run through 03. Stage 04 is a separate XCP-D command.
+[Install the software](support/docs/00_03_installation.md) and [set up a private study folder](support/docs/00_04_setup.md). Start at 01 to select the EPI–T1 pairs and generate their Image ID mapping. With previously converted NIfTI/JSON files, pass the directory containing the participant folders directly to stage 02, for example `convert "/path/to/images"`. For fMRIPrep derivatives, run through 03. Stage 04 is a separate XCP-D command.
 
 <a id="select"></a><a id="convert"></a><a id="process"></a><a id="harmonize"></a><a id="structure"></a><a id="steps-and-commands"></a>
 

@@ -31,7 +31,7 @@ Stage 01 takes `"$ADNI_WORK_DIR"` and reads the collection and QC tables there. 
 | `collections/` | Scan lists exported from ADNI |
 | `LONI_download/clindata/` | ADNI quality and clinical tables |
 | `LONI_download/sourcedata/` | Extracted DICOM series, optionally grouped in download batch folders |
-| `nifti_from_dicom/` | Converted NIfTI and JSON by participant and modality. Use `--nifti-dir` for another location, including an existing `Original/` directory. |
+| `nifti_from_dicom/` | Default location for converted NIfTI and JSON by participant and modality. To choose another folder, pass its path after `nifti` and `convert`. |
 | `metadata/` | Approved subject list and Image ID session mapping with both acquisition dates |
 | `bids/` | Raw BIDS dataset with one session per approved EPI–T1 pair |
 | `derivatives/{fmriprep,xcp_d}/` | Validated preprocessing and postprocessing outputs |
