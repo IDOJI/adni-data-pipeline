@@ -368,7 +368,8 @@ def cli(script, study, *args, success=True, env=None):
     ('07-harmonization/code/07_00_harmonize.py', 'audit'),
 ])
 @pytest.mark.parametrize('relative_bids', ['bids', '02-bids/rawdata'])
-def test_managed_bids_positional_dispatch(tmp_path, monkeypatch, script, action, relative_bids):
+@pytest.mark.parametrize('use_study_folder', [True, False])
+def test_managed_bids_positional_dispatch(tmp_path, monkeypatch, script, action, relative_bids, use_study_folder):
     monkeypatch.syspath_prepend(str(START))
     from support import study
     raw = tmp_path / relative_bids
@@ -378,7 +379,7 @@ def test_managed_bids_positional_dispatch(tmp_path, monkeypatch, script, action,
     received = []
     dispatch = study.run
     monkeypatch.setattr(study, 'run', lambda cli, entry, **kwargs: dispatch(cli, received.append, **kwargs))
-    argv = [str(LAB / script), str(raw)]
+    argv = [str(LAB / script), str(tmp_path if use_study_folder else raw)]
     if action in ('nifti', 'convert', 'bind', 'iqms', 'audit'):
         argv.append(action)
     monkeypatch.setattr(sys, 'argv', argv)
@@ -386,7 +387,8 @@ def test_managed_bids_positional_dispatch(tmp_path, monkeypatch, script, action,
     args, = received
     assert args.study == tmp_path.resolve()
     assert getattr(args, 'action', None) == action
-    assert getattr(args, 'bids', None) == (raw.resolve() if action in ('convert', 'bind', 'preprocess') else None)
+    resolved_at_dispatch = action == 'preprocess' or (not use_study_folder and action in ('convert', 'bind'))
+    assert getattr(args, 'bids', None) == (raw.resolve() if resolved_at_dispatch else None)
     assert not (raw / '03-imaging').exists()
 
 
@@ -436,6 +438,18 @@ def test_bids_location_errors_precede_dispatch(tmp_path, monkeypatch, capsys):
     args = SimpleNamespace(study=str(legacy), action='preprocess', bids=external)
     assert study.locate_study(args) == legacy and args.bids == external
     assert not list(tmp_path.rglob('03-imaging'))
+
+
+def test_study_root_named_bids_prefers_its_canonical_dataset(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(START))
+    from support import study
+    work = tmp_path / 'bids'
+    for relative in ('bids', '02-bids/rawdata'):
+        dataset = work / relative
+        dataset.mkdir(parents=True)
+        (dataset / 'dataset_description.json').write_text('{}')
+    args = SimpleNamespace(study=str(work), action='preprocess', bids=None)
+    assert study.locate_study(args) == work and args.bids == work / 'bids'
 
 
 def study_inputs(study):
@@ -497,10 +511,10 @@ for ext in ('.nii.gz', '.json'):
         cli('02_bids.py', study, 'convert', '--dicom', raw, *bids_args, env=env)
     else:
         nifti = tmp_path / 'converted scan files'
-        cli('02_bids.py', managed, 'nifti', nifti, env=env)
+        cli('02_bids.py', study, 'nifti', nifti, env=env)
         assert len(list(nifti.glob('999_S_9999/*/*.nii.gz'))) == 2
         assert not (study / 'nifti_from_dicom').exists()
-        cli('02_bids.py', managed, 'convert', nifti)
+        cli('02_bids.py', study, 'convert', nifti)
     if external_bids:
         managed.symlink_to(rawdata, target_is_directory=True)
     recorded = read(rawdata / 'sourcedata/conversion/conversion-hashes.csv')
@@ -570,6 +584,8 @@ for ext in ('.nii.gz', '.json'):
         managed.unlink()
         managed.symlink_to(bids, target_is_directory=True)
         (bids / 'dataset_description.json').write_text('{}')
+        result = cli('03_process.py', study, 'preprocess', '--dry-run', success=False)
+        assert 'does not match the verified pairs' in result.stderr
         result = cli('03_process.py', managed, 'clinical', success=False)
         assert 'does not match the verified pairs' in result.stderr
 

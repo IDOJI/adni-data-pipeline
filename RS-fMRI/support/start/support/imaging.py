@@ -33,6 +33,8 @@ def check_bids_root(plans, bids):
     verified_roots = {Path(plan[scan]['BIDS_ROOT']).resolve() for plan in plans for scan in ('epi', 't1')}
     if verified_roots != {root}:
         raise ValueError(f'BIDS directory does not match the verified pairs: {root}. Run step 2 bind for this directory.')
+    if not (root / 'dataset_description.json').is_file():
+        raise ValueError(f'Missing BIDS dataset_description.json: {root}')
 
 
 def cohort_plans(receipt, pairs, bids=None, *, selected_keys=None):

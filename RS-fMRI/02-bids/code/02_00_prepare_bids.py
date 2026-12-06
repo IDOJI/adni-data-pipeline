@@ -4,7 +4,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "support/start"))
 
-from support.study import existing, parser, run, selection_receipt, settings, stage_folder
+from support.study import existing, parser, run, selection_receipt, settings, stage_folder, study_bids
 from _shared import new_output
 from s3b_image_selection.selection_identity import VERSION as SELECTION_VERSION
 from s4_dcm2niix.convert import EVIDENCE, GENERATOR, convert, verify_conversion
@@ -42,14 +42,12 @@ def bids(args):
         if args.philips_nfq and args.action != 'convert':
             raise ValueError('Use --philips-nfq with convert to prepare a new BIDS dataset.')
         nifti_dir, selection_path = input_paths(args)
-        canonical, historical = args.study / 'bids', folder / 'rawdata'
-        if args.bids:
-            bids_root = args.bids
-        elif canonical.exists() or historical.exists():
-            bids_root = canonical if canonical.exists() else historical
-        else:
+        bids_root = args.bids or study_bids(args.study)
+        if bids_root is None:
             paired = selection_path.is_file() and binding.read_json(selection_path).get('kind') == SELECTION_VERSION
-            bids_root = canonical if paired else historical
+            bids_root = args.study / 'bids' if paired else folder / 'rawdata'
+        if args.action == 'convert' and bids_root.expanduser().is_symlink():
+            raise ValueError('Conversion requires a new BIDS destination. Use bind for an existing dataset.')
         bids_root = bids_root.expanduser().resolve()
         if args.action != 'bind':
             return convert_images(args, bids_root, nifti_dir, selection_path)

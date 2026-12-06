@@ -62,7 +62,7 @@ From `RS-fMRI/`, set `NIFTI_DIR` to the folder containing the participant direct
 
 ```sh
 NIFTI_DIR="$ADNI_WORK_DIR/Original"
-.venv/bin/python 02-bids/code/02_00_prepare_bids.py "$ADNI_WORK_DIR/bids" convert "$NIFTI_DIR"
+.venv/bin/python 02-bids/code/02_00_prepare_bids.py "$ADNI_WORK_DIR" convert "$NIFTI_DIR"
 ```
 
 With a stage 01 receipt, the command matches the selected participant, modality, date and Image ID to the corresponding files. Without a selection receipt, a historical standalone import uses date-based sessions because the filenames carry no pairing decision. To verify pairs from that standalone conversion, supply the reviewed stage 01 selection and independent conversion evidence to `bind`. [Pair verification](02_08_verify_image_pairs.md)

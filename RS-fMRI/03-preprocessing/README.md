@@ -4,11 +4,11 @@
 
 ## 🟩 Input
 
-Pass **`$ADNI_WORK_DIR/bids`** to the preprocessing command. After stage 02 `bind`, the key input paths look like this for one synthetic participant and one verified session.
+Pass the **`$ADNI_WORK_DIR`** study folder to the preprocessing command. It finds the BIDS dataset under `bids/` and checks it against the stage 02 binding receipt. The layout below shows one synthetic participant and one verified session.
 
 ```text
-adni-work/                                      # $ADNI_WORK_DIR
-├── bids/                                       # Pass this folder to stage 03
+adni-work/                                      # Pass this study folder to stage 03
+├── bids/                                       # Raw BIDS dataset found by stage 03
 │   ├── dataset_description.json
 │   ├── participants.tsv
 │   └── sub-999S9999/
@@ -50,7 +50,7 @@ If you still need the Python environment, follow the [Python setup instructions]
 ```sh
 "$REPO/RS-fMRI/.venv/bin/python" \
   "$REPO/RS-fMRI/03-preprocessing/code/03_00_preprocess.py" \
-  "$ADNI_WORK_DIR/bids"
+  "$ADNI_WORK_DIR"
 ```
 
 <a id="results"></a>

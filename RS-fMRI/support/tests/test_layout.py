@@ -382,14 +382,11 @@ def test_numbered_markdown_and_github_stage_indexes():
         assert directory / 'code' in targets, landing
         assert targets.intersection({directory / 'docs', primary}), landing
         commands = '\n'.join(re.findall(r'```sh\n(.*?)\n```', landing.read_text(), re.S))
-        if stage == '01-selection':
-            assert f'{stage}/code/{entry}" "$ADNI_WORK_DIR"' in commands, landing
-            assert '02-bids/rawdata' not in commands and '$BIDS' not in commands, landing
-        else:
-            if 'BIDS="$ADNI_WORK_DIR/bids"' in commands:
-                commands = commands.replace('"$BIDS"', '"$ADNI_WORK_DIR/bids"')
-            script = re.escape(f'{stage}/code/{entry}"')
-            assert re.search(script + r'[ \t]+"\$ADNI_WORK_DIR/bids"', commands.replace('\\\n', '')), landing
+        assert 'git clone' not in commands and 'RSFMRI=' not in commands, landing
+        stage_script = f'{stage}/code/{entry}'
+        invocations = [line for line in commands.replace('\\\n', '').splitlines() if stage_script in line]
+        expected = ['"$REPO/RS-fMRI/.venv/bin/python"', f'"$REPO/RS-fMRI/{stage_script}"', '"$ADNI_WORK_DIR"']
+        assert invocations and all(line.split()[:3] == expected for line in invocations), landing
 
     support = ROOT / 'support'
     common = {p for p in tracked if p.is_relative_to(support) and p.suffix == '.md'

@@ -4,6 +4,8 @@
 
 [Install the software](support/docs/00_03_installation.md) and [set up a private study folder](support/docs/00_04_setup.md). Start at 01 to select the EPI–T1 pairs and generate their Image ID mapping. With previously converted NIfTI/JSON files, pass the directory containing the participant folders directly to stage 02, for example `convert "/path/to/images"`. For fMRIPrep derivatives, run through 03. Stage 04 is a separate XCP-D command.
 
+Set `REPO` to your local checkout and pass the same `ADNI_WORK_DIR` to every stage. Stage 02 builds BIDS at `ADNI_WORK_DIR/bids/`. Stage 03 locates it there, and stages 04–07 use the records and outputs from the same study folder.
+
 <a id="select"></a><a id="convert"></a><a id="process"></a><a id="harmonize"></a><a id="structure"></a><a id="steps-and-commands"></a>
 
 ## 🟩 Pipeline stages

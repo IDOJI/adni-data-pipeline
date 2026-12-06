@@ -18,10 +18,18 @@ sys.path.insert(0, str(LAB / 'support/workflow'))
 def parser(description, actions=()):
     cli = argparse.ArgumentParser(description=description)
     cli.add_argument('study', metavar='ADNI_WORK_DIR_OR_BIDS',
-                     help='Your private study folder, its bids/ directory, or the earlier 02-bids/rawdata path')
+                     help='Your private study folder (also accepts its bids/ or 02-bids/rawdata path)')
     if actions:
         cli.add_argument('action', choices=actions)
     return cli
+
+
+def study_bids(study):
+    """Find the standard BIDS location, with a fallback for earlier studies."""
+    for dataset in (study / 'bids', study / '02-bids/rawdata'):
+        if dataset.exists() or dataset.is_symlink():
+            return dataset
+    return None
 
 
 def use_managed_bids(args, study, dataset):
@@ -52,19 +60,25 @@ def locate_study(args):
     if not args.study.strip():
         raise ValueError('Enter the study folder or its BIDS path.')
     path = Path(args.study).expanduser()
+    study_markers = ('collections', 'LONI_download', '01-selection', '02-bids', '03-imaging', 'bids')
+    marked_study = any((path / marker).is_dir() for marker in study_markers)
     legacy = path.parts[-2:] == ('02-bids', 'rawdata')
-    managed = legacy or path.name == 'bids'
-    root = (path.parent.parent if legacy else path.parent if managed else path).resolve()
+    named_dataset = legacy or path.name == 'bids'
+    managed = named_dataset and (not marked_study or (path / 'dataset_description.json').is_file())
+    if managed:
+        path = path.parent.parent if legacy else path.parent
+    root = path.resolve()
     if not root.is_dir() or root.is_relative_to(LAB.parent) or LAB.parent.is_relative_to(root):
         raise ValueError('Choose an existing ADNI work directory outside the code repository.')
-    study_markers = ('collections', 'LONI_download', '02-bids', '03-imaging')
-    raw_layout = (not managed and not any((root / m).is_dir() for m in study_markers)
+    raw_layout = (not managed and not marked_study
                   and (root.name.casefold() == 'rawdata' or any(p.is_dir() for p in root.glob('sub-*'))))
     if raw_layout or any((p / 'dataset_description.json').is_file() for p in (root, *root.parents)):
         raise ValueError('Use the study folder, its bids directory or its earlier 02-bids/rawdata path. For external BIDS, pass the study folder '
                          'and use --bids for binding or preprocessing.')
     if managed:
         use_managed_bids(args, root, root / ('02-bids/rawdata' if legacy else 'bids'))
+    elif getattr(args, 'action', None) in ('run', 'preprocess') and args.bids is None:
+        args.bids = study_bids(root)
     return root
 
 

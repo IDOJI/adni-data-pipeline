@@ -10,20 +10,21 @@ Use the same study’s `03-imaging/preprocessed-pairs.json` and the complete `de
 
 ## 🟩 Run
 
-Set `REPO` and `ADNI_WORK_DIR` to your local paths and run the blocks in the same terminal. On a new checkout, [install the Python environment](../support/docs/00_03_installation.md#install-the-python-environment) after cloning.
+Set the paths below and run the commands in the same terminal. The commands use the Python environment under `$REPO/RS-fMRI`. [Python setup instructions](../support/docs/00_03_installation.md#install-the-python-environment)
+
+- **`REPO`** — the existing local `adni-data-pipeline` folder that contains `RS-fMRI/`.
+- **`ADNI_WORK_DIR`** — the private study folder from stage 03. The command finds the fMRIPrep results there through `03-imaging/preprocessed-pairs.json`.
 
 ```sh
 REPO="$HOME/adni-data-pipeline"
 ADNI_WORK_DIR="$HOME/adni-work"
-BIDS="$ADNI_WORK_DIR/bids"
-RSFMRI="$REPO/RS-fMRI"
-[ -e "$REPO/.git" ] || git clone https://github.com/IDOJI/adni-data-pipeline.git "$REPO"
 ```
 
 <a id="run-postprocessing"></a>
 
 ```sh
-"$RSFMRI/.venv/bin/python" "$RSFMRI/04-postprocessing/code/04_00_postprocess.py" "$BIDS"
+"$REPO/RS-fMRI/.venv/bin/python" \
+  "$REPO/RS-fMRI/04-postprocessing/code/04_00_postprocess.py" "$ADNI_WORK_DIR"
 ```
 
 Add `--dry-run` to preview the available resources and job slots.
