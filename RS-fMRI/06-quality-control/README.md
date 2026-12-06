@@ -1,4 +1,4 @@
-# 🟥 06 · Review scan quality and clinical eligibility
+# 🟥 Step 7 · Review scan quality and clinical eligibility
 
 <a id="input"></a>
 

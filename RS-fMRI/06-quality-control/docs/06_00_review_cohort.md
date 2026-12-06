@@ -2,7 +2,7 @@
 
 [Run this stage](../README.md)
 
-Review MRIQC flags, masks, alignment and surfaces across the cohort. Record each visual decision with its reviewer and date. Supply `DXSUM.csv`, `PTDEMOG.csv` and the reviewed `review/confirmed-st-absence.csv` for clinical eligibility. Open the final imaging master and `03-imaging/inclusion/inclusion_audit.tsv`. [Clinical inclusion](06_05_audit_eligibility.md) · [07 · Harmonize connectivity across scanners with ComBat](../../07-harmonization/README.md)
+Review MRIQC flags, masks, alignment and surfaces across the cohort. Record each visual decision with its reviewer and date. Supply `DXSUM.csv`, `PTDEMOG.csv` and the reviewed `review/confirmed-st-absence.csv` for clinical eligibility. Open the final imaging master and `03-imaging/inclusion/inclusion_audit.tsv`. [Clinical inclusion](06_05_audit_eligibility.md) · [Step 8 · Harmonize connectivity across scanners with ComBat](../../07-harmonization/README.md)
 
 ## Scripts
 
@@ -38,7 +38,7 @@ The entry point dispatches one action. Finalization uses the cohort IQM flags an
 
 ### 🟨 Standalone QC and reporting tools
 
-The stage 04 backend also uses functions from 06_02 and 06_03 to measure motion and Euler numbers.
+The XCP-D backend also uses functions from 06_02 and 06_03 to measure motion and Euler numbers.
 
 [![Motion and Euler summaries feed standalone inclusion decisions. Included sessions feed clinical timelines and stage counts. A separate utility checks usable duration.](../../../.github/diagrams/06_00_code_utilities.png)](../../../.github/diagrams/06_00_code_utilities.png)
 

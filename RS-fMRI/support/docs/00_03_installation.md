@@ -31,11 +31,11 @@ Use the [optional Clinica review setup](../../02-bids/docs/02_09_review_historic
 
 ## Stage software
 
-For imaging, install Docker Desktop (macOS) or Docker Engine (Linux), obtain a FreeSurfer license and load the pinned container images. fMRIPrep runs inside Docker; a separate host fMRIPrep installation is unnecessary. Stage 2 calls the dcm2niix executable. Install it once (macOS: `brew install dcm2niix`, Ubuntu: `sudo apt install dcm2niix`) and check that `command -v dcm2niix` prints its path. [dcm2niix installation](https://github.com/rordenlab/dcm2niix#install)
+For imaging, install Docker Desktop (macOS) or Docker Engine (Linux), obtain a FreeSurfer license and load the pinned container images. fMRIPrep runs inside Docker; a separate host fMRIPrep installation is unnecessary. Step 2 calls the dcm2niix executable. Install it once (macOS: `brew install dcm2niix`, Ubuntu: `sudo apt install dcm2niix`) and check that `command -v dcm2niix` prints its path. [dcm2niix installation](https://github.com/rordenlab/dcm2niix#install)
 
 Stage 06 cohort MRIQC flags require Rscript with tidyverse, ggrain, shadowtext, patchwork and an rrobot build with `iso_seed` support. Stage 05 RDS export also requires Rscript. [Cohort IQM settings](../../03-preprocessing/docs/03_02_measure_image_quality.md)
 
-For optional stage 06 clinical visit plots, install Plotly with `python -m pip install plotly` in the study environment.
+For optional Step 7 clinical visit plots, install Plotly with `python -m pip install plotly` in the study environment.
 
 [Set up your private study folder](00_04_setup.md#choose-a-home-for-your-data).
 
@@ -62,7 +62,9 @@ mkdir -m 700 "$RESULTS"
 
 Both imaging routes expect your `$DATA/license.txt` and a resident `$DATA/templateflow/` cache. `CFG` and `CASE` are used by the verified ADNI route. The ordinary BIDS route reads `$DATA/bids/`. Keep original scans, private configurations, derivatives and working directories outside Git.
 
-## Load the stage 03 preprocessing images
+<a id="load-the-stage-03-preprocessing-images"></a>
+
+## Load the Step 4 preprocessing images
 
 Load the pinned Docker images once. This block reads their digests from the repository. It adds the version tags needed by the session runner and stops if an existing tag points at another image. These are large downloads.
 
@@ -86,7 +88,9 @@ for stage, reference in batch["pinned_images"].items():
 PY
 ```
 
-## Load XCP-D when starting stage 04
+<a id="load-xcp-d-when-starting-stage-04"></a>
+
+## Load XCP-D for Step 5
 
 ```sh
 cd "$REPO/RS-fMRI" && .venv/bin/python - <<'PYTHON'
@@ -132,4 +136,4 @@ export PIPELINE_CONFIG="$DATA/config/run-001/pipeline.yaml"
 export ADNI_CONFIG="$PIPELINE_CONFIG"
 ```
 
-This YAML supplies paths to the optional utilities. The stage 02 conversion command reads its inputs from your study folder. Local Docker imaging uses the separate [batch JSON](../../03-preprocessing/docs/03_09_run_local_batch.md). See [host requirements](00_02_platform_execution.md) and [seed settings](../../03-preprocessing/docs/03_01_fixed_seed_settings.md).
+This YAML supplies paths to the optional utilities. The Step 2 and Step 3 conversion commands read their inputs from your study folder. Local Docker imaging uses the separate [batch JSON](../../03-preprocessing/docs/03_09_run_local_batch.md). See [host requirements](00_02_platform_execution.md) and [seed settings](../../03-preprocessing/docs/03_01_fixed_seed_settings.md).

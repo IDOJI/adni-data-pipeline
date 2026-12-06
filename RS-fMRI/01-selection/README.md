@@ -1,4 +1,4 @@
-# 🟥 01 · Select resting-state fMRI and T1-weighted scans
+# 🟥 Step 1 · Select resting-state fMRI and T1-weighted scans
 
 <a id="input"></a>
 
@@ -32,6 +32,8 @@ ADNI_WORK_DIR="$HOME/adni-work"
 ## 🟩 Results
 
 Open `metadata/selected_subject_list.csv` for one row per selected EPI–T1 pair. Use `01-selection/images/09.download-candidates.txt` to retrieve their unique Image IDs from ADNI IDA. The selection receipt binds the download list and `metadata/bids_session_mapping.tsv`, which records the two acquisition dates and their BIDS session. Review unresolved cases in `01-selection/images/05.pairing-review.csv`.
+
+Continue to [Step 2](../02-bids/docs/02_04_convert_dicom.md) for DICOMs or [Step 3](../02-bids/README.md) for existing NIfTI/JSON files.
 
 ## 🟩 Code and guides
 

@@ -1,4 +1,4 @@
-# 🟥 05 · Export analysis tables and connectivity matrices
+# 🟥 Step 6 · Export analysis tables and connectivity matrices
 
 <a id="input"></a>
 
@@ -13,7 +13,7 @@ Use completed XCP-D runs in the study and their `03-imaging/processed-pairs.json
 Set the paths below and run the commands in the same terminal. The commands use the Python environment under `$REPO/RS-fMRI`. [Python setup instructions](../support/docs/00_03_installation.md#install-the-python-environment)
 
 - **`REPO`** — the existing local `adni-data-pipeline` folder that contains `RS-fMRI/`.
-- **`ADNI_WORK_DIR`** — the private study folder from stage 04. The command finds completed XCP-D runs through `03-imaging/processed-pairs.json`.
+- **`ADNI_WORK_DIR`** — the private study folder from Step 5. The command finds completed XCP-D runs through `03-imaging/processed-pairs.json`.
 
 ```sh
 REPO="$HOME/adni-data-pipeline"

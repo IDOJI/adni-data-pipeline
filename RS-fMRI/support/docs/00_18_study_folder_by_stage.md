@@ -2,15 +2,15 @@
 
 [Set up your study](00_04_setup.md) · [Stage commands](../../README.md#steps-and-commands)
 
-`ADNI_WORK_DIR` is the private study folder outside this checkout. Stage 01 selects the pairs before download. Stage 02 reads or writes participant NIfTI files under `nifti_from_dicom/` by default. To choose another location, pass the folder path directly to both commands, for example `nifti "/path/to/images"` followed by `convert "/path/to/images"`. [Stage 02 instructions](../../02-bids/README.md#set-the-bids-path)
+`ADNI_WORK_DIR` is the private study folder outside this checkout. Step 2 writes participant NIfTI files under `nifti_from_dicom/` by default. Step 3 reads that folder or existing NIfTI/JSON files from an extracted `Original.zip`. [Step 2 commands](../../02-bids/docs/02_04_convert_dicom.md#run) · [Step 3 commands](../../02-bids/README.md#run)
 
 The trees follow the synthetic participant `999_S_9999`. EPI I901 was acquired on 2020-01-01 and T1 I902 on 2020-01-04. Their mapping row has `interval_days=3`.
 
 <a id="stage-01"></a>
 
-## 🟩 01 · Select the Image IDs to download
+## 🟩 Step 1 · Select the Image IDs to download
 
-Stage 01 matches the EPI and T1 collection entries to ADNI acquisition and quality records. It writes one approved row per EPI with a unique, QC-qualified anatomical reference. Unresolved candidates stay in the review table. The IDA download list contains each approved Image ID once.
+Step 1 matches the EPI and T1 collection entries to ADNI acquisition and quality records. It writes one approved row per EPI with a unique, QC-qualified anatomical reference. Unresolved candidates stay in the review table. The IDA download list contains each approved Image ID once.
 
 ```text
 $ADNI_WORK_DIR/
@@ -27,17 +27,17 @@ $ADNI_WORK_DIR/
     ├── source-qc/image_qc.tsv
     └── images/
         ├── 05.pairing-review.csv
-        ├── 07.run-manifest.json         # Selection receipt used in stage 02
+        ├── 07.run-manifest.json         # Selection receipt for Steps 2 and 3
         └── 09.download-candidates.txt
 ```
 
 <a id="stage-02"></a>
 
-## 🟩 02 · Convert and verify BIDS
+## 🟩 Step 2 · Convert DICOM scans to NIfTI
 
 ### 🟨 Download and extract DICOM series
 
-Use `09.download-candidates.txt` in ADNI IDA to download the selected images. Extract the downloads under `LONI_download/sourcedata/`. You can keep each batch in its own folder. Stage 02 searches recursively for each selected Image ID and checks its participant and acquisition date against stage 01.
+Use `09.download-candidates.txt` in ADNI IDA to download the selected images. Extract the downloads under `LONI_download/sourcedata/`. You can keep each batch in its own folder. `nifti` searches recursively for each selected Image ID and checks its participant and acquisition date against Step 1.
 
 ```text
 $ADNI_WORK_DIR/LONI_download/sourcedata/
@@ -70,9 +70,11 @@ $ADNI_WORK_DIR/nifti_from_dicom/
     └── series/
 ```
 
+## 🟩 Step 3 · Convert NIfTI to BIDS
+
 ### 🟨 Organize the images as BIDS with `convert`
 
-Stage 02 reads the Stage 01 mapping, copies the EPI and T1 into their shared Image ID session, and writes BIDS sidecars and evidence. A repeated EPI gets its own session. If two EPIs use one T1, each session receives its own copy. A missing or conflicting acquisition holds its pair.
+`convert` reads the Step 1 mapping, copies the EPI and T1 into their shared Image ID session, and writes BIDS sidecars and evidence. A repeated EPI gets its own session. If two EPIs use one T1, each session receives its own copy. A missing or conflicting acquisition holds its pair.
 
 ```text
 $ADNI_WORK_DIR/bids/
@@ -93,7 +95,7 @@ $ADNI_WORK_DIR/bids/
 
 ### 🟨 Verify the EPI–T1 pair with `bind`
 
-This project's `bind` command carries forward the ADNI QC decisions from stage 01. It checks the selected participant and each scan's own date, Image ID and series UID against the BIDS files, conversion hashes and image headers. The execution manifest gives the readiness decision and any reason for holding the pair. Binding a standalone BIDS import also requires the reviewed selection and independent conversion evidence. [Pair verification guide](../../02-bids/docs/02_08_verify_image_pairs.md)
+This project's `bind` command carries forward the ADNI QC decisions from Step 1. It checks the selected participant and each scan's own date, Image ID and series UID against the BIDS files, conversion hashes and image headers. The execution manifest gives the readiness decision and any reason for holding the pair. Binding a standalone BIDS import also requires the reviewed selection and independent conversion evidence. [Pair verification guide](../../02-bids/docs/02_08_verify_image_pairs.md)
 
 ```text
 $ADNI_WORK_DIR/02-bids/binding/
@@ -105,9 +107,9 @@ $ADNI_WORK_DIR/02-bids/binding/
 
 <a id="stage-03"></a>
 
-## 🟩 03 · Preprocess each verified pair
+## 🟩 Step 4 · Preprocess each verified pair
 
-The participant report in `derivatives/fmriprep/` links to the individual session reports. Stage 03 retains the per-pair MRIQC results and validation records under `03-imaging/`.
+The participant report in `derivatives/fmriprep/` links to the individual session reports. Step 4 retains the per-pair MRIQC results and validation records under `03-imaging/`.
 
 ```text
 $ADNI_WORK_DIR/
@@ -121,7 +123,7 @@ $ADNI_WORK_DIR/
 
 <a id="stage-04"></a>
 
-## 🟩 04 · Denoise eligible runs with XCP-D
+## 🟩 Step 5 · Denoise eligible runs with XCP-D
 
 XCP-D reads `derivatives/fmriprep/` and selects the specific BOLD session recorded in the handoff. Successful attempts contribute their validated files to the study dataset. Each attempt's own evidence remains in its case archive.
 
@@ -137,9 +139,9 @@ $ADNI_WORK_DIR/
 
 <a id="stage-05"></a>
 
-## 🟩 05 · Export analysis tables
+## 🟩 Step 6 · Export analysis tables
 
-The default TSV export checks each pair against the Stage 01 session mapping and writes its scan index. Each successful run has a labelled Pearson connectivity matrix for each exported atlas. Use `<run_dir>` from the scan index to find the matching matrix.
+The default TSV export checks each pair against the Step 1 session mapping and writes its scan index. Each successful run has a labelled Pearson connectivity matrix for each exported atlas. Use `<run_dir>` from the scan index to find the matching matrix.
 
 ```text
 $ADNI_WORK_DIR/03-imaging/analysis/<config-id>/tsv/999_S_9999/EPII901T1I902/
@@ -151,7 +153,7 @@ $ADNI_WORK_DIR/03-imaging/analysis/<config-id>/tsv/999_S_9999/EPII901T1I902/
 
 <a id="stage-06"></a>
 
-## 🟩 06 · Review cohort quality and clinical eligibility
+## 🟩 Step 7 · Review cohort quality and clinical eligibility
 
 Review the cohort quality flags and finalize the imaging decisions. The clinical step links eligible scans to clinical assessments and records which sessions are retained, held or excluded.
 
@@ -166,7 +168,7 @@ $ADNI_WORK_DIR/03-imaging/
 
 <a id="stage-07"></a>
 
-## 🟩 07 · Harmonize connectivity across scanner groups
+## 🟩 Step 8 · Harmonize connectivity across scanner groups
 
 The audit uses the reviewed cohort and scanner labels. After the scanner groups pass review, the ComBat fit writes the original and adjusted connectivity values for the cohort.
 

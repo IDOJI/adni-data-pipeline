@@ -1,10 +1,10 @@
-# 🟥 07 · Harmonize connectivity across scanners with ComBat
+# 🟥 Step 8 · Harmonize connectivity across scanners with ComBat
 
 <a id="input"></a>
 
 ## 🟩 Input
 
-Use the stage 06 reviewed cohort, its verified connectivity matrices and the scanner labels in `review/scanners.tsv`.
+Use the reviewed cohort from Step 7, its verified connectivity matrices and the scanner labels in `review/scanners.tsv`.
 
 <a id="run"></a>
 
