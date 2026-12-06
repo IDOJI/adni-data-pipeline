@@ -15,7 +15,7 @@ Set `REPO` and `ADNI_WORK_DIR` to your local paths and run the blocks in the sam
 ```sh
 REPO="$HOME/adni-data-pipeline"
 ADNI_WORK_DIR="$HOME/adni-work"
-BIDS="$ADNI_WORK_DIR/02-bids/rawdata"
+BIDS="$ADNI_WORK_DIR/bids"
 RSFMRI="$REPO/RS-fMRI"
 [ -e "$REPO/.git" ] || git clone https://github.com/IDOJI/adni-data-pipeline.git "$REPO"
 ```

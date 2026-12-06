@@ -4,7 +4,7 @@
 
 ## 🟩 Input
 
-Use extracted ADNI DICOMs under `LONI_download/sourcedata/` with the stage 01 selection, or start with participant NIfTI/JSON pairs in `Original/`. To verify an existing BIDS dataset, supply the selection and [independent conversion evidence](docs/02_08_verify_image_pairs.md). [DICOM and NIfTI folder examples](docs/02_04_convert_dicom.md)
+Use extracted ADNI DICOMs under `LONI_download/sourcedata/` with the stage 01 selection, or start with participant NIfTI/JSON pairs in `nifti_from_dicom/`. To verify an existing BIDS dataset, supply the selection and [independent conversion evidence](docs/02_08_verify_image_pairs.md). [DICOM and NIfTI folder examples](docs/02_04_convert_dicom.md)
 
 <a id="run"></a>
 
@@ -15,7 +15,7 @@ Set `REPO` and `ADNI_WORK_DIR` to your local paths and run the blocks in the sam
 ```sh
 REPO="$HOME/adni-data-pipeline"
 ADNI_WORK_DIR="$HOME/adni-work"
-BIDS="$ADNI_WORK_DIR/02-bids/rawdata"
+BIDS="$ADNI_WORK_DIR/bids"
 RSFMRI="$REPO/RS-fMRI"
 [ -e "$REPO/.git" ] || git clone https://github.com/IDOJI/adni-data-pipeline.git "$REPO"
 ```
@@ -27,14 +27,14 @@ RSFMRI="$REPO/RS-fMRI"
 Install [dcm2niix](../support/docs/00_03_installation.md#stage-software). Add `--dicom "/path/to/download"` for downloads elsewhere.
 
 ```sh
-"$RSFMRI/.venv/bin/python" "$RSFMRI/02-bids/code/02_00_prepare_bids.py" "$BIDS" original
+"$RSFMRI/.venv/bin/python" "$RSFMRI/02-bids/code/02_00_prepare_bids.py" "$BIDS" nifti
 ```
 
 <a id="organize-the-converted-images-as-bids"></a>
 
 ### 🟨 Build the BIDS dataset
 
-Start here if `Original/` already contains paired NIfTI and JSON files. Set the study path above to its parent, or add `--original "/path/to/Original"`.
+Start here if the participant folders already contain converted scans. To use another location, add `--nifti-dir "/path/to/participant/folders"`. The earlier `Original/` directory and `--original` option are also supported.
 
 ```sh
 "$RSFMRI/.venv/bin/python" "$RSFMRI/02-bids/code/02_00_prepare_bids.py" "$BIDS" convert
@@ -44,7 +44,7 @@ Start here if `Original/` already contains paired NIfTI and JSON files. Set the 
 
 ### 🟨 Verify BOLD–T1w pairs
 
-Review `sourcedata/conversion/conversion-audit.tsv` inside BIDS and confirm the source records before binding. If you ran `convert` without the stage 01 selection, finish that selection and add `--evidence "/path/to/conversion-hashes.csv"` with an independent record outside BIDS.
+Review `sourcedata/conversion/conversion-audit.tsv` inside BIDS and confirm the source records before binding. For a historical standalone import from participant folders, finish that selection and add `--evidence "/path/to/conversion-hashes.csv"` with an independent record outside BIDS.
 
 ```sh
 "$RSFMRI/.venv/bin/python" "$RSFMRI/02-bids/code/02_00_prepare_bids.py" "$BIDS" bind
@@ -54,7 +54,7 @@ Review `sourcedata/conversion/conversion-audit.tsv` inside BIDS and confirm the 
 
 ## 🟩 Results
 
-`original` writes `Original/<participant>/{EPI,T1}/`. `convert` writes `02-bids/rawdata/`. `bind` writes the execution manifest and `02-bids/binding/07.binding-receipt.json`.
+`nifti` writes `nifti_from_dicom/<PTID>/{EPI,T1}/`, naming each scan with its own date and Image ID. `convert` reads the Stage 1 session mapping and writes one BOLD and one T1w under `bids/sub-<PTID without underscores>/ses-EPII<epi digits>T1I<t1 digits>/`. `bind` writes the execution manifest and `02-bids/binding/07.binding-receipt.json`.
 
 ## 🟩 Code and guides
 

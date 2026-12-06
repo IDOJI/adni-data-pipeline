@@ -22,15 +22,14 @@ flowchart TD
     T -->|Ambiguous or rest undocumented| HOLD
     T -->|"Confirmed T1w or resting BOLD"| Q{"Source evidence for this image"}
     Q -->|Failure, conflict or undefined grade| HOLD
-    Q -->|QC documented| DL["09: manual download candidates"]
-    Q -->|Only grade evidence missing| PENDING["10: download to inspect; QC remains pending"]
-    PENDING --> DL
+    Q -->|QC documented| P["Rank T1 candidates for each EPI, preferring same-day anatomy"]
+    Q -->|Only grade evidence missing| PENDING["10: separate QC review"]
+    P -->|Tie, scanner or identity conflict, or unsupported phase| HOLD
+    P -->|Unique passing pair within the configured window| MAP["Selected pair and BIDS session mapping"]
+    MAP --> DL["09: unique EPI and T1 Image IDs for IDA"]
     DL --> CMP["Optional: compare historical lists by Image ID"]
-    DL --> I["3/4/4.B/5: inventory, BIDS conversion and intake"]
-    T --> P["Date-based reference proposals; audit unresolved candidates"]
-    P -->|Tie, cross-date or unsupported phase| HOLD
-    P -->|Unique same-day| K["5.D: exact IDs, UIDs, hashes, headers and scanner evidence"]
-    I --> K
+    DL --> I["Convert downloaded DICOMs to Original NIfTI and pair-labelled BIDS"]
+    I --> K["5.D: verify exact IDs, UIDs, hashes, headers and scanner evidence"]
     K -->|Source QC pending, conflict or missing required scanner evidence| HOLD
     K -->|Verified| L["MRIQC and fMRIPrep, then imaging and clinical QC"]
 
@@ -42,5 +41,5 @@ flowchart TD
     class A input
     class B,C,I,P,L process
     class D,T,Q,CMP,K review
-    class DL output
+    class MAP,DL output
     class HOLD,OUT,PENDING hold

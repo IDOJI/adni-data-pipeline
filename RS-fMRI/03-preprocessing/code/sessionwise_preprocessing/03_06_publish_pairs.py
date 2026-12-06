@@ -10,6 +10,16 @@ def pair_id_for_dates(epi_date, mt1_date):
     return f'EPI_{epi:%Y%m%d}_MT1_{mt1:%Y%m%d}'
 
 
+def archive_id(plan, dates):
+    if plan.get('session_scheme') == 'image_ids':
+        from s3b_image_selection.selection_identity import pair_session_id
+        label = pair_session_id(plan['epi_image_id'], plan['t1_image_id']).removeprefix('ses-')
+        if label != plan['session']:
+            raise ValueError('Session label disagrees with verified EPI/T1 Image IDs')
+        return label
+    return pair_id_for_dates(*dates)
+
+
 def make_plan(root):
  rows=json.loads((root/'source_mapping.json').read_text());groups={}
  for row in rows:groups.setdefault(row['ptid'],[]).append(row)
@@ -95,7 +105,10 @@ def publish_verified_pair(root):
     subject = plan['subject']
     session = gate.execution_session(plan, cfg)
     epi_date, mt1_date = gate.verified_pair_dates(plan)
-    if not re.fullmatch(r'\d{3}_S_\d{4,}', plan['ptid']) or subject != 'ADNI' + plan['ptid'].replace('_', ''):
+    expected_subject = plan['ptid'].replace('_', '')
+    if plan.get('session_scheme') != 'image_ids':
+        expected_subject = 'ADNI' + expected_subject
+    if not re.fullmatch(r'\d{3}_S_\d{4,}', plan['ptid']) or subject != expected_subject:
         raise ValueError('The S10 subject label must match the verified ADNI participant')
     runtime = root / 'pair/processing'
     if Path(cfg['runtime']).resolve() != runtime:
@@ -115,12 +128,14 @@ def publish_verified_pair(root):
     except FileExistsError:
         if link.resolve() != runtime:
             raise ValueError('A different runtime already occupies this subject path')
-    pair_id = pair_id_for_dates(epi_date, mt1_date)
+    pair_id = archive_id(plan, (epi_date, mt1_date))
     target = root / 'results' / plan['ptid'] / pair_id
     case = dict(ptid=plan['ptid'], subject=subject, pair_id=pair_id, target=str(target),
                 epi_date=epi_date, mt1_date=mt1_date, epi_image_id=plan['epi_image_id'],
                 mt1_image_id=plan['t1_image_id'], execution_session_label=session,
                 pairing_basis='Verified source images, UIDs, dates and hashes')
+    if plan.get('session_scheme') == 'image_ids':
+        case['session_scheme'] = 'image_ids'
     result, = publish(root, [case])
     if result['delivery_status'] not in ('processing_complete_QC_pending', 'previously_published'):
         raise ValueError(result['delivery_status'])

@@ -116,6 +116,14 @@ def setup(root: Path) -> int:
             # will create, e.g. start/01_select.py -> 01-selection/run.py.
             old_target = link.readlink()
             previous = Path(os.path.normpath(link.parent / old_target))
+            # Older receipts fingerprint the numbered verifier. Only move its
+            # two generated import aliases; the verifier itself stays in place.
+            if (legacy in ('02-bids/bids_identity/binding.py', '02-bids/code/bids_identity/binding.py')
+                    and previous in (root / '02-bids/code/bids_identity/02_20_bind_images.py',
+                                     root / '02-bids/bids_identity/02_20_bind_images.py')
+                    and previous.resolve() == root / '02-bids/code/bids_identity/02_20_bind_images.py'):
+                replacements.append((link, target, old_target))
+                continue
             if previous == retired_path(root, Path(current)):
                 if previous.parent.resolve() != previous.parent or previous.exists() or previous.is_symlink():
                     raise ValueError(f'Unexpected compatibility link: {link}')

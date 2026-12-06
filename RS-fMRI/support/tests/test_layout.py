@@ -386,7 +386,7 @@ def test_numbered_markdown_and_github_stage_indexes():
             assert f'{stage}/code/{entry}" "$ADNI_WORK_DIR"' in commands, landing
             assert '02-bids/rawdata' not in commands and '$BIDS' not in commands, landing
         else:
-            assert f'{stage}/code/{entry}" "$BIDS"' in commands and '/02-bids/rawdata' in commands, landing
+            assert f'{stage}/code/{entry}" "$BIDS"' in commands and 'BIDS="$ADNI_WORK_DIR/bids"' in commands, landing
 
     support = ROOT / 'support'
     common = {p for p in tracked if p.is_relative_to(support) and p.suffix == '.md'

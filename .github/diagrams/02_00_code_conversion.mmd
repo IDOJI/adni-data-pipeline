@@ -16,9 +16,12 @@ flowchart TB
     files -. inventory .-> lists["02_01 List<br/>directories<br/>02_02 List<br/>participants"]
     original -. writes .-> series["Original/<br/>EPI and T1<br/>NIfTI + JSON"]
     series -. input .-> convert["convert<br/>02_25<br/>Build BIDS"]
-    convert -. writes .-> raw["BIDS rawdata<br/>and evidence"]
-    raw -. input .-> bind["bind<br/>02_20<br/>Verify pairs"]
-    raw -. sidecars .-> timing["02_04<br/>Philips slice<br/>timing"]
+    map["Stage 01<br/>Session<br/>mapping"] -. pairs .-> convert
+    convert -. writes .-> raw["bids/<br/>Pair sessions<br/>and evidence"]
+    raw -.-> bind["bind<br/>02_26<br/>Verify pairs"]
+    map -. pairs .-> bind
+    bind --> checks["02_20<br/>Image checks<br/>and legacy<br/>receipts"]
+    raw -.-> timing["02_04<br/>Philips slice<br/>timing"]
     bind -. writes .-> receipt["Binding receipt<br/>for stage 03"]
 
     bids["02_00<br/>Prepare BIDS"] --> original
@@ -28,6 +31,6 @@ flowchart TB
     classDef statmind fill:#AFE1A6,stroke:#38723F,color:#16391B,stroke-width:2px
     class lists,timing statmind
     classDef project fill:#FFEB91,stroke:#846914,color:#3E3106,stroke-width:2px
-    class bids,original,convert,bind project
+    class bids,original,convert,bind,checks project
     classDef neutral fill:#E6E9ED,stroke:#66717C,color:#26313A,stroke-width:2px
-    class files,series,raw,receipt neutral
+    class files,series,raw,receipt,map neutral

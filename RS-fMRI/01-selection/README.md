@@ -29,7 +29,7 @@ RSFMRI="$REPO/RS-fMRI"
 
 ## 🟩 Results
 
-Review proposed BOLD–T1w pairs in `01-selection/images/05.pairing-review.csv`. The same folder contains `09.download-candidates.txt` for IDA and `07.run-manifest.json` to verify the downloaded images.
+Open `metadata/selected_subject_list.csv` for one row per selected EPI–T1 pair. Use `01-selection/images/09.download-candidates.txt` to retrieve their unique Image IDs from ADNI IDA. The selection receipt binds the download list and `metadata/bids_session_mapping.tsv`, which records the two acquisition dates and their BIDS session. Review unresolved cases in `01-selection/images/05.pairing-review.csv`.
 
 ## 🟩 Code and guides
 

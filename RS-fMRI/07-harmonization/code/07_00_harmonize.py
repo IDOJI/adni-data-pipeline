@@ -6,14 +6,20 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "support/start"))
 from hashlib import sha256
 from support.study import existing, finalized_master, parser, run, settings, stage_folder
 from _shared import read
+from session_mapping import mapped_scan, session_index
 from s14_fc_harmonization.run import run as harmonize
 
 
 def analysis(args):
     master = finalized_master(args.study, args.final_qc)
-    ids = {r['config_id'] for r in read(master, ('config_id',))}
+    rows = read(master, ('config_id',))
+    ids = {r['config_id'] for r in rows}
     if len(ids) != 1 or '' in ids:
         raise ValueError('Select a non-empty final QC master with one XCP-D configuration.')
+    mapping = session_index(args.study, (row['ses'] for row in rows))
+    for row in rows:
+        mapped_scan(mapping, row['sub'], row['ses'], row['epi_image_id'], row['epi_date'],
+                    t1_id=row.get('mt1_image_id'), t1_date=row.get('mt1_date'))
     inclusion = (args.inclusion or args.study / '03-imaging/inclusion').expanduser().resolve()
     scanners = existing(args.scanners or args.study / 'review/scanners.tsv')
     with stage_folder(args.study, '04-harmonization') as folder:

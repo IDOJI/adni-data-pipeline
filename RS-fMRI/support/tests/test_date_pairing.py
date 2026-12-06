@@ -29,7 +29,7 @@ def test_actual_dates_override_visit_codes_and_preserve_every_epi():
     pool, links, epis = pairing.build_pairs(rows)
     assert len(pool) == 1 and len(links) == 2 and len(epis) == 2
     assert epis[0]["T1_PAIRING_STATUS"] == "same_day_proposed"
-    assert epis[1]["T1_PAIRING_STATUS"] == "cross_date_review"
+    assert epis[1]["T1_PAIRING_STATUS"] == "cross_date_proposed"
     assert epis[1]["SIGNED_T1_MINUS_EPI_DAYS"] == -5
     assert rows == original
     assert all(not row["PREPROCESSING_READY"] and not row["ANALYSIS_READY"] for row in epis)
@@ -80,7 +80,7 @@ def test_crossdate_priority_quality_before_distance_and_distance_before_chosen()
             image(3, day="2025-01-12"), image(4, day="2025-01-10", SERIES_SELECTED=True)]
     _, _, epis = pairing.build_pairs(rows)
     assert epis[0]["PROPOSED_T1_IMAGE_ID"] == "3"
-    assert epis[0]["T1_PAIRING_STATUS"] == "cross_date_review"
+    assert epis[0]["T1_PAIRING_STATUS"] == "cross_date_proposed"
 
 
 def test_equidistant_past_future_ties_not_resolved():
@@ -88,7 +88,8 @@ def test_equidistant_past_future_ties_not_resolved():
     assert epis[0]["T1_TOP_TIE_COUNT"] == 2
     assert epis[0]["PROPOSED_T1_IMAGE_ID"] == ""
     assert {row["SIGNED_T1_MINUS_EPI_DAYS"] for row in links} == {-1, 1}
-    assert "future_anatomy_requires_research_timepoint_review" in epis[0]["REVIEW_FLAGS"]
+    assert epis[0]["T1_PAIRING_STATUS"] == "cross_date_tie_review"
+    assert epis[0]["PAIRING_REVIEW_REQUIRED"]
 
 
 def test_review_window_is_inclusive_and_preserves_outside_inventory():
@@ -96,9 +97,9 @@ def test_review_window_is_inclusive_and_preserves_outside_inventory():
     _, links, epis = pairing.build_pairs(rows, {"cross_date_candidate_window_days": 10})
     assert [row["WITHIN_REVIEW_WINDOW"] for row in links] == [False, True]
     assert epis[0]["PROPOSED_T1_IMAGE_ID"] == "2"
-    assert epis[0]["T1_PAIRING_STATUS"] == "cross_date_review"
+    assert epis[0]["T1_PAIRING_STATUS"] == "cross_date_proposed"
     _, _, unbounded = pairing.build_pairs(rows)
-    assert "cross_date_window_not_authorized_inventory_only" in unbounded[0]["REVIEW_FLAGS"]
+    assert not unbounded[0]["PAIRING_REVIEW_REQUIRED"]
 
 
 @pytest.mark.parametrize("window", [0, -1, True, 1.5, "30"])
@@ -107,7 +108,7 @@ def test_invalid_review_windows_rejected(window):
         pairing.build_pairs([], {"cross_date_candidate_window_days": window})
 
 
-@pytest.mark.parametrize("change", [{"cross_date_automatic_assignment": True}, {"ties": "latest"}, {"unknown": True}])
+@pytest.mark.parametrize("change", [{"cross_date_automatic_assignment": False}, {"ties": "latest"}, {"unknown": True}])
 def test_policy_cannot_silently_authorize_different_method(change):
     with pytest.raises(ValueError):
         pairing.build_pairs([], change)

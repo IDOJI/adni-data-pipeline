@@ -43,9 +43,12 @@ def select(args):
         if images.exists():
             summary = proof_files(images / '07.run-manifest.json')['summary']
         else:
-            summary = selection.run(config)
+            summary = selection.run(config, metadata_dir=data / 'metadata')
         print(f"Download list: {images / '09.download-candidates.txt'}")
         print(f"Download tiers: {summary['download_tiers']}")
+        if 'selected_pairs' in summary:
+            print(f"Selected pairs: {summary['selected_pairs']}")
+            print(f"Session mapping: {data / 'metadata/bids_session_mapping.tsv'}")
 
 
 if __name__ == '__main__':

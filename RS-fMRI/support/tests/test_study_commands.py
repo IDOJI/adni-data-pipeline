@@ -366,10 +366,11 @@ def cli(script, study, *args, success=True, env=None):
     ('06-quality-control/code/06_00_review_cohort.py', 'iqms'),
     ('07-harmonization/code/07_00_harmonize.py', 'audit'),
 ])
-def test_managed_bids_positional_dispatch(tmp_path, monkeypatch, script, action):
+@pytest.mark.parametrize('relative_bids', ['bids', '02-bids/rawdata'])
+def test_managed_bids_positional_dispatch(tmp_path, monkeypatch, script, action, relative_bids):
     monkeypatch.syspath_prepend(str(START))
     from support import study
-    raw = tmp_path / '02-bids/rawdata'
+    raw = tmp_path / relative_bids
     if action not in (None, 'convert'):
         raw.mkdir(parents=True)
         (raw / 'dataset_description.json').write_text('{"Name":"Synthetic BIDS","BIDSVersion":"1.10.0"}')
@@ -460,7 +461,7 @@ def study_inputs(study):
 def test_study_select_convert_bind_clinical(tmp_path, imaging, external_bids):
     study = tmp_path / 'private study'
     tables = study_inputs(study)
-    managed = study / '02-bids/rawdata'
+    managed = study / 'bids'
     for location in (study, managed):
         cli('01_select.py', location)
     assert set((study / '01-selection/images/09.download-candidates.txt').read_text().split()) == {'I100', 'I200'}
@@ -489,7 +490,7 @@ for ext in ('.nii.gz', '.json'):
 """)
     exe.chmod(0o700)
     env = dict(os.environ, PATH=str(tmp_path) + os.pathsep + os.environ['PATH'], STUDY_FIXTURE=str(bids))
-    rawdata = tmp_path / 'BIDS outside study' if external_bids else study / '02-bids/rawdata'
+    rawdata = tmp_path / 'BIDS outside study' if external_bids else managed
     bids_args = ['--bids', rawdata] if external_bids else []
     if external_bids:
         cli('02_bids.py', study, 'convert', '--dicom', raw, *bids_args, env=env)
@@ -506,12 +507,35 @@ for ext in ('.nii.gz', '.json'):
     receipt = study / '02-bids/binding/07.binding-receipt.json'
     plans = imaging.cohort_plans(receipt, None, rawdata)
     assert plans == imaging.cohort_plans(receipt, None)
+    plan, = plans
+    assert plan['session'] == 'EPII200T1I100'
+    assert imaging.gate.execution_session(plan) == plan['session']
+    template = imaging.template('local_batch.seeded.example.json')['preprocessing_template']
+    templates = study / 'templateflow'
+    templates.mkdir()
+    template.update(source_templateflow=str(templates), freesurfer_license=str(study / 'license.txt'))
+    prep = tmp_path / 'preprocessing.yaml'
+    prep.write_text(yaml.safe_dump(template))
+    config = imaging.gate.prepare(receipt, plan['epi_key'], study / 'isolated-pair', prep)
+    assert imaging.gate.dispatch(config, 'check')['verified_pair'] == plan['epi_key']
+    isolated = yaml.safe_load(config.read_text())
+    assert isolated['runs'][0]['session'] == plan['session']
+    assert all('ses-' + plan['session'] in p.parts
+               for p in imaging.gate.backend().paths_for(isolated, isolated['runs'][0]).values())
+    from session_mapping import mapped_scan, session_index
+    index = session_index(study, [plan['session']])
+    label = ('sub-' + plan['subject'], 'ses-' + plan['session'])
+    assert mapped_scan(index, *label, '200', plan['date'], t1_id='100', t1_date=plan['t1_date']) == read(
+        study / 'metadata/bids_session_mapping.tsv')[0]
+    with pytest.raises(ValueError, match='T1 identity or acquisition date'):
+        mapped_scan(index, *label, '200', plan['date'], t1_id='100', t1_date='2019-12-31')
     with pytest.raises(ValueError, match='does not match the verified pairs'):
         imaging.cohort_plans(receipt, None, study)
     assert cli('02_bids.py', study, 'convert', *bids_args, env=env, success=False).returncode == 1
     final = study / '03-imaging/postprocessing/test/finalizations/one'
     final.mkdir(parents=True)
     included, _, dx, pt = clinical_fixture(tmp_path)
+    write(included, [dict(read(included)[0], sub='sub-' + plan['subject'], ses='ses-' + plan['session'])])
     shutil.copy(included, final / 'final_included_runs.tsv')
     shutil.copy(included, final / 'final_qc_master.tsv')
     (final / 'summary.json').write_text(json.dumps(dict(cohort_finalization_deferred=False)))
@@ -551,6 +575,31 @@ def make_existing_original(tmp_path, original, identity='complete'):
             meta['SeriesInstanceUID'] = '1.2.999'
         stem.with_suffix('.json').write_text(json.dumps(meta))
     return {p: sha(p) for p in original.rglob('*') if p.is_file()}
+
+
+def test_pair_layout_is_independent_of_nifti_directory_name(tmp_path):
+    study = tmp_path / 'study'
+    study_inputs(study)
+    cli('01_select.py', study)
+    default = study / 'nifti_from_dicom'
+    make_existing_original(tmp_path, default)
+    custom = tmp_path / 'MRI after conversion'
+    legacy = study / 'Original'
+    shutil.copytree(default, custom)
+    first = study / 'bids'
+    cli('02_bids.py', first, 'convert')
+    default.rename(legacy)
+    outputs = [first]
+    for name, flags in [('external', ['--nifti-dir', custom]), ('older', []), ('alias', ['--original', legacy])]:
+        output = study / name
+        cli('02_bids.py', study, 'convert', '--bids', output, *flags)
+        outputs.append(output)
+    def acquisitions(root):
+        return {p.relative_to(root): sha(p) for p in root.glob('sub-*/ses-*/*/*') if p.is_file()}
+    expected = acquisitions(first)
+    assert len(expected) == 4
+    assert {p.parts[:2] for p in expected} == {('sub-999S9999', 'ses-EPII200T1I100')}
+    assert all(acquisitions(output) == expected for output in outputs)
 
 
 @pytest.mark.parametrize('identity', ['complete', 'missing_uid', 'wrong_uid'])

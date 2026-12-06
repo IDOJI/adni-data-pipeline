@@ -6,31 +6,24 @@
 
 ## 🟩 Input paths
 
-The BIDS path identifies the study. The runner verifies the stage 03 handoff and mounts each pair’s complete `fmriprep/` directory read-only at `/input`. The session name comes from `execution_session_label` in `pair_metadata.json`. Here `*` stands for the BIDS filename prefix.
+The BIDS path identifies the study. Stage 04 checks the stage 03 handoff and mounts the complete `derivatives/fmriprep/` dataset read-only at `/input`. Each job selects its recorded subject, session and BOLD run. After validation, the session’s outputs are available in `derivatives/xcp_d/`. The per-attempt archive records the inputs, container invocation, QC and output hashes.
 
 ```text
-study/03-imaging/results/999_S_9999/EPI_20200101_MT1_20200101/
-├── pair_metadata.json
-├── mriqc/                                         # source quality measures
-└── fmriprep/                                      ← XCP-D /input
-    ├── dataset_description.json
-    ├── sourcedata/freesurfer/sub-ADNI999S9999_ses-EPI20200101T1W20200101/scripts/recon-all.log
-    └── sub-ADNI999S9999/ses-EPI20200101T1W20200101/
-        ├── anat/
-        │   ├── *_desc-preproc_T1w.nii.gz
-        │   ├── *_desc-brain_mask.nii.gz
-        │   ├── *_dseg.nii.gz
-        │   ├── *_space-MNI152NLin6Asym*_desc-brain_mask.nii.gz
-        │   ├── *_from-T1w_to-MNI152NLin6Asym_mode-image_xfm.h5
-        │   └── *_from-MNI152NLin6Asym_to-T1w_mode-image_xfm.h5
-        └── func/
-            ├── *_space-MNI152NLin6Asym_res-2_desc-preproc_bold.nii.gz
-            ├── *_space-MNI152NLin6Asym_res-2_desc-preproc_bold.json
-            ├── *_space-MNI152NLin6Asym_res-2_boldref.nii.gz
-            ├── *_space-MNI152NLin6Asym_res-2_desc-brain_mask.nii.gz
-            ├── *_desc-confounds_timeseries.tsv
-            └── *_desc-confounds_timeseries.json
+study/
+├── derivatives/
+│   ├── fmriprep/
+│   │   ├── dataset_description.json
+│   │   ├── sub-999S9999.html
+│   │   └── sub-999S9999/ses-EPII901T1I902/func/
+│   └── xcp_d/
+│       ├── dataset_description.json
+│       ├── sub-999S9999.html
+│       └── sub-999S9999/ses-EPII901T1I902/func/
+├── work/xcp_d/
+└── 03-imaging/processed-pairs.json
 ```
+
+Each participant report links to the individual session reports. Historical studies continue using the fMRIPrep and XCP-D locations recorded with the completed pairs.
 
 <a id="processing-order"></a>
 

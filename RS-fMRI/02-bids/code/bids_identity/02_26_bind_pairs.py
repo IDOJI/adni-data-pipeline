@@ -1,0 +1,239 @@
+"""Bind Stage 1 Image ID pairs to exact BIDS paths; verify older receipts with their original validator."""
+import argparse
+from collections import Counter, defaultdict
+from datetime import datetime, timezone
+import importlib
+import json
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'pipeline'))
+legacy = importlib.import_module('s5d_bids_identity.02_20_bind_images')
+from s3b_image_selection.selection_identity import VERSION as SELECTION_VERSION, pair_session_id
+
+VERSION = 'bids-image-pair-v4'
+NAMES = legacy.NAMES
+sha, read_json, read_csv, true = legacy.sha, legacy.read_json, legacy.read_csv, legacy.true
+proof_files, load_expected, bind = legacy.proof_files, legacy.load_expected, legacy.bind
+scanner = legacy.scanner
+# Public helpers are also used through both of the generated binding.py paths.
+resident, iid, path_within = legacy.resident, legacy.iid, legacy.path_within
+identity_fields, inspect_header = legacy.identity_fields, legacy.inspect_header
+inspect_file, write_csv = legacy.inspect_file, legacy.write_csv
+
+
+def pair_source(row, observation):
+    """Keep the acquisition audit and select the physical file in this pair's session."""
+    return {**row, **{out: observation[key] for out, key in [
+        ('BIDS_ROOT', 'BIDS_ROOT'), ('BIDS_NIFTI_PATH', 'NIFTI_PATH'), ('BIDS_JSON_PATH', 'JSON_PATH'),
+        ('SUBJECT', 'SUBJECT'), ('SESSION', 'SESSION')]}}
+
+
+def bind_pairs(proof, images, epis, roots, expected):
+    from s4_dcm2niix.convert import EVIDENCE, pair_mapping, pair_stem
+
+    selected = [r for r in images if true(r['PAIR_SELECTED'])]
+    mapping = {p['epi_image_id'][1:]: p for p in pair_mapping(proof, selected)}
+    # Check every observed copy, including duplicate T1s reused across sessions.
+    image_rows, files, _, _ = legacy.bind(images, [], roots, expected)
+    by_id = {r['IMAGE_ID']: r for r in images}
+    verified = {r['IMAGE_ID']: r for r in image_rows if r['BIDS_STATUS'] == 'verified'}
+    paired = any(r['SESSION'].startswith('EPII') for r in files)
+    for root in roots:
+        record = Path(root) / EVIDENCE / 'conversion.json'
+        if record.is_file() and read_json(record).get('session_scheme') == 'image_ids':
+            paired = True
+    sessions = defaultdict(lambda: defaultdict(list))
+    for r in files:
+        sessions[r['SUBJECT'], r['SESSION']][r['BIDS_ROOT']].append(r)
+
+    def acquisitions(pair):
+        ids = [pair['epi_image_id'][1:], pair['t1_image_id'][1:]]
+        rows = [verified.get(iid) for iid in ids]
+        if not paired or not all(rows):
+            return rows
+        key = pair['bids_subject_id'][4:], pair['bids_session_id'][4:]
+        stems = [pair_stem(pair, modality) for modality in ('EPI', 'T1')]
+        for root, copies in sessions[key].items():
+            paths = {Path(r['JSON_PATH']).relative_to(root): r for r in copies}
+            sidecars = [stem.with_suffix('.json') for stem in stems]
+            if set(paths) != set(sidecars):
+                continue
+            exact = [paths[path] for path in sidecars]
+            if all(r['IMAGE_ID'] == iid and r['STATUS'] == 'verified' for r, iid in zip(exact, ids)):
+                return [pair_source(row, copy) for row, copy in zip(rows, exact)]
+        return None, None
+
+    linked, plans = [], []
+    seen_epi, seen_keys = set(), set()
+    for epi in epis:
+        key, eid = epi['EPI_KEY'], epi['EPI_IMAGE_ID']
+        if eid in seen_epi or key in seen_keys or eid not in by_id:
+            raise ValueError('EPI manifest/source identity conflict')
+        seen_epi.add(eid)
+        seen_keys.add(key)
+        pair = mapping.get(eid)
+        reasons, states = [], {}
+        e = t = None
+        if pair is None:
+            reasons.append('not_selected_in_stage_1')
+        else:
+            tid = pair['t1_image_id'][1:]
+            status = 'same_day_proposed' if pair['epi_date'] == pair['t1_date'] else 'cross_date_proposed'
+            if ((epi['PTID'], epi['MRI_STUDY_DATE'], epi['PROPOSED_T1_IMAGE_ID'], epi['PROPOSED_T1_DATE']) !=
+                    (pair['subject_id'], pair['epi_date'], tid, pair['t1_date']) or epi['T1_PAIRING_STATUS'] != status
+                    or str(epi['SIGNED_T1_MINUS_EPI_DAYS']) != pair['interval_days']
+                    or epi['EPI_SERIES_UID'] != by_id[eid]['SERIES_UID']):
+                raise ValueError('Authenticated Stage 1 pairing and mapping disagree')
+            if (true(epi['PAIRING_REVIEW_REQUIRED']) or epi['EPI_METADATA_QC_STATE'] != 'documented'
+                    or epi['PROTOCOL_SCOPE'] != 'GO_2_3'):
+                reasons.append('source_pairing_review_pending')
+            for modality, iid in [('EPI', eid), ('T1', tid)]:
+                r = by_id[iid]
+                if (not true(r['ELIGIBLE']) or r['QC_STATUS'] != 'pass' or r['EXCLUSION_REASONS']
+                        or r['SOURCE_QC_STATUS'] != 'pass' or r['DOWNLOAD_TIER'] != 'source_qc_pass'):
+                    reasons.append(modality + '_source_QC_pending_or_blocked')
+            e, t = acquisitions(pair)
+            if not e or not t:
+                reasons.append('exact_pair_BIDS_identity_pending')
+            else:
+                for field in scanner.FIELDS:
+                    states[field] = scanner.comparison(e, t, field)
+                    values = {scanner.normalized(field, r.get(field)) for r in (e, t, by_id[eid], by_id[tid])} - {''}
+                    if len(values) > 1:
+                        reasons.append('pair_scanner_mismatch:' + field)
+                    elif states[field] == 'unknown' and field in {'MANUFACTURER', 'FIELD_STRENGTH'}:
+                        reasons.append('pair_scanner_unverified:' + field)
+        linked.append({**epi, 'VERIFIED_BIDS_BOLD_PATH': e['BIDS_NIFTI_PATH'] if e else '',
+                       'VERIFIED_BIDS_T1_PATH': t['BIDS_NIFTI_PATH'] if t else '',
+                       'BIDS_IDENTITY_STATUS': 'verified' if e and t else 'pending',
+                       'PHYSICAL_SCANNER_COMPARISON': ';'.join(k + ':' + v for k, v in states.items()),
+                       'PREPROCESSING_READY': not reasons, 'ANALYSIS_READY': False,
+                       'READINESS_BLOCKERS': ';'.join(reasons) or 'postprocessing_and_scientific_QC_pending'})
+        if not reasons:
+            plans.append(dict(epi_key=key, ptid=pair['subject_id'], date=pair['epi_date'], t1_date=pair['t1_date'],
+                              epi_image_id=eid, t1_image_id=tid, phase=by_id[eid]['SEARCH_PHASE'].replace(' ', ''),
+                              subject=pair['bids_subject_id'][4:], session=pair['bids_session_id'][4:],
+                              session_scheme='image_ids', epi=e, t1=t, preprocessing_ready=True, analysis_ready=False))
+    if not set(mapping) <= seen_epi:
+        raise ValueError('Mapped EPI missing from Stage 1 manifest')
+    return image_rows, files, linked, plans
+
+
+def run(config):
+    cfg = read_json(config)
+    if read_json(cfg['pairing_receipt']).get('kind') != SELECTION_VERSION:
+        return legacy.run(config)
+    out = Path(cfg['output_dir'])
+    prefix = cfg.get('prefix', '')
+    inputs = {k: Path(cfg[k]).resolve() for k in ('images', 'epi_manifest', 'pairing_receipt')}
+    inputs['config'] = Path(config).resolve()
+    inputs.update({f'hash_evidence_{i}': Path(p).resolve() for i, p in enumerate(cfg['hash_evidence'])})
+    from s4_dcm2niix.convert import EVIDENCE, verify_conversion
+    for i, root in enumerate(cfg['bids_roots']):
+        dataset = Path(root).resolve()
+        record = dataset / EVIDENCE / 'conversion.json'
+        if not record.is_file():
+            continue
+        conversion = read_json(record)
+        if conversion.get('session_scheme') != 'image_ids':
+            continue
+        hashes = verify_conversion(dataset, inputs['pairing_receipt'])
+        if hashes not in inputs.values():
+            raise ValueError('Include the recorded conversion hashes for paired BIDS.')
+        inputs[f'conversion_{i}'] = record
+        inputs[f'conversion_audit_{i}'] = record.parent / 'conversion-audit.tsv'
+        timing = conversion.get('philips_nfq')
+        if timing:
+            inputs[f'philips_nfq_{i}'] = Path(timing['path'])
+            for iid in timing['repairs']:
+                inputs[f'philips_original_{i}_{iid}'] = record.parent / 'series' / f'I{iid}.before-timing.json'
+    before = {k: sha(p) for k, p in inputs.items()}
+    prior = proof_files(inputs['pairing_receipt'])
+    for k, field in [('images', 'candidates'), ('epi_manifest', 'epi')]:
+        if before[k] != prior['outputs'][field]['sha256']:
+            raise ValueError('Binding input differs from the Stage 1 receipt: ' + k)
+    targets = {k: out / (prefix + n) for k, n in NAMES.items()}
+    if any(p.exists() for p in targets.values()):
+        raise FileExistsError('Use a new binding output directory/prefix')
+    result = bind_pairs(prior, read_csv(inputs['images']), read_csv(inputs['epi_manifest']), cfg['bids_roots'], load_expected(cfg['hash_evidence']))
+    image_rows, files, linked, plans = result
+    if not linked:
+        raise ValueError('Empty EPI population')
+    if before != {k: sha(p) for k, p in inputs.items()}:
+        raise ValueError('Input changed during verification')
+    # Recheck current file snapshots, not just a saved historical validator result.
+    for row in files:
+        if row['STATUS'] == 'verified' and (sha(row['NIFTI_PATH']) != row['NIFTI_SHA256'] or sha(row['JSON_PATH']) != row['JSON_SHA256']):
+            raise ValueError('BIDS file changed during verification')
+    summary = {'version': VERSION, 'source_images': len(image_rows), 'retained_epi': len(linked),
+               'file_observations': len(files), 'file_status': dict(Counter(r['STATUS'] for r in files)),
+               'image_status': dict(Counter(r['BIDS_STATUS'] for r in image_rows)),
+               'preprocessing_ready': len(plans), 'held_epi': len(linked) - len(plans),
+               'analysis_ready': 0, 'scope': 'identity/hash/header validation; no imaging quality approval or compute launch'}
+    out.mkdir(parents=True, exist_ok=True)
+    published = []
+    try:
+        for k, rows in [('images', image_rows), ('files', files), ('epi', linked)]:
+            fields = list(rows[0]) if rows else ['STATUS', 'REASON']
+            legacy.write_csv(targets[k], rows, fields)
+            published.append(targets[k])
+        for k, value in [('plans', plans), ('summary', summary)]:
+            with targets[k].open('x') as f:
+                json.dump(value, f, ensure_ascii=False, indent=2)
+            published.append(targets[k])
+        receipt = {'version': VERSION, 'created_utc': datetime.now(timezone.utc).isoformat(),
+                   'inputs': {k: {'path': str(p), 'sha256': before[k]} for k, p in inputs.items()},
+                   'outputs': {k: {'path': str(p.resolve()), 'sha256': sha(p)} for k, p in targets.items() if k != 'receipt'},
+                   'legacy_code': {'path': str(Path(legacy.__file__).resolve()), 'sha256': sha(legacy.__file__)},
+                   'scanner_code': {'path': str(Path(scanner.__file__).resolve()), 'sha256': sha(scanner.__file__)},
+                   'code': {'path': str(Path(__file__).resolve()), 'sha256': sha(__file__)}}
+        with targets['receipt'].open('x') as f:
+            json.dump(receipt, f, ensure_ascii=False, indent=2)
+        published.append(targets['receipt'])
+    except Exception:
+        for p in published:
+            p.unlink()
+        raise
+    return summary
+
+
+def verify_plan(receipt, epi_key):
+    if read_json(receipt).get('version') == legacy.VERSION:
+        return legacy.verify_plan(receipt, epi_key)
+    proof = proof_files(receipt)
+    if proof.get('version') != VERSION:
+        raise ValueError('Unsupported binding artifact version')
+    if any(sha(proof[k]['path']) != proof[k]['sha256'] for k in ('code', 'legacy_code', 'scanner_code')):
+        raise ValueError('Binding validation code changed after artifact creation')
+    # Revalidate upstream policy/registry provenance as well as binding outputs.
+    proof_files(proof['inputs']['pairing_receipt']['path'])
+    plans = read_json(proof['outputs']['plans']['path'])
+    found = [p for p in plans if p['epi_key'] == epi_key]
+    if len(found) != 1 or not found[0].get('preprocessing_ready'):
+        raise ValueError('EPI is pending or not authorized by the verified pairing artifact')
+    plan = found[0]
+    if (plan.get('session_scheme') != 'image_ids' or plan['subject'] != plan['ptid'].replace('_', '')
+            or 'ses-' + plan['session'] != pair_session_id(plan['epi_image_id'], plan['t1_image_id'])):
+        raise ValueError('Execution plan identifier conflicts with its pair')
+    for name in ('epi', 't1'):
+        r = plan[name]
+        if (r['PTID'], r['MRI_STUDY_DATE']) != (plan['ptid'], plan['date' if name == 'epi' else 't1_date']):
+            raise ValueError('Execution plan participant/date conflict')
+        if r['IMAGE_ID'] != plan[name + '_image_id']:
+            raise ValueError('Execution plan Image ID conflict')
+        if sha(r['BIDS_NIFTI_PATH']) != r['NIFTI_SHA256'] or sha(r['BIDS_JSON_PATH']) != r['JSON_SHA256']:
+            raise ValueError('Verified source BIDS changed after binding')
+        if read_json(r['BIDS_JSON_PATH']).get('SeriesInstanceUID') != r['SERIES_UID']:
+            raise ValueError('Verified source Series UID changed')
+    return plan
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--config', required=True)
+    print(json.dumps(run(parser.parse_args().config), indent=2))
+
+
+if __name__ == '__main__':
+    main()

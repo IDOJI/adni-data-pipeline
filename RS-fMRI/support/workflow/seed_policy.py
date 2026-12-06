@@ -69,7 +69,32 @@ core.docker = docker
 
 
 def session_backend(entry):
-    backend = core.session_backend(entry)
+    entry = Path(entry).resolve()
+    backend = core.load_backend(entry.with_name('run.py'), 'seeded_session_backend')
+    original_command, original_load = backend.command, backend.load
+
+    def command(cfg, stage, case, image):
+        seed = core.require(cfg)
+        argv, work = original_command(cfg, stage, case, image)
+        sources = [entry, entry.with_name('run.py')]
+        if cfg.get('work_root'):
+            relative = work.relative_to(Path(cfg['runtime']) / 'work')
+            managed_work = Path(cfg['work_root']) / relative
+            managed_work.mkdir(parents=True, exist_ok=True)
+            mount = argv.index(f'type=bind,src={work},dst=/work')
+            argv[mount] = f'type=bind,src={managed_work},dst=/work'
+            work = managed_work
+            if stage == 'fmriprep':
+                argv.extend(('--output-layout', 'bids'))
+            sources.append(Path(__file__).resolve())
+        return docker(argv, stage, seed, cfg['runtime'], sources), work
+
+    def load(path):
+        cfg = original_load(path)
+        core.require(cfg)
+        return cfg
+
+    backend.command, backend.load = command, load
     backend.__file__ = str(receipt_path(entry))
     return backend
 

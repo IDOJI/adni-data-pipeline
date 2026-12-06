@@ -18,7 +18,8 @@ from s3b_image_selection.selection_identity import scan_date
 from _shared import new_output, read, sha
 from s4_dcm2niix.convert import (
     AUDIT_FIELDS, EVIDENCE, GENERATOR, HASH_FIELDS, ORIGINAL_HASH_FIELDS, HeldSeries,
-    bids_stems, original_stem, save, selected_rows, validate_image, write_bids_metadata, write_evidence,
+    conversion_stems, original_stem, pair_mapping, philips_repairs, publish_pairs, save, selected_rows,
+    validate_image, write_bids_metadata, write_evidence,
 )
 from s5d_bids_identity import binding
 
@@ -177,12 +178,16 @@ def import_pair(original, dataset, row, bids_stem, managed, work):
                 ORIGINAL_NIFTI=str(relative), ORIGINAL_JSON_SHA256=json_hash)
 
 
-def convert_original_to_bids(receipt, original, destination):
+def convert_original_to_bids(receipt, original, destination, *, philips_nfq=None):
     if not original.is_dir():
         raise ValueError(f'Missing Original directory: {original}')
     new_output(destination, [original, receipt.parent] if receipt else [original])
     selection_hash = sha(receipt) if receipt else None
-    rows = selected_rows(binding.proof_files(receipt)) if receipt else discover_rows(original)
+    proof = binding.proof_files(receipt) if receipt else None
+    rows = selected_rows(proof) if proof else discover_rows(original)
+    mapping = pair_mapping(proof, rows) if proof else None
+    if philips_nfq and mapping is None:
+        raise ValueError('--philips-nfq requires a Stage 1 Image ID mapping.')
     managed = managed_records(original, selection_hash)
     uid_counts = Counter(r['SERIES_UID'] for r in rows)
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -192,7 +197,7 @@ def convert_original_to_bids(receipt, original, destination):
         dataset = Path(tmp) / 'rawdata'
         directory = dataset / EVIDENCE
         (directory / 'series').mkdir(parents=True)
-        for row, (sub, ses, stem) in zip(rows, bids_stems(rows), strict=True):
+        for row, (sub, ses, stem) in zip(rows, conversion_stems(rows, mapping), strict=True):
             report = {key: row[key] for key in AUDIT_FIELDS[:5]}
             audits.append(report)
             try:
@@ -205,13 +210,20 @@ def convert_original_to_bids(receipt, original, destination):
                 continue
             records.append(record)
             report.update(status='converted', reason='', bids_nifti=record['BIDS_NIFTI'])
-            scans[sub, ses].append({'filename': str(Path(record['BIDS_NIFTI']).relative_to(Path(sub, ses)))})
-        write_bids_metadata(dataset, scans, [{'Name': GENERATOR}])
+            if mapping is None:
+                scans[sub, ses].append({'filename': str(Path(record['BIDS_NIFTI']).relative_to(Path(sub, ses)))})
+        audit_fields = list(AUDIT_FIELDS)
+        if mapping is not None:
+            records, audits, scans = publish_pairs(dataset, mapping, records, audits)
+            audit_fields.append('bids_session_id')
+        write_bids_metadata(dataset, scans, [{'Name': GENERATOR}], paired=mapping is not None)
+        repairs = philips_repairs(dataset, proof, records, philips_nfq) if philips_nfq else None
         write_evidence(directory, records, audits, [*HASH_FIELDS, 'ORIGINAL_NIFTI', 'ORIGINAL_JSON_SHA256'],
-                       AUDIT_FIELDS, receipt, selection_hash, source_layout='Original', original=str(original))
+                       audit_fields, receipt, selection_hash, source_layout='Original', original=str(original),
+                       philips_nfq=repairs, session_scheme='image_ids' if mapping is not None else None)
         if receipt:
             binding.proof_files(receipt)
         if (receipt and sha(receipt) != selection_hash) or destination.exists():
             raise ValueError('Selection changed or BIDS destination already exists')
         dataset.rename(destination)
-    return len(records), len(rows)
+    return len({r['SOURCE_IMAGE_ID'] for r in records}), len(rows)

@@ -2,17 +2,15 @@
 
 [Set up your study](00_04_setup.md) · [Stage commands](../../README.md#steps-and-commands)
 
-`ADNI_WORK_DIR` points to your existing data folder outside this repository. If your NIfTI and JSON files are already organized under `Original/`, choose its parent. For example, if you have `/data/ADNI/Original/`, set `ADNI_WORK_DIR="/data/ADNI"`. The folder can have any name.
+`ADNI_WORK_DIR` is the private study folder outside this checkout. Stage 01 selects the pairs before download. Stage 02 reads or writes participant NIfTI files under `nifti_from_dicom/` by default. Both commands accept `--nifti-dir /path/to/files`, including a directory named `Original/`. [Stage 02 instructions](../../02-bids/README.md#set-the-bids-path)
 
-Run each stage when you need its outputs. Stage 01 reads the ADNI collection and QC tables and creates `01-selection/`. With an existing `Original/`, you can go straight to stage 02 `convert`. It creates `$ADNI_WORK_DIR/02-bids/rawdata/` and skips stage 01. [Stage 02 instructions](../../02-bids/README.md#set-the-bids-path)
-
-The trees follow one synthetic participant, `999_S_9999`, with a resting-state EPI scan (`I901`) and a T1 scan (`I902`) acquired on 2020-01-01. Each tree shows the relevant branch at that point. Names in angle brackets depend on the download or run.
+The trees follow the synthetic participant `999_S_9999`. EPI I901 was acquired on 2020-01-01 and T1 I902 on 2020-01-04. Their mapping row has `interval_days=3`.
 
 <a id="stage-01"></a>
 
 ## 🟩 01 · Select the Image IDs to download
 
-Stage 01 matches the EPI and T1 collection entries to ADNI acquisition and quality records. It records the source QC outcome for each image, proposes EPI–T1 pairs and writes the Image ID list for the download. An image selected for QC review can still be held for preprocessing.
+Stage 01 matches the EPI and T1 collection entries to ADNI acquisition and quality records. It writes one approved row per EPI with a unique, QC-qualified anatomical reference. Unresolved candidates stay in the review table. The IDA download list contains each approved Image ID once.
 
 ```text
 $ADNI_WORK_DIR/
@@ -22,6 +20,9 @@ $ADNI_WORK_DIR/
 ├── LONI_download/clindata/
 │   ├── MRIQC.csv                        # ADNI acquisition records
 │   └── …                                # Applicable Mayo, NFQ and other QC tables
+├── metadata/
+│   ├── selected_subject_list.csv
+│   └── bids_session_mapping.tsv
 └── 01-selection/
     ├── source-qc/image_qc.tsv
     └── images/
@@ -43,26 +44,26 @@ $ADNI_WORK_DIR/LONI_download/sourcedata/
 ├── batch-a/ADNI/999_S_9999/Resting_State/2020-01-01/I901/
 │   ├── <instance-1>.dcm
 │   └── …
-└── batch-b/999_S_9999/T1/2020-01-01/I902/
+└── batch-b/999_S_9999/T1/2020-01-04/I902/
     ├── <instance-1>.dcm
     └── …
 ```
 
-Pass a common download folder or a single participant folder with `original --dicom /path/to/download`. Keep the participant ID, scan date and Image ID directory names intact. [DICOM input layouts](../../02-bids/docs/02_04_convert_dicom.md#download-folders)
+Pass a common download folder or a single participant folder with `nifti --dicom /path/to/download`. Keep the participant ID, scan date and Image ID directory names intact. [DICOM input layouts](../../02-bids/docs/02_04_convert_dicom.md#download-folders)
 
-### 🟨 Convert DICOM to participant folders with `original`
+### 🟨 Convert DICOM to participant folders with `nifti`
 
 `dcm2niix` converts each verified series into one compressed NIfTI image and a JSON sidecar. Both filenames retain the participant ID, modality, acquisition date and ADNI Image ID. The audit lists which series converted and which need review.
 
 ```text
-$ADNI_WORK_DIR/Original/
+$ADNI_WORK_DIR/nifti_from_dicom/
 ├── 999_S_9999/
 │   ├── EPI/
 │   │   ├── 999_S_9999_EPI_2020-01-01_I901.nii.gz
 │   │   └── 999_S_9999_EPI_2020-01-01_I901.json
 │   └── T1/
-│       ├── 999_S_9999_T1_2020-01-01_I902.nii.gz
-│       └── 999_S_9999_T1_2020-01-01_I902.json
+│       ├── 999_S_9999_T1_2020-01-04_I902.nii.gz
+│       └── 999_S_9999_T1_2020-01-04_I902.json
 └── sourcedata/conversion/
     ├── conversion-audit.tsv
     ├── conversion-hashes.csv
@@ -71,19 +72,20 @@ $ADNI_WORK_DIR/Original/
 
 ### 🟨 Organize the images as BIDS with `convert`
 
-If you already have the `Original/` layout above, start here. The command copies the NIfTI bytes, prepares the matching JSON and uses each scan's acquisition date for the BIDS session. EPI goes in `func/` and T1 in `anat/`. Repeat acquisitions on the same day receive run numbers in ascending Image ID order within each modality.
+Stage 02 reads the Stage 01 mapping, copies the EPI and T1 into their shared Image ID session, and writes BIDS sidecars and evidence. A repeated EPI gets its own session. If two EPIs use one T1, each session receives its own copy. A missing or conflicting acquisition holds its pair.
 
 ```text
-$ADNI_WORK_DIR/02-bids/rawdata/
+$ADNI_WORK_DIR/bids/
 ├── dataset_description.json
-├── sub-ADNI999S9999/ses-20200101/
+├── participants.tsv
+├── sub-999S9999/ses-EPII901T1I902/
 │   ├── func/
-│   │   ├── sub-ADNI999S9999_ses-20200101_task-rest_run-01_bold.nii.gz
-│   │   └── sub-ADNI999S9999_ses-20200101_task-rest_run-01_bold.json
+│   │   ├── sub-999S9999_ses-EPII901T1I902_task-rest_bold.nii.gz
+│   │   └── sub-999S9999_ses-EPII901T1I902_task-rest_bold.json
 │   ├── anat/
-│   │   ├── sub-ADNI999S9999_ses-20200101_run-01_T1w.nii.gz
-│   │   └── sub-ADNI999S9999_ses-20200101_run-01_T1w.json
-│   └── sub-ADNI999S9999_ses-20200101_scans.tsv
+│   │   ├── sub-999S9999_ses-EPII901T1I902_T1w.nii.gz
+│   │   └── sub-999S9999_ses-EPII901T1I902_T1w.json
+│   └── sub-999S9999_ses-EPII901T1I902_scans.tsv
 └── sourcedata/conversion/
     ├── conversion-audit.tsv
     └── conversion-hashes.csv            # Maps each original Image ID to its BIDS path
@@ -91,7 +93,7 @@ $ADNI_WORK_DIR/02-bids/rawdata/
 
 ### 🟨 Verify the EPI–T1 pair with `bind`
 
-This project's `bind` command carries forward the ADNI QC decisions from stage 01. It checks the selected participant, date, Image IDs and series UIDs against the BIDS files, conversion hashes and image headers. The execution manifest gives the readiness decision and any reason for holding the pair. Binding a standalone BIDS import also requires the reviewed selection and independent conversion evidence. [Pair verification guide](../../02-bids/docs/02_08_verify_image_pairs.md)
+This project's `bind` command carries forward the ADNI QC decisions from stage 01. It checks the selected participant and each scan's own date, Image ID and series UID against the BIDS files, conversion hashes and image headers. The execution manifest gives the readiness decision and any reason for holding the pair. Binding a standalone BIDS import also requires the reviewed selection and independent conversion evidence. [Pair verification guide](../../02-bids/docs/02_08_verify_image_pairs.md)
 
 ```text
 $ADNI_WORK_DIR/02-bids/binding/
@@ -105,38 +107,42 @@ $ADNI_WORK_DIR/02-bids/binding/
 
 ## 🟩 03 · Preprocess each verified pair
 
-After a successful run, the pair folder contains MRIQC quality measures and fMRIPrep images, confounds and reports. Its name records the acquisition dates of both scans.
+The participant report in `derivatives/fmriprep/` links to the individual session reports. Stage 03 retains the per-pair MRIQC results and validation records under `03-imaging/`.
 
 ```text
-$ADNI_WORK_DIR/03-imaging/
-├── preprocessed-pairs.json
-└── results/999_S_9999/EPI_20200101_MT1_20200101/
-    ├── pair_metadata.json
-    ├── mriqc/
-    └── fmriprep/
+$ADNI_WORK_DIR/
+├── derivatives/fmriprep/
+│   ├── dataset_description.json
+│   ├── sub-999S9999.html
+│   └── sub-999S9999/ses-EPII901T1I902/func/
+├── work/fmriprep/
+└── 03-imaging/preprocessed-pairs.json
 ```
 
 <a id="stage-04"></a>
 
 ## 🟩 04 · Denoise eligible runs with XCP-D
 
-XCP-D uses the fMRIPrep outputs from the same pair folder. Each successful attempt has its own derivatives, including denoised BOLD, regional time series and connectivity.
+XCP-D reads `derivatives/fmriprep/` and selects the specific BOLD session recorded in the handoff. Successful attempts contribute their validated files to the study dataset. Each attempt's own evidence remains in its case archive.
 
 ```text
-$ADNI_WORK_DIR/03-imaging/
-├── processed-pairs.json
-└── results/999_S_9999/EPI_20200101_MT1_20200101/
-    └── s10/<config-id>/runs/<run>/attempt-<id>/derivatives/
+$ADNI_WORK_DIR/
+├── derivatives/xcp_d/
+│   ├── dataset_description.json
+│   ├── sub-999S9999.html
+│   └── sub-999S9999/ses-EPII901T1I902/func/
+├── work/xcp_d/
+└── 03-imaging/processed-pairs.json
 ```
 
 <a id="stage-05"></a>
 
 ## 🟩 05 · Export analysis tables
 
-The default TSV export gives each pair a scan index. Each successful run has a labelled Pearson connectivity matrix for each exported atlas. Use `<run_dir>` from the scan index to find the matching matrix.
+The default TSV export checks each pair against the Stage 01 session mapping and writes its scan index. Each successful run has a labelled Pearson connectivity matrix for each exported atlas. Use `<run_dir>` from the scan index to find the matching matrix.
 
 ```text
-$ADNI_WORK_DIR/03-imaging/analysis/<config-id>/tsv/999_S_9999/EPI_20200101_MT1_20200101/
+$ADNI_WORK_DIR/03-imaging/analysis/<config-id>/tsv/999_S_9999/EPII901T1I902/
 ├── scans.tsv
 └── <run_dir>/atlas-<atlas>/
     ├── roi_timeseries.tsv

@@ -4,7 +4,7 @@
 
 ## 🟩 Input
 
-Use `02-bids/rawdata/` and the binding receipt at `02-bids/binding/07.binding-receipt.json`. Put `license.txt` and `templateflow/` in the study folder and [load the MRIQC and fMRIPrep images](../support/docs/00_03_installation.md#load-the-stage-03-preprocessing-images).
+Use `bids/` and the binding receipt at `02-bids/binding/07.binding-receipt.json`. Put `license.txt` and `templateflow/` in the study folder and [load the MRIQC and fMRIPrep images](../support/docs/00_03_installation.md#load-the-stage-03-preprocessing-images).
 
 <a id="input-paths"></a>[Raw BIDS and paired-session trees](docs/03_00_preprocess.md#input-paths) · [External BIDS](../support/docs/00_04_setup.md#external-bids)
 
@@ -17,7 +17,7 @@ Set `REPO` and `ADNI_WORK_DIR` to your local paths and run the blocks in the sam
 ```sh
 REPO="$HOME/adni-data-pipeline"
 ADNI_WORK_DIR="$HOME/adni-work"
-BIDS="$ADNI_WORK_DIR/02-bids/rawdata"
+BIDS="$ADNI_WORK_DIR/bids"
 RSFMRI="$REPO/RS-fMRI"
 [ -e "$REPO/.git" ] || git clone https://github.com/IDOJI/adni-data-pipeline.git "$REPO"
 ```
@@ -32,7 +32,7 @@ RSFMRI="$REPO/RS-fMRI"
 
 ## 🟩 Results
 
-For each verified pair, find MRIQC measures in `03-imaging/results/<PTID>/<pair>/mriqc/` and preprocessed images, confounds and HTML reports in the adjacent `fmriprep/`. The study records completed pairs in `03-imaging/preprocessed-pairs.json`.
+Find the preprocessed images, confounds and participant reports in `derivatives/fmriprep/`. Each functional output keeps the verified Image ID session label. The case archive under `03-imaging/results/<PTID>/<pair>/` retains the MRIQC measures and the preprocessing evidence. Completed pairs are listed in `03-imaging/preprocessed-pairs.json`.
 
 ## 🟩 Code and guides
 
