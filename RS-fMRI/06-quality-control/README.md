@@ -4,7 +4,7 @@
 
 ## 🟩 Input
 
-Use completed imaging runs, MRIQC measures and the cohort’s `visual_review.tsv`. Clinical eligibility also needs `DXSUM.csv` and `PTDEMOG.csv` in `LONI_download/clindata/` and the reviewed `review/confirmed-st-absence.csv`.
+Use completed imaging runs, MRIQC measures and the cohort’s `visual_review.tsv`. For Image ID sessions, both cohort QC commands check the EPI and T1 IDs and their acquisition dates against `metadata/bids_session_mapping.tsv`. Clinical eligibility also needs `DXSUM.csv` and `PTDEMOG.csv` in `LONI_download/clindata/` and the reviewed `review/confirmed-st-absence.csv`.
 
 <a id="run"></a>
 

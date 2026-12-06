@@ -48,3 +48,9 @@ def mapped_scan(index, sub, ses, epi_id, epi_date, *, t1_id=None, t1_date=None):
                               or row['t1_date'] != scan_date(t1_date)):
         raise ValueError('T1 identity or acquisition date differs from the Step 1 session mapping')
     return row
+
+
+def mapped_pair(index, metadata):
+    return mapped_scan(index, 'sub-' + metadata['subject'], 'ses-' + metadata['execution_session_label'],
+                       metadata['epi_image_id'], metadata['epi_date'],
+                       t1_id=metadata['mt1_image_id'], t1_date=metadata['mt1_date'])

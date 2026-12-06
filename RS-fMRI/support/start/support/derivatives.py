@@ -12,8 +12,8 @@ from .study import settings
 from _shared import sha
 
 
-def _file_hash(path):
-    return sha(path) if isinstance(path, Path) else hashlib.sha256(path).hexdigest()
+def _file_hash(data):
+    return hashlib.sha256(data).hexdigest()
 
 
 def _description_identity(source):
@@ -94,6 +94,8 @@ def _verify(root, expected, links):
         if path.name == '.DS_Store' or path.name.startswith('._'):
             continue
         if path.is_symlink():
+            if not path.is_dir():
+                raise ValueError(f'Unresolved derivative directory link: {relative}')
             actual_links[relative] = os.readlink(path)
         elif path.is_file():
             stat = path.stat()
@@ -116,11 +118,20 @@ def publish(study, stage, sources, *, persist=True, dataset_links=None):
     files, links = _layout(sources)
     description = Path('dataset_description.json')
     descriptor = json.loads(files[description][0].read_text())
+    generators = descriptor.get('GeneratedBy', [])
+    other_generators = [json.loads((root / description).read_text()).get('GeneratedBy', [])
+                        for _, _, root, _ in sources]
+    shared = [{key: value for key, value in generator.items()
+               if all(key in group[i] and group[i][key] == value for group in other_generators)}
+              for i, generator in enumerate(generators)]
+    if shared != generators:
+        # XCP-D records its per-run ConfigurationHash here; native reports retain it.
+        descriptor['GeneratedBy'] = shared
     for name, source in (dataset_links or {}).items():
         pointers = descriptor.get('DatasetLinks', {})
         if name in pointers and (name != 'templateflow' or str(pointers[name]).startswith('/')):
             pointers[name] = os.path.relpath(source, target)
-    if dataset_links:
+    if dataset_links or shared != generators:
         content = (json.dumps(descriptor, indent=2) + '\n').encode()
         files[description] = content, _file_hash(content)
     expected = {p.as_posix(): digest for p, (_, digest) in files.items()}
@@ -141,19 +152,20 @@ def publish(study, stage, sources, *, persist=True, dataset_links=None):
             for rel, (source, digest) in files.items():
                 dst = staging / rel
                 dst.parent.mkdir(parents=True, exist_ok=True)
-                if digest in copied:
+                if source in copied:
                     try:
-                        os.link(copied[digest], dst)
+                        os.link(copied[source], dst)
                     except OSError:
-                        shutil.copyfile(copied[digest], dst)
+                        shutil.copyfile(copied[source], dst)
                 elif isinstance(source, bytes):
                     dst.write_bytes(source)
                 else:
                     shutil.copyfile(source, dst)
-                copied[digest] = dst
+                copied[source] = dst
             for rel, value in links.items():
                 dst = staging / rel
                 dst.parent.mkdir(parents=True, exist_ok=True)
+                (dst.parent / value).resolve().mkdir(parents=True, exist_ok=True)
                 dst.symlink_to(value, target_is_directory=True)
             _verify(staging, expected, pointers)
             staging.rename(target)

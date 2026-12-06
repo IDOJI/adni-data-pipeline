@@ -620,14 +620,28 @@ def run_images(args, folder):
         postprocess(args, folder)
 
 
+def qc_pairs(folder, app):
+    from session_mapping import mapped_pair, session_index
+
+    pairs = list(app.pairs())
+    processed = json.loads(existing(folder / 'processed-pairs.json').read_text())
+    if processed != dict(config_id=app.config_id, pairs=list(map(str, pairs))):
+        raise ValueError('Published cohort differs from the completed run.')
+    mapping = session_index(folder.parent, (pair.name for pair in pairs))
+    identities = {}
+    for pair in pairs:
+        meta = app.verify_complete_pair(pair)
+        mapped_pair(mapping, meta)
+        identities[pair] = 'sub-' + meta['subject'], 'ses-' + meta['execution_session_label']
+    return identities
+
+
 def cohort_iqms(args, folder):
     """Build the two wide metric tables used by the native seeded R fitter."""
     from s10_xcpd_integrated_qc import pipeline_seeded as xcpd
     xcpd.inspect_protocol(LAB)
     app = xcpd.Pipeline.completed_study(existing(folder / 'xcpd.json'))
-    processed = json.loads(existing(folder / 'processed-pairs.json').read_text())
-    if processed != dict(config_id=app.config_id, pairs=list(map(str, app.pairs()))):
-        raise ValueError('The MRIQC population differs from the processed cohort.')
+    identities = qc_pairs(folder, app)
     cfg = {}
     for modality, modality_dir, metrics in [
             ('bold', 'func', 'aor aqi efc fd_mean dvars_std fwhm_avg snr tsnr'),
@@ -638,9 +652,7 @@ def cohort_iqms(args, folder):
         writer = csv.DictWriter(stream, fieldnames=['participant_id', 'ses_id', *fields.values()], delimiter='\t',
                                 lineterminator='\n')
         writer.writeheader()
-        for pair in app.pairs():
-            meta = app.verify_complete_pair(pair)
-            sub, ses = 'sub-' + meta['subject'], 'ses-' + meta['execution_session_label']
+        for pair, (sub, ses) in identities.items():
             base = pair / 'mriqc' / sub / ses / modality_dir
             files = list(base.glob(f'{sub}_{ses}_*{modality}.json'))
             if len(files) != 1:
@@ -661,9 +673,7 @@ def finalize(args, folder):
     from s10_xcpd_integrated_qc import pipeline_seeded as xcpd
     xcpd.inspect_protocol(LAB)
     app = xcpd.Pipeline.completed_study(existing(folder / 'xcpd.json'))
-    processed = json.loads(existing(folder / 'processed-pairs.json').read_text())
-    if processed != dict(config_id=app.config_id, pairs=list(map(str, app.pairs()))):
-        raise ValueError('Published cohort differs from the completed run.')
+    qc_pairs(folder, app)
     pointer = folder / 'finalization.json'
     if pointer.exists():
         raise ValueError(f'A finalization is already recorded in {pointer}. Use clinical to continue.')

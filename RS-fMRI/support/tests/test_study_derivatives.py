@@ -16,8 +16,8 @@ def pub(monkeypatch):
     return derivatives.publish
 
 
-def completed_run(study, epi, extra=None):
-    sub, ses = 'sub-999S9999', f'ses-EPII{epi}T1I101'
+def completed_run(study, epi, extra=None, t1=101):
+    sub, ses = 'sub-999S9999', f'ses-EPII{epi}T1I{t1}'
     root = study / '03-imaging' / ses / 'output'
     stem = sub + '_' + ses + '_task-rest'
     files = {
@@ -73,6 +73,25 @@ def test_ambiguous_scientific_outputs_do_not_publish_partial_dataset(tmp_path, p
     assert not (tmp_path / '03-imaging/xcp_d-publication.json').exists()
 
 
+def test_two_distinct_t1_reconstructions_keep_their_anatomy_and_freesurfer_outputs(tmp_path, pub):
+    inputs = []
+    for epi, t1 in [(201, 101), (202, 102)]:
+        sub, ses = 'sub-999S9999', f'ses-EPII{epi}T1I{t1}'
+        stem = f'{sub}_{ses}'
+        extra = {f'{sub}/{ses}/anat/{stem}_desc-preproc_T1w.nii.gz': f'anatomy {t1}',
+                 f'sourcedata/freesurfer/{stem}/scripts/recon-all.log': f'reconstruction {t1}',
+                 'sourcedata/freesurfer/fsaverage/surf/lh.white': 'shared template',
+                 'sourcedata/freesurfer/fsaverage5/surf/lh.white': 'shared low-resolution template'}
+        inputs.append(completed_run(tmp_path, epi, extra, t1=t1))
+    target = pub(tmp_path, 'fmriprep', inputs)
+    for sub, ses, _, hashes in inputs:
+        stem = f'{sub}_{ses}'
+        for name in (f'{sub}/{ses}/anat/{stem}_desc-preproc_T1w.nii.gz',
+                     f'sourcedata/freesurfer/{stem}/scripts/recon-all.log'):
+            assert sha(target / name) == hashes[name]
+    assert not (target / sub / 'anat').exists()
+
+
 def test_different_pairs_with_same_dates_have_distinct_archives(tmp_path, monkeypatch):
     lab = Path(__file__).resolve().parents[2]
     for path in ('support/start', 'support/workflow', 'pipeline'):
@@ -124,6 +143,20 @@ def test_native_dataset_links_and_filesystem_aliases(tmp_path, pub):
     assert sha(native) == hashes['dataset_description.json']
     assert (data / alias.relative_to(root) / 'label.txt').read_text() == 'verified template'
     assert (data / 'logs/reports' / sub / ses / alias.relative_to(root) / 'label.txt').read_text() == 'verified template'
+
+
+def test_cohort_descriptor_keeps_run_specific_configuration_hashes_in_native_metadata(tmp_path, pub):
+    runs = []
+    for epi in (201, 202):
+        generator = dict(Name='xcp_d', Version='26.2.0', ConfigurationHash=str(epi))
+        desc = dict(Name='XCP-D', DatasetType='derivative', GeneratedBy=[generator])
+        runs.append(completed_run(tmp_path, epi, {'dataset_description.json':json.dumps(desc)}))
+    target = pub(tmp_path, 'xcp_d', runs)
+    common = json.loads((target / 'dataset_description.json').read_text())
+    assert common['GeneratedBy'] == [dict(Name='xcp_d', Version='26.2.0')]
+    for sub, ses, _, hashes in runs:
+        native = target / 'logs/reports' / sub / ses / 'dataset_description.json'
+        assert sha(native) == hashes['dataset_description.json']
 
 
 def test_raw_provenance_resolves_across_imported_legacy_names(tmp_path, monkeypatch):

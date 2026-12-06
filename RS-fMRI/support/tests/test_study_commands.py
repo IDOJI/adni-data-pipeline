@@ -527,8 +527,17 @@ for ext in ('.nii.gz', '.json'):
     label = ('sub-' + plan['subject'], 'ses-' + plan['session'])
     assert mapped_scan(index, *label, '200', plan['date'], t1_id='100', t1_date=plan['t1_date']) == read(
         study / 'metadata/bids_session_mapping.tsv')[0]
+    qc_folder = study / '03-imaging'
+    qc_folder.mkdir(exist_ok=True)
+    pair = qc_folder / 'results' / plan['ptid'] / plan['session']
+    meta = dict(subject=plan['subject'], execution_session_label=plan['session'], epi_image_id='200',
+                epi_date=plan['date'], mt1_image_id='100', mt1_date=plan['t1_date'])
+    (qc_folder / 'processed-pairs.json').write_text(json.dumps(dict(config_id='review', pairs=[str(pair)])))
+    qc = SimpleNamespace(config_id='review', pairs=lambda: [pair], verify_complete_pair=lambda path: meta)
+    assert imaging.qc_pairs(qc_folder, qc) == {pair: label}
+    meta['mt1_date'] = '2019-12-31'
     with pytest.raises(ValueError, match='T1 identity or acquisition date'):
-        mapped_scan(index, *label, '200', plan['date'], t1_id='100', t1_date='2019-12-31')
+        imaging.qc_pairs(qc_folder, qc)
     with pytest.raises(ValueError, match='does not match the verified pairs'):
         imaging.cohort_plans(receipt, None, study)
     assert cli('02_bids.py', study, 'convert', *bids_args, env=env, success=False).returncode == 1

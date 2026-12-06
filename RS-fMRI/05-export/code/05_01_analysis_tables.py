@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 
 from _shared import sha
-from session_mapping import mapped_scan, session_index
+from session_mapping import mapped_pair, session_index
 from s10_xcpd_integrated_qc import offload_completed, pipeline as s10
 from .run import Row, freesurfer
 
@@ -311,8 +311,7 @@ def export_study(folder, file_format):
     for entry in pairs:
         link = Path(entry)
         meta = s10.load(link / "pair_metadata.json")
-        mapped_scan(mapping, "sub-" + meta["subject"], "ses-" + meta["execution_session_label"],
-                    meta["epi_image_id"], meta["epi_date"], t1_id=meta["mt1_image_id"], t1_date=meta["mt1_date"])
+        mapped_pair(mapping, meta)
         epi = str(meta["epi_image_id"])
         case = folder / "cases" / ("I" + epi)
         pair = case / "results" / link.parent.name / link.name
