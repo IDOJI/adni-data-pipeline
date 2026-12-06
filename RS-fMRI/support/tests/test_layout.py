@@ -45,13 +45,20 @@ def assert_index_table(index, header, files, *, origins=None, guide=None):
     assert found, index
     if origins is not None:
         assert not preceding.strip(), index
+        table, _, extra = table.strip().partition('\n\n')
         if selection:
-            table, protocol = table.strip().split('\n\n')
+            protocol = extra.split('\n\n')[-1]
             upstream = json.loads((ROOT / 'support/config/protocol_sources.json').read_text())
             assert protocol.startswith('| Related statMIND protocol | Scope |\n')
             assert f"/blob/{upstream['upstream_commit']}/s2_download/README.md)" in protocol
         separator, *rows = table.strip().splitlines()
-        assert re.fullmatch(r'\|(?:\s*:?-{3,}:?\s*\|){3}', separator), index
+        assert re.fullmatch(r'\|(?:\s*:?-{3,}:?\s*\|){4}', separator), index
+        uses = [row.split('|')[3].strip() for row in rows]
+        assert uses[0] == '**Default** · entry point', index
+        assert all(re.fullmatch(r'\*\*Default\*\*(?: · .+)?|As needed · .+', use) for use in uses), index
+        optional = [use.startswith('As needed') for use in uses]
+        assert optional == sorted(optional), index
+        rows.sort(key=lambda row: row.split('|')[2])
     else:
         rows = table.split('\n\n', 1)[0].splitlines()[1:]
     assert len(rows) == len(files), index
@@ -65,6 +72,7 @@ def assert_index_table(index, header, files, *, origins=None, guide=None):
                 assert source, (index, origin)
                 origin = source[1]
             assert origin == origins[target], (index, row)
+            cells.pop(1)
         link, description = cells
         assert link == f'[{target.name}]({target.relative_to(index.parent).as_posix()})' and description, row
         if guide is not None:
@@ -284,7 +292,7 @@ def test_stage_readmes_credit_the_pinned_protocol_and_identify_script_origins(sc
         code = directory / 'code'
         tracked = {p for p in tracked_paths(code) if re.match(r'^\d\d_\d\d_', p.name)}
         origin_header = '🟡 First project version' if stage == '01-selection' else '🟢 statMIND<br>🟡 Project'
-        assert_index_table(code / 'README.md', f'| Origin<br>{origin_header} | Script | Role |',
+        assert_index_table(code / 'README.md', f'| Origin<br>{origin_header} | Script | Use | Role |',
                            tracked, origins=script_origins, guide=script_guide(stage))
         if any(script_origins[path] == '🟢' for path in tracked):
             credited.add(stage)
