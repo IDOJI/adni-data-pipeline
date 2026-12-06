@@ -6,6 +6,8 @@
 
 Set `REPO` to your local checkout and pass the same `ADNI_WORK_DIR` to every stage. Stage 02 builds BIDS at `ADNI_WORK_DIR/bids/`. Stage 03 locates it there, and stages 04–07 use the records and outputs from the same study folder.
 
+Open `ADNI_WORK_DIR/metadata/pipeline_errors.xlsx` to review errors and held or skipped acquisitions from the stage commands. Each run appends its own entries. [Error workbook](support/docs/00_04_setup.md#error-workbook)
+
 <a id="select"></a><a id="convert"></a><a id="process"></a><a id="harmonize"></a><a id="structure"></a><a id="steps-and-commands"></a>
 
 ## 🟩 Pipeline stages

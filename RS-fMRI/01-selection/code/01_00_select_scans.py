@@ -5,7 +5,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "support/start"))
 
 from support.study import existing, parser, run, settings, stage_folder
-from _shared import snapshot, verify_bundle
+from _shared import read, snapshot, verify_bundle
 from s3a_source_qc import run as qc
 from s3b_image_selection import run as selection
 from s5d_bids_identity.binding import proof_files
@@ -44,6 +44,11 @@ def select(args):
             summary = proof_files(images / '07.run-manifest.json')['summary']
         else:
             summary = selection.run(config, metadata_dir=data / 'metadata')
+        review = images / '05.pairing-review.csv'
+        if review.is_file():
+            for row in read(review):
+                args.errors.add(row['READINESS_BLOCKERS'], status='Held', subject=row['PTID'],
+                                epi=row['EPI_IMAGE_ID'], t1=row['PROPOSED_T1_IMAGE_ID'], evidence=review)
         print(f"Download list: {images / '09.download-candidates.txt'}")
         print(f"Download tiers: {summary['download_tiers']}")
         if 'selected_pairs' in summary:
@@ -57,4 +62,4 @@ if __name__ == '__main__':
         cli.add_argument('--' + flag, type=Path, help='Override the default path' if flag != 'exclusions'
                          else 'Reviewed Step 3.B exclusion CSV')
     cli.add_argument('--nfq', type=Path, action='append', help='NFQ CSV, repeat for multiple exports')
-    run(cli, select)
+    run(cli, select, stage='01-selection')

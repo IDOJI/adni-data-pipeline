@@ -8,6 +8,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from .error_log import StudyErrors
 
 LAB = Path(__file__).resolve().parents[3]
 PIPELINE = LAB / 'pipeline'
@@ -82,17 +83,31 @@ def locate_study(args):
     return root
 
 
-def run(cli, entry, *, args=None):
+def run(cli, entry, *, args=None, stage=None):
     if args is None:
         args = cli.parse_args()
     try:
         args.study = locate_study(args)
     except (ValueError, KeyError, OSError, RuntimeError) as exc:
         cli.error(str(exc))
+    action = getattr(args, 'action', None) or 'select'
+    args.errors = StudyErrors(args.study, stage or cli.prog, action)
+    failure = None
     try:
         entry(args)
-    except (ValueError, KeyError, OSError, RuntimeError, subprocess.CalledProcessError) as exc:
-        cli.exit(1, f'Stopped: {exc}\n')
+    except Exception as exc:
+        failure = exc
+        args.errors.add(f'{type(exc).__name__}: {exc}')
+    try:
+        args.errors.save()
+    except Exception as exc:
+        print(f'Error saving {args.errors.path}: {exc}', file=sys.stderr)
+        if failure is None:
+            cli.exit(1)
+    if isinstance(failure, (ValueError, KeyError, OSError, RuntimeError, subprocess.CalledProcessError)):
+        cli.exit(1, f'Stopped: {failure}\n')
+    if failure is not None:
+        raise failure
 
 
 @contextmanager

@@ -358,11 +358,26 @@ def pending_preprocessing(folder, plans):
     return pending
 
 
-def run_case(plan, folder, receipt, prep):
+def run_case(plan, folder, receipt, prep, errors=None):
     # A fresh interpreter isolates the seeded backend and the per-case environment.
-    subprocess.run([sys.executable, '-m', 'support.imaging', str(folder), str(receipt), str(prep)],
-                   input=json.dumps(plan), text=True, cwd=LAB / 'support/start', check=True)
-    return pair_link(folder, plan) if pair_link(folder, plan).is_symlink() else None
+    link = pair_link(folder, plan)
+    ident = dict(subject=plan['ptid'], epi=plan['epi_image_id'], t1=plan['t1_image_id'],
+                 session=plan['session'])
+    case = case_path(folder, plan)
+    try:
+        subprocess.run([sys.executable, '-m', 'support.imaging', str(folder), str(receipt), str(prep)],
+                       input=json.dumps(plan), text=True, cwd=LAB / 'support/start', check=True)
+    except (OSError, subprocess.CalledProcessError) as exc:
+        if errors is not None:
+            errors.add(f'Preprocessing worker failed: {exc}', evidence=case, **ident)
+        raise
+    if link.is_symlink():
+        return link
+    if errors is not None:
+        intake = case / 'pair/processing/results/step5/intake_decisions.tsv'
+        rows = read(intake) if intake.is_file() else []
+        reason = rows[0].get('failed_checks') if rows else ''
+        errors.add(reason or 'Held by preprocessing intake', status='Held', evidence=intake, **ident)
 
 
 def publish_case(plan, folder, receipt, prep):
@@ -439,13 +454,34 @@ def preprocess(args, folder):
             raise ValueError(f'Load the pinned {stage} image from the installation guide.')
     fixed_text(config, yaml.safe_dump(prep))
     settings(folder / 'cohort.json', cohort)
-    run_jobs('preprocess', folder, pending, allocation, lambda plan: run_case(plan, folder, receipt, config),
+    errors = getattr(args, 'errors', None)
+    run_jobs('preprocess', folder, pending, allocation, lambda plan: run_case(plan, folder, receipt, config, errors),
              job_path=lambda plan: case_path(folder, plan), job_storage=storage,
              profile_ok=lambda result: result is not None,
              **limits(args))
     handoff = verified_handoff(folder)
     print(f"Preprocessing complete. Published {len(handoff['pairs'])} of {len(plans)} acquisitions. "
           f"Receipt: {folder / 'preprocessed-pairs.json'}")
+
+
+def run_xcpd_case(app, row, errors):
+    ident = dict(subject=row.get('ptid', row.get('sub', '')), epi=row.get('epi_image_id', ''),
+                 t1=row.get('mt1_image_id', ''), session=row.get('ses', ''))
+    try:
+        status = app.run_one(row)
+    except Exception as exc:
+        errors.add(f'XCP-D worker failed: {exc}', evidence=app.attempt_root(row), **ident)
+        raise
+    attempt, record = app.latest(row)
+    outcome = record['status'] if record else status
+    if outcome in ('failed', 'partial', 'skipped_insufficient_time'):
+        attempt = attempt or app.attempt_root(row)
+        report = attempt / 'output_validation.json'
+        validation = json.loads(report.read_text()) if report.is_file() else {}
+        message = validation.get('xcpd_errors') or (record or {}).get('error') or outcome
+        errors.add(message, status='Skipped' if outcome == 'skipped_insufficient_time' else 'Error',
+                   evidence=report if validation else attempt / 'execution.json', **ident)
+    return status
 
 
 def postprocess(args, folder):
@@ -532,11 +568,16 @@ def postprocess(args, folder):
         app.aggregate()
         app.scheduled_batch = True
         pending = []
+        errors = getattr(args, 'errors', None)
         for pair, rows in prepared:
             if (app.stage_dir(pair) / 'archive_ready.json').exists():
                 continue
             for row in rows:
                 if not row['candidate']:
+                    if errors is not None:
+                        errors.add(row['pre_xcpd_reason'], status='Held', subject=row['ptid'],
+                                   epi=row['epi_image_id'], t1=row['mt1_image_id'], session=row['ses'],
+                                   evidence=app.stage_dir(pair) / 'pre_qc.json')
                     continue
                 attempt, record = app.latest(row)
                 status = record['status'] if record else None
@@ -549,7 +590,8 @@ def postprocess(args, folder):
             subprocess.run([*cli, 'preflight'], check=True)
 
         def execute(rows):
-            return run_jobs('postprocess', folder, rows, allocation, app.run_one,
+            worker = app.run_one if errors is None else lambda row: run_xcpd_case(app, row, errors)
+            return run_jobs('postprocess', folder, rows, allocation, worker,
                             job_path=app.attempt_root, job_storage=lambda row: postprocess_storage(app, row),
                             cache=cache_mounts,
                             profile_ok=lambda row: row == 'success', **limits(args))
@@ -619,6 +661,8 @@ def verify_processed(output, pairs, app):
 def run_images(args, folder):
     preprocess(args, folder)
     if not getattr(args, 'dry_run', False) or (folder / 'preprocessed-pairs.json').is_file():
+        if getattr(args, 'errors', None) is not None:
+            args.errors.stage = '04-postprocessing'
         postprocess(args, folder)
 
 
