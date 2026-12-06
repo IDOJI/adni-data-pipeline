@@ -347,6 +347,9 @@ def test_philips_repair_is_pinned_to_mapped_epi_and_stage_one_nfq(tmp_path):
         meta.update(Manufacturer='Philips', ImageID=iid, SeriesInstanceUID='1.2.' + iid, AcquisitionDateTime=day + 'T12:00:00')
         if iid == '200':
             meta.pop('SliceTiming')
+        elif iid == '201':
+            meta.pop('SliceTiming')
+            meta.pop('PhaseEncodingDirection')
         name.with_suffix('.json').write_text(json.dumps(meta))
 
     nfq = tmp_path / 'nfq.csv'
@@ -370,6 +373,8 @@ def test_philips_repair_is_pinned_to_mapped_epi_and_stage_one_nfq(tmp_path):
     target, = dataset.glob('sub-*/ses-EPII200T1I100/func/*.json')
     content = target.read_bytes()
     assert json.loads(content)['SliceTiming'] == [0, .5, 1, 1.5]
+    unsigned, = dataset.glob('sub-*/ses-EPII201T1I100/func/*.json')
+    assert 'SliceTiming' not in json.loads(unsigned.read_text())
     target.write_text(json.dumps({**json.loads(content), 'SliceTiming': [0, .1, .2, .3]}))
     with pytest.raises(ValueError, match='verified NFQ repair'):
         direct.verify_conversion(dataset, receipt)

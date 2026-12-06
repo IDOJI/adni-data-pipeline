@@ -37,6 +37,16 @@ def convert_images(args, bids_root, nifti_dir, selection):
         raise ValueError('Some images are held or missing. Review the conversion audit.')
 
 
+def report_skipped_phase_encoding(bind_dir):
+    manifest = binding.read_csv(bind_dir / binding.NAMES['epi'])
+    blocked = {row['EPI_IMAGE_ID']: row for row in manifest if not binding.true(row['PREPROCESSING_READY'])}
+    audit = binding.read_csv(bind_dir / binding.NAMES['files'])
+    missing_direction = {row['IMAGE_ID'] for row in audit if row['REASON'] == 'Phase encoding direction unverified'}
+    for iid in sorted(blocked.keys() & missing_direction):
+        print(f"Error: {blocked[iid]['PTID']} EPI I{iid}: missing or invalid PhaseEncodingDirection. "
+              "Skipping this EPI–T1 pair.", file=sys.stderr)
+
+
 def bids(args):
     with stage_folder(args.study, '02-bids') as folder:
         if args.philips_nfq and args.action != 'convert':
@@ -89,6 +99,7 @@ def bids(args):
             summary = binding.read_json(saved['summary']['path'])
         else:
             summary = binding.run(config)
+        report_skipped_phase_encoding(bind_dir)
         print(f"Verified pairs: {summary['preprocessing_ready']}. Review {bind_dir}")
         if not summary['preprocessing_ready']:
             raise ValueError('No pairs are ready for imaging. See 04.epi-execution-manifest.csv.')
