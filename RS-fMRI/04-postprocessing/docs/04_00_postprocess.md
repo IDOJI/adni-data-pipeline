@@ -6,7 +6,7 @@
 
 ## 🟩 Input paths
 
-The BIDS path identifies the study. Stage 04 checks the stage 03 handoff and mounts the complete `derivatives/fmriprep/` dataset read-only at `/input`. Each job selects its recorded subject, session and BOLD run. After validation, the session’s outputs are available in `derivatives/xcp_d/`. The per-attempt archive records the inputs, container invocation, QC and output hashes.
+The BIDS path identifies the study. Step 5 checks the Step 4 handoff and mounts the complete `derivatives/fmriprep/` dataset read-only at `/input`. Each job selects its recorded subject, session and BOLD run. After validation, the session’s outputs are available in `derivatives/xcp_d/`. The per-attempt archive records the inputs, container invocation, QC and output hashes.
 
 ```text
 study/
@@ -33,7 +33,7 @@ Each participant report links to the individual session reports. Historical stud
 
 [Mermaid source](../../../.github/diagrams/04_00_postprocessing.mmd)
 
-The study profile uses an FD threshold of 0.3 mm and requires 240 seconds of retained data. Stage 06 records final cohort inclusion. [XCP-D 26.2.0 methods](https://xcp-d.readthedocs.io/en/26.2.0/workflows.html)
+The study profile uses an FD threshold of 0.3 mm and requires 240 seconds of retained data. Step 7 records final cohort inclusion. [XCP-D 26.2.0 methods](https://xcp-d.readthedocs.io/en/26.2.0/workflows.html)
 
 Add `--dry-run` to preview available slots and the limiting resource. Cap this run with `--max-cpus`, `--max-memory-gib` or `--max-jobs`. The scheduler measures the first eligible acquisition and rechecks CPU, memory and free space before starting another.
 

@@ -2,7 +2,7 @@
 
 [Run this stage](../README.md)
 
-Supply the final imaging and clinical decisions from stage 06 and `review/scanners.tsv`. The audit selects one scan per person and requires at least five participants in each of two or more scanner groups. Read original and adjusted measurements in `$ADNI_WORK_DIR/04-harmonization/fit/fc.npz`. [Scanner table and model](07_01_fit_fc_harmonization.md)
+Supply the final imaging and clinical decisions from Step 7 and `review/scanners.tsv`. The audit selects one scan per person and requires at least five participants in each of two or more scanner groups. Read original and adjusted measurements in `$ADNI_WORK_DIR/04-harmonization/fit/fc.npz`. [Scanner table and model](07_01_fit_fc_harmonization.md)
 
 ## Scripts
 

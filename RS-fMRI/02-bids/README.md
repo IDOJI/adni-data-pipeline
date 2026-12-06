@@ -1,10 +1,14 @@
-# 🟥 02 · Convert DICOM scans to BIDS
+# 🟥 Step 3 · Convert NIfTI to BIDS
 
 <a id="input"></a>
 
 ## 🟩 Input
 
-Use extracted ADNI DICOMs under `LONI_download/sourcedata/` with the stage 01 selection, or start with a folder containing participant NIfTI/JSON pairs. To verify an existing BIDS dataset, supply the selection and [independent conversion evidence](docs/02_08_verify_image_pairs.md). [DICOM and NIfTI folder examples](docs/02_04_convert_dicom.md)
+Use the Image ID mapping from [Step 1](../01-selection/README.md) and the participant NIfTI/JSON folders from [Step 2](docs/02_04_convert_dicom.md) or an extracted `Original.zip`. Each participant folder contains `EPI/` and `T1/` subfolders. For an existing BIDS dataset, start with [pair verification](#verify-the-boldt1w-pairs).
+
+<a id="convert-downloaded-dicoms-into-participant-folders"></a><a id="dicom-to-nifti"></a>
+
+If you have DICOMs, start with [Step 2 · Convert DICOM scans to NIfTI](docs/02_04_convert_dicom.md#run).
 
 <a id="run"></a>
 
@@ -13,42 +17,58 @@ Use extracted ADNI DICOMs under `LONI_download/sourcedata/` with the stage 01 se
 Set the paths below and run the commands in the same terminal. The commands use the Python environment under `$REPO/RS-fMRI`. [Python setup instructions](../support/docs/00_03_installation.md#install-the-python-environment)
 
 - **`REPO`** — the existing local `adni-data-pipeline` folder that contains `RS-fMRI/`.
-- **`ADNI_WORK_DIR`** — the private study folder from stage 01. Stage 02 writes and verifies the BIDS dataset in `bids/` inside this folder.
+- **`ADNI_WORK_DIR`** — the private study folder from Step 1. It contains the selected Image IDs and session mapping. The BIDS output goes in `bids/` inside this folder.
 
 ```sh
 REPO="$HOME/adni-data-pipeline"
 ADNI_WORK_DIR="$HOME/adni-work"
 ```
 
-<a id="set-the-bids-path"></a><a id="convert-downloaded-dicoms-into-participant-folders"></a>
-
-### 🟨 Convert DICOM to NIfTI
-
-`nifti` saves converted images in `$ADNI_WORK_DIR/nifti_from_dicom/`. To use another folder, pass its path directly after `nifti`. Add `--dicom "/path/to/download"` for downloads elsewhere. [dcm2niix setup](../support/docs/00_03_installation.md#stage-software)
-
-```sh
-"$REPO/RS-fMRI/.venv/bin/python" \
-  "$REPO/RS-fMRI/02-bids/code/02_00_prepare_bids.py" "$ADNI_WORK_DIR" nifti
-```
-
-<a id="organize-the-converted-images-as-bids"></a>
+<a id="set-the-bids-path"></a><a id="organize-the-converted-images-as-bids"></a><a id="nifti-to-bids"></a>
 
 ### 🟨 Build the BIDS dataset
 
-`convert` reads `$ADNI_WORK_DIR/nifti_from_dicom/`. For converted scans elsewhere, pass their folder directly after `convert`, for example `convert "/path/to/converted scans"`.
+The `convert` command reads the Step 1 mapping and builds `$ADNI_WORK_DIR/bids/` from the approved EPI–T1 pairs.
+
+#### Use the default NIfTI output
 
 ```sh
 "$REPO/RS-fMRI/.venv/bin/python" \
   "$REPO/RS-fMRI/02-bids/code/02_00_prepare_bids.py" "$ADNI_WORK_DIR" convert
 ```
 
+#### Use an extracted `Original.zip` or a custom NIfTI folder
+
+Start here if the scans are already converted. Pass the directory whose immediate children are the participant folders. If extraction creates `Original/Original/`, use the inner `Original/` that contains those folders.
+
+```sh
+"$REPO/RS-fMRI/.venv/bin/python" \
+  "$REPO/RS-fMRI/02-bids/code/02_00_prepare_bids.py" "$ADNI_WORK_DIR" convert "/path/to/extracted/Original/Original"
+```
+
+Each approved pair becomes one BIDS session named with both Image IDs. `convert` automatically generates the metadata files at the BIDS root.
+
+```text
+bids/
+├── dataset_description.json
+├── participants.tsv
+└── sub-999S9999/
+    └── ses-EPII901T1I902/
+        ├── func/
+        │   ├── sub-999S9999_ses-EPII901T1I902_task-rest_bold.nii.gz
+        │   └── sub-999S9999_ses-EPII901T1I902_task-rest_bold.json
+        └── anat/
+            ├── sub-999S9999_ses-EPII901T1I902_T1w.nii.gz
+            └── sub-999S9999_ses-EPII901T1I902_T1w.json
+```
+
 <a id="verify-the-boldt1w-pairs"></a>
 
 ### 🟨 Verify BOLD–T1w pairs
 
-Review `sourcedata/conversion/conversion-audit.tsv` inside BIDS and confirm the source records before binding. For a historical standalone import from participant folders, finish that selection and add `--evidence "/path/to/conversion-hashes.csv"` with an independent record outside BIDS.
+Review `bids/sourcedata/conversion/conversion-audit.tsv` before binding the converted pairs. When binding a BIDS dataset imported without a Step 1 receipt, supply the reviewed selection and [independent conversion evidence](docs/02_08_verify_image_pairs.md).
 
-If a BOLD sidecar lacks a valid `PhaseEncodingDirection`, `bind` reports the image, records it in `metadata/pipeline_errors.xlsx` and skips its pair. Verified pairs can continue to stage 03. If every pair is held, `bind` exits with an error.
+If a BOLD sidecar lacks a valid `PhaseEncodingDirection`, `bind` reports the image, records it in `metadata/pipeline_errors.xlsx` and skips its pair. Verified pairs can continue to Step 4. If every pair is held, `bind` exits with an error.
 
 ```sh
 "$REPO/RS-fMRI/.venv/bin/python" \
@@ -59,7 +79,7 @@ If a BOLD sidecar lacks a valid `PhaseEncodingDirection`, `bind` reports the ima
 
 ## 🟩 Results
 
-`nifti` writes `nifti_from_dicom/<PTID>/{EPI,T1}/` by default, naming each scan with its own date and Image ID. `convert` reads the Stage 1 session mapping and writes one BOLD and one T1w under `bids/sub-<PTID without underscores>/ses-EPII<epi digits>T1I<t1 digits>/`. `bind` writes the execution manifest and `02-bids/binding/07.binding-receipt.json`.
+`bind` writes the execution manifest and `02-bids/binding/07.binding-receipt.json`. Pass the same study folder to [Step 4](../03-preprocessing/README.md) to preprocess the verified sessions.
 
 ## 🟩 Code and guides
 

@@ -1,4 +1,4 @@
-# 🟥 04 · Denoise fMRI and compute connectivity with XCP-D
+# 🟥 Step 5 · Denoise fMRI and compute connectivity with XCP-D
 
 <a id="input"></a>
 
@@ -13,7 +13,7 @@ Use the same study’s `03-imaging/preprocessed-pairs.json` and the complete `de
 Set the paths below and run the commands in the same terminal. The commands use the Python environment under `$REPO/RS-fMRI`. [Python setup instructions](../support/docs/00_03_installation.md#install-the-python-environment)
 
 - **`REPO`** — the existing local `adni-data-pipeline` folder that contains `RS-fMRI/`.
-- **`ADNI_WORK_DIR`** — the private study folder from stage 03. The command finds the fMRIPrep results there through `03-imaging/preprocessed-pairs.json`.
+- **`ADNI_WORK_DIR`** — the private study folder from Step 4. The command finds the fMRIPrep results there through `03-imaging/preprocessed-pairs.json`.
 
 ```sh
 REPO="$HOME/adni-data-pipeline"
