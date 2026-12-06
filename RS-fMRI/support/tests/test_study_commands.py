@@ -636,6 +636,13 @@ def test_bind_reports_unsigned_epi_and_keeps_other_pair(tmp_path):
         assert 'EPI I201: missing or invalid PhaseEncodingDirection' in bound.stderr
     plans = json.loads((study / '02-bids/binding/05.execution-plans.json').read_text())
     assert [plan['epi_image_id'] for plan in plans] == ['200']
+    from openpyxl import load_workbook
+    sheet = load_workbook(study / 'metadata/pipeline_errors.xlsx')['Errors']
+    headers, *rows = sheet.values
+    errors = [dict(zip(headers, row)) for row in rows]
+    assert len(errors) == 2 and len({r['Run ID'] for r in errors}) == 2
+    assert all(r['Status'] == 'Skipped' and r['EPI Image ID'] == '201'
+               and 'PhaseEncodingDirection' in r['Reason'] for r in errors)
 
 
 def test_pair_layout_is_independent_of_nifti_directory_name(tmp_path):

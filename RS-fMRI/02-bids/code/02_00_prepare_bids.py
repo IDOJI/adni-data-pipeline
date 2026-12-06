@@ -1,11 +1,12 @@
 """Convert selected DICOMs to participant NIfTIs, organize BIDS sessions and verify EPI–T1 pairs."""
+from collections import defaultdict
 from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "support/start"))
 
 from support.study import existing, parser, run, selection_receipt, settings, stage_folder, study_bids
-from _shared import new_output
+from _shared import new_output, read
 from s3b_image_selection.selection_identity import VERSION as SELECTION_VERSION
 from s4_dcm2niix.convert import EVIDENCE, GENERATOR, convert, verify_conversion
 from s4_dcm2niix.original_to_bids import convert_original_to_bids
@@ -32,19 +33,42 @@ def convert_images(args, bids_root, nifti_dir, selection):
     else:
         receipt = existing(selection) if args.selection or selection.is_file() else None
         done, total = convert_original_to_bids(receipt, nifti_dir, destination, philips_nfq=args.philips_nfq)
-    print(f'Converted {done}/{total} Image IDs. See {destination / EVIDENCE / "conversion-audit.tsv"}')
+    audit = destination / EVIDENCE / 'conversion-audit.tsv'
+    for row in read(audit):
+        if row['status'] != 'converted':
+            image = {'epi' if row['MODALITY'] == 'EPI' else 't1': row['IMAGE_ID']}
+            args.errors.add(row['reason'], status='Held', subject=row['PTID'],
+                            session=row.get('bids_session_id', ''), evidence=audit, **image)
+    print(f'Converted {done}/{total} Image IDs. See {audit}')
     if done != total:
         raise ValueError('Some images are held or missing. Review the conversion audit.')
 
 
-def report_skipped_phase_encoding(bind_dir):
+def report_binding_holds(bind_dir, errors):
     manifest = binding.read_csv(bind_dir / binding.NAMES['epi'])
-    blocked = {row['EPI_IMAGE_ID']: row for row in manifest if not binding.true(row['PREPROCESSING_READY'])}
-    audit = binding.read_csv(bind_dir / binding.NAMES['files'])
-    missing_direction = {row['IMAGE_ID'] for row in audit if row['REASON'] == 'Phase encoding direction unverified'}
-    for iid in sorted(blocked.keys() & missing_direction):
-        print(f"Error: {blocked[iid]['PTID']} EPI I{iid}: missing or invalid PhaseEncodingDirection. "
-              "Skipping this EPI–T1 pair.", file=sys.stderr)
+    audit = bind_dir / binding.NAMES['files']
+    held_files = defaultdict(list)
+    for entry in binding.read_csv(audit):
+        if entry['STATUS'] != 'verified':
+            held_files[entry['IMAGE_ID']].append(entry)
+    for row in manifest:
+        if binding.true(row['PREPROCESSING_READY']):
+            continue
+        epi, t1 = row['EPI_IMAGE_ID'], row['PROPOSED_T1_IMAGE_ID']
+        blocked = row['READINESS_BLOCKERS']
+        reasons = {entry['REASON'] for entry in held_files[epi] + held_files[t1] if entry['IMAGE_ID']}
+        sessions = {entry['SESSION'] for entry in held_files[epi] if entry['SESSION']}
+        status = 'Held'
+        if any(entry['REASON'] == 'Phase encoding direction unverified' for entry in held_files[epi]):
+            status = 'Skipped'
+            reasons.discard('Phase encoding direction unverified')
+            reasons.add('Missing or invalid PhaseEncodingDirection')
+            print(f"Error: {row['PTID']} EPI I{epi}: missing or invalid PhaseEncodingDirection. "
+                  "Skipping this EPI–T1 pair.", file=sys.stderr)
+        elif blocked == 'not_selected_in_stage_1':
+            continue
+        errors.add(' | '.join([blocked, *sorted(reasons)]), status=status, subject=row['PTID'], epi=epi,
+                   t1=t1, session=', '.join(sorted(sessions)), evidence=audit if reasons else bind_dir / binding.NAMES['epi'])
 
 
 def bids(args):
@@ -99,7 +123,7 @@ def bids(args):
             summary = binding.read_json(saved['summary']['path'])
         else:
             summary = binding.run(config)
-        report_skipped_phase_encoding(bind_dir)
+        report_binding_holds(bind_dir, args.errors)
         print(f"Verified pairs: {summary['preprocessing_ready']}. Review {bind_dir}")
         if not summary['preprocessing_ready']:
             raise ValueError('No pairs are ready for imaging. See 04.epi-execution-manifest.csv.')
@@ -122,4 +146,4 @@ if __name__ == '__main__':
             cli.error('bind reads the BIDS dataset. Supply NIFTI_DIR with nifti or convert.')
         if args.action == 'convert' and args.dicom:
             cli.error('Choose one conversion source: NIFTI_DIR or --dicom.')
-    run(cli, bids, args=args)
+    run(cli, bids, args=args, stage='02-bids')

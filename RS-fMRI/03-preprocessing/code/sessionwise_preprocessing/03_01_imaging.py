@@ -87,6 +87,11 @@ def clinical_qc(args, folder):
 
 
 def process(args):
+    args.errors.stage = {
+        'run': '03-preprocessing', 'preprocess': '03-preprocessing', 'postprocess': '04-postprocessing',
+        'export': '05-export', 'iqms': '06-quality-control', 'finalize': '06-quality-control',
+        'clinical': '06-quality-control',
+    }[args.action]
     if args.action not in ('run', 'preprocess') and any((args.bids, args.pairs, args.binding)):
         raise ValueError('--bids, --binding and --pairs apply to preprocessing.')
     if args.action not in ('run', 'preprocess', 'postprocess') and any(

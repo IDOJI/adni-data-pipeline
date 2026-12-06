@@ -25,6 +25,8 @@ python support/workflow/00_03_inspect_pipeline.py doctor
 
 For an existing study, update the checkout in place and keep the absolute study path used by its execution records. Run `python3 support/00_00_setup.py` once after updating. This creates the local paths used by earlier commands. If setup reports a conflict, move the named file or folder to a safe location before retrying.
 
+Install updated Python dependencies in the checkout's environment after updating. Run `python -m pip install -r requirements.txt -r 07-harmonization/code/fc_harmonization/requirements.txt` from `RS-fMRI/` with its environment activated.
+
 Use the [optional Clinica review setup](../../02-bids/docs/02_09_review_historical_clinica.md) for existing Clinica exports.
 
 ## Stage software

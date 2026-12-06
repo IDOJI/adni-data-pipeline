@@ -40,6 +40,12 @@ Pass `"$ADNI_WORK_DIR"` to all seven stages. Stage 01 reads the collection and Q
 
 The scripts create `01-selection/`, `02-bids/`, `03-imaging/` and `04-harmonization/` here as you run them. These data paths also apply to earlier studies. The [stage folder examples](00_18_study_folder_by_stage.md) show where each handoff and result lands.
 
+## Error workbook
+
+The stage 01–07 commands append errors to `$ADNI_WORK_DIR/metadata/pipeline_errors.xlsx` after resolving the study folder. The first error, hold or skip creates the file. The **Errors** sheet records the UTC time, stage, command, participant and Image IDs when available, reason, evidence path and run ID. Filter by run ID to review one invocation. A retry can add a new record for the same scan.
+
+The workbook includes selection holds, DICOM or BIDS conversion and binding holds, and MRIQC, fMRIPrep and XCP-D execution failures or skips reported by the imaging commands. Detailed audits and container logs stay in their stage folders. Earlier audit files remain available at their original paths. Keep the workbook in the private study folder.
+
 <a id="external-bids"></a>
 
 ## BIDS stored outside the study folder

@@ -39,4 +39,4 @@ if __name__ == '__main__':
     for flag, label in [('inclusion', 'Step 9.B inclusion folder'), ('final-qc', 'Finalized XCP-D master TSV'),
                         ('scanners', 'Reviewed scanner map TSV'), ('output', 'New result directory')]:
         cli.add_argument('--' + flag, type=Path, help=label)
-    run(cli, analysis)
+    run(cli, analysis, stage='07-harmonization')

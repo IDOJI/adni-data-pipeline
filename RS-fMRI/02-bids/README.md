@@ -48,7 +48,7 @@ ADNI_WORK_DIR="$HOME/adni-work"
 
 Review `sourcedata/conversion/conversion-audit.tsv` inside BIDS and confirm the source records before binding. For a historical standalone import from participant folders, finish that selection and add `--evidence "/path/to/conversion-hashes.csv"` with an independent record outside BIDS.
 
-If a BOLD sidecar lacks a valid `PhaseEncodingDirection`, `bind` reports the image and skips its pair. Verified pairs can continue to stage 03. If every pair is held, `bind` exits with an error.
+If a BOLD sidecar lacks a valid `PhaseEncodingDirection`, `bind` reports the image, records it in `metadata/pipeline_errors.xlsx` and skips its pair. Verified pairs can continue to stage 03. If every pair is held, `bind` exits with an error.
 
 ```sh
 "$REPO/RS-fMRI/.venv/bin/python" \
