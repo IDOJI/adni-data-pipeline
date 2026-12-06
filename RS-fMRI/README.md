@@ -6,17 +6,17 @@
 
 <a id="select"></a><a id="convert"></a><a id="process"></a><a id="harmonize"></a><a id="structure"></a><a id="steps-and-commands"></a>
 
-## 🟩 Steps and commands
+## 🟩 Pipeline stages
 
-| Stage | Input | Run | Results |
-|---|---|:---:|---|
-| [01 · Select BOLD and T1w scans](01-selection/README.md) | [ADNI collections and QC tables](01-selection/README.md#input) | [Run](01-selection/README.md#run) | [Pair review and Image IDs](01-selection/README.md#results) |
-| [02 · Convert DICOM to BIDS](02-bids/README.md) | [DICOM or participant NIfTI/JSON pairs](02-bids/README.md#input) | [Run](02-bids/README.md#run) | [BIDS dataset and binding receipt](02-bids/README.md#results) |
-| [03 · Preprocess with fMRIPrep](03-preprocessing/README.md) | [Verified BIDS pairs](03-preprocessing/README.md#input) | [Run](03-preprocessing/README.md#run) | [MRIQC, fMRIPrep and confounds](03-preprocessing/README.md#results) |
-| [04 · Denoise and compute connectivity with XCP-D](04-postprocessing/README.md) | [Completed fMRIPrep derivatives](04-postprocessing/README.md#input) | [Run](04-postprocessing/README.md#run) | [Denoised BOLD, regional measures and FC](04-postprocessing/README.md#results) |
-| [05 · Export analysis tables and FC matrices](05-export/README.md) | [Completed XCP-D runs](05-export/README.md#input) | [Run](05-export/README.md#run) | [Tables and labelled FC matrices](05-export/README.md#results) |
-| [06 · Review imaging and clinical eligibility](06-quality-control/README.md) | [Imaging QC, visual review and clinical tables](06-quality-control/README.md#input) | [Run](06-quality-control/README.md#run) | [Imaging QC and inclusion audit](06-quality-control/README.md#results) |
-| [07 · Harmonize connectivity with ComBat](07-harmonization/README.md) | [Reviewed cohort, FC and scanner labels](07-harmonization/README.md#input) | [Run](07-harmonization/README.md#run) | [Scanner audit and original/adjusted FC](07-harmonization/README.md#results) |
+| Stage | Input | Results |
+|---|---|---|
+| [01 · Select BOLD and T1w scans](01-selection/README.md) | ADNI collections and QC tables | Pair review and Image IDs |
+| [02 · Convert DICOM to BIDS](02-bids/README.md) | DICOM or participant NIfTI/JSON pairs | BIDS dataset and binding receipt |
+| [03 · Preprocess with fMRIPrep](03-preprocessing/README.md) | Verified BIDS pairs | MRIQC, fMRIPrep and confounds |
+| [04 · Denoise and compute connectivity with XCP-D](04-postprocessing/README.md) | Completed fMRIPrep derivatives | Denoised BOLD, regional measures and FC |
+| [05 · Export analysis tables and FC matrices](05-export/README.md) | Completed XCP-D runs | Tables and labelled FC matrices |
+| [06 · Review imaging and clinical eligibility](06-quality-control/README.md) | Imaging QC, visual review and clinical tables | Imaging QC and inclusion audit |
+| [07 · Harmonize connectivity with ComBat](07-harmonization/README.md) | Reviewed cohort, FC and scanner labels | Scanner audit and original/adjusted FC |
 
 ## 🟩 Find files
 
