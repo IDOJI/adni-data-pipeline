@@ -4,7 +4,28 @@
 
 ## 🟩 Input
 
-Use `bids/` and the binding receipt at `02-bids/binding/07.binding-receipt.json`. Put `license.txt` and `templateflow/` in the study folder and [load the MRIQC and fMRIPrep images](../support/docs/00_03_installation.md#load-the-stage-03-preprocessing-images).
+Pass **`$ADNI_WORK_DIR/bids`** to the preprocessing command. After stage 02 `bind`, the key input paths look like this for one synthetic participant and one verified session.
+
+```text
+adni-work/                                      # $ADNI_WORK_DIR
+├── bids/                                       # $BIDS: pass this folder to stage 03
+│   ├── dataset_description.json
+│   ├── participants.tsv
+│   └── sub-999S9999/
+│       └── ses-EPII901T1I902/
+│           ├── func/                           # Resting-state EPI, Image ID I901
+│           │   ├── sub-999S9999_ses-EPII901T1I902_task-rest_bold.nii.gz
+│           │   └── sub-999S9999_ses-EPII901T1I902_task-rest_bold.json
+│           └── anat/                           # T1-weighted MRI, Image ID I902
+│               ├── sub-999S9999_ses-EPII901T1I902_T1w.nii.gz
+│               └── sub-999S9999_ses-EPII901T1I902_T1w.json
+├── 02-bids/binding/07.binding-receipt.json      # Stage 02 verification record
+├── metadata/bids_session_mapping.tsv            # Image IDs and acquisition dates
+├── license.txt                                  # FreeSurfer license
+└── templateflow/                                # Populated TemplateFlow cache
+```
+
+Each verified EPI–T1 pair has its own `ses-…/` folder. Keep the stage 01 and 02 outputs in place so preprocessing can verify the files listed in the receipt. Before running, [load the MRIQC and fMRIPrep images](../support/docs/00_03_installation.md#load-the-stage-03-preprocessing-images).
 
 <a id="input-paths"></a>[Raw BIDS and paired-session trees](docs/03_00_preprocess.md#input-paths) · [External BIDS](../support/docs/00_04_setup.md#external-bids)
 
