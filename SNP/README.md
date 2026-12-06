@@ -1,33 +1,34 @@
 # 🟥 ADNI SNP Processing
 
-Scripts and instructions for ADNI SNP quality control, TOPMed r3 imputation and array merging, based on [Eissman et al. (2024), Methods 2.4](https://doi.org/10.1002/alz.13507). The QC code is included as a pinned [GWAS_QC submodule](01_upstream/GWAS_QC).
+Process ADNI genotyping arrays with the pinned [GWAS_QC code](01_upstream/GWAS_QC). The workflow adapts [Eissman et al. (2024), Methods 2.4](https://doi.org/10.1002/alz.13507). [Known differences](06_docs/methods.md#known-code-differences)
 
-Local helpers plan or run individual QC stages and check source versions, job records and variant compatibility. TOPMed submission and sample review are separate steps. Review the [known code differences](06_docs/methods.md#known-code-differences) before processing a cohort.
+## 🟩 Input
 
-## 🟩 Workflow
+Prepare PLINK BED/BIM/FAM files per batch, sex metadata and the reference files listed in [installation and inputs](06_docs/installation.md#inputs). Use a [separate workflow for chromosome X](06_docs/chromosome_x.md).
 
-[![Genotyping batches pass through quality control, TOPMed imputation, PLINK merging, relatedness checks and ancestry PCA.](../.github/diagrams/snp_workflow.png)](../.github/diagrams/snp_workflow.png)
+## 🟩 Run
 
-[Mermaid source](../.github/diagrams/snp_workflow.mmd)
+Start with the [runnable toy walkthrough](07_toy/README.md) to see the commands and expected outputs. It uses synthetic genotypes and an offline TOPMed fixture. For ADNI data, [configure your runtime and paths](06_docs/installation.md#1-configure-paths) and process each batch separately through post-imputation QC.
 
-Process each batch separately through post-imputation QC. Chromosome X uses a [separate workflow](06_docs/chromosome_x.md).
+| Stage | Run | Handoff |
+|---|---|---|
+| Pre-imputation QC | [Run for each batch](06_docs/installation.md#2-run-pre-imputation-qc) | Reviewed genotype files |
+| TOPMed r3 imputation | [Submit jobs and save server records](06_docs/installation.md#3-complete-hosted-imputation) | Dosage VCFs per batch and job reports |
+| Post-imputation QC | [Run part 1](06_docs/installation.md#4-run-post-imputation-part-1) and [part 2](06_docs/installation.md#5-run-post-imputation-part-2) | Reviewed ancestry-specific genotype files |
+| Array merging and final QC | [Check TOPMed records](06_docs/installation.md#record-topmed-jobs) and [merge with PLINK](06_docs/merging.md) | Merged genotypes and reviewed sample lists |
 
-## 🟩 Getting started
+## 🟩 Results
 
-Start with the **[copy-and-paste toy walkthrough](07_toy/README.md)**. It includes public synthetic inputs, one command block per stage, fixed expected results and a comparison command. The TOPMed handoff uses an explicitly labelled offline fixture.
+Keep the merged PLINK files, final sample exclusions, relatedness checks and ancestry PCs in your private output folder. [Final QC](06_docs/merging.md#4-final-qc)
 
-For your own data, use [installation and execution](06_docs/installation.md) to configure the runtime and run the upstream QC scripts. Keep research data and outputs outside this repository.
+## 🟩 Find files
 
-## 🟩 Guides
-
-| Guide | Contents |
+| Folder | Contents |
 |---|---|
-| [Toy walkthrough](07_toy/README.md) | Runnable stages, attached inputs and result comparison |
-| [Methods](06_docs/methods.md) | QC thresholds, study scope and implementation differences |
-| [Installation and execution](06_docs/installation.md) | Tools, input files, configuration and TOPMed records |
-| [Array merging](06_docs/merging.md) | Duplicate samples, allele checks, PLINK merge and final QC |
-| [Variant check](02_custom/README.md) | Local BIM/FRQ helper and its outputs |
-| [Chromosome X](06_docs/chromosome_x.md) | X-specific steps and autosomal sample handoff |
-| [Versions](03_config/versions.md) · [Tests](06_docs/validation.md) | Source pin, runtime records and test scope |
+| [`01_upstream/`](01_upstream/GWAS_QC) | Pinned upstream QC code |
+| [`02_custom/`](02_custom/README.md) | Local variant compatibility check |
+| [`03_config/`](03_config/) · [`04_workflow/`](04_workflow/) | Example settings and stage runner |
+| [`05_tests/`](05_tests/) · [`06_docs/`](06_docs/) | Tests, methods and execution guides |
+| [`07_toy/`](07_toy/README.md) | Synthetic input and output comparison |
 
-Attribution: [NOTICE.md](NOTICE.md). Maintenance: [Repository instructions.md](<Repository instructions.md>).
+[Workflow diagram](06_docs/README.md#workflow) · [Validation](06_docs/validation.md) · [Credits](NOTICE.md) · [Repository instructions](<Repository instructions.md>)

@@ -1,12 +1,16 @@
 # 🟥 05 · Export analysis tables and connectivity matrices
 
-## 🟩 Overview
+<a id="input"></a>
 
-Export scan, volume and ROI tables from completed stage 04 results. Each Pearson FC matrix keeps its ROI labels on both axes.
+## 🟩 Input
 
-## 🟩 Set local paths
+Use completed XCP-D runs in the study and their `03-imaging/processed-pairs.json` records.
 
-Set `REPO` to your code checkout. Set `ADNI_WORK_DIR` to the same private work folder used in stage 01 (the folder containing `01-selection/`). Run the blocks in the same terminal.
+<a id="run"></a>
+
+## 🟩 Run
+
+Set `REPO` and `ADNI_WORK_DIR` to your local paths and run the blocks in the same terminal. On a new checkout, [install the Python environment](../support/docs/00_03_installation.md#install-the-python-environment) after cloning.
 
 ```sh
 REPO="$HOME/adni-data-pipeline"
@@ -16,16 +20,20 @@ RSFMRI="$REPO/RS-fMRI"
 [ -e "$REPO/.git" ] || git clone https://github.com/IDOJI/adni-data-pipeline.git "$REPO"
 ```
 
-On first use, [install the Python environment](../support/docs/00_03_installation.md#install-the-python-environment) and [set up the study folder](../support/docs/00_04_setup.md#choose-a-home-for-your-data).
-
-## 🟩 Export the tables
+<a id="export-the-tables"></a>
 
 ```sh
 "$RSFMRI/.venv/bin/python" "$RSFMRI/05-export/code/05_00_export.py" "$BIDS"
 ```
 
-## 🟩 Load tables and FC matrices
+Add `--format parquet` for typed tables or `--format rds` for R data frames and a named numeric FC matrix. RDS export requires Rscript.
 
-Find the tables and `fc.tsv` under `03-imaging/analysis/<config-id>/tsv/` in your study. Add `--format rds` for R data frames and a named numeric FC matrix. [Loading examples](docs/05_01_load_analysis_outputs.md)
+<a id="results"></a>
 
-[Code](code/) · [Guide](docs/05_00_export.md)
+## 🟩 Results
+
+Open `03-imaging/analysis/<config-id>/tsv/` for the default export. Use each pair’s `scans.tsv` to find the run’s volume and ROI tables and its `fc.tsv` matrix, with ROI labels on both axes. [Loading examples](docs/05_01_load_analysis_outputs.md)
+
+## 🟩 Code and guides
+
+[Code](code/) · [Stage guide](docs/05_00_export.md) · [All guides](docs/)
