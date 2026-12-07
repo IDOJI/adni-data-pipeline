@@ -1,6 +1,8 @@
 # 03.12 · Preprocessing scripts
 
-Preview concurrency with `--dry-run`, or cap it with `--max-cpus`, `--max-memory-gib` and `--max-jobs`. The scheduler records `validated_acquisitions_per_hour` in `$ADNI_WORK_DIR/03-imaging/resources/*-schedule.jsonl`.
+Use `--jobs N` to request a fixed number of concurrent preprocessing pairs from the first batch. The scheduler divides the configured CPU and memory budget across those pairs in a new study. A resumed study retains its saved per-pair allocation. Check the plan with `--dry-run`. Disk space, reserved resources, and any `--max-cpus` or `--max-memory-gib` caps still apply. Use `--max-jobs` for an upper bound in automatic mode.
+
+The scheduler records `validated_acquisitions_per_hour` in `$ADNI_WORK_DIR/03-imaging/resources/*-schedule.jsonl`.
 
 <a id="script-origins"></a>
 

@@ -138,6 +138,44 @@ def test_global_cap_across_two_independent_studies_and_failure(runtime):
     assert not scheduler.inspect_leases()
 
 
+def test_manual_preprocessing_runs_two_pairs_in_first_wave(runtime):
+    root, snap = runtime
+    snap['cpu_limits'].update(host=8, docker=8)
+    snap['memory_limits'].update(host=20 * GIB, docker=20 * GIB)
+    snap.update(host_idle_cpus=0.5, host_available_memory=3 * GIB)
+    plan = scheduler.allocate_stage('preprocess', root, 4, jobs=2)
+    assert (plan['available_jobs'], plan['concurrent_jobs']) == (2, 2)
+    assert (plan['cpus_per_job'], plan['memory_gib_per_job']) == (4, 10)
+
+    wave = threading.Barrier(2, timeout=5)
+
+    def worker(index):
+        wave.wait()
+        return index
+
+    assert scheduler.run_jobs('preprocess', root, range(4), plan, worker,
+                              job_path=lambda i: root / f'case-{i}') == [0, 1, 2, 3]
+    events = [json.loads(line) for line in (root / 'resources/preprocess-schedule.jsonl').read_text().splitlines()]
+    assert events[0]['available_slots'] == 2
+    assert events[-1]['peak_active_jobs'] == 2
+    assert not scheduler.inspect_leases()
+
+
+def test_manual_preprocessing_keeps_quotas_and_disk_checks(runtime):
+    root, snap = runtime
+    with pytest.raises(ValueError, match='concurrency limit is 1'):
+        scheduler.allocate_stage('preprocess', root, 3, jobs=2, max_memory_gib=20,
+                                 fixed_resources={'cpus': 2, 'docker_memory': '12g'})
+    with pytest.raises(ValueError, match='at least 1 CPU and 8 GiB'):
+        scheduler.allocate_stage('preprocess', root, 3, jobs=3, max_memory_gib=20)
+
+    snap['disks']['other-device'] = dict(paths=['/scratch'], total=100 * GIB, free=29 * GIB)
+    plan = scheduler.allocate_stage('preprocess', root, 2, jobs=2)
+    assert plan['available_jobs'] == 0 and plan['limiting_factors'] == ['disk /scratch']
+    with pytest.raises(ValueError, match='Insufficient free disk'):
+        scheduler.run_jobs('preprocess', root, [0, 1], plan, lambda _: pytest.fail('worker started'))
+
+
 def test_pressure_between_admissions(runtime, monkeypatch):
     root, snap = runtime
     plan = scheduler.allocate_stage('postprocess', root, 4, max_jobs=2, fixed_resources={'cpus': 4, 'docker_memory': '8g'})

@@ -97,6 +97,8 @@ def process(args):
     if args.action not in ('run', 'preprocess', 'postprocess') and any(
             value is not None for value in (args.max_cpus, args.max_memory_gib, args.max_jobs)):
         raise ValueError('Resource limits apply to preprocessing and postprocessing.')
+    if args.jobs is not None and args.action not in ('run', 'preprocess'):
+        raise ValueError('--jobs applies to preprocessing.')
     if args.dry_run and args.action not in ('run', 'preprocess', 'postprocess'):
         raise ValueError('--dry-run previews the imaging resource allocation.')
     if args.action != 'export' and args.format is not None:
@@ -147,11 +149,19 @@ def main(actions=('run', 'preprocess', 'postprocess', 'export', 'iqms', 'finaliz
     if imaging.intersection(actions):
         cli.add_argument('--max-cpus', type=int, help='CPU budget ceiling')
         cli.add_argument('--max-memory-gib', type=int, help='Memory budget ceiling in GiB')
-        cli.add_argument('--max-jobs', type=int, help='Maximum concurrent acquisitions')
+        concurrency = cli.add_mutually_exclusive_group()
+        concurrency.add_argument('--max-jobs', type=int, help='Cap automatic concurrency')
+        if {'run', 'preprocess'}.intersection(actions):
+            concurrency.add_argument('--jobs', type=int, metavar='N',
+                                     help='Run N preprocessing pairs concurrently from the start')
         cli.add_argument('--dry-run', action='store_true', help='Preview resources without starting jobs')
     if 'export' in actions:
         cli.add_argument('--format', choices=('tsv', 'parquet', 'rds'), help='Analysis export format (default: tsv)')
-    run(cli, process)
+    cli.set_defaults(jobs=None)
+    args = cli.parse_args()
+    if args.jobs is not None and args.jobs < 1:
+        cli.error('--jobs must be a positive integer.')
+    run(cli, process, args=args)
 
 
 if __name__ == '__main__':

@@ -437,7 +437,8 @@ def preprocess(args, folder):
     def storage(plan):
         return preprocess_storage(folder, plan, revision)
     mounts = [path for plan in pending for path in storage(plan)]
-    allocation = allocate_stage('preprocess', folder, len(pending), fixed_resources=fixed, scratch=mounts, **limits(args))
+    allocation = allocate_stage('preprocess', folder, len(pending), fixed_resources=fixed, scratch=mounts,
+                                jobs=getattr(args, 'jobs', None), **limits(args))
     if dry_run:
         preview('preprocess', allocation)
         return
