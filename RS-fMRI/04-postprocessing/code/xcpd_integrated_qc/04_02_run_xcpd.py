@@ -431,6 +431,10 @@ def command(cfg, row, attempt, name, create=True):
     cache = Path(cfg['root']) / 'postprocessing/cache' / name
     cache.mkdir(parents=True, exist_ok=True)
     input_root = Path(cfg.get('fmriprep_root') or Path(row['source_pair']) / 'fmriprep')
+    input_mount = ['-v', str(input_root.resolve()) + ':/input:ro']
+    if (input_root / 'logs/reports').is_dir():
+        # The report mirrors contain BIDS-named copies that PyBIDS also indexes.
+        input_mount += ['--tmpfs', '/input/logs/reports:ro,noexec,nosuid,nodev,size=1m']
     work_mount = []
     if cfg.get('work_root'):
         work = attempt_work(cfg, row, attempt)
@@ -443,7 +447,7 @@ def command(cfg, row, attempt, name, create=True):
             '-e', 'OPENBLAS_NUM_THREADS=1', '-e', 'MKL_NUM_THREADS=1',
             '-e', 'OMP_NUM_THREADS=' + str(cfg['resources']['omp_nthreads']),
             '-e', 'ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS=' + str(cfg['resources']['omp_nthreads']),
-            '-v', str(input_root.resolve()) + ':/input:ro',
+            *input_mount,
             '-v', str(attempt.resolve()) + ':/job', *work_mount, '-v', str(cache) + ':/cache',
             '-v', cfg['templateflow'] + ':/templateflow', '-v', cfg['license'] + ':/license.txt:ro',
             '--entrypoint', 'python', cfg['image'], '/job/container_entry.py', *xcp_args(cfg, row)]
