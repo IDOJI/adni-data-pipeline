@@ -14,7 +14,7 @@ def test_cli_appends_failures_from_two_stages_to_one_workbook(tmp_path):
     sheet = load_workbook(tmp_path / 'metadata/pipeline_errors.xlsx')['Errors']
     headers, *rows = sheet.values
     errors = [dict(zip(headers, row)) for row in rows]
-    assert [(r['Stage'], r['Status']) for r in errors] == [('01-selection', 'Error'), ('03-preprocessing', 'Error')]
+    assert [(r['Stage'], r['Status']) for r in errors] == [('01-selection', 'Error'), ('04-preprocessing', 'Error')]
     assert 'MRIQC.csv' in errors[0]['Reason']
     assert '07.binding-receipt.json' in errors[1]['Reason']
     assert errors[0]['Run ID'] != errors[1]['Run ID']
@@ -52,7 +52,7 @@ def test_concurrent_appends_and_failed_write_preserve_workbook(tmp_path, monkeyp
 def test_xcpd_failure_and_skip_include_image_ids_and_evidence(tmp_path, imaging):
     from support.error_log import StudyErrors
 
-    errors = StudyErrors(tmp_path, '04-postprocessing', 'postprocess')
+    errors = StudyErrors(tmp_path, '05-postprocessing', 'postprocess')
     for epi, outcome in [('200', 'failed'), ('201', 'skipped_insufficient_time')]:
         attempt = tmp_path / epi
         attempt.mkdir()

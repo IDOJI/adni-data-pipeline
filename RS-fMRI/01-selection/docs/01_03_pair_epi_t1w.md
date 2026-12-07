@@ -10,7 +10,7 @@
 
 From `RS-fMRI/`, after [setup](../../support/docs/00_03_installation.md):
 
-1. Export reviewed T1 and resting-fMRI collection CSVs and the original Study Files through [Step 2](../../02-bids/docs/02_02_download_images.md).
+1. Export reviewed T1 and resting-fMRI collection CSVs and the original Study Files through [Step 2](../../03-bids/docs/02_02_download_images.md).
 2. Produce [3.A source QC](01_02_check_source_quality.md). Its `artifact.json` must bind the unchanged `image_qc.tsv` used here.
 3. Copy [image_selection.example.json](../code/image_selection.example.json) to an external private configuration and replace every `/ABS` path.
 4. Run against a new external output directory:
@@ -31,7 +31,7 @@ Rebuild 3.A first: old artifacts lack original MRIQC series type/description. Th
 - `cross_date_candidate_window_days: null` considers all supplied dates. A positive integer limits the absolute acquisition-date gap, and the audit retains outside-window candidates. A unique top-ranked T1 can precede or follow the EPI.
 - Acceleration is recorded, not used as a quality preference. Image ID ordering only makes reports stable; it never breaks a scientific tie.
 
-All rows remain `PREPROCESSING_READY=False` and `ANALYSIS_READY=False` here. A selected `same_day_proposed` or `cross_date_proposed` row still needs exact [5.D binding](../../02-bids/docs/02_08_verify_image_pairs.md), intake and later imaging/clinical checks. ADNI4 and other protocol extensions remain review cases.
+All rows remain `PREPROCESSING_READY=False` and `ANALYSIS_READY=False` here. A selected `same_day_proposed` or `cross_date_proposed` row still needs exact [5.D binding](../../03-bids/docs/02_08_verify_image_pairs.md), intake and later imaging/clinical checks. ADNI4 and other protocol extensions remain review cases.
 
 ## Output contract
 

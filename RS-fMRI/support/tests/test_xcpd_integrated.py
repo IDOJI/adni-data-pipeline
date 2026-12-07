@@ -368,6 +368,24 @@ def test_readonly_input_mount(cfg,tmp_path):
     cmd=p.command(cfg,r,tmp_path/'job','fixture')
     assert str(tmp_path/'fmriprep')+':/input:ro' in cmd
     assert '--notrack' in cmd and '--combine-runs' in cmd and cmd[cmd.index('--combine-runs')+1]=='n'
+    assert '--tmpfs' not in cmd
+
+
+def test_report_mirrors_are_hidden_only_inside_xcpd(cfg, tmp_path):
+    r = row()
+    r['source_pair'] = str(tmp_path / 'case')
+    root = tmp_path / 'published-fmriprep'
+    mirror = root / 'logs/reports' / r['sub'] / r['ses']
+    mirror.mkdir(parents=True)
+    report = mirror / 'report.html'
+    report.write_text('report')
+    cfg.update(root=str(tmp_path), fmriprep_root=str(root))
+
+    cmd = p.command(cfg, r, tmp_path / 'job', 'fixture')
+
+    assert str(root) + ':/input:ro' in cmd
+    assert cmd[cmd.index('--tmpfs') + 1] == '/input/logs/reports:ro,noexec,nosuid,nodev,size=1m'
+    assert report.read_text() == 'report'
 
 def test_xcpd_does_not_consume_s6_s7_slots(tmp_path,cfg):
     cfg.pop('_config_id');cfg['root']=str(tmp_path);cp=tmp_path/'cfg.json';p.save(cp,cfg);app=p.Pipeline(cp)

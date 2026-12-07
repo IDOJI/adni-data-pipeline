@@ -24,7 +24,7 @@ def test_setup_reuses_only_verified_public_cache_payloads(tmp_path, monkeypatch)
     config.mkdir(parents=True)
     for name in ('legacy-paths.json', 'stage-paths.json'):
         (config / name).write_text('{}')
-    stage = root / '04-postprocessing'
+    stage = root / '05-postprocessing'
     previous, current = stage / 'atlas_bold', stage / 'code/atlas_bold'
     cache = Path('02_atlases/templateflow/tpl-example')
     for folder in (previous, current):

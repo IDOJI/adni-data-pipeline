@@ -59,10 +59,10 @@ def test_fresh_native_checkout_needs_no_upstream_git_or_network(checkout):
     assert result['distribution'] == 'integrated-source'
     assert result['protocol_clean']
     assert result['protocol_files'] == source.inspect_protocol(ROOT)['protocol_files']
-    assert (root / '02-bids/code/02_03_convert_dicom.py').is_file()
-    assert not (root / '02-bids/dcm2niix').exists()
+    assert (root / '03-bids/code/02_03_convert_dicom.py').is_file()
+    assert not (root / '03-bids/dcm2niix').exists()
     assert not (root / '01-selection/setup_account').exists()
-    atlas = root / '04-postprocessing/code/atlas_bold'
+    atlas = root / '05-postprocessing/code/atlas_bold'
     locks = json.loads((atlas / 'sources.lock.json').read_text())['sources']
     assert result['optional_source_commits'] == {
         's11_atlas_bold/' + spec['path']: spec['commit'] for spec in locks.values()}
@@ -73,7 +73,7 @@ def test_fresh_native_checkout_needs_no_upstream_git_or_network(checkout):
 
 def test_owned_code_can_change_without_repinning_original_commit(checkout):
     repo, root = checkout
-    path = root / '06-quality-control/code/06_02_summarize_motion_from_confounds.py'
+    path = root / '07-quality-control/code/06_02_summarize_motion_from_confounds.py'
     original = source.inspect_protocol(root)
     path.write_text(path.read_text() + '\n# Synthetic reviewed edit.\n')
     with pytest.raises(ValueError, match='uncommitted source'):
@@ -94,15 +94,15 @@ def test_flattening_keeps_source_identity_and_excludes_other_stage_files(checkou
     repo, root = checkout
     original = source.inspect_protocol(root)
     number = '02_03_convert_dicom.py'
-    flat = root / '02-bids/code' / number
-    method = root / '02-bids/dcm2niix'
+    flat = root / '03-bids/code' / number
+    method = root / '03-bids/dcm2niix'
     method.mkdir()
     old = method / number
     flat.rename(old)
     # Reproduce the prior numbered method-directory layout without editing bytes.
     alias_path = root / 'support/config/legacy-paths.json'
     aliases = json.loads(alias_path.read_text())
-    aliases.pop('02-bids/dcm2niix/' + number)
+    aliases.pop('03-bids/dcm2niix/' + number)
     for key, target in aliases.items():
         if target == str(flat.relative_to(root)):
             aliases[key] = str(old.relative_to(root))
@@ -110,7 +110,7 @@ def test_flattening_keeps_source_identity_and_excludes_other_stage_files(checkou
     git(repo, 'add', '-A')
     git(repo, '-c', 'user.name=Test', '-c', 'user.email=synthetic@example.invalid',
         'commit', '-qm', 'Synthetic path-only relocation')
-    stage = root / '02-bids'
+    stage = root / '03-bids'
     (stage / 'unrelated.md').write_text('Independent stage documentation')
     (stage / 'code/02_00_prepare_bids.py').write_text('# Unrelated study entry point')
     relocated = source.inspect_protocol(root)
@@ -123,7 +123,7 @@ def test_preprocessing_task_folders_preserve_the_original_method_inventory(check
     grouped = source.inspect_protocol(root)
     config = root / 'support/config/legacy-paths.json'
     aliases = json.loads(config.read_text())
-    code = Path('03-preprocessing/code')
+    code = Path('04-preprocessing/code')
     moves = {old: new for old, new in aliases.items()
              if Path(old).parent == code and Path(new).parent != code and Path(new).name == Path(old).name}
     assert len(moves) == 16
@@ -142,7 +142,7 @@ def test_preprocessing_task_folders_preserve_the_original_method_inventory(check
 
 def test_preprocessing_setup_preserves_older_direct_and_chained_links(tmp_path):
     setup = runpy.run_path(str(ROOT / 'support/00_00_setup.py'))['setup']
-    stage = Path('03-preprocessing')
+    stage = Path('04-preprocessing')
     config = tmp_path / 'support/config'
     config.mkdir(parents=True)
     (config / 'stage-paths.json').write_text('{}')
@@ -172,7 +172,7 @@ def test_preprocessing_setup_preserves_older_direct_and_chained_links(tmp_path):
 
 def test_redirected_canonical_source_and_generated_alias_are_rejected(checkout):
     _, root = checkout
-    canonical = root / '02-bids/code/02_03_convert_dicom.py'
+    canonical = root / '03-bids/code/02_03_convert_dicom.py'
     other = canonical.with_name('replacement.py')
     canonical.rename(other)
     canonical.symlink_to(other.name)
@@ -180,9 +180,9 @@ def test_redirected_canonical_source_and_generated_alias_are_rejected(checkout):
         source.inspect_protocol(root, require_clean=False)
     canonical.unlink()
     other.rename(canonical)
-    alias = root / '02-bids/dcm2niix/convert.py'
+    alias = root / '03-bids/dcm2niix/convert.py'
     alias.parent.mkdir()
-    alias.symlink_to(root / '02-bids/code/02_00_prepare_bids.py')
+    alias.symlink_to(root / '03-bids/code/02_00_prepare_bids.py')
     with pytest.raises(ValueError, match='redirected'):
         source.inspect_protocol(root, require_clean=False)
 
@@ -218,8 +218,8 @@ def test_untracked_source_and_staged_deletion_are_rejected(checkout):
     with pytest.raises(ValueError, match='uncommitted source'):
         source.inspect_protocol(root)
     extra.unlink()
-    for name in ('01-selection/code/source_qc', '02-bids/code/post_clinica_qc',
-                 '03-preprocessing/code/sessionwise_preprocessing'):
+    for name in ('01-selection/code/source_qc', '03-bids/code/post_clinica_qc',
+                 '04-preprocessing/code/sessionwise_preprocessing'):
         extra = root / name / 'unreviewed.py'
         extra.write_text('# Synthetic unreviewed module in a canonical method directory.\n')
         with pytest.raises(ValueError, match='uncommitted source'):

@@ -17,7 +17,7 @@ def command(config, output, seed=1123):
         raise ValueError('Use an external new output directory')
     if output.exists() and any(output.iterdir()):
         raise ValueError('Use a new output directory; preserve historical cohort results')
-    original = LAB/'03-preprocessing/code/diagnostics/03_09_mriqc_outliers.R'
+    original = LAB/'04-preprocessing/code/diagnostics/03_09_mriqc_outliers.R'
     # Rscript -e has no --file argument, so the existing script resolves its repo
     # from the explicit cwd. Its scientific thresholds and fixed internal seeds remain intact.
     expression = 'if (!("iso_seed" %in% names(formals(rrobot::SHASH_out)))) stop("Use rrobot with explicit iso_seed support; R set.seed alone does not seed isotree");' + \

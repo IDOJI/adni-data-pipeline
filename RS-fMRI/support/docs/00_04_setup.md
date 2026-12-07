@@ -50,19 +50,19 @@ The workbook includes selection holds, DICOM or BIDS conversion and binding hold
 
 ## BIDS stored outside the study folder
 
-Earlier studies can keep BIDS in `02-bids/rawdata`. If `bids/` or `02-bids/rawdata` links to an existing dataset on another drive, pass the study folder as usual. To bind a dataset elsewhere without a link, supply its path and the ADNI work directory. Step 3 requires the Step 1 selection and conversion evidence. [Binding requirements](../../02-bids/docs/02_08_verify_image_pairs.md)
+Earlier studies can keep BIDS in `02-bids/rawdata`. If `bids/` or `02-bids/rawdata` links to an existing dataset on another drive, pass the study folder as usual. To bind a dataset elsewhere without a link, supply its path and the ADNI work directory. Step 3 requires the Step 1 selection and conversion evidence. [Binding requirements](../../03-bids/docs/02_08_verify_image_pairs.md)
 
 ```sh
 BIDS="/absolute/path/to/external/BIDS"
 "$REPO/RS-fMRI/.venv/bin/python" \
-  "$REPO/RS-fMRI/02-bids/code/02_00_prepare_bids.py" "$ADNI_WORK_DIR" bind --bids "$BIDS"
+  "$REPO/RS-fMRI/03-bids/code/02_00_prepare_bids.py" "$ADNI_WORK_DIR" bind --bids "$BIDS"
 ```
 
 To preprocess the verified pairs, run this in the same terminal.
 
 ```sh
 "$REPO/RS-fMRI/.venv/bin/python" \
-  "$REPO/RS-fMRI/03-preprocessing/code/03_00_preprocess.py" "$ADNI_WORK_DIR" --bids "$BIDS"
+  "$REPO/RS-fMRI/04-preprocessing/code/03_00_preprocess.py" "$ADNI_WORK_DIR" --bids "$BIDS"
 ```
 
 For Steps 5–8, pass `"$ADNI_WORK_DIR"` as the first argument to use that study’s derivatives and review records.

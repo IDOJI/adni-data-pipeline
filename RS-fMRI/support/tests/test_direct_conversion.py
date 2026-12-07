@@ -109,9 +109,9 @@ def test_nifti_step_from_downloaded_dicom(tmp_path, participant_root):
     for iid in ('100', '200', '201', '999'):
         source(dicom, iid)
     source_hashes = {path: sha(path) for path in dicom.rglob('*.dcm')}
-    command = Path(__file__).resolve().parents[2] / '02-bids/code/02_00_prepare_bids.py'
+    command = Path(__file__).resolve().parents[2] / '02-dicom-to-nifti/code/02_00_convert_dicom.py'
     path_args = ['chosen NIfTI folder'] if participant_root else []
-    args = [sys.executable, command, study, 'nifti', *path_args]
+    args = [sys.executable, command, study, *path_args]
     if participant_root:
         args.extend(['--dicom', str(dicom / '999_S_9999')])
     result = subprocess.run(args, cwd=tmp_path, text=True, capture_output=True)
@@ -136,7 +136,8 @@ def test_nifti_step_from_downloaded_dicom(tmp_path, participant_root):
 
     # Building BIDS from saved NIfTIs requires only the chosen NIfTI directory.
     dicom.rename(dicom.with_name('archived-download'))
-    convert = [sys.executable, command, study, 'convert', *path_args]
+    bids_command = Path(__file__).resolve().parents[2] / '03-bids/code/02_00_prepare_bids.py'
+    convert = [sys.executable, bids_command, study, 'convert', *path_args]
     env = dict(os.environ, PATH=str(tmp_path))
     result = subprocess.run(convert, cwd=tmp_path, env=env, text=True, capture_output=True)
     assert result.returncode == 0, result.stderr
@@ -290,7 +291,7 @@ def test_v4_pair_layout_preserves_cross_date_and_reused_t1(tmp_path, direct_dico
     t1.parent.rename(t1.parent.with_name('2019-12-30_12_31_36.0'))
     for iid in ('200', '201', '901'):
         source(dicom, iid)
-    command = Path(__file__).resolve().parents[2] / '02-bids/code/02_00_prepare_bids.py'
+    command = Path(__file__).resolve().parents[2] / '03-bids/code/02_00_prepare_bids.py'
     args = [sys.executable, str(command), str(tmp_path)]
     if direct_dicom:
         subprocess.run([*args, 'convert', '--dicom', dicom], check=True)

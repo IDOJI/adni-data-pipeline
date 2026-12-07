@@ -25,11 +25,11 @@ original_docker = core.docker
 # These are the historical relative filenames stored in the container command's
 # seed receipt. Read the current source bytes using those same local aliases.
 _SOURCE_PATHS = {
-    ROOT / '03-preprocessing/code/sessionwise_preprocessing': (
+    ROOT / '04-preprocessing/code/sessionwise_preprocessing': (
         '03-imaging/sessionwise_preprocessing', 'run.py', 'run_seeded.py'),
-    ROOT / '03-preprocessing/code/volume_workflow': (
+    ROOT / '04-preprocessing/code/volume_workflow': (
         '03-imaging/volume_workflow', 'pipeline.py', 'pipeline_seeded.py'),
-    ROOT / '04-postprocessing/code/xcpd_integrated_qc': (
+    ROOT / '05-postprocessing/code/xcpd_integrated_qc': (
         '03-imaging/xcpd_integrated_qc', 'pipeline.py', 'pipeline_seeded.py'),
 }
 

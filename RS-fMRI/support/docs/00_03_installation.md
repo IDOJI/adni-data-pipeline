@@ -19,21 +19,21 @@ cd "$REPO/RS-fMRI" &&
 python3 -m venv .venv &&
 . .venv/bin/activate &&
 python support/00_00_setup.py &&
-python -m pip install -r requirements.txt -r 07-harmonization/code/fc_harmonization/requirements.txt &&
+python -m pip install -r requirements.txt -r 08-harmonization/code/fc_harmonization/requirements.txt &&
 python support/workflow/00_03_inspect_pipeline.py doctor
 ```
 
 For an existing study, update the checkout in place and keep the absolute study path used by its execution records. Run `python3 support/00_00_setup.py` once after updating. This creates the local paths used by earlier commands. If setup reports a conflict, move the named file or folder to a safe location before retrying.
 
-Install updated Python dependencies in the checkout's environment after updating. Run `python -m pip install -r requirements.txt -r 07-harmonization/code/fc_harmonization/requirements.txt` from `RS-fMRI/` with its environment activated.
+Install updated Python dependencies in the checkout's environment after updating. Run `python -m pip install -r requirements.txt -r 08-harmonization/code/fc_harmonization/requirements.txt` from `RS-fMRI/` with its environment activated.
 
-Use the [optional Clinica review setup](../../02-bids/docs/02_09_review_historical_clinica.md) for existing Clinica exports.
+Use the [optional Clinica review setup](../../03-bids/docs/02_09_review_historical_clinica.md) for existing Clinica exports.
 
 ## Stage software
 
 For imaging, install Docker Desktop (macOS) or Docker Engine (Linux), obtain a FreeSurfer license and load the pinned container images. fMRIPrep runs inside Docker; a separate host fMRIPrep installation is unnecessary. Step 2 calls the dcm2niix executable. Install it once (macOS: `brew install dcm2niix`, Ubuntu: `sudo apt install dcm2niix`) and check that `command -v dcm2niix` prints its path. [dcm2niix installation](https://github.com/rordenlab/dcm2niix#install)
 
-Stage 06 cohort MRIQC flags require Rscript with tidyverse, ggrain, shadowtext, patchwork and an rrobot build with `iso_seed` support. Stage 05 RDS export also requires Rscript. [Cohort IQM settings](../../03-preprocessing/docs/03_02_measure_image_quality.md)
+Stage 06 cohort MRIQC flags require Rscript with tidyverse, ggrain, shadowtext, patchwork and an rrobot build with `iso_seed` support. Stage 05 RDS export also requires Rscript. [Cohort IQM settings](../../04-preprocessing/docs/03_02_measure_image_quality.md)
 
 For optional Step 7 clinical visit plots, install Plotly with `python -m pip install plotly` in the study environment.
 
@@ -62,7 +62,7 @@ mkdir -m 700 "$RESULTS"
 
 Both imaging routes expect your `$DATA/license.txt` and a resident `$DATA/templateflow/` cache. `CFG` and `CASE` are used by the verified ADNI route. The ordinary BIDS route reads `$DATA/bids/`. Keep original scans, private configurations, derivatives and working directories outside Git.
 
-<a id="load-the-stage-03-preprocessing-images"></a>
+<a id="load-the-stage-04-preprocessing-images"></a>
 
 ## Load the Step 4 preprocessing images
 
@@ -72,7 +72,7 @@ Load the pinned Docker images once. This block reads their digests from the repo
 cd "$REPO/RS-fMRI" && .venv/bin/python - <<'PY'
 import json, subprocess
 from pathlib import Path
-batch = json.loads(Path("03-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json").read_text())
+batch = json.loads(Path("04-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json").read_text())
 for reference in batch["pinned_images"].values():
     subprocess.run(["docker", "pull", "--platform", "linux/amd64", reference], check=True)
 for stage, reference in batch["pinned_images"].items():
@@ -98,7 +98,7 @@ import json
 from pathlib import Path
 import subprocess
 
-profile = json.loads(Path("04-postprocessing/code/xcpd_linc.seeded.example.json").read_text())
+profile = json.loads(Path("05-postprocessing/code/xcpd_linc.seeded.example.json").read_text())
 subprocess.run(["docker", "pull", "--platform", "linux/amd64", profile["image"]], check=True)
 PYTHON
 ```
@@ -136,4 +136,4 @@ export PIPELINE_CONFIG="$DATA/config/run-001/pipeline.yaml"
 export ADNI_CONFIG="$PIPELINE_CONFIG"
 ```
 
-This YAML supplies paths to the optional utilities. The Step 2 and Step 3 conversion commands read their inputs from your study folder. Local Docker imaging uses the separate [batch JSON](../../03-preprocessing/docs/03_09_run_local_batch.md). See [host requirements](00_02_platform_execution.md) and [seed settings](../../03-preprocessing/docs/03_01_fixed_seed_settings.md).
+This YAML supplies paths to the optional utilities. The Step 2 and Step 3 conversion commands read their inputs from your study folder. Local Docker imaging uses the separate [batch JSON](../../04-preprocessing/docs/03_09_run_local_batch.md). See [host requirements](00_02_platform_execution.md) and [seed settings](../../04-preprocessing/docs/03_01_fixed_seed_settings.md).

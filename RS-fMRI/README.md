@@ -15,13 +15,13 @@ Open `ADNI_WORK_DIR/metadata/pipeline_errors.xlsx` to review errors and held or 
 | Step | Input | Results |
 |---|---|---|
 | [Step 1 · Select BOLD and T1w scans](01-selection/README.md) | ADNI collections and QC tables | Approved pair list, session mapping and IDA download IDs |
-| [Step 2 · Convert DICOM scans to NIfTI](02-bids/docs/02_04_convert_dicom.md) | Selected DICOM series | Participant `EPI/` and `T1/` folders with NIfTI and JSON files |
-| [Step 3 · Convert NIfTI to BIDS](02-bids/README.md) | NIfTI/JSON from Step 2 or an existing archive, plus the Step 1 mapping | BIDS dataset and binding receipt |
-| [Step 4 · Preprocess with fMRIPrep](03-preprocessing/README.md) | Verified BIDS pairs | MRIQC, fMRIPrep and confounds |
-| [Step 5 · Denoise and compute connectivity with XCP-D](04-postprocessing/README.md) | Completed fMRIPrep derivatives | Denoised BOLD, regional measures and FC |
-| [Step 6 · Export analysis tables and FC matrices](05-export/README.md) | Completed XCP-D runs | Tables and labelled FC matrices |
-| [Step 7 · Review imaging and clinical eligibility](06-quality-control/README.md) | Imaging QC, visual review and clinical tables | Imaging QC and inclusion audit |
-| [Step 8 · Harmonize connectivity with ComBat](07-harmonization/README.md) | Reviewed cohort, FC and scanner labels | Scanner audit and original/adjusted FC |
+| [Step 2 · Convert DICOM scans to NIfTI](02-dicom-to-nifti/README.md) | Selected DICOM series | Participant `EPI/` and `T1/` folders with NIfTI and JSON files |
+| [Step 3 · Convert NIfTI to BIDS](03-bids/README.md) | NIfTI/JSON from Step 2 or an existing archive, plus the Step 1 mapping | BIDS dataset and binding receipt |
+| [Step 4 · Preprocess with fMRIPrep](04-preprocessing/README.md) | Verified BIDS pairs | MRIQC, fMRIPrep and confounds |
+| [Step 5 · Denoise and compute connectivity with XCP-D](05-postprocessing/README.md) | Completed fMRIPrep derivatives | Denoised BOLD, regional measures and FC |
+| [Step 6 · Export analysis tables and FC matrices](06-export/README.md) | Completed XCP-D runs | Tables and labelled FC matrices |
+| [Step 7 · Review imaging and clinical eligibility](07-quality-control/README.md) | Imaging QC, visual review and clinical tables | Imaging QC and inclusion audit |
+| [Step 8 · Harmonize connectivity with ComBat](08-harmonization/README.md) | Reviewed cohort, FC and scanner labels | Scanner audit and original/adjusted FC |
 
 ## 🟩 Find files
 

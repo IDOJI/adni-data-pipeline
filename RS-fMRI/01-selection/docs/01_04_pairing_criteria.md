@@ -61,7 +61,7 @@ This ordering is an explicit project adaptation of the documented Research selec
 
 ## Conversion and exact binding
 
-The earlier Clinica workflow described ADNI conversion and selection among available acquisitions; the ADNI protocol preprint reports conversion/selection issues. Neither paper guarantees that every proposed Image ID survives the installed converter. Our [direct dcm2niix converter](../../02-bids/docs/02_04_convert_dicom.md) records one outcome for every selected Image ID. [Routier et al. (2021), ADNI conversion section](https://doi.org/10.3389/fninf.2021.689675); [Rutherford et al. (2026), Step 4, preprint](https://doi.org/10.21203/rs.3.rs-11132707/v1).
+The earlier Clinica workflow described ADNI conversion and selection among available acquisitions; the ADNI protocol preprint reports conversion/selection issues. Neither paper guarantees that every proposed Image ID survives the installed converter. Our [direct dcm2niix converter](../../03-bids/docs/02_04_convert_dicom.md) records one outcome for every selected Image ID. [Routier et al. (2021), ADNI conversion section](https://doi.org/10.3389/fninf.2021.689675); [Rutherford et al. (2026), Step 4, preprint](https://doi.org/10.21203/rs.3.rs-11132707/v1).
 
 Reconcile the source inventory with conversion records and the actual BIDS files. Step 5.D consumes `00.candidate-images.csv`, `04.epi-analysis-manifest.csv` and `07.run-manifest.json`, together with independently established Image ID/date/modality-to-NIfTI-hash evidence. It verifies exact UIDs, participant identity, dates, file hashes and headers before preparing a pair. A proposed image that is absent, ambiguous or inconsistent stays held; another scan with the same VISCODE is not a substitute.
 

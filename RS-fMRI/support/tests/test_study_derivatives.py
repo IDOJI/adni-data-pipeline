@@ -116,7 +116,7 @@ def test_seeded_fmriprep_mounts_study_work_and_records_effective_layout(tmp_path
     cfg['work_root'] = str(tmp_path / 'study/work')
     session = 'EPII201T1I101'
     case = dict(subject='999S9999', session=session)
-    entry = LAB / '03-preprocessing/code/sessionwise_preprocessing/03_03_run_seeded_session.py'
+    entry = LAB / '04-preprocessing/code/sessionwise_preprocessing/03_03_run_seeded_session.py'
     argv, work = policy.session_backend(entry).command(cfg, 'fmriprep', case, 'example@sha256:test')
     assert work.is_relative_to(Path(cfg['work_root']) / 'fmriprep')
     assert work.parts[-2:] == ('sub-999S9999', 'ses-' + session)

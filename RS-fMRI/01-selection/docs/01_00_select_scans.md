@@ -4,7 +4,7 @@ Place the IDA collections in `$ADNI_WORK_DIR/collections/{T1,EPI}.csv` and the a
 
 [Run this stage](../README.md)
 
-Download the Image IDs in `01-selection/images/09.download-candidates.txt`. Each selected pair has one row in `metadata/selected_subject_list.csv` and `metadata/bids_session_mapping.tsv`. A T1 used by multiple EPI scans appears once in the download list. Review uncertain pairs in `01-selection/images/05.pairing-review.csv` and QC holds in `01-selection/images/10.download-for-qc-review.csv`. [Step 2 · Convert DICOM scans to NIfTI](../../02-bids/docs/02_04_convert_dicom.md) · [Step 3 · Convert NIfTI to BIDS](../../02-bids/README.md)
+Download the Image IDs in `01-selection/images/09.download-candidates.txt`. Each selected pair has one row in `metadata/selected_subject_list.csv` and `metadata/bids_session_mapping.tsv`. A T1 used by multiple EPI scans appears once in the download list. Review uncertain pairs in `01-selection/images/05.pairing-review.csv` and QC holds in `01-selection/images/10.download-for-qc-review.csv`. [Step 2 · Convert DICOM scans to NIfTI](../../02-dicom-to-nifti/README.md) · [Step 3 · Convert NIfTI to BIDS](../../03-bids/README.md)
 
 ## Scripts
 
@@ -30,7 +30,7 @@ Solid arrows show code dependencies. Dotted arrows show data or configuration pa
 
 ### 🟨 Scan selection
 
-On a rerun, the entry point can verify an existing selection receipt with [02_20](../../02-bids/code/bids_identity/02_20_bind_images.py).
+On a rerun, the entry point can verify an existing selection receipt with [02_20](../../03-bids/code/bids_identity/02_20_bind_images.py).
 
 [![01_00 calls source QC, then image selection. Optional legacy reconciliation reads the selection files and shares the identity helpers.](../../../.github/diagrams/01_00_code_selection.png)](../../../.github/diagrams/01_00_code_selection.png)
 
