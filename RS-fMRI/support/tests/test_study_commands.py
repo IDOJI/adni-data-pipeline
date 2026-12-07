@@ -358,14 +358,14 @@ def cli(script, study, *args, success=True, env=None):
 
 @pytest.mark.parametrize(('script', 'action'), [
     ('01-selection/code/01_00_select_scans.py', None),
-    ('02-bids/code/02_00_prepare_bids.py', 'nifti'),
-    ('02-bids/code/02_00_prepare_bids.py', 'convert'),
-    ('02-bids/code/02_00_prepare_bids.py', 'bind'),
-    ('03-preprocessing/code/03_00_preprocess.py', 'preprocess'),
-    ('04-postprocessing/code/04_00_postprocess.py', 'postprocess'),
-    ('05-export/code/05_00_export.py', 'export'),
-    ('06-quality-control/code/06_00_review_cohort.py', 'iqms'),
-    ('07-harmonization/code/07_00_harmonize.py', 'audit'),
+    ('03-bids/code/02_00_prepare_bids.py', 'nifti'),
+    ('03-bids/code/02_00_prepare_bids.py', 'convert'),
+    ('03-bids/code/02_00_prepare_bids.py', 'bind'),
+    ('04-preprocessing/code/03_00_preprocess.py', 'preprocess'),
+    ('05-postprocessing/code/04_00_postprocess.py', 'postprocess'),
+    ('06-export/code/05_00_export.py', 'export'),
+    ('07-quality-control/code/06_00_review_cohort.py', 'iqms'),
+    ('08-harmonization/code/07_00_harmonize.py', 'audit'),
 ])
 @pytest.mark.parametrize('relative_bids', ['bids', '02-bids/rawdata'])
 @pytest.mark.parametrize('use_study_folder', [True, False])

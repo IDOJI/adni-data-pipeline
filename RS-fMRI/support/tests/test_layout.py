@@ -14,10 +14,11 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 REPO = ROOT.parent
 STAGES = {
-    '01-selection': '01_00_select_scans.py', '02-bids': '02_00_prepare_bids.py',
-    '03-preprocessing': '03_00_preprocess.py', '04-postprocessing': '04_00_postprocess.py',
-    '05-export': '05_00_export.py', '06-quality-control': '06_00_review_cohort.py',
-    '07-harmonization': '07_00_harmonize.py',
+    '01-selection': '01_00_select_scans.py', '02-dicom-to-nifti': '02_00_convert_dicom.py',
+    '03-bids': '02_00_prepare_bids.py',
+    '04-preprocessing': '03_00_preprocess.py', '05-postprocessing': '04_00_postprocess.py',
+    '06-export': '05_00_export.py', '07-quality-control': '06_00_review_cohort.py',
+    '08-harmonization': '07_00_harmonize.py',
 }
 
 
@@ -35,7 +36,7 @@ def local_links(markdown):
 
 
 def script_guide(stage):
-    name = '03_12_script_reference.md' if stage == '03-preprocessing' else Path(STAGES[stage]).with_suffix('.md').name
+    name = '03_12_script_reference.md' if stage == '04-preprocessing' else Path(STAGES[stage]).with_suffix('.md').name
     return ROOT / stage / 'docs' / name
 
 
@@ -128,14 +129,14 @@ def test_setup_migrates_links_from_an_existing_checkout(tmp_path):
     root = tmp_path / 'RS-fMRI'
     config = root / 'support/config'
     config.mkdir(parents=True)
-    stage = root / '07-harmonization'
+    stage = root / '08-harmonization'
     stage.mkdir()
     settings = stage / 'profile.json'
     settings.write_text('{}')
     (config / 'stage-paths.json').write_text('{}')
-    aliases = {'04-harmonization/config': '07-harmonization/config',
-               '07-harmonization/config/profile.json': '07-harmonization/profile.json',
-               'support/config/old.json': '07-harmonization/profile.json'}
+    aliases = {'04-harmonization/config': '08-harmonization/config',
+               '08-harmonization/config/profile.json': '08-harmonization/profile.json',
+               'support/config/old.json': '08-harmonization/profile.json'}
     (config / 'legacy-paths.json').write_text(json.dumps(aliases))
     (config / 'old.json').symlink_to('../../04-harmonization/config/profile.json')
     setup = runpy.run_path(str(ROOT / 'support/setup.py'))['setup']
@@ -144,12 +145,37 @@ def test_setup_migrates_links_from_an_existing_checkout(tmp_path):
     assert (config / 'old.json').resolve() == settings
 
 
+def test_setup_updates_renumbered_checkout_links(tmp_path):
+    setup = runpy.run_path(str(ROOT / 'support/setup.py'))['setup']
+    root = tmp_path / 'RS-fMRI'
+    config = root / 'support/config'
+    config.mkdir(parents=True)
+    current = root / '04-preprocessing/code/03_00_preprocess.py'
+    current.parent.mkdir(parents=True)
+    current.write_text('pass\n')
+    old = root / '03-preprocessing/code/03_00_preprocess.py'
+    old.parent.mkdir(parents=True)
+    notes = old.parent.parent / 'notes.txt'
+    notes.write_text('private note')
+    (config / 'stage-paths.json').write_text('{}')
+    command = root / 'support/start/03_process.py'
+    command.parent.mkdir()
+    command.symlink_to(os.path.relpath(old, command.parent))
+    paths = {str(path.relative_to(root)): str(current.relative_to(root)) for path in (command, old)}
+    (config / 'legacy-paths.json').write_text(json.dumps(paths))
+
+    assert setup(root) == 2
+    assert setup(root) == 0
+    assert command.resolve() == old.resolve() == current
+    assert notes.read_text() == 'private note'
+
+
 def test_setup_migrates_the_retired_source_directory(tmp_path):
     setup = runpy.run_path(str(ROOT / 'support/setup.py'))['setup']
     root = tmp_path / 'RS-fMRI'
     config = root / 'support/config'
     config.mkdir(parents=True)
-    package = Path('02-bids/code/post_clinica_qc/create_report/scripts')
+    package = Path('03-bids/code/post_clinica_qc/create_report/scripts')
     target = package / '02_15_report_config.py'
     current = root / target
     current.parent.mkdir(parents=True)
@@ -161,7 +187,7 @@ def test_setup_migrates_the_retired_source_directory(tmp_path):
     (config / 'stage-paths.json').write_text('{}')
     (config / 'legacy-paths.json').write_text(json.dumps(links))
     assert setup(root) == 3
-    retired = root / '02-bids/code/statmind'
+    retired = root / '03-bids/code/statmind'
     assert not retired.exists()
     old_directory = retired / 'post_clinica_qc/create_report/scripts'
     old_directory.mkdir(parents=True)
@@ -202,11 +228,11 @@ def test_stage_layout_and_compatibility_paths():
     # Dedicated directories are reserved for multi-file implementations and dependencies.
     method_directories = {
         '01-selection': {'image_selection', 'source_qc'},
-        '02-bids': {'bids_identity', 'post_clinica_qc'},
-        '03-preprocessing': {'sessionwise_preprocessing', 'slurm', 'diagnostics', 'volume_workflow'},
-        '04-postprocessing': {'atlas_bold', 'reproducibility', 'xcpd_integrated_qc'},
-        '05-export': set(), '06-quality-control': set(),
-        '07-harmonization': {'fc_harmonization'},
+        '02-dicom-to-nifti': set(), '03-bids': {'bids_identity', 'post_clinica_qc'},
+        '04-preprocessing': {'sessionwise_preprocessing', 'slurm', 'diagnostics', 'volume_workflow'},
+        '05-postprocessing': {'atlas_bold', 'reproducibility', 'xcpd_integrated_qc'},
+        '06-export': set(), '07-quality-control': set(),
+        '08-harmonization': {'fc_harmonization'},
     }
     for name, script in STAGES.items():
         directory = ROOT / name
@@ -231,7 +257,7 @@ def test_stage_layout_and_compatibility_paths():
         guide = docs / entry.with_suffix('.md').name
         assert guide in tracked
         inventory = set(local_links(guide))
-        if name == '03-preprocessing':
+        if name == '04-preprocessing':
             code_index = code / 'README.md'
             assert {p for p in members if p.parent == code} == {entry, code_index}
             folders = {code / folder for folder in method_directories[name]}
@@ -245,7 +271,7 @@ def test_stage_layout_and_compatibility_paths():
                 assert not re.search(r'xcp[\W_]*d', document.read_text(), re.IGNORECASE), document
         for source in members:
             if source.suffix in {'.py', '.R', '.sh', '.slurm'} or source.name.endswith('_ants_registration'):
-                assert re.match(rf'{name[:2]}_\d{{2}}_', source.name), source
+                assert re.match(rf'{script[:2]}_\d{{2}}_', source.name), source
                 assert source in inventory, (source, guide)
     assert not (ROOT / '01_upstream').exists()
     assert not (ROOT / '02_custom').exists()
@@ -264,13 +290,13 @@ def test_stage_layout_and_compatibility_paths():
     assert 'submodule "upstream/ADNI_fMRI_protocol"' not in module
     assert lock['distribution'] == 'integrated-source'
     entries = subprocess.check_output(['git', '-C', str(REPO), 'ls-files', '--stage', '--',
-                                      'RS-fMRI/support/' + lock['path'], 'RS-fMRI/04-postprocessing/code/atlas_bold'], text=True).splitlines()
+                                      'RS-fMRI/support/' + lock['path'], 'RS-fMRI/05-postprocessing/code/atlas_bold'], text=True).splitlines()
     assert len(entries) > 1
     gitlinks = [entry for entry in entries if entry.startswith('160000 ')]
     assert len(gitlinks) == 4
     assert all('/atlas_bold/01_sources/' in entry for entry in gitlinks)
     assert len(module.sections()) == 5  # SNP and the four optional atlas sources remain submodules.
-    cache = ROOT / '04-postprocessing/code/atlas_bold/02_atlases'
+    cache = ROOT / '05-postprocessing/code/atlas_bold/02_atlases'
     assert all(not path.is_relative_to(cache) for path in tracked)
     subprocess.run(['git', '-C', str(REPO), 'check-ignore', '-q', '--no-index',
                     str(cache / 'templateflow/example.nii.gz')], check=True)
@@ -314,11 +340,11 @@ def test_stage_readmes_credit_the_pinned_protocol_and_identify_script_origins(sc
             assert link, cells[1]
             path = Path(os.path.normpath(guide.parent / link[2]))
             assert link[1] == 'script-' + path.name[:5].replace('_', '-'), line
-            order = str(position) if stage == '03-preprocessing' else path.name[:5].replace('_', '.')
+            order = str(position) if stage == '04-preprocessing' else path.name[:5].replace('_', '.')
             assert path not in checked and cells[0] == order, line
             checked.add(path)
         assert checked == tracked, stage
-    assert credited == {'02-bids', '03-preprocessing', '06-quality-control'}
+    assert credited == {'03-bids', '04-preprocessing', '07-quality-control'}
 
 
 def test_docs_folder_indexes_cover_every_guide():
@@ -349,6 +375,10 @@ def test_code_relationship_diagrams_cover_the_script_index(script_origins):
     for stage in STAGES:
         guide = script_guide(stage)
         scripts = {p.name[:5] for p in script_origins if p.is_relative_to(ROOT / stage / 'code')}
+        if stage == '02-dicom-to-nifti':
+            # The dedicated command delegates to the shared conversion entry point.
+            assert ROOT / '03-bids/docs/02_00_prepare_bids.md' in set(local_links(guide))
+            continue
         _, heading, relationships = guide.read_text().partition('## 🟩 Code relationships\n')
         assert heading, guide
         seen = set()
@@ -374,7 +404,7 @@ def test_numbered_markdown_and_github_stage_indexes():
         assert primary in docs
         numbers = []
         for doc in docs:
-            match = re.fullmatch(rf'{stage[:2]}_(\d{{2}})_.+\.md', doc.name)
+            match = re.fullmatch(rf'{entry[:2]}_(\d{{2}})_.+\.md', doc.name)
             assert match and doc.is_file() and not doc.is_symlink(), doc
             numbers.append(match[1])
         assert len(set(numbers)) == len(numbers), f'Duplicate document number in {stage}'
@@ -438,7 +468,7 @@ def test_ci_pytest_and_private_configuration_paths_are_current():
     commands = [step['run'] for step in job['steps'] if 'run' in step]
     assert commands.index('python support/setup.py') < commands.index('python support/workflow/lab.py doctor')
     assert not any('submodule update' in step.get('run', '') for step in job['steps'])
-    clinica = '02-bids/code/post_clinica_qc/requirements.txt'
+    clinica = '03-bids/code/post_clinica_qc/requirements.txt'
     default_suite = commands.index('python -m pytest -q')
     assert all(clinica not in command for command in commands[:default_suite])
     assert commands.index(f'python -m pip install -r {clinica}') > default_suite

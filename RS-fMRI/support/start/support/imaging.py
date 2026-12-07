@@ -517,7 +517,7 @@ def postprocess(args, folder):
     existing(license_file)
     if not tf.is_dir():
         raise ValueError(f'Missing TemplateFlow cache: {tf}')
-    cli = [sys.executable, LAB / '04-postprocessing/code/xcpd_integrated_qc/04_01_seeded_xcpd.py', '--config', config]
+    cli = [sys.executable, LAB / '05-postprocessing/code/xcpd_integrated_qc/04_01_seeded_xcpd.py', '--config', config]
     cache_mounts = writable_paths([tf, folder / 'postprocessing/cache'])
     remaining = list(expected)
     mounts = [pair / 's10' for pair in remaining]
@@ -662,7 +662,7 @@ def run_images(args, folder):
     preprocess(args, folder)
     if not getattr(args, 'dry_run', False) or (folder / 'preprocessed-pairs.json').is_file():
         if getattr(args, 'errors', None) is not None:
-            args.errors.stage = '04-postprocessing'
+            args.errors.stage = '05-postprocessing'
         postprocess(args, folder)
 
 

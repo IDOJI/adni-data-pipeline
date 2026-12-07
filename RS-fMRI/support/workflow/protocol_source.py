@@ -18,8 +18,8 @@ def _git(repository, *args):
 
 def source_layout(root, protocol, layout, aliases):
     """Map physical files back to their upstream names, including flattened methods."""
-    stages = {'01-selection', '02-bids', '03-preprocessing', '04-postprocessing',
-              '05-export', '06-quality-control', '07-harmonization'}
+    stages = {'01-selection', '02-dicom-to-nifti', '03-bids', '04-preprocessing', '05-postprocessing',
+              '06-export', '07-quality-control', '08-harmonization'}
     directories = {protocol: ''}
     # Historical directories can contain real files in older checkouts or only
     # compatibility links (or nothing) in the code/docs layout.
@@ -46,7 +46,7 @@ def source_layout(root, protocol, layout, aliases):
                 continue
             stage = previous.parent
             flat_dirs = {stage / 'docs', stage / 'code'}
-            if stage == root / '03-preprocessing':
+            if stage == root / '04-preprocessing':
                 # These task folders contain scripts from several upstream methods.
                 flat_dirs.update({stage / 'code/slurm', stage / 'code/diagnostics'})
             if previous != protocol and current.parent in flat_dirs:
@@ -105,7 +105,7 @@ def inspect_protocol(root=None, *, require_clean=True):
     scope.append(':(exclude,literal)' + index.relative_to(repository).as_posix())
     # The local study launcher and batch examples now share a directory with
     # the imported session runner. They have never belonged to its source record.
-    session = root / '03-preprocessing/code/sessionwise_preprocessing'
+    session = root / '04-preprocessing/code/sessionwise_preprocessing'
     for name in ('03_01_imaging.py', 'local_batch.example.json', 'local_batch.seeded.example.json'):
         scope.append(':(exclude)' + (session / name).relative_to(repository).as_posix())
     rows = _git(repository, 'ls-files', '--stage', '-z', '--', *scope).split(b'\0')

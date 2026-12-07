@@ -7,22 +7,38 @@ from pathlib import Path
 import sys
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 
-RETIRED_SCRIPT_NUMBERS = {
-    '02-bids': {'02_01', '02_02', '02_04'},
-    '03-preprocessing': {f'03_{n:02d}' for n in range(7, 16)},
-    '06-quality-control': {f'06_{n:02d}' for n in (2, 3, 4, 5, 8, 9, 10)},
+STAGE_RELOCATIONS = {
+    '02-bids': '03-bids',
+    '03-preprocessing': '04-preprocessing',
+    '04-postprocessing': '05-postprocessing',
+    '05-export': '06-export',
+    '06-quality-control': '07-quality-control',
+    '07-harmonization': '08-harmonization',
 }
+
+RETIRED_SCRIPT_NUMBERS = {
+    '03-bids': {'02_01', '02_02', '02_04'},
+    '04-preprocessing': {f'03_{n:02d}' for n in range(7, 16)},
+    '07-quality-control': {f'06_{n:02d}' for n in (2, 3, 4, 5, 8, 9, 10)},
+}
+
+
+def relocated_path(root, path):
+    if not path.is_relative_to(root) or path == root:
+        return path
+    stage, *tail = path.relative_to(root).parts
+    return root.joinpath(STAGE_RELOCATIONS.get(stage, stage), *tail)
 
 
 def retired_path(root, relative):
     """Return the former source-folder path for an existing code path."""
     parts = relative.parts
-    if relative.is_relative_to('02-bids/code/post_clinica_qc'):
+    if relative.is_relative_to('03-bids/code/post_clinica_qc'):
         return root.joinpath(*parts[:2], 'statmind', *parts[2:])
     if len(parts) < 3 or parts[1] != 'code' or relative.name[:5] not in RETIRED_SCRIPT_NUMBERS.get(parts[0], ()):
         return None
     parents = {Path(parts[0], 'code')}
-    if parts[0] == '03-preprocessing':
+    if parts[0] == '04-preprocessing':
         parents.update({Path(parts[0], 'code/slurm'), Path(parts[0], 'code/diagnostics')})
     if relative.parent in parents:
         return root.joinpath(*parts[:2], 'statmind', relative.name)
@@ -30,7 +46,7 @@ def retired_path(root, relative):
 
 def retire_package_aliases(root, links):
     """Remove previously generated import aliases, preserving other local files."""
-    package = Path('02-bids/code/post_clinica_qc')
+    package = Path('03-bids/code/post_clinica_qc')
     directories = {root / stage / 'code/statmind' for stage in RETIRED_SCRIPT_NUMBERS}
     for old, new in links.items():
         alias, target = Path(old), Path(new)
@@ -56,7 +72,7 @@ def retire_package_aliases(root, links):
 
 
 def reuse_atlas_cache(root: Path) -> None:
-    stage = root / '04-postprocessing'
+    stage = root / '05-postprocessing'
     previous = stage / 'atlas_bold'
     current = stage / 'code/atlas_bold'
     cache = Path('02_atlases/templateflow')
@@ -118,18 +134,25 @@ def setup(root: Path) -> int:
             previous = Path(os.path.normpath(link.parent / old_target))
             # Older receipts fingerprint the numbered verifier. Only move its
             # two generated import aliases; the verifier itself stays in place.
-            if (legacy in ('02-bids/bids_identity/binding.py', '02-bids/code/bids_identity/binding.py')
-                    and previous in (root / '02-bids/code/bids_identity/02_20_bind_images.py',
-                                     root / '02-bids/bids_identity/02_20_bind_images.py')
-                    and previous.resolve() == root / '02-bids/code/bids_identity/02_20_bind_images.py'):
+            migrated = relocated_path(root, previous)
+            if migrated != previous and migrated == target:
                 replacements.append((link, target, old_target))
                 continue
-            if previous == retired_path(root, Path(current)):
+            if (relocated_path(root, link) in (root / '03-bids/bids_identity/binding.py',
+                                               root / '03-bids/code/bids_identity/binding.py')
+                    and migrated in (root / '03-bids/code/bids_identity/02_20_bind_images.py',
+                                     root / '03-bids/bids_identity/02_20_bind_images.py')
+                    and links.get(str(migrated.relative_to(root)), str(migrated.relative_to(root)))
+                    == '03-bids/code/bids_identity/02_20_bind_images.py'):
+                replacements.append((link, target, old_target))
+                continue
+            if migrated == retired_path(root, Path(current)):
                 if previous.parent.resolve() != previous.parent or previous.exists() or previous.is_symlink():
                     raise ValueError(f'Unexpected compatibility link: {link}')
                 replacements.append((link, target, old_target))
                 continue
             seen = set()
+            moved = False
             while previous != target:
                 if previous in seen or not previous.is_relative_to(root):
                     raise ValueError(f'Unexpected compatibility link: {link}')
@@ -137,8 +160,15 @@ def setup(root: Path) -> int:
                 relative = previous.relative_to(root)
                 ancestor = next((p for p in (relative, *relative.parents) if str(p) in links), None)
                 if ancestor is None:
-                    raise ValueError(f'Unexpected compatibility link: {link}')
-                previous = root / links[str(ancestor)] / relative.relative_to(ancestor)
+                    destination = relocated_path(root, previous)
+                    if destination == previous:
+                        raise ValueError(f'Unexpected compatibility link: {link}')
+                    previous = destination
+                    moved = True
+                else:
+                    previous = root / links[str(ancestor)] / relative.relative_to(ancestor)
+            if moved:
+                replacements.append((link, target, old_target))
             continue
         if link.exists() or link.is_symlink():
             raise ValueError(f'Move the existing path before setting up compatibility: {link}')

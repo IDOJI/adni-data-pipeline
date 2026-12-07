@@ -6,7 +6,7 @@ The preprocessing queue, XCP-D controller and offloader can use this repository 
 
 ## Execution boundaries
 
-- `workflow/queue_service.py` continues the existing queue/state/retry policy. Previously started subjects use their original runner until completion; newly admitted subjects use `03-preprocessing/sessionwise_preprocessing`. Shared leases retain the current five-subject limit across preprocessing and XCP-D.
+- `workflow/queue_service.py` continues the existing queue/state/retry policy. Previously started subjects use their original runner until completion; newly admitted subjects use `04-preprocessing/sessionwise_preprocessing`. Shared leases retain the current five-subject limit across preprocessing and XCP-D.
 - `workflow/live_services.py` is an explicit XCP-D compatibility entry point. It verifies the historical configuration and pinned S8 semantics, preserves the existing config_id/hub, reconnects active attempts through a hash-verified frozen completion observer and uses integrated S10 for subsequent runs. Code deployment is recorded separately from scientific configuration.
 - `workflow/capture_exits.py` observes existing containers without changing them. Before replacing controllers, attach exit capture so a container exiting with `--rm` cannot lose its completion receipt during the handoff.
 - The integrated offloader continues using the existing root/settings and validated archival receipts. It never treats the service transition as scientific QC approval.
@@ -20,7 +20,7 @@ Activate the existing service labels with new repository entry points and the sa
 ```sh
 python support/workflow/00_18_live_services.py --config /ABSOLUTE/PATH/historical-xcpd.json --deployment /ABSOLUTE/PATH/deployment.json check
 python support/workflow/00_18_live_services.py --config /ABSOLUTE/PATH/historical-xcpd.json --deployment /ABSOLUTE/PATH/deployment.json watch
-python 04-postprocessing/code/xcpd_integrated_qc/04_06_offload_completed.py --root /ABSOLUTE/PATH/runtime --settings /ABSOLUTE/PATH/offload-settings.json
+python 05-postprocessing/code/xcpd_integrated_qc/04_06_offload_completed.py --root /ABSOLUTE/PATH/runtime --settings /ABSOLUTE/PATH/offload-settings.json
 ```
 
 The regular S10 constructor continues to require validated integrated protocol source and a new explicit configuration. Only this verified compatibility entry point preserves a historical configuration identity. It does not authorize changed images, thresholds, atlases, nuisance settings or previously unknown caches. Existing completed attempts and human-review fields are preserved.

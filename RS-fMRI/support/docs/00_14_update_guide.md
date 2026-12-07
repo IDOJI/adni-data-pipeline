@@ -9,7 +9,7 @@ python support/workflow/00_03_inspect_pipeline.py doctor
 python -m pytest -q
 ```
 
-Each study stage keeps its implementation in `code/` and its guides in `docs/`. Review optional atlas changes through the [atlas guide](../../04-postprocessing/docs/04_03_choose_atlas.md).
+Each study stage keeps its implementation in `code/` and its guides in `docs/`. Review optional atlas changes through the [atlas guide](../../05-postprocessing/docs/04_03_choose_atlas.md).
 
 ## Active batches
 

@@ -4,27 +4,27 @@
 
 ## 🟩 02-bids
 
-[DICOM, NIfTI and BIDS layouts](../RS-fMRI/support/docs/00_18_study_folder_by_stage.md#stage-02) · [Run](../RS-fMRI/02-bids/README.md#run)
+[DICOM, NIfTI and BIDS layouts](../RS-fMRI/support/docs/00_18_study_folder_by_stage.md#stage-02) · [Run](../RS-fMRI/03-bids/README.md#run)
 
-## 🟩 03-preprocessing
+## 🟩 04-preprocessing
 
-[MRIQC and fMRIPrep output folders](../RS-fMRI/support/docs/00_18_study_folder_by_stage.md#stage-03) · [Run](../RS-fMRI/03-preprocessing/README.md#run)
+[MRIQC and fMRIPrep output folders](../RS-fMRI/support/docs/00_18_study_folder_by_stage.md#stage-03) · [Run](../RS-fMRI/04-preprocessing/README.md#run)
 
-## 🟩 04-postprocessing
+## 🟩 05-postprocessing
 
-[XCP-D output folders](../RS-fMRI/support/docs/00_18_study_folder_by_stage.md#stage-04) · [Run](../RS-fMRI/04-postprocessing/README.md#run)
+[XCP-D output folders](../RS-fMRI/support/docs/00_18_study_folder_by_stage.md#stage-04) · [Run](../RS-fMRI/05-postprocessing/README.md#run)
 
-## 🟩 05-export
+## 🟩 06-export
 
-[Analysis tables and FC matrices](../RS-fMRI/support/docs/00_18_study_folder_by_stage.md#stage-05) · [Run](../RS-fMRI/05-export/README.md#run)
+[Analysis tables and FC matrices](../RS-fMRI/support/docs/00_18_study_folder_by_stage.md#stage-05) · [Run](../RS-fMRI/06-export/README.md#run)
 
-## 🟩 06-quality-control
+## 🟩 07-quality-control
 
-[Imaging QC and clinical eligibility records](../RS-fMRI/support/docs/00_18_study_folder_by_stage.md#stage-06) · [Run](../RS-fMRI/06-quality-control/README.md#run)
+[Imaging QC and clinical eligibility records](../RS-fMRI/support/docs/00_18_study_folder_by_stage.md#stage-06) · [Run](../RS-fMRI/07-quality-control/README.md#run)
 
-## 🟩 07-harmonization
+## 🟩 08-harmonization
 
-[Scanner audit and ComBat results](../RS-fMRI/support/docs/00_18_study_folder_by_stage.md#stage-07) · [Run](../RS-fMRI/07-harmonization/README.md#run)
+[Scanner audit and ComBat results](../RS-fMRI/support/docs/00_18_study_folder_by_stage.md#stage-07) · [Run](../RS-fMRI/08-harmonization/README.md#run)
 
 <a id="references"></a>
 
