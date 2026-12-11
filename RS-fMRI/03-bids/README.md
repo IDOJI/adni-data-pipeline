@@ -28,7 +28,7 @@ ADNI_WORK_DIR="$HOME/adni-work"
 
 ### 🟨 Build the BIDS dataset
 
-The `convert` command reads the Step 1 mapping and builds `$ADNI_WORK_DIR/bids/` from the approved EPI–T1 pairs.
+The `convert` command requires the Step 1 receipt and its `metadata/bids_session_mapping.tsv`. It writes the approved pairs to a new `$ADNI_WORK_DIR/bids/`. If that folder already exists, [choose a fresh destination](docs/02_00_prepare_bids.md#choose-a-revised-bids-destination).
 
 #### Use the default NIfTI output
 

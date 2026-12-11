@@ -719,12 +719,33 @@ def test_existing_original_to_bids(tmp_path, identity):
         assert 'Verified pairs: 1' in bind.stdout
 
 
+def test_current_conversion_uses_bids_alongside_legacy_rawdata(tmp_path):
+    study = tmp_path / 'study'
+    study_inputs(study)
+    original = study / 'Original'
+    make_existing_original(tmp_path, original)
+    cli('01_select.py', study)
+    legacy = study / '02-bids/rawdata'
+    legacy.mkdir(parents=True)
+    description = legacy / 'dataset_description.json'
+    description.write_text('{"Name":"Historical BIDS","BIDSVersion":"1.10.0"}')
+
+    cli('02_bids.py', study, 'convert', original)
+    assert description.read_text() == '{"Name":"Historical BIDS","BIDSVersion":"1.10.0"}'
+    assert list(legacy.iterdir()) == [description]
+    assert (study / 'bids/sub-999S9999/ses-EPII200T1I100').is_dir()
+    assert 'Verified pairs: 1' in cli('02_bids.py', study, 'bind').stdout
+
+
 def test_standalone_original_without_stage_one(tmp_path):
     study = tmp_path / 'study'
     original = study / 'Original'
     make_existing_original(tmp_path, original)
     managed = study / '02-bids/rawdata'
-    cli('02_bids.py', study, 'convert', original)
+    result = cli('02_bids.py', study, 'convert', original, success=False)
+    assert 'requires the Step 1 Image ID mapping' in result.stderr
+    assert not managed.exists() and not (study / 'bids').exists()
+    cli('02_bids.py', study, 'convert', original, '--legacy-date-sessions')
     for kind, modality in [('anat', 'T1'), ('func', 'EPI')]:
         converted, = managed.glob(f'sub-ADNI999S9999/ses-20200101/{kind}/*.nii.gz')
         source, = original.glob(f'999_S_9999/{modality}/*.nii.gz')
