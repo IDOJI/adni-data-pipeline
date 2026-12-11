@@ -606,7 +606,8 @@ def make_existing_original(tmp_path, original, identity='complete'):
     return {p: sha(p) for p in original.rglob('*') if p.is_file()}
 
 
-def test_bind_reports_unsigned_epi_and_keeps_other_pair(tmp_path):
+@pytest.mark.parametrize('unresolved', ['', 'Indeterminate'])
+def test_bind_reports_unsigned_epi_and_restores_matched_mayo_direction(tmp_path, unresolved):
     study = tmp_path / 'study'
     tables = study_inputs(study)
     files = {
@@ -619,17 +620,31 @@ def test_bind_reports_unsigned_epi_and_keeps_other_pair(tmp_path):
     }
     for path, row in files.items():
         write(path, [*read(path), row])
+    write(tables / 'MAYO_GO2.csv', [
+        dict(loni_image='I' + iid, RID='9999', series_date='20200101', series_type='fMRI', loni_study='S99',
+             loni_series='S' + iid, series_number=iid, series_quality='2', series_selected='1',
+             study_overallpass='1', series_comments='', study_comments='', fMRI_phase_direction=direction)
+        for iid, direction in [('200', 'PA'), ('201', unresolved)]
+    ])
     original = study / 'nifti_from_dicom'
     make_existing_original(tmp_path, original)
     first, = original.glob('*/EPI/*.json')
     second = first.with_name(first.name.replace('I200', 'I201'))
     meta = json.loads(first.read_text())
     meta.pop('PhaseEncodingDirection')
+    first.write_text(json.dumps(meta))
     second.write_text(json.dumps(dict(meta, SeriesInstanceUID='1.2.201', ImageID='201')))
     shutil.copyfile(first.with_suffix('.nii.gz'), second.with_suffix('.nii.gz'))
 
     cli('01_select.py', study)
     cli('02_bids.py', study, 'convert')
+    bold, = (study / 'bids').glob('sub-*/ses-EPII200T1I100/func/*.json')
+    assert json.loads(bold.read_text()) == {**meta, 'ImageID': '200', 'PhaseEncodingDirection': 'j', 'TaskName': 'rest'}
+    evidence = study / 'bids/sourcedata/conversion'
+    phase = json.loads((evidence / 'conversion.json').read_text())['phase_encoding']
+    assert phase['repairs']['200']['mayo_direction'] == 'PA'
+    assert '201' in phase['unresolved']
+    assert 'PhaseEncodingDirection' not in json.loads(first.read_text())
     for _ in range(2):
         bound = cli('02_bids.py', study, 'bind')
         assert 'Verified pairs: 1' in bound.stdout
@@ -719,12 +734,33 @@ def test_existing_original_to_bids(tmp_path, identity):
         assert 'Verified pairs: 1' in bind.stdout
 
 
+def test_current_conversion_uses_bids_alongside_legacy_rawdata(tmp_path):
+    study = tmp_path / 'study'
+    study_inputs(study)
+    original = study / 'Original'
+    make_existing_original(tmp_path, original)
+    cli('01_select.py', study)
+    legacy = study / '02-bids/rawdata'
+    legacy.mkdir(parents=True)
+    description = legacy / 'dataset_description.json'
+    description.write_text('{"Name":"Historical BIDS","BIDSVersion":"1.10.0"}')
+
+    cli('02_bids.py', study, 'convert', original)
+    assert description.read_text() == '{"Name":"Historical BIDS","BIDSVersion":"1.10.0"}'
+    assert list(legacy.iterdir()) == [description]
+    assert (study / 'bids/sub-999S9999/ses-EPII200T1I100').is_dir()
+    assert 'Verified pairs: 1' in cli('02_bids.py', study, 'bind').stdout
+
+
 def test_standalone_original_without_stage_one(tmp_path):
     study = tmp_path / 'study'
     original = study / 'Original'
     make_existing_original(tmp_path, original)
     managed = study / '02-bids/rawdata'
-    cli('02_bids.py', study, 'convert', original)
+    result = cli('02_bids.py', study, 'convert', original, success=False)
+    assert 'requires the Step 1 Image ID mapping' in result.stderr
+    assert not managed.exists() and not (study / 'bids').exists()
+    cli('02_bids.py', study, 'convert', original, '--legacy-date-sessions')
     for kind, modality in [('anat', 'T1'), ('func', 'EPI')]:
         converted, = managed.glob(f'sub-ADNI999S9999/ses-20200101/{kind}/*.nii.gz')
         source, = original.glob(f'999_S_9999/{modality}/*.nii.gz')

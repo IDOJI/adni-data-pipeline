@@ -232,6 +232,7 @@
   "03-bids/dcm2niix/README.md": "03-bids/docs/02_04_convert_dicom.md",
   "03-bids/dcm2niix/convert.py": "03-bids/code/02_03_convert_dicom.py",
   "03-bids/dcm2niix/original_to_bids.py": "03-bids/code/02_25_original_to_bids.py",
+  "03-bids/dcm2niix/phase_encoding.py": "03-bids/code/02_27_restore_phase_encoding.py",
   "03-bids/docs/data_preparation.md": "03-bids/docs/02_02_download_images.md",
   "03-bids/download.md": "03-bids/docs/02_02_download_images.md",
   "03-bids/download/README.md": "03-bids/docs/02_02_download_images.md",

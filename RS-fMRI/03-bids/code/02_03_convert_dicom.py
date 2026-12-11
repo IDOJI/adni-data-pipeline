@@ -16,6 +16,7 @@ import pydicom
 
 from _shared import new_output, read, sha, write
 from s3b_image_selection.selection_identity import VERSION as SELECTION_VERSION, MAPPING_FIELDS, image_id, pair_session_id, scan_date
+from s4_dcm2niix.phase_encoding import phase_repairs
 from s5d_bids_identity import binding
 
 
@@ -464,9 +465,11 @@ def convert(receipt, dicom, destination, *, original=False, philips_nfq=None):
         if not original:
             write_bids_metadata(dataset, scans, [{'Name': GENERATOR}, {'Name': 'dcm2niix', 'Version': match.group()}],
                                 paired=mapping is not None)
+        phase = phase_repairs(dataset, dataset / EVIDENCE, proof, evidence) if mapping is not None else None
         repairs = philips_repairs(dataset, proof, evidence, philips_nfq) if philips_nfq else None
         write_evidence(dataset / EVIDENCE, evidence, audits, hash_fields, audit_fields, receipt, selection_hash,
-                       executable=exe, version=match.group(), philips_nfq=repairs, session_scheme='image_ids' if mapping is not None else None)
+                       executable=exe, version=match.group(), phase_encoding=phase, philips_nfq=repairs,
+                       session_scheme='image_ids' if mapping is not None else None)
         binding.proof_files(receipt)
         if sha(receipt) != selection_hash or destination.exists():
             raise ValueError('Selection changed or output already exists. Use a fresh conversion directory.')
@@ -485,6 +488,10 @@ def verify_conversion(dataset, receipt):
             or sha(directory / 'conversion-audit.tsv') != run['audit_sha256']):
         raise ValueError('Direct conversion evidence or selection receipt changed.')
     evidence = read(hashes, HASH_FIELDS)
+    phase = run.get('phase_encoding')
+    if phase and phase['repairs']:
+        phase_repairs(dataset, directory, binding.proof_files(receipt), evidence,
+                      recorded=phase, timing=run.get('philips_nfq'))
     if run.get('philips_nfq'):
         audit = run['philips_nfq']
         # Re-read the Stage 1 NFQ row and reproduce the only allowed metadata change.
