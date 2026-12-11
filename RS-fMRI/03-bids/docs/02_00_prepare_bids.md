@@ -84,7 +84,7 @@ Solid arrows show code dependencies. Dotted arrows show data or configuration pa
 
 The entry point runs `nifti` for DICOM conversion, `convert` for BIDS organization and `bind` for pair verification. The inventory and Philips slice-timing tools run separately.
 
-[![02_00 dispatches nifti, convert or bind. Convert accepts participant NIfTI folders or a DICOM download and can apply reviewed Philips slice timing.](../../../.github/diagrams/02_00_code_conversion.png)](../../../.github/diagrams/02_00_code_conversion.png)
+[![02_00 dispatches nifti, convert or bind. Convert restores missing phase encoding from matched Mayo QC and can apply reviewed Philips slice timing.](../../../.github/diagrams/02_00_code_conversion.png)](../../../.github/diagrams/02_00_code_conversion.png)
 
 [Mermaid source](../../../.github/diagrams/02_00_code_conversion.mmd)
 
