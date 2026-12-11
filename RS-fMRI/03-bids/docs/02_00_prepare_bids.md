@@ -16,6 +16,14 @@ For historical imports, `convert --legacy-date-sessions` permits date-based sess
 
 `bind` checks the exact images, headers, acquisition identity and selection against the recorded hashes. `02-bids/binding/04.epi-execution-manifest.csv` lists ready pairs. Use the binding receipt in [Step 4 · Preprocess fMRI with fMRIPrep](../../04-preprocessing/README.md). [Pair verification](02_08_verify_image_pairs.md) · [Philips slice timing](02_05_restore_philips_slice_timing.md)
 
+### Restore a missing phase-encoding direction
+
+`convert` uses the Mayo GO/2 QC and MRIQC tables recorded by Step 1. It requires agreement on the Image ID, participant, acquisition date and LONI series, and matches the BOLD sidecar's DICOM Series Instance UID through MRIQC. Only a unique AP or PA value is mapped to the voxel axis of that NIfTI. Blank, `Indeterminate`, `NoEval` and conflicting evidence leave the pair on hold at binding.
+
+An archived numeric UID with zero-padded components is kept verbatim when it exactly matches the Stage 1 series UID.
+
+The private `sourcedata/conversion/conversion.json` records the source table fingerprints, matched rows, derived direction and original and repaired sidecar hashes. Binding replays the repair. To apply this to an already converted dataset, build a fresh BIDS destination. [Mayo QC field specification](https://adni.bitbucket.io/reference/docs/MAYOADIRL_MRI_IMAGEQC/ADNI_data_file_specifications_quality.pdf#page=3) · [BIDS direction convention](https://bids-specification.readthedocs.io/en/stable/modality-specific-files/magnetic-resonance-imaging-data.html#in-plane-spatial-encoding)
+
 ## Choose a revised BIDS destination
 
 From `RS-fMRI/`, pass the revised NIfTI folder and use fresh paths for BIDS and its binding. Review the conversion audit before running `bind`.
@@ -63,6 +71,7 @@ Both steps use the same entry point. Rows 02.05–02.19 document the optional le
 | 02.24 | <a id="script-02-24"></a>[02_24_review_continuation.py](../code/bids_identity/02_24_review_continuation.py) | Authorize a documented technical retry for a pair flagged for protocol review. | Prior attempts and review | Retry decisions |
 | 02.25 | <a id="script-02-25"></a>[02_25_original_to_bids.py](../code/02_25_original_to_bids.py) | Organize selected participant NIfTI/JSON pairs as BIDS. | Participant NIfTI/JSON pairs and an optional selection receipt | BIDS dataset and conversion records |
 | 02.26 | <a id="script-02-26"></a>[02_26_bind_pairs.py](../code/bids_identity/02_26_bind_pairs.py) | Check each mapped pair against its two acquisition dates and exact BIDS files. | Selection receipt, mapping, BIDS and conversion evidence | Verified pair plans and binding receipt |
+| 02.27 | <a id="script-02-27"></a>[02_27_restore_phase_encoding.py](../code/02_27_restore_phase_encoding.py) | Restore a missing BOLD phase-encoding direction. | Matching Mayo QC and MRIQC rows, NIfTI orientation | Updated BIDS sidecar and repair evidence |
 <!-- /scripts -->
 
 ## 🟩 Code relationships

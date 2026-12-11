@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 import zlib
 
 import nibabel as nib
-from pydicom.uid import UID
+from pydicom.uid import RE_VALID_UID
 
 from s3b_image_selection.selection_identity import scan_date
 from _shared import new_output, read, sha
@@ -21,6 +21,7 @@ from s4_dcm2niix.convert import (
     conversion_stems, original_stem, pair_mapping, philips_repairs, publish_pairs, save, selected_rows,
     validate_image, write_bids_metadata, write_evidence,
 )
+from s4_dcm2niix.phase_encoding import phase_repairs
 from s5d_bids_identity import binding
 
 
@@ -112,8 +113,13 @@ def bids_sidecar(staged, meta, row, external):
             if not re.fullmatch(r'(rest(ing)?(state)?(fmri|bold)?|rsfmri)((with)?eyes(open|closed))?', task):
                 raise HeldSeries('Original sidecar TaskName conflicts with resting BOLD')
         uid = meta.get('SeriesInstanceUID')
-        if uid is not None and (not isinstance(uid, str) or not UID(uid).is_valid):
-            raise HeldSeries('Invalid Original sidecar series UID')
+        if uid is not None:
+            if not isinstance(uid, str) or len(uid) > 64 or not re.fullmatch(r'[0-9]+(?:\.[0-9]+)+', uid):
+                raise HeldSeries('Invalid Original sidecar series UID')
+            # Some archived ADNI UIDs contain padded components. Keep them verbatim
+            # only when they match the series already verified by Step 1.
+            if uid != row['SERIES_UID'] and not RE_VALID_UID.fullmatch(uid):
+                raise HeldSeries('Invalid Original sidecar series UID')
         expected = row if row['SERIES_UID'] is not None else {**row, 'SERIES_UID': uid}
         normalized = validate_image(staged, dict(meta), expected)
         for field in ('PatientName', 'PatientID', 'PatientBirthDate', 'PatientBirthTime',
@@ -217,10 +223,11 @@ def convert_original_to_bids(receipt, original, destination, *, philips_nfq=None
             records, audits, scans = publish_pairs(dataset, mapping, records, audits)
             audit_fields.append('bids_session_id')
         write_bids_metadata(dataset, scans, [{'Name': GENERATOR}], paired=mapping is not None)
+        phase = phase_repairs(dataset, directory, proof, records) if mapping is not None else None
         repairs = philips_repairs(dataset, proof, records, philips_nfq) if philips_nfq else None
         write_evidence(directory, records, audits, [*HASH_FIELDS, 'ORIGINAL_NIFTI', 'ORIGINAL_JSON_SHA256'],
                        audit_fields, receipt, selection_hash, source_layout='Original', original=str(original),
-                       philips_nfq=repairs, session_scheme='image_ids' if mapping is not None else None)
+                       phase_encoding=phase, philips_nfq=repairs, session_scheme='image_ids' if mapping is not None else None)
         if receipt:
             binding.proof_files(receipt)
         if (receipt and sha(receipt) != selection_hash) or destination.exists():
