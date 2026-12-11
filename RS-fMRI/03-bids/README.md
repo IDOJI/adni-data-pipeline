@@ -68,7 +68,7 @@ bids/
 
 Review `bids/sourcedata/conversion/conversion-audit.tsv` before binding the converted pairs. When binding a BIDS dataset imported without a Step 1 receipt, supply the reviewed selection and [independent conversion evidence](docs/02_08_verify_image_pairs.md).
 
-If a BOLD sidecar lacks a valid `PhaseEncodingDirection`, `bind` reports the image, records it in `metadata/pipeline_errors.xlsx` and skips its pair. Verified pairs can continue to Step 4. If every pair is held, `bind` exits with an error.
+For a missing BOLD `PhaseEncodingDirection`, `convert` checks the matching Mayo GO/2 QC row from Step 1 and maps its AP or PA direction to the NIfTI voxel axis. `bind` holds pairs whose direction remains unresolved and records them in `metadata/pipeline_errors.xlsx`. If every pair is held, `bind` exits with an error. [Direction evidence](docs/02_00_prepare_bids.md#restore-a-missing-phase-encoding-direction)
 
 ```sh
 "$REPO/RS-fMRI/.venv/bin/python" \

@@ -606,7 +606,8 @@ def make_existing_original(tmp_path, original, identity='complete'):
     return {p: sha(p) for p in original.rglob('*') if p.is_file()}
 
 
-def test_bind_reports_unsigned_epi_and_keeps_other_pair(tmp_path):
+@pytest.mark.parametrize('unresolved', ['', 'Indeterminate'])
+def test_bind_reports_unsigned_epi_and_restores_matched_mayo_direction(tmp_path, unresolved):
     study = tmp_path / 'study'
     tables = study_inputs(study)
     files = {
@@ -619,17 +620,31 @@ def test_bind_reports_unsigned_epi_and_keeps_other_pair(tmp_path):
     }
     for path, row in files.items():
         write(path, [*read(path), row])
+    write(tables / 'MAYO_GO2.csv', [
+        dict(loni_image='I' + iid, RID='9999', series_date='20200101', series_type='fMRI', loni_study='S99',
+             loni_series='S' + iid, series_number=iid, series_quality='2', series_selected='1',
+             study_overallpass='1', series_comments='', study_comments='', fMRI_phase_direction=direction)
+        for iid, direction in [('200', 'PA'), ('201', unresolved)]
+    ])
     original = study / 'nifti_from_dicom'
     make_existing_original(tmp_path, original)
     first, = original.glob('*/EPI/*.json')
     second = first.with_name(first.name.replace('I200', 'I201'))
     meta = json.loads(first.read_text())
     meta.pop('PhaseEncodingDirection')
+    first.write_text(json.dumps(meta))
     second.write_text(json.dumps(dict(meta, SeriesInstanceUID='1.2.201', ImageID='201')))
     shutil.copyfile(first.with_suffix('.nii.gz'), second.with_suffix('.nii.gz'))
 
     cli('01_select.py', study)
     cli('02_bids.py', study, 'convert')
+    bold, = (study / 'bids').glob('sub-*/ses-EPII200T1I100/func/*.json')
+    assert json.loads(bold.read_text()) == {**meta, 'ImageID': '200', 'PhaseEncodingDirection': 'j', 'TaskName': 'rest'}
+    evidence = study / 'bids/sourcedata/conversion'
+    phase = json.loads((evidence / 'conversion.json').read_text())['phase_encoding']
+    assert phase['repairs']['200']['mayo_direction'] == 'PA'
+    assert '201' in phase['unresolved']
+    assert 'PhaseEncodingDirection' not in json.loads(first.read_text())
     for _ in range(2):
         bound = cli('02_bids.py', study, 'bind')
         assert 'Verified pairs: 1' in bound.stdout

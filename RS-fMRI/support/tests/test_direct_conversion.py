@@ -17,6 +17,30 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'pipeline'))
 from _shared import read, sha, write
 from s4_dcm2niix import convert as direct
+from s4_dcm2niix.original_to_bids import bids_sidecar
+from s4_dcm2niix.phase_encoding import phase_axis
+
+
+@pytest.mark.parametrize('sign,direction,expected', [(1, 'AP', 'j-'), (-1, 'PA', 'j-'), (-1, 'AP', 'j')])
+def test_mayo_direction_follows_nifti_voxel_polarity(tmp_path, sign, direction, expected):
+    nii = tmp_path / 'bold.nii.gz'
+    image = nib.Nifti1Image(np.zeros((2, 2, 2, 2), dtype=np.int16), np.diag([1, sign, 1, 1]))
+    image.header.set_dim_info(phase=1)
+    nib.save(image, nii)
+    assert phase_axis(nii, {'PhaseEncodingAxis': 'j'}, direction) == expected
+    with pytest.raises(ValueError, match='phase-encoding axis'):
+        phase_axis(nii, {'PhaseEncodingAxis': 'i'}, direction)
+
+
+def test_archived_padded_uid_requires_exact_selection_identity(tmp_path):
+    nii = tmp_path / 'bold.nii.gz'
+    nib.save(nib.Nifti1Image(np.zeros((2, 2, 2, 2), dtype=np.int16), np.eye(4)), nii)
+    meta = dict(SeriesInstanceUID='1.2.0200', RepetitionTime=2)
+    row = dict(PTID='999_S_9999', MODALITY='EPI', IMAGE_ID='200', SERIES_UID=meta['SeriesInstanceUID'])
+    assert bids_sidecar(nii, meta, row, external=True)['SeriesInstanceUID'] == '1.2.0200'
+    for unverified in (None, '1.2.200'):
+        with pytest.raises(ValueError, match='Invalid Original sidecar series UID'):
+            bids_sidecar(nii, meta, {**row, 'SERIES_UID': unverified}, external=True)
 
 
 def source(root, iid='200', participant='999_S_9999', label=None, **overrides):
