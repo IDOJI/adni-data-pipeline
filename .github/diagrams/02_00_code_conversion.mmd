@@ -9,13 +9,13 @@ config:
     nodeSpacing: 10
     rankSpacing: 25
     padding: 7
-    wrappingWidth: 112
+    wrappingWidth: 132
 ---
 flowchart TB
     map["Stage 01<br/>Pair mapping<br/>and receipt"] -.-> bids["02_00<br/>Prepare BIDS"]
     bids --> nifti["nifti<br/>02_03<br/>dcm2niix"]
-    bids --> convert["convert<br/>02_25<br/>Build BIDS"]
-    bids --> direct["convert<br/>--dicom<br/>02_03<br/>Build BIDS"]
+    bids --> convert["convert<br/>02_25<br/>Build<br/>BIDS"]
+    bids --> direct["convert<br/>--dicom<br/>02_03<br/>Build<br/>BIDS"]
     bids --> bind["bind<br/>02_26<br/>Verify pairs"]
 
     files["Downloaded<br/>DICOMs"] -.-> nifti
@@ -23,17 +23,18 @@ flowchart TB
     files -. inventory .-> lists["02_01 List<br/>directories<br/>02_02 List<br/>participants"]
     nifti -. writes .-> series["nifti_from_dicom/<br/>EPI and T1<br/>NIfTI + JSON"]
     series -.-> convert
-    convert --> timing["02_04<br/>Optional<br/>--philips-nfq<br/>Match slice timing"]
-    direct --> timing
+    convert --> phase["02_27<br/>Restore phase encoding<br/>from Mayo QC"]
+    direct --> phase
+    phase --> timing["02_04<br/>Optional<br/>--philips-nfq<br/>Match slice timing"]
     convert -.-> raw["bids/<br/>Pair sessions<br/>and evidence"]
     direct -.-> raw
     raw -.-> bind
     bind --> checks["02_20<br/>Image checks<br/>and legacy<br/>receipts"]
-    bind -. writes .-> receipt["Binding receipt<br/>for stage 03"]
+    bind -. writes .-> receipt["Binding receipt<br/>for Step 4"]
 
     classDef statmind fill:#AFE1A6,stroke:#38723F,color:#16391B,stroke-width:2px
     class lists,timing statmind
     classDef project fill:#FFEB91,stroke:#846914,color:#3E3106,stroke-width:2px
-    class bids,nifti,direct,convert,bind,checks project
+    class bids,nifti,direct,convert,bind,checks,phase project
     classDef neutral fill:#E6E9ED,stroke:#66717C,color:#26313A,stroke-width:2px
     class files,series,raw,receipt,map neutral
