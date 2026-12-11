@@ -10,7 +10,9 @@ Use `nifti "$NIFTI_DIR"` to choose where to write the participant folders. Each 
 
 Use `convert "$NIFTI_DIR"` with the folder from Step 2 or the folder containing already converted files from `Original.zip`. Both `nifti` and `convert` default to `$ADNI_WORK_DIR/nifti_from_dicom/` when the path is omitted. A relative path starts in your current working directory.
 
-The converter uses `metadata/bids_session_mapping.tsv` to write one BIDS session per approved pair. Repeated EPI acquisitions on the same day get separate sessions. A shared T1w is placed in each mapped session. The audit and hashes under `bids/sourcedata/conversion/` tie each published image to its source. A historical import without a Step 1 receipt uses date-based sessions. To bind that dataset, supply the reviewed selection and independent conversion evidence.
+The converter requires the Step 1 receipt and uses its `metadata/bids_session_mapping.tsv` to write one BIDS session per approved pair. Repeated EPI acquisitions on the same day get separate sessions. A shared T1w is placed in each mapped session. The audit and hashes under `bids/sourcedata/conversion/` tie each published image to its source.
+
+For historical imports, `convert --legacy-date-sessions` permits date-based sessions when the Image ID mapping is unavailable. To bind a dataset imported without a Step 1 receipt, supply the reviewed selection and independent conversion evidence.
 
 `bind` checks the exact images, headers, acquisition identity and selection against the recorded hashes. `02-bids/binding/04.epi-execution-manifest.csv` lists ready pairs. Use the binding receipt in [Step 4 · Preprocess fMRI with fMRIPrep](../../04-preprocessing/README.md). [Pair verification](02_08_verify_image_pairs.md) · [Philips slice timing](02_05_restore_philips_slice_timing.md)
 

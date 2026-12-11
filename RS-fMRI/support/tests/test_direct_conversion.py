@@ -134,10 +134,10 @@ def test_nifti_step_from_downloaded_dicom(tmp_path, participant_root):
     assert set(original.rglob('*.nii.gz')) == set(expected_images.values())
     assert {path: sha(path) for path in dicom.rglob('*.dcm')} == source_hashes
 
-    # Building BIDS from saved NIfTIs requires only the chosen NIfTI directory.
+    # A historical receipt needs explicit date-based conversion. No DICOMs are needed here.
     dicom.rename(dicom.with_name('archived-download'))
     bids_command = Path(__file__).resolve().parents[2] / '03-bids/code/02_00_prepare_bids.py'
-    convert = [sys.executable, bids_command, study, 'convert', *path_args]
+    convert = [sys.executable, bids_command, study, 'convert', *path_args, '--legacy-date-sessions']
     env = dict(os.environ, PATH=str(tmp_path))
     result = subprocess.run(convert, cwd=tmp_path, env=env, text=True, capture_output=True)
     assert result.returncode == 0, result.stderr

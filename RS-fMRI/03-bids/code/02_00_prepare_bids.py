@@ -23,16 +23,25 @@ def input_paths(args):
     return nifti_dir, receipt.expanduser().resolve()
 
 
+def conversion_inputs(args, folder, selection):
+    receipt = existing(selection) if args.selection or selection.is_file() else None
+    paired = receipt is not None and binding.read_json(receipt).get('kind') == SELECTION_VERSION
+    if paired:
+        return args.bids or args.study / 'bids', receipt
+    if not args.legacy_date_sessions:
+        raise ValueError('BIDS conversion requires the Step 1 Image ID mapping. Run Step 1 or supply its receipt with --selection.')
+    return args.bids or folder / 'rawdata', receipt
+
+
 def convert_images(args, bids_root, nifti_dir, selection):
     writing_nifti = args.action == 'nifti'
     destination = nifti_dir if writing_nifti else bids_root
     if writing_nifti or args.dicom:
-        receipt, _ = selection_receipt(args.study, args.selection)
+        receipt, _ = selection_receipt(args.study, selection)
         dicom = (args.dicom or args.study / 'LONI_download/sourcedata').expanduser().resolve()
         done, total = convert(receipt, dicom, destination, original=writing_nifti, philips_nfq=args.philips_nfq)
     else:
-        receipt = existing(selection) if args.selection or selection.is_file() else None
-        done, total = convert_original_to_bids(receipt, nifti_dir, destination, philips_nfq=args.philips_nfq)
+        done, total = convert_original_to_bids(selection, nifti_dir, destination, philips_nfq=args.philips_nfq)
     audit = destination / EVIDENCE / 'conversion-audit.tsv'
     for row in read(audit):
         if row['status'] != 'converted':
@@ -76,15 +85,16 @@ def bids(args):
         if args.philips_nfq and args.action != 'convert':
             raise ValueError('Use --philips-nfq with convert to prepare a new BIDS dataset.')
         nifti_dir, selection_path = input_paths(args)
-        bids_root = args.bids or study_bids(args.study)
-        if bids_root is None:
-            paired = selection_path.is_file() and binding.read_json(selection_path).get('kind') == SELECTION_VERSION
-            bids_root = args.study / 'bids' if paired else folder / 'rawdata'
-        if args.action == 'convert' and bids_root.expanduser().is_symlink():
-            raise ValueError('Conversion requires a new BIDS destination. Use bind for an existing dataset.')
+        if args.action == 'nifti':
+            return convert_images(args, None, nifti_dir, selection_path)
+        if args.action == 'convert':
+            bids_root, receipt = conversion_inputs(args, folder, selection_path)
+            bids_root = bids_root.expanduser()
+            if bids_root.is_symlink():
+                raise ValueError('Conversion requires a new BIDS destination. Use bind for an existing dataset.')
+            return convert_images(args, bids_root.resolve(), nifti_dir, receipt)
+        bids_root = args.bids or study_bids(args.study) or args.study / 'bids'
         bids_root = bids_root.expanduser().resolve()
-        if args.action != 'bind':
-            return convert_images(args, bids_root, nifti_dir, selection_path)
         receipt, selection = selection_receipt(args.study, args.selection)
         outputs = selection['outputs']
         if not bids_root.is_dir():
@@ -144,7 +154,9 @@ def main(*, action=None, description=__doc__):
     cli = parser(description, ('nifti', 'convert', 'bind'))
     cli.add_argument('nifti_dir', metavar='NIFTI_DIR', nargs='?', type=Path,
                      help='Directory to write with nifti or read with convert (default: study/nifti_from_dicom)')
-    for flag, label in [('selection', 'Existing Step 3.B selection receipt'),
+    cli.add_argument('--legacy-date-sessions', action='store_true',
+                     help='Allow date-based conversion without a current Step 1 Image ID mapping')
+    for flag, label in [('selection', 'Existing Step 1 selection receipt'),
                         ('dicom', 'Extracted IDA download root or participant directory to search recursively (direct DICOM input with convert)'),
                         ('philips-nfq', 'Stage 1 NFQ table for reviewed Philips slice timing in a fresh paired dataset'),
                         ('bids', 'New conversion destination or existing BIDS dataset'),
@@ -152,6 +164,8 @@ def main(*, action=None, description=__doc__):
                         ('binding-dir', 'Fresh folder for revised binding results')]:
         cli.add_argument('--' + flag, type=Path, help=label)
     args = cli.parse_intermixed_args()
+    if args.legacy_date_sessions and args.action != 'convert':
+        cli.error('--legacy-date-sessions is available only with convert.')
     if args.nifti_dir is not None:
         if args.action == 'bind':
             cli.error('bind reads the BIDS dataset. Supply NIFTI_DIR with nifti or convert.')
