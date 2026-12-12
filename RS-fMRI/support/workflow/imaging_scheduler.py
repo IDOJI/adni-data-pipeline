@@ -84,9 +84,9 @@ def owned_by(workload, directories):
     return any(Path(p).is_relative_to(d) for p in workload['writes'] for d in resources.path_list(directories))
 
 
-def available(snap, leases, max_cpus, max_memory_gib, candidate=None):
+def available(snap, leases, max_cpus, max_memory_gib, candidate=None, *, manual=False):
     capacity = min(snap['cpu_limits'].values()), min(snap['memory_limits'].values())
-    cpu_budget, memory_gib = resources.budget(capacity)
+    cpu_budget, memory_gib = resources.budget(capacity, reserve_headroom=not manual)
     engine_cpu, engine_memory = cpu_budget, memory_gib * GIB
     host_cpu, host_memory = snap['host_idle_cpus'], snap['host_available_memory']
     # On a single-core allocation, a fractional CPU is the normal idle
@@ -126,7 +126,10 @@ def available(snap, leases, max_cpus, max_memory_gib, candidate=None):
         engine_cpu = min(engine_cpu, max_cpus - reserved_cpu)
     if max_memory_gib is not None:
         engine_memory = min(engine_memory, max_memory_gib * GIB - reserved_memory)
-    return dict(cpu=max(0, min(engine_cpu, host_cpu)), memory=max(0, min(engine_memory, host_memory)),
+    if not manual:
+        engine_cpu = min(engine_cpu, host_cpu)
+        engine_memory = min(engine_memory, host_memory)
+    return dict(cpu=max(0, engine_cpu), memory=max(0, engine_memory),
                 disk={d: max(0, s['free'] - held_disk.get(d, 0)) for d, s in snap['disks'].items()},
                 external_containers=external_count)
 
@@ -180,6 +183,8 @@ def disk_demand(plan, snap, profile):
 def compute_demand(plan, profile, free):
     """Reserve the full tool quotas plus any expected host-side overhead."""
     cpu, memory = plan['cpus_per_job'], plan['memory_gib_per_job'] * GIB
+    if plan.get('jobs') is not None:
+        return cpu, memory
     # Cold start with enough room for a second container's worth of overhead.
     # Clip only the contingency to the available budget so a single job can run.
     peak_cpu = profile.get('peak_cpus', 0)
@@ -190,7 +195,7 @@ def compute_demand(plan, profile, free):
             max(memory, min(mem_estimate, int(free['memory']))))
 
 
-def allocate_stage(stage, folder, pending, *, max_cpus=None, max_memory_gib=None, max_jobs=None,
+def allocate_stage(stage, folder, pending, *, max_cpus=None, max_memory_gib=None, max_jobs=None, jobs=None,
                    scratch=None, cache=None, fixed_resources=None, disk_floor_gib=20, scratch_gib_per_job=12):
     """Read-only plan. Frozen tool quotas survive re-planning on a different machine."""
     if stage not in ('preprocess', 'postprocess'):
@@ -199,6 +204,9 @@ def allocate_stage(stage, folder, pending, *, max_cpus=None, max_memory_gib=None
         raise ValueError('pending must be a nonnegative acquisition count.')
     if max_jobs is not None and (type(max_jobs) is not int or max_jobs < 1):
         raise ValueError('max_jobs must be a positive integer.')
+    manual = jobs is not None
+    if manual and (type(jobs) is not int or jobs < 1 or stage != 'preprocess' or max_jobs is not None):
+        raise ValueError('--jobs requires a positive integer for preprocessing and cannot be used with --max-jobs.')
     if type(disk_floor_gib) is not int or disk_floor_gib < 0 or type(scratch_gib_per_job) is not int or scratch_gib_per_job < 1:
         raise ValueError('Use a nonnegative disk floor and a positive per-job disk reserve in GiB.')
     folder = Path(folder)
@@ -207,11 +215,18 @@ def allocate_stage(stage, folder, pending, *, max_cpus=None, max_memory_gib=None
     ceiling = min(snap['cpu_limits'].values()), min(snap['memory_limits'].values())
     if ceiling[0] < 1:
         raise ValueError('Imaging needs an allocation of at least one full CPU.')
-    cpus, gib = resources.budget(ceiling, max_cpus, max_memory_gib)
-    limit = max_jobs or max(pending, 1)
-    free = available(snap, leases, max_cpus, max_memory_gib)
+    cpus, gib = resources.budget(ceiling, max_cpus, max_memory_gib, reserve_headroom=not manual)
+    limit = jobs or max_jobs or max(pending, 1)
+    free = available(snap, leases, max_cpus, max_memory_gib, manual=manual)
     if fixed_resources:
         job_cpu, job_gib = frozen_limits(fixed_resources)
+    elif manual:
+        slots = max(1, min(limit, pending))
+        if cpus < slots or gib // slots < resources.MIN_MEMORY_GIB:
+            raise ValueError(f'--jobs {jobs} needs at least 1 CPU and {resources.MIN_MEMORY_GIB} GiB per '
+                             f'concurrent pair. The allocation has {cpus} CPUs and {gib} GiB.')
+        job_cpu = min(resources.MAX_JOB_CPUS, cpus // slots)
+        job_gib = min(resources.MAX_JOB_MEMORY_GIB, gib // slots)
     else:
         if gib < resources.MIN_MEMORY_GIB:
             raise ValueError(f'Imaging needs at least {resources.MIN_MEMORY_GIB} GiB after headroom and allocation caps.')
@@ -221,10 +236,10 @@ def allocate_stage(stage, folder, pending, *, max_cpus=None, max_memory_gib=None
         sizing_gib = min(gib, int(free['memory'] // GIB))
         if sizing_gib < resources.MIN_MEMORY_GIB:
             sizing_gib = gib
-        jobs = min(limit, max(1, pending), max(1, sizing_cpu // resources.TARGET_BATCH_CPUS),
-                   max(1, sizing_gib // resources.TARGET_BATCH_MEMORY_GIB))
-        job_cpu = min(resources.MAX_JOB_CPUS, sizing_cpu // jobs)
-        job_gib = min(resources.MAX_JOB_MEMORY_GIB, sizing_gib // jobs)
+        auto_jobs = min(limit, max(1, pending), max(1, sizing_cpu // resources.TARGET_BATCH_CPUS),
+                        max(1, sizing_gib // resources.TARGET_BATCH_MEMORY_GIB))
+        job_cpu = min(resources.MAX_JOB_CPUS, sizing_cpu // auto_jobs)
+        job_gib = min(resources.MAX_JOB_MEMORY_GIB, sizing_gib // auto_jobs)
         if min(limit, pending) > 1:
             stage_cpu, stage_gib = BATCH_CEILINGS[stage]
             job_cpu, job_gib = min(job_cpu, stage_cpu), min(job_gib, stage_gib)
@@ -233,8 +248,11 @@ def allocate_stage(stage, folder, pending, *, max_cpus=None, max_memory_gib=None
     if job_cpu > cpus or job_gib > gib:
         raise ValueError('The frozen imaging allocation exceeds current CPU or memory capacity or user limits.')
     concurrency = min(limit, pending, cpus // job_cpu, gib // job_gib)
+    if manual and concurrency < min(jobs, pending):
+        raise ValueError(f'--jobs {jobs} exceeds the current CPU or memory capacity at the saved limits of '
+                         f'{job_cpu} CPUs and {job_gib} GiB per pair. The concurrency limit is {concurrency}.')
     plan = dict(cpus_per_job=job_cpu, memory_gib_per_job=job_gib, concurrent_jobs=concurrency,
-                max_jobs=max_jobs, max_cpus=max_cpus, max_memory_gib=max_memory_gib,
+                jobs=jobs, max_jobs=max_jobs, max_cpus=max_cpus, max_memory_gib=max_memory_gib,
                 docker_cpus=snap['cpu_limits']['docker'], docker_memory_bytes=snap['memory_limits']['docker'],
                 host_physical_cpus=snap.get('host_physical_cpus'),
                 cpu_limits=snap['cpu_limits'], memory_limits=snap['memory_limits'], disks=snap['disks'],
@@ -245,7 +263,9 @@ def allocate_stage(stage, folder, pending, *, max_cpus=None, max_memory_gib=None
     demand = compute_demand(plan, profile, free)
     slots, reasons = slot_limits(free, snap, plan, disk_demand(plan, snap, profile), pending,
                                  max_jobs or (pending + len(leases)), len(leases), demand)
-    if not profile and slots > 1:
+    if manual and slots > concurrency:
+        slots, reasons = concurrency, ['requested concurrency']
+    if not manual and not profile and slots > 1:
         slots, reasons = 1, ['first acquisition calibration']
     plan.update(available_jobs=slots, limiting_factors=reasons, calibrated=bool(profile),
                 reserved_cpus_per_job=demand[0], reserved_memory_bytes_per_job=demand[1])
@@ -317,7 +337,8 @@ def run_jobs(stage, folder, items, plan, worker, *, max_cpus=None, max_memory_gi
     target.mkdir(parents=True, exist_ok=True)
     events = target / (stage + '-schedule.jsonl')
     profile = read_profile(folder, stage, plan)
-    warmup = not profile
+    manual = plan.get('jobs') is not None
+    warmup = not manual and not profile
     max_cpus = max_cpus if max_cpus is not None else plan.get('max_cpus')
     max_memory_gib = max_memory_gib if max_memory_gib is not None else plan.get('max_memory_gib')
     max_jobs = max_jobs if max_jobs is not None else plan.get('max_jobs')
@@ -348,7 +369,7 @@ def run_jobs(stage, folder, items, plan, worker, *, max_cpus=None, max_memory_gi
                     current_disks.extend(storage[measuring['index']])
                 snap = resources.probe(folder, current_disks, cache)
                 capacity = min(snap['cpu_limits'].values()), min(snap['memory_limits'].values())
-                cpus, gib = resources.budget(capacity, max_cpus, max_memory_gib)
+                cpus, gib = resources.budget(capacity, max_cpus, max_memory_gib, reserve_headroom=not manual)
                 if capacity[0] < 1 or cpus < plan['cpus_per_job'] or gib < plan['memory_gib_per_job']:
                     raise ValueError('The frozen imaging allocation exceeds the current CPU or memory ceiling.')
                 # Only the first successful acquisition needs a private disk walk.
@@ -404,7 +425,7 @@ def run_jobs(stage, folder, items, plan, worker, *, max_cpus=None, max_memory_gi
                     leases = live_leases(clean=True)
                     if candidate and any(lease['path'] == candidate for lease in leases):
                         raise ValueError(f'An imaging job already owns {candidate}')
-                    free = available(snap, leases, max_cpus, max_memory_gib, storage[pending[0]])
+                    free = available(snap, leases, max_cpus, max_memory_gib, storage[pending[0]], manual=manual)
                     demand = compute_demand(plan, profile, free)
                     slots, reasons = slot_limits(free, snap, plan, disks, len(pending),
                                                  max_jobs or (len(items) + len(leases)), len(leases), demand)

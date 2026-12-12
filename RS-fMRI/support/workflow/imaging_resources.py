@@ -29,11 +29,13 @@ def docker_capacity():
     return cpus, memory_bytes
 
 
-def budget(capacity, max_cpus=None, max_memory_gib=None):
+def budget(capacity, max_cpus=None, max_memory_gib=None, *, reserve_headroom=True):
     cpus, memory_bytes = capacity
-    # Leave a quarter of the engine's resources for the OS and other work.
-    cpu_budget = max(1, cpus * 3 // 4)
-    memory_budget = memory_bytes * 3 // (4 * GIB)
+    if reserve_headroom:
+        # Leave a quarter of the engine's resources for the OS and other work.
+        cpus = max(1, cpus * 3 // 4)
+        memory_bytes = memory_bytes * 3 // 4
+    cpu_budget, memory_budget = cpus, memory_bytes // GIB
     for name, value in [('max_cpus', max_cpus), ('max_memory_gib', max_memory_gib)]:
         if value is not None and (type(value) is not int or value < 1):
             raise ValueError(f'{name} must be a positive integer.')

@@ -112,7 +112,7 @@ def test_imaging_split_keeps_independent_resource_settings(imaging, monkeypatch,
     receipt = tmp_path / 'binding.json'
     receipt.write_text('{}')
     args = SimpleNamespace(study=tmp_path, binding=receipt, templateflow=None, license=None, pairs=None,
-                           bids=None, max_cpus=6, max_memory_gib=20, max_jobs=None, dry_run=False)
+                           bids=None, max_cpus=6, max_memory_gib=20, max_jobs=None, jobs=2, dry_run=False)
     plan = dict(epi_key='synthetic', epi_image_id='1', ptid='001_S_0001', date='2000-01-01',
                 subject='ADNI001S0001', session='01',
                 epi={'MRI_STUDY_DATE': '2000-01-01'}, t1={'MRI_STUDY_DATE': '2000-01-01'})
@@ -121,7 +121,7 @@ def test_imaging_split_keeps_independent_resource_settings(imaging, monkeypatch,
     monkeypatch.setattr(imaging, 'cohort_plans', lambda *a, **kw: [plan])
     monkeypatch.setattr(imaging, 'ensure_docker_ready', lambda: None)
     def allocate(stage, folder, pending, *, fixed_resources, **kw):
-        cfgs.append((stage, fixed_resources, pending))
+        cfgs.append((stage, fixed_resources, pending, kw.get('jobs')))
         return dict(cpus_per_job=kw['max_cpus'], memory_gib_per_job=kw['max_memory_gib'], concurrent_jobs=1)
     monkeypatch.setattr(imaging, 'allocate_stage', allocate)
     batch = imaging.template('local_batch.seeded.example.json')
@@ -159,8 +159,8 @@ def test_imaging_split_keeps_independent_resource_settings(imaging, monkeypatch,
     assert json.loads((folder / 'xcpd.json').read_text())['resources'] == dict(
         cpus=4, omp_nthreads=1, docker_memory='12g', mem_mb=9216)
     imaging.postprocess(args, folder)
-    assert cfgs == [('preprocess', None, 1), ('postprocess', None, 1),
-                    ('postprocess', dict(cpus=4, omp_nthreads=1, docker_memory='12g', mem_mb=9216), 1)]
+    assert cfgs == [('preprocess', None, 1, 2), ('postprocess', None, 1, None),
+                    ('postprocess', dict(cpus=4, omp_nthreads=1, docker_memory='12g', mem_mb=9216), 1, None)]
 
 
 @pytest.mark.parametrize(('legacy', 't1_date', 'date_code'), [

@@ -53,6 +53,18 @@ If you still need the Python environment, follow the [Python setup instructions]
   "$ADNI_WORK_DIR"
 ```
 
+### 🟨 Set the number of concurrent pairs
+
+Use `--jobs N` to start up to `N` verified EPI–T1 pairs from the first batch. For example, run two pairs concurrently with this command.
+
+```sh
+"$REPO/RS-fMRI/.venv/bin/python" \
+  "$REPO/RS-fMRI/04-preprocessing/code/03_00_preprocess.py" \
+  "$ADNI_WORK_DIR" --jobs 2
+```
+
+`--jobs` uses the configured CPU and memory capacity without the first-pair calibration or the live idle-resource estimate. Existing reservations and disk-space checks still apply. Add `--dry-run` to see the per-pair allocation before starting. Use `--max-jobs` to cap automatic scheduling.
+
 <a id="results"></a>
 
 ## 🟩 Results
