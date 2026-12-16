@@ -15,9 +15,16 @@ git submodule update --init -- SNP/01_upstream/GWAS_QC
 cd SNP
 ```
 
-If already in the repository, change into `SNP/`. Then:
+For an existing clone, run `git submodule update --init -- SNP/01_upstream/GWAS_QC` from the repository root and change into `SNP/`.
+
+<a id="run-directory"></a>
+
+### 🟨 Create a run directory
+
+From `SNP/`, check the source before downloading PLINK.
 
 ```sh
+python3 04_workflow/snp.py doctor
 export SNP_TOY_RUN="$(mktemp -d "${TMPDIR:-/tmp}/adni-snp-toy.XXXXXX")"
 python3 07_toy/run.py setup --run-dir "$SNP_TOY_RUN"
 ```
@@ -103,6 +110,8 @@ python3 07_toy/run.py x --run-dir "$SNP_TOY_RUN"
 ```
 
 Restores typed X calls, applies female-only HWE, MAF and haploid-call handling, checks array allele/frequency agreement, and merges X for the final autosomal sample set: 60 samples and 100 variants.
+
+<a id="verify"></a>
 
 ## 🟩 11. Compare with the reference result
 

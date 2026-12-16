@@ -1,5 +1,26 @@
 # Protocol reference
 
+## Study steps and method IDs
+
+Follow the [eight study steps](../../README.md#steps-and-commands) to run the pipeline. The method IDs below let you trace each step to the underlying protocol. The ID numbers can differ from the command filenames and study folders.
+
+For new Step 4 and 5 studies, the automatic CPU budget is the full available allocation. After Step 5 or the optional Step 6 export, [pack, verify and merge](../../README.md#archive-commands) complete studies to run joint Step 7 imaging QC. Storage-only transfers preserve available files and carry no new processing authorization.
+
+| Study step | Method IDs | Check before continuing |
+|---|---|---|
+| [1 · Select scans](../../01-selection/README.md) | 3.A, 3.B | Check both acquisition dates in the mapping and resolve uncertain pairs. |
+| [2 · Convert DICOM](../../02-dicom-to-nifti/README.md) | 4 | Confirm the selected Image IDs have corresponding NIfTI/JSON files. Skip this step if they already exist. |
+| [3 · Build and verify BIDS](../../03-bids/README.md) | 4, 4.B, 5.D | Use the BOLD JSON direction by default. Request optional recovery with `convert --mayo-qc PATH`. Check the execution manifest and `metadata/pipeline_errors.xlsx` for skipped pairs. |
+| [4 · Preprocess](../../04-preprocessing/README.md) | 6, 7.B | Use the Step 3 binding and verified JSON. Review MRIQC and fMRIPrep reports for each verified session. |
+| [5 · Denoise and compute FC](../../05-postprocessing/README.md) | 8, 10 | Check run status and skipped acquisitions before using derivatives. |
+| [6 · Export](../../06-export/README.md) | 12 | Check the index and ROI order. Exported scans still need cohort review. |
+| [7 · Review the cohort](../../07-quality-control/README.md) | 8, 9.A, 9.B, 10 | Preview cohort flags and JSON–Mayo comparisons. Resolve direction mismatches and visual reviews before inclusion. Retained rows can include pending cases. |
+| [8 · Harmonize FC](../../08-harmonization/README.md) | 14 | Inspect scanner groups and the cross-sectional model design before fitting ComBat. |
+
+The [pairing study](00_19_pairing_study.md) is a separate experiment. Use it to compare candidate windows and evaluate registration and connectivity with alternative T1w references. The [offline example](../reproducibility/00_07_run_examples.md#offline-image-id-pairing-example) demonstrates selection and binding without running preprocessing.
+
+## Repository map
+
 | Folder in this repository | Open it for |
 |---|---|
 | [Study stages](../../README.md) | Each stage contains its implementation, guide and a numbered entry point. |
@@ -12,16 +33,16 @@
 
 ## Protocol methods
 
-These IDs identify methods in the integrated protocol. Use the [eight study steps](../../README.md#steps-and-commands) for execution order. Run commands from `RS-fMRI/` after [setup](00_03_installation.md).
+This reference includes manual portal tasks, optional analyses and historical methods. Run manual commands from `RS-fMRI/` after [setup](00_03_installation.md).
 
-| Step | Does | Produces | Method guide |
+| Method ID | Does | Produces | Method guide |
 |---|---|---|---|
 | 1 | Obtain ADNI access | Approved account | [Manual portal step](../../01-selection/docs/01_01_request_adni_access.md) |
 | 2 | Download images and Study Files | DICOM, metadata and clinical CSVs | [Manual portal step](../../03-bids/docs/02_02_download_images.md) |
 | 3 | Inventory downloaded DICOMs | Inventory CSV and subject list | [DICOM inventory](../../03-bids/docs/02_03_inventory_dicom.md) |
 | 3.A | Check source QC, NFQ and image identity | image_qc.tsv | [Source QC](../../01-selection/docs/01_02_check_source_quality.md) |
 | 3.B | Select unique QC-qualified EPI–T1 pairs using both acquisition dates | Approved pairs, Image ID session mapping, deduplicated download list and held candidates | [Scan selection](../../01-selection/docs/01_03_pair_epi_t1w.md) |
-| 4 | Step 2 runs `nifti` on selected DICOM series. Step 3 runs `convert` on participant NIfTI/JSON folders. | Participant NIfTI/JSON folders, then BIDS with conversion records | [Step 2 · Convert DICOM](../../03-bids/docs/02_04_convert_dicom.md) · [Step 3 · Build BIDS](../../03-bids/README.md#run) |
+| 4 | Convert selected DICOM series to participant NIfTI/JSON folders, then organize the pairs as BIDS. | Participant folders and BIDS with conversion records | [DICOM conversion](../../03-bids/docs/02_04_convert_dicom.md) · [Build BIDS](../../03-bids/README.md#run) |
 | 4.B | Fill verified Philips SliceTiming | Updated sidecars and audit TSV | [Philips slice timing](../../03-bids/docs/02_05_restore_philips_slice_timing.md) |
 | 5 | Optional historical mastersheet and scan-parameter checks | Mastersheet and final_heuristics.tsv | [Mastersheet and session heuristics](../../03-bids/docs/02_06_review_clinica_conversion.md) |
 | 5.C | Audit source eligibility and generate session lists | Subject/session CSVs | [Handoff audit](../../03-bids/docs/02_07_validate_session_lists.md) |
@@ -36,7 +57,7 @@ These IDs identify methods in the integrated protocol. Use the [eight study step
 | 8.A | Check retained low-motion duration | paper_motion_summary.tsv and frame masks | [Retained duration](../../07-quality-control/docs/06_01_check_retained_duration.md) |
 | 9 | Join imaging and cognitive scores | Merged CSV and clinical HTML plots | [Imaging and clinical scores](../../07-quality-control/docs/06_03_link_clinical_scores.md) |
 | 9.A | Check diagnoses against scan dates | clinical_validation.tsv | [Clinical validation](../../07-quality-control/docs/06_04_validate_clinical_matches.md) |
-| 9.B | Combine source and clinical eligibility | Retained, held and excluded tables | [Eligibility](../../07-quality-control/docs/06_05_audit_eligibility.md) |
+| 9.B | Combine source and clinical eligibility | Eligible, pending, held and excluded records | [Eligibility](../../07-quality-control/docs/06_05_audit_eligibility.md) |
 | 10 | Denoise BOLD and review imaging QC | `derivatives/xcp_d/` with denoised BOLD, ROI/FC, ReHo/ALFF and QC | [XCP-D and integrated QC](../../05-postprocessing/docs/04_01_denoise_and_check_results.md) |
 | 11 | Extract BOLD means with a selected atlas | timeseries.tsv and ROI coverage | [Atlas extraction](../../05-postprocessing/docs/04_06_extract_regional_timeseries.md) |
 | 12 | Export analysis tables, FC matrices and archive summaries | Volume and ROI data frames, labelled FC matrix, manifest and archive metrics | [Analysis export](../../06-export/docs/05_01_load_analysis_outputs.md) |
@@ -51,7 +72,7 @@ Start with [installation and your two paths](00_03_installation.md#paths-for-a-m
 
 [5.D · match the EPI and T1w and check intake](../../03-bids/docs/02_08_verify_image_pairs.md) → [6 · run MRIQC](../../04-preprocessing/docs/03_02_measure_image_quality.md) → [7.B · run fMRIPrep](../../04-preprocessing/docs/03_04_process_sessionwise.md) (or [7.C · run it with registration logs](../../04-preprocessing/docs/03_05_log_ants_iterations.md)) → [8 · inspect motion and surfaces](../../07-quality-control/docs/06_02_review_imaging_quality.md) → [8.A · check retained time](../../07-quality-control/docs/06_01_check_retained_duration.md) → [7.B · publish the completed pair locally](../../04-preprocessing/docs/03_04_process_sessionwise.md#publish-the-completed-pair) → [10 · denoise and verify outputs](../../05-postprocessing/docs/04_01_denoise_and_check_results.md).
 
-Use this route for surface-enabled preprocessing and 36P denoising with global signal regression. To read a command, see [how 7.B corrects distortion and builds surfaces](../../04-preprocessing/docs/03_04_process_sessionwise.md#what-the-fmriprep-options-do) and [how Step 10 models noise, censors frames and computes connectivity](../../05-postprocessing/docs/04_01_denoise_and_check_results.md#what-the-xcp-d-options-do). For DICOM downloads, begin at [Steps 1–5](#steps-and-commands). An existing managed cohort uses its [batch controller](../../04-preprocessing/docs/03_09_run_local_batch.md).
+Use this route for surface-enabled preprocessing and 36P denoising with global signal regression. See [how method 7.B corrects distortion and builds surfaces](../../04-preprocessing/docs/03_04_process_sessionwise.md#what-the-fmriprep-options-do) and [how method 10 models noise, censors frames and computes connectivity](../../05-postprocessing/docs/04_01_denoise_and_check_results.md#what-the-xcp-d-options-do). For new DICOM downloads, begin at [Step 1 · Select scans](../../01-selection/README.md). An existing managed cohort uses its [batch controller](../../04-preprocessing/docs/03_09_run_local_batch.md).
 
 ### Route B — One-session BIDS dataset
 

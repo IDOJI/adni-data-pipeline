@@ -10,9 +10,23 @@ Use `nifti "$NIFTI_DIR"` to choose where to write the participant folders. Each 
 
 Use `convert "$NIFTI_DIR"` with the folder from Step 2 or the folder containing already converted files from `Original.zip`. Both `nifti` and `convert` default to `$ADNI_WORK_DIR/nifti_from_dicom/` when the path is omitted. A relative path starts in your current working directory.
 
-The converter uses `metadata/bids_session_mapping.tsv` to write one BIDS session per approved pair. Repeated EPI acquisitions on the same day get separate sessions. A shared T1w is placed in each mapped session. The audit and hashes under `bids/sourcedata/conversion/` tie each published image to its source. A historical import without a Step 1 receipt uses date-based sessions. To bind that dataset, supply the reviewed selection and independent conversion evidence.
+The converter requires the Step 1 receipt and uses its `metadata/bids_session_mapping.tsv` to write one BIDS session per approved pair. Repeated EPI acquisitions on the same day get separate sessions. A shared T1w is placed in each mapped session. The audit and hashes under `bids/sourcedata/conversion/` tie each published image to its source.
+
+For historical imports, `convert --legacy-date-sessions` permits date-based sessions when the Image ID mapping is unavailable. To bind a dataset imported without a Step 1 receipt, supply the reviewed selection and independent conversion evidence.
 
 `bind` checks the exact images, headers, acquisition identity and selection against the recorded hashes. `02-bids/binding/04.epi-execution-manifest.csv` lists ready pairs. Use the binding receipt in [Step 4 · Preprocess fMRI with fMRIPrep](../../04-preprocessing/README.md). [Pair verification](02_08_verify_image_pairs.md) · [Philips slice timing](02_05_restore_philips_slice_timing.md)
+
+### Restore a missing phase-encoding direction
+
+By default, `convert` leaves the BOLD JSON direction unchanged even when Step 1 registered a Mayo table. `bind` requires `PhaseEncodingDirection` to be `i`, `i-`, `j`, `j-`, `k` or `k-`. It skips unresolved pairs, records the reason in `metadata/pipeline_errors.xlsx` and passes the verified pairs to Step 4.
+
+For optional recovery, append `--mayo-qc "$ADNI_WORK_DIR/LONI_download/clindata/MAYO_GO2.csv"` to the [conversion command](../README.md#run). Use the actual GO/2 QC path recorded by Step 1. This applies to a new conversion from NIfTI or DICOM. Existing directions are preserved.
+
+Recovery uses the Step 1 Mayo GO/2 QC and MRIQC tables. It requires agreement on the Image ID, participant, acquisition date and LONI series, and matches the BOLD sidecar's DICOM Series Instance UID through MRIQC. Only a unique AP or PA value is mapped to the voxel axis of that NIfTI. Blank, `Indeterminate`, `NoEval` and conflicting evidence leave the direction unresolved. [Step 7](../../07-quality-control/docs/06_00_review_cohort.md#phase-encoding-review) reports restored values separately.
+
+An archived numeric UID with zero-padded components is kept verbatim when it exactly matches the Stage 1 series UID.
+
+The private `sourcedata/conversion/conversion.json` records the source table fingerprints, matched rows, derived direction and original and repaired sidecar hashes. Binding replays the repair. To apply this to an already converted dataset, build a fresh BIDS destination. [Mayo QC field specification](https://adni.bitbucket.io/reference/docs/MAYOADIRL_MRI_IMAGEQC/ADNI_data_file_specifications_quality.pdf#page=3) · [BIDS direction convention](https://bids-specification.readthedocs.io/en/stable/modality-specific-files/magnetic-resonance-imaging-data.html#in-plane-spatial-encoding)
 
 ## Choose a revised BIDS destination
 
@@ -22,8 +36,15 @@ From `RS-fMRI/`, pass the revised NIfTI folder and use fresh paths for BIDS and 
 NIFTI_DIR="$ADNI_WORK_DIR/revised NIfTI"
 BIDS="$ADNI_WORK_DIR/02-bids/revised-rawdata"
 .venv/bin/python 03-bids/code/02_00_prepare_bids.py "$ADNI_WORK_DIR" convert "$NIFTI_DIR" --bids "$BIDS"
+```
+
+Review `$BIDS/sourcedata/conversion/conversion-audit.tsv` first. Then verify the pairs in the same terminal.
+
+```sh
 .venv/bin/python 03-bids/code/02_00_prepare_bids.py "$ADNI_WORK_DIR" bind --bids "$BIDS" --binding-dir "$ADNI_WORK_DIR/02-bids/revised-binding"
 ```
+
+In [Step 4](../../04-preprocessing/README.md#revised-binding), keep `--bids "$BIDS"` and pass `--binding "$ADNI_WORK_DIR/02-bids/revised-binding/07.binding-receipt.json"`. An existing preprocessing cohort retains its original receipt.
 
 For a workflow that builds BIDS directly from DICOM, use `convert --dicom "/path/to/extracted/DICOMs"`.
 
@@ -61,6 +82,7 @@ Both steps use the same entry point. Rows 02.05–02.19 document the optional le
 | 02.24 | <a id="script-02-24"></a>[02_24_review_continuation.py](../code/bids_identity/02_24_review_continuation.py) | Authorize a documented technical retry for a pair flagged for protocol review. | Prior attempts and review | Retry decisions |
 | 02.25 | <a id="script-02-25"></a>[02_25_original_to_bids.py](../code/02_25_original_to_bids.py) | Organize selected participant NIfTI/JSON pairs as BIDS. | Participant NIfTI/JSON pairs and an optional selection receipt | BIDS dataset and conversion records |
 | 02.26 | <a id="script-02-26"></a>[02_26_bind_pairs.py](../code/bids_identity/02_26_bind_pairs.py) | Check each mapped pair against its two acquisition dates and exact BIDS files. | Selection receipt, mapping, BIDS and conversion evidence | Verified pair plans and binding receipt |
+| 02.27 | <a id="script-02-27"></a>[02_27_restore_phase_encoding.py](../code/02_27_restore_phase_encoding.py) | Compare BOLD directions in Step 7 and optionally restore missing values in Step 3. | BOLD JSON, Mayo QC and MRIQC rows, NIfTI orientation | Comparison status or repaired sidecar with evidence |
 <!-- /scripts -->
 
 ## 🟩 Code relationships
@@ -71,9 +93,9 @@ Solid arrows show code dependencies. Dotted arrows show data or configuration pa
 
 ### 🟨 Conversion and binding
 
-The entry point runs `nifti` for DICOM conversion, `convert` for BIDS organization and `bind` for pair verification. The inventory and Philips slice-timing tools run separately.
+The entry point runs `nifti` for DICOM conversion, `convert` for BIDS organization and `bind` for pair verification. The Mayo recovery branch requires `--mayo-qc`. The inventory and Philips slice-timing tools run separately.
 
-[![02_00 dispatches nifti, convert or bind. Convert accepts participant NIfTI folders or a DICOM download and can apply reviewed Philips slice timing.](../../../.github/diagrams/02_00_code_conversion.png)](../../../.github/diagrams/02_00_code_conversion.png)
+[![02_00 dispatches nifti, convert or bind. Convert can restore missing phase encoding on request and apply reviewed Philips slice timing.](../../../.github/diagrams/02_00_code_conversion.png)](../../../.github/diagrams/02_00_code_conversion.png)
 
 [Mermaid source](../../../.github/diagrams/02_00_code_conversion.mmd)
 

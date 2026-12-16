@@ -125,3 +125,11 @@ cohort was reselected, no MRIQC/fMRIPrep/XCP-D container was launched, and no li
 runtime, cache, service or historical result was migrated. Cross-date anatomy,
 ADNI4, image registration quality and cohort-level denoising performance remain
 outside this validation. See [selection policy and evidence](../../01-selection/docs/01_04_pairing_criteria.md).
+
+## Paired study and guide checks, 2026-12-12
+
+The local development checkout passed **885 RS-fMRI tests and 17 subtests** with the setup and test commands above. The imaging doctor reported 155 clean protocol files. The separate SNP suite passed 17 tests and its source pin matched. These counts describe the local software tests. The published version may differ.
+
+The [pairing example](../reproducibility/00_07_run_examples.md#offline-image-id-pairing-example) exercised real selection, NIfTI conversion and BIDS binding on three synthetic BOLD scans. The [study example](00_19_pairing_study.md) matched a single BOLD to two T1w images in isolated studies. A separate synthetic Step 6 export test used 256 regions, 32,640 unique edges and 240 seconds of retained signal. Tests also covered ambiguous inputs, altered evidence, blinded repeat review, stepwise QC preview and explicit deferral of pending decisions.
+
+Earlier imaging stages in the export test used simulated receipts. No ADNI effect was measured, no private participant was assigned to the pilot and no full MRIQC, fMRIPrep or XCP-D run was launched as part of these checks. The SNP doctor verifies the pinned code. It does not validate a cohort or hosted imputation.

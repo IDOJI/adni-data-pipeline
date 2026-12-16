@@ -252,9 +252,21 @@ def test_light_xcpd_pilot_increases_safe_concurrency(runtime, monkeypatch):
     warm = scheduler.allocate_stage('postprocess', root, 4, fixed_resources=plan)
     assert warm['available_jobs'] == 2
     assert warm['reserved_memory_bytes_per_job'] == warm['memory_gib_per_job'] * GIB == 8 * GIB
-    assert warm['reserved_cpus_per_job'] == warm['cpus_per_job'] == 2
+    assert warm['reserved_cpus_per_job'] == warm['cpus_per_job'] == 6
     high = dict(peak_cpus=2, peak_memory_bytes=8 * GIB)
-    assert scheduler.compute_demand(warm, high, {'cpu': 7, 'memory': 18 * GIB}) == (3, 10 * GIB)
+    assert scheduler.compute_demand(warm, high, {'cpu': 7, 'memory': 18 * GIB}) == (6, 10 * GIB)
+
+
+@pytest.mark.parametrize('stage', ['preprocess', 'postprocess'])
+def test_full_cpu_allocation_and_explicit_limits(runtime, stage):
+    root, snap = runtime
+    snap['host_idle_cpus'] = 3.5
+    for pairs in (1, 2, 3, 10):
+        plan = scheduler.allocate_stage(stage, root, pairs)
+        assert plan['cpus_per_job'] * plan['concurrent_jobs'] == 32
+    assert scheduler.allocate_stage(stage, root, 1, max_cpus=11)['cpus_per_job'] == 11
+    if stage == 'preprocess':
+        assert scheduler.allocate_stage(stage, root, 2, jobs=2)['cpus_per_job'] == 16
 
 
 def test_remote_docker_and_single_cpu(tmp_path, monkeypatch):
@@ -296,7 +308,7 @@ def test_user_caps_limit_available_share_after_existing_load(runtime):
     snap['cpu_limits']['docker'] = 8
     snap['memory_limits']['docker'] = 16 * GIB
     free = scheduler.available(snap, [], 5, 16)
-    assert (free['cpu'], free['memory']) == (2, 4 * GIB)
+    assert (free['cpu'], free['memory']) == (4, 4 * GIB)
 
 
 def test_batch_throughput_uses_validated_count_and_parallel_wall_time(runtime, monkeypatch):

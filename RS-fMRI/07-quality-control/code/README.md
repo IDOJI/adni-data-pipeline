@@ -1,9 +1,9 @@
 | Origin<br>🟢 statMIND<br>🟡 Project | Script | Use | Role |
 |:---:|---|---|---|
-| 🟡 | [06_00_review_cohort.py](06_00_review_cohort.py) | **Default** · entry point | [Run cohort MRIQC flagging, final imaging review or clinical eligibility checks.](../docs/06_00_review_cohort.md#script-06-00) |
-| 🟢 | [06_02_summarize_motion_from_confounds.py](06_02_summarize_motion_from_confounds.py) | **Default** · stage 04 | [Summarize framewise displacement for each fMRIPrep run.](../docs/06_00_review_cohort.md#script-06-02) |
-| 🟢 | [06_03_extract_euler_from_freesurfer.py](06_03_extract_euler_from_freesurfer.py) | **Default** · stage 04 | [Extract a FreeSurfer Euler number for each hemisphere.](../docs/06_00_review_cohort.md#script-06-03) |
-| 🟢 | [06_04_finalize_inclusion.py](06_04_finalize_inclusion.py) | **Default** · stages 04 and 06 | [Combine motion, Euler numbers and MRIQC flags into session inclusion decisions.](../docs/06_00_review_cohort.md#script-06-04) |
+| 🟡 | [06_00_review_cohort.py](06_00_review_cohort.py) | **Default** · entry point | [Compute MRIQC flags, preview or finalize imaging review, or check clinical eligibility.](../docs/06_00_review_cohort.md#script-06-00) |
+| 🟢 | [06_02_summarize_motion_from_confounds.py](06_02_summarize_motion_from_confounds.py) | **Default** · Step 5 | [Summarize framewise displacement for each fMRIPrep run.](../docs/06_00_review_cohort.md#script-06-02) |
+| 🟢 | [06_03_extract_euler_from_freesurfer.py](06_03_extract_euler_from_freesurfer.py) | **Default** · Step 5 | [Extract a FreeSurfer Euler number for each hemisphere.](../docs/06_00_review_cohort.md#script-06-03) |
+| 🟢 | [06_04_finalize_inclusion.py](06_04_finalize_inclusion.py) | **Default** · Steps 5 and 7 | [Combine motion, Euler numbers and MRIQC flags into session inclusion decisions.](../docs/06_00_review_cohort.md#script-06-04) |
 | 🟡 | [06_06_validate_clinical.py](06_06_validate_clinical.py) | **Default** | [Match included scans to clinical assessments by participant and date.](../docs/06_00_review_cohort.md#script-06-06) |
 | 🟡 | [06_07_validate_inclusion.py](06_07_validate_inclusion.py) | **Default** | [Audit eligibility using source QC, clinical matches and confirmed exclusions.](../docs/06_00_review_cohort.md#script-06-07) |
 | 🟡 | [06_01_motion_duration.py](06_01_motion_duration.py) | As needed · Standalone motion QC | [Calculate usable scan duration and frame masks from motion confounds.](../docs/06_00_review_cohort.md#script-06-01) |

@@ -10,7 +10,6 @@ GIB = 1 << 30
 MIN_MEMORY_GIB = 8
 TARGET_BATCH_MEMORY_GIB = 16
 TARGET_BATCH_CPUS = 4
-MAX_JOB_CPUS = 8
 MAX_JOB_MEMORY_GIB = 32
 
 
@@ -32,8 +31,7 @@ def docker_capacity():
 def budget(capacity, max_cpus=None, max_memory_gib=None, *, reserve_headroom=True):
     cpus, memory_bytes = capacity
     if reserve_headroom:
-        # Leave a quarter of the engine's resources for the OS and other work.
-        cpus = max(1, cpus * 3 // 4)
+        # Memory needs headroom. CPU scheduling can use the entire allocation.
         memory_bytes = memory_bytes * 3 // 4
     cpu_budget, memory_budget = cpus, memory_bytes // GIB
     for name, value in [('max_cpus', max_cpus), ('max_memory_gib', max_memory_gib)]:
@@ -46,6 +44,11 @@ def budget(capacity, max_cpus=None, max_memory_gib=None, *, reserve_headroom=Tru
     return cpu_budget, memory_budget
 
 
+def balanced_jobs(cpus, limit):
+    """All workers share one frozen integer quota. Avoid stranding the remainder."""
+    return next(n for n in range(min(cpus, limit), 0, -1) if cpus % n == 0)
+
+
 def allocate(capacity, *, max_jobs=1, max_cpus=None, max_memory_gib=None):
     cpu_budget, memory_budget = budget(capacity, max_cpus, max_memory_gib)
     if memory_budget < MIN_MEMORY_GIB:
@@ -53,8 +56,9 @@ def allocate(capacity, *, max_jobs=1, max_cpus=None, max_memory_gib=None):
                          'Increase the memory available to Docker or check the supplied limit.')
     jobs = min(max_jobs, max(1, cpu_budget // TARGET_BATCH_CPUS),
                max(1, memory_budget // TARGET_BATCH_MEMORY_GIB))
+    jobs = balanced_jobs(cpu_budget, jobs)
     return dict(docker_cpus=capacity[0], docker_memory_bytes=capacity[1], concurrent_jobs=jobs,
-                cpus_per_job=min(MAX_JOB_CPUS, cpu_budget // jobs),
+                cpus_per_job=cpu_budget // jobs,
                 memory_gib_per_job=min(MAX_JOB_MEMORY_GIB, memory_budget // jobs))
 
 

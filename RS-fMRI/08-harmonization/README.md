@@ -1,23 +1,24 @@
 # 🟥 Step 8 · Harmonize connectivity across scanners with ComBat
 
+## 🟩 Purpose
+
+Optionally adjust functional connectivity (FC) for site and scanner effects with ComBat. This workflow uses one eligible scan per person for cross-sectional comparisons.
+
 <a id="input"></a>
 
-## 🟩 Input
+## 🟩 Required inputs
 
-Use the reviewed cohort from Step 7, its verified connectivity matrices and the scanner labels in `review/scanners.tsv`.
+Supply [Step 7](../07-quality-control/README.md) imaging and clinical decisions, verified XCP-D 4S256 connectivity and coverage, and [reviewed scanner labels](docs/07_01_fit_fc_harmonization.md#prepare-private-inputs) in `review/scanners.tsv`. The study command requires at least two scanner groups with five or more participants each.
 
 <a id="run"></a>
 
 ## 🟩 Run
 
-Set the paths below and run the commands in the same terminal. The commands use the Python environment under `$REPO/RS-fMRI`. [Python setup instructions](../support/docs/00_03_installation.md#install-the-python-environment)
-
-- **`REPO`** — the existing local `adni-data-pipeline` folder that contains `RS-fMRI/`.
-- **`ADNI_WORK_DIR`** — the private study folder that holds the reviewed cohort and scanner labels.
+[Set up Python](../support/docs/00_03_installation.md#install-the-python-environment) once. Use the same [study folder](../support/docs/00_04_setup.md) throughout. These defaults preserve paths already set in this terminal.
 
 ```sh
-REPO="$HOME/adni-data-pipeline"
-ADNI_WORK_DIR="$HOME/adni-work"
+REPO="${REPO:-$HOME/adni-data-pipeline}"
+ADNI_WORK_DIR="${ADNI_WORK_DIR:-$HOME/adni-work}"
 ```
 
 <a id="audit-the-scanner-groups"></a>
@@ -33,7 +34,7 @@ ADNI_WORK_DIR="$HOME/adni-work"
 
 ### 🟨 Fit ComBat
 
-Review `decisions.tsv` and `batch_design.tsv` in `04-harmonization/audit/`. Fit after the audit reports `audit_passed` and you have approved the scanner groups.
+Review `decisions.tsv` and `batch_design.tsv` in `04-harmonization/audit/`. Continue only after the audit reports `audit_passed` and you approve the scanner groups.
 
 ```sh
 "$REPO/RS-fMRI/.venv/bin/python" \
@@ -42,10 +43,18 @@ Review `decisions.tsv` and `batch_design.tsv` in `04-harmonization/audit/`. Fit 
 
 <a id="results"></a>
 
-## 🟩 Results
+## 🟩 Expected outputs
 
-`04-harmonization/audit/` holds the scanner audit and design. `04-harmonization/fit/fc.npz` contains both original and harmonized connectivity.
+`04-harmonization/fit/fc.npz` contains original and adjusted connectivity. Use `cohort.tsv` and `edges.tsv` in the same folder for row and edge order.
 
-## 🟩 Code and guides
+## 🟩 Verify
+
+Check `diagnostics.json` and compare scanner effects and biological associations before and after adjustment. Inspect covariate overlap across scanners. A successful fit alone does not establish suitability for inference.
+
+## 🟩 Next step
+
+Review [model assumptions and interpretation](docs/07_01_fit_fc_harmonization.md#outputs-and-interpretation) before group analysis. Prediction and repeated-visit analyses require separate designs. [Return to the study overview](../README.md#steps-and-commands).
+
+<a id="code-and-guides"></a>
 
 [Code](code/) · [Stage guide](docs/07_00_harmonize.md) · [All guides](docs/)

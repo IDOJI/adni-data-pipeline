@@ -1,6 +1,35 @@
 # Runnable examples
 
-Run from `RS-fMRI/` after [installation](../docs/00_03_installation.md). Use a new external directory for each run.
+Run from `RS-fMRI/` with the [Python environment](../docs/00_03_installation.md#install-the-python-environment) activated. Use a new external directory for each run.
+
+| Goal | Example | Requirements after Python setup |
+|---|---|---|
+| See why a BOLD scan was paired or held | [Image ID pairing](#offline-image-id-pairing-example) | Offline |
+| Check QC, clinical and export code | [Synthetic analysis](#offline-synthetic-example) | Offline |
+| Process public images | [OpenNeuro](#real-public-image-example) | Docker, container downloads and a FreeSurfer license |
+
+## Offline Image ID pairing example
+
+Start here to follow one synthetic participant from the [Step 1 selection](../../01-selection/README.md) to [Step 3 BIDS conversion and binding](../../03-bids/README.md). The example creates the collection and QC tables and five tiny NIfTI/JSON pairs. It skips DICOM conversion and stops before preprocessing.
+
+```sh
+export PAIR_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/adni-pairing.XXXXXX")/study"
+python support/reproducibility/00_24_run_pairing_example.py --root "$PAIR_ROOT"
+```
+
+Expect `PASS` in `$PAIR_ROOT/verification.json`. All three BOLD scans share a visit label. The acquisition dates explain the two verified sessions and the hold.
+
+| BOLD Image ID | Acquisition | T1w choice | What to check under `$PAIR_ROOT` |
+|---|---|---|---|
+| I200 | January 1 | I100 on January 1 | `metadata/bids_session_mapping.tsv` shows an interval of 0 days. |
+| I201 | January 9 | I101 on January 11 | `bids/sub-999S9999/ses-EPII201T1I101/` contains both images. The positive interval means the T1w came two days later. |
+| I202 | January 6 | Both T1w scans are five days away | `01-selection/images/05.pairing-review.csv` lists the tie. No BIDS session is created for I202. |
+
+The two entries in `02-bids/binding/05.execution-plans.json` passed identity checks. Neither has undergone imaging or clinical review. To recheck the saved evidence without writing files, run
+
+```sh
+python support/reproducibility/00_24_run_pairing_example.py --root "$PAIR_ROOT" --verify-only
+```
 
 ## Offline synthetic example
 

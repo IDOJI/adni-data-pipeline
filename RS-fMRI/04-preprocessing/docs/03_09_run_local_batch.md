@@ -18,7 +18,7 @@ cp 05-postprocessing/code/xcpd_linc.seeded.example.json /ABS/private-config/xcpd
 
 Edit the copies: set the handoff/source-review paths and fingerprints, fresh `root`, shared compute settings, image/license/template paths, and `xcpd_template=/ABS/private-config/xcpd.json`. Keep seed **1123** and `omp_nthreads=1` in both stages.
 
-With `auto_resources` enabled, `prepare` reads Docker's CPU and memory capacity. It budgets about three quarters of both and chooses up to five participants based on the handoff size and room for 4 CPUs and 16 GiB per slot. Smaller engines use one slot. It then divides the budget across those slots, with a maximum of 8 CPUs and 32 GiB per container. You can add `max_cpus` and `max_memory_gib` to the private JSON to cap the total budget. Start Docker before preparing the batch.
+With `auto_resources` enabled, `prepare` uses Docker's full CPU allocation and three quarters of its memory. It chooses up to five participants according to the handoff size, available memory and a target of four CPUs per slot. It chooses an equal division of CPU slots and keeps the 32 GiB memory ceiling per container. You can add `max_cpus` and `max_memory_gib` to the private JSON to cap the total budget. Start Docker before preparing the batch.
 
 The current XCP-D template requires `qc_policy_version=sessionwise-euler-nss-v1`, automatic non-steady-state removal and explicit Euler reference settings. The default minimum of 10 independent reference participants is a project safeguard, not a universal published cutoff. Existing frozen runtimes are not migrated in place; missing/old policy versions reject before creating a new S10 runtime.
 

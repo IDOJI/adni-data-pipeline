@@ -1,0 +1,8 @@
+cff-version: 1.2.0
+message: "Cite this software with the exact Git commit used in your study. Cite the original protocols and tools separately."
+type: software
+title: "ADNI Data Pipeline"
+authors:
+  - name: "ADNI Data Pipeline contributors (IDOJI)"
+repository-code: "https://github.com/IDOJI/adni-data-pipeline"
+license-url: "https://github.com/IDOJI/adni-data-pipeline/blob/main/LICENSE"

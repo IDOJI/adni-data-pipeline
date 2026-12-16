@@ -1,5 +1,22 @@
 # Installation and execution
 
+## Get the pinned scripts
+
+Use a Git checkout. For a new clone, run the first block once. For an existing clone, start the second block in the repository root.
+
+```sh
+git clone https://github.com/IDOJI/adni-data-pipeline.git &&
+cd adni-data-pipeline
+```
+
+```sh
+git submodule update --init -- SNP/01_upstream/GWAS_QC &&
+cd SNP &&
+python3 04_workflow/snp.py doctor
+```
+
+Keep this terminal in `SNP/`. The doctor checks the pinned source. For an example with synthetic inputs, start at [Create a run directory](../07_toy/README.md#run-directory).
+
 ## Tools
 
 The local helpers require Git and Python 3.10+. Upstream QC runs on Linux with Apptainer or Singularity and depends on PLINK 1.9/2, R, BCFtools/HTSlib, liftOver, EIGENSOFT, SNPWeights and the included reference-checking scripts.
@@ -22,7 +39,7 @@ Check each delivery's build and the reference files' origin, allele convention a
 
 ## Run each batch
 
-For an immediately runnable example with public data, use the [toy walkthrough](../07_toy/README.md). The commands below require your actual inputs and the runtime described above. Run from `SNP/`.
+The commands below require your actual inputs and the runtime described above. Run from `SNP/`.
 
 ### 1. Configure paths
 

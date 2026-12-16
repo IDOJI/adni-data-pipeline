@@ -2,11 +2,12 @@
 |:---:|---|---|---|
 | 🟡 | [02_00_prepare_bids.py](02_00_prepare_bids.py) | **Default** · entry point | [Convert DICOM series into participant folders, build BIDS and verify BOLD–T1w pairs.](../docs/02_00_prepare_bids.md#script-02-00) |
 | 🟡 | [02_03_convert_dicom.py](02_03_convert_dicom.py) | **Default** | [Convert selected series with dcm2niix and record image IDs and file hashes.](../docs/02_00_prepare_bids.md#script-02-03) |
-| 🟡 | [02_21_prepare_pair.py](bids_identity/02_21_prepare_pair.py) | **Default** · stage 03 | [Verify one BOLD–T1w pair and prepare its isolated BIDS dataset.](../docs/02_00_prepare_bids.md#script-02-21) |
-| 🟡 | [02_22_prepare_seeded_pair.py](bids_identity/02_22_prepare_seeded_pair.py) | **Default** · stage 03 | [Require fixed-seed settings when preparing or running an isolated pair.](../docs/02_00_prepare_bids.md#script-02-22) |
-| 🟡 | [02_23_verify_continuation.py](bids_identity/02_23_verify_continuation.py) | **Default** · stage 03 | [Verify an existing pair’s inputs and runtime before resuming or reusing its outputs.](../docs/02_00_prepare_bids.md#script-02-23) |
+| 🟡 | [02_21_prepare_pair.py](bids_identity/02_21_prepare_pair.py) | **Default** · Step 4 | [Verify one BOLD–T1w pair and prepare its isolated BIDS dataset.](../docs/02_00_prepare_bids.md#script-02-21) |
+| 🟡 | [02_22_prepare_seeded_pair.py](bids_identity/02_22_prepare_seeded_pair.py) | **Default** · Step 4 | [Require fixed-seed settings when preparing or running an isolated pair.](../docs/02_00_prepare_bids.md#script-02-22) |
+| 🟡 | [02_23_verify_continuation.py](bids_identity/02_23_verify_continuation.py) | **Default** · Step 4 | [Verify an existing pair’s inputs and runtime before resuming or reusing its outputs.](../docs/02_00_prepare_bids.md#script-02-23) |
 | 🟡 | [02_25_original_to_bids.py](02_25_original_to_bids.py) | **Default** | [Organize selected participant NIfTI/JSON pairs as BIDS.](../docs/02_00_prepare_bids.md#script-02-25) |
 | 🟡 | [02_26_bind_pairs.py](bids_identity/02_26_bind_pairs.py) | **Default** | [Verify each selected Image ID pair against the BIDS files and source evidence.](../docs/02_00_prepare_bids.md#script-02-26) |
+| 🟡 | [02_27_restore_phase_encoding.py](02_27_restore_phase_encoding.py) | **Default** · Step 7 comparison | [Compare BOLD directions in Step 7 and optionally restore missing values in Step 3.](../docs/02_00_prepare_bids.md#script-02-27) |
 | 🟡 | [02_20_bind_images.py](bids_identity/02_20_bind_images.py) | As needed · Historical binding | [Verify historical bindings with the released validator.](../docs/02_00_prepare_bids.md#script-02-20) |
 | 🟢 | [02_01_create_dicom_dir_csv.sh](02_01_create_dicom_dir_csv.sh) | As needed · DICOM inventory | [List downloaded DICOM directories in a CSV for review.](../docs/02_00_prepare_bids.md#script-02-01) |
 | 🟢 | [02_02_make_subject_list_for_conversions.sh](02_02_make_subject_list_for_conversions.sh) | As needed · Historical Clinica preparation | [List participants with extracted DICOMs for Clinica conversion.](../docs/02_00_prepare_bids.md#script-02-02) |

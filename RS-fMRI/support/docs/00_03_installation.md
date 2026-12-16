@@ -1,14 +1,17 @@
 # Setup
 
-Use Git and Python 3.11 or 3.12. On Windows, use a WSL 2 terminal. [Platform notes](00_02_platform_execution.md)
+Use Git and Python 3.11 or 3.12. On Windows, use a WSL 2 terminal. [Platform notes](00_02_platform_execution.md) · [Synthetic quick start](../../../README.md#quick-start)
 
 ## Locate the local repository
 
-Set `REPO` to the existing local checkout that contains `RS-fMRI/`. If you already set it in a stage README, continue with the Python environment below.
+For a new checkout, clone the code once. The core imaging workflow needs no submodule initialization.
 
 ```sh
-REPO="$HOME/adni-data-pipeline"
+REPO="${REPO:-$HOME/adni-data-pipeline}"
+git clone https://github.com/IDOJI/adni-data-pipeline.git "$REPO"
 ```
+
+For an existing checkout, skip cloning. Set `REPO` to the folder containing `RS-fMRI/`. For example, from the repository root run `REPO="$PWD"`.
 
 ## Install the Python environment
 
@@ -23,6 +26,8 @@ python -m pip install -r requirements.txt -r 08-harmonization/code/fc_harmonizat
 python support/workflow/00_03_inspect_pipeline.py doctor
 ```
 
+To return to an installed environment, run `cd "$REPO/RS-fMRI" && . .venv/bin/activate` in the new terminal after setting `REPO`. You can now run the [offline examples](../reproducibility/00_07_run_examples.md) or [set up your private study](00_04_setup.md).
+
 For an existing study, update the checkout in place and keep the absolute study path used by its execution records. Run `python3 support/00_00_setup.py` once after updating. This creates the local paths used by earlier commands. If setup reports a conflict, move the named file or folder to a safe location before retrying.
 
 Install updated Python dependencies in the checkout's environment after updating. Run `python -m pip install -r requirements.txt -r 08-harmonization/code/fc_harmonization/requirements.txt` from `RS-fMRI/` with its environment activated.
@@ -31,13 +36,17 @@ Use the [optional Clinica review setup](../../03-bids/docs/02_09_review_historic
 
 ## Stage software
 
-For imaging, install Docker Desktop (macOS) or Docker Engine (Linux), obtain a FreeSurfer license and load the pinned container images. fMRIPrep runs inside Docker; a separate host fMRIPrep installation is unnecessary. Step 2 calls the dcm2niix executable. Install it once (macOS: `brew install dcm2niix`, Ubuntu: `sudo apt install dcm2niix`) and check that `command -v dcm2niix` prints its path. [dcm2niix installation](https://github.com/rordenlab/dcm2niix#install)
+| Step | Additional requirements |
+|---|---|
+| 1 and 3 · Selection and BIDS from NIfTI | Python environment above |
+| 2 · DICOM conversion | [dcm2niix](https://github.com/rordenlab/dcm2niix#install) via `brew install dcm2niix` (macOS) or `sudo apt install dcm2niix` (Ubuntu). Check `command -v dcm2niix`. |
+| 4 · MRIQC and fMRIPrep | Docker Desktop (macOS) or Docker Engine (Linux), [pinned images](#load-the-stage-04-preprocessing-images), a FreeSurfer license and a populated TemplateFlow cache |
+| 5 · Denoising | [Load the pinned XCP-D image](#load-xcp-d-when-starting-stage-04) |
+| 6 · Export | Default TSV uses the study environment. For Parquet, run `python -m pip install pyarrow`. RDS requires Rscript. |
+| 7 · Cohort review | Rscript, tidyverse, ggrain, shadowtext, patchwork and rrobot with `iso_seed` support for [cohort flags](../../04-preprocessing/docs/03_02_measure_image_quality.md). Install Plotly for optional clinical visit plots with `python -m pip install plotly`. |
+| 8 · Harmonization | The harmonization requirements installed above |
 
-Stage 06 cohort MRIQC flags require Rscript with tidyverse, ggrain, shadowtext, patchwork and an rrobot build with `iso_seed` support. Stage 05 RDS export also requires Rscript. [Cohort IQM settings](../../04-preprocessing/docs/03_02_measure_image_quality.md)
-
-For optional Step 7 clinical visit plots, install Plotly with `python -m pip install plotly` in the study environment.
-
-[Set up your private study folder](00_04_setup.md#choose-a-home-for-your-data).
+For the [eight study steps](../../README.md#steps-and-commands), keep `license.txt` and `templateflow/` inside the private study folder or supply the paths with `--license` and `--templateflow` in Step 4. Use a cache populated for your imaging profile. An empty folder will stop preprocessing. The `DATA` and `RESULTS` variables below apply only to manual protocol commands.
 
 ## Paths for a manual run
 

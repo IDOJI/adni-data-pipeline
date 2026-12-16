@@ -6,7 +6,7 @@ Follow [installation and path setup](00_03_installation.md). Use the same inputs
 
 | Task | macOS | Linux | Windows |
 |---|---|---|---|
-| Imaging stages 03–04 | Docker Desktop | Docker Engine or Docker Desktop | Run inside WSL 2 with Docker integration |
+| Imaging Steps 4–5 | Docker Desktop | Docker Engine or Docker Desktop | Run inside WSL 2 with Docker integration |
 | Publish verified imaging results | macOS clone copy | File copy with symbolic links preserved | Same as Linux inside WSL 2 |
 | Slurm/Apptainer scripts | Configured cluster required | Configured cluster required | Configured cluster required |
 | Managed live-service controller and disk offloader | macOS implementation | Service and volume-check adapters required | Service and volume-check adapters required |
@@ -17,7 +17,7 @@ Docker uses `linux/amd64` images; Apple Silicon uses emulation. Allow access to 
 
 ## Linux
 
-Use the same pinned `linux/amd64` images. When the engine is down, the stage asks systemd to start the selected local Docker Engine, rootless Docker, or Docker Desktop service. If your account cannot start the service, have it started before running stage 3. Allow disk space for the derivatives and their published copy.
+Use the same pinned `linux/amd64` images. When the engine is down, the stage asks systemd to start the selected local Docker Engine, rootless Docker, or Docker Desktop service. If your account cannot start the service, have it started before running Step 4. Allow disk space for the derivatives and their published copy.
 
 ```sh
 python3 --version
@@ -30,9 +30,9 @@ Set up WSL 2 and enable Docker Desktop integration for your Linux distribution. 
 
 ## Stage commands
 
-Each link gives the function, outputs and commands; no separate command copy is maintained here.
+Follow the [eight study steps](../../README.md#steps-and-commands) for execution. The reference below uses historical method IDs.
 
-| Step | Guide |
+| Method ID | Guide |
 |---|---|
 | <a id="s1"></a>1 | [Obtain ADNI access](../../01-selection/docs/01_01_request_adni_access.md) |
 | <a id="s2"></a>2 | [Download images and Study Files](../../03-bids/docs/02_02_download_images.md) |

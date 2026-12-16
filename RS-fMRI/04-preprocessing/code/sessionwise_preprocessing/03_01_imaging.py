@@ -56,11 +56,18 @@ def clinical_qc(args, folder):
     master = finalized_master(args.study, args.final_qc)
     included = existing(master.with_name('final_included_runs.tsv'))
     tables = (args.tables or args.study / 'LONI_download/clindata').expanduser().resolve()
+    merged = (folder / 'merged-review.json').is_file()
+    if merged and not args.scan_links:
+        raise ValueError('For merged cohorts supply reviewed --scan-links with age and --source-qc for the full cohort.')
     links = (existing(args.scan_links) if args.scan_links else
              add_scan_age(args.study, master.with_name('clinical_scan_links.tsv'), folder))
     if args.scan_links:
         scans = read(links)
-        mapping = session_index(args.study, (clinical.link_session(scan) for scan in scans))
+        if merged:
+            from archive_review import merged_mapping
+            mapping = merged_mapping(args.study)
+        else:
+            mapping = session_index(args.study, (clinical.link_session(scan) for scan in scans))
         for scan in scans:
             if mapping is not None or clinical.link_session(scan).startswith('ses-EPII'):
                 mapped_scan(mapping, 'sub-' + clinical.link_subject(scan).replace('_', ''),
@@ -90,7 +97,7 @@ def process(args):
     args.errors.stage = {
         'run': '04-preprocessing', 'preprocess': '04-preprocessing', 'postprocess': '05-postprocessing',
         'export': '06-export', 'iqms': '07-quality-control', 'finalize': '07-quality-control',
-        'clinical': '07-quality-control',
+        'preview': '07-quality-control', 'clinical': '07-quality-control',
     }[args.action]
     if args.action not in ('run', 'preprocess') and any((args.bids, args.pairs, args.binding)):
         raise ValueError('--bids, --binding and --pairs apply to preprocessing.')
@@ -124,7 +131,7 @@ def process(args):
                 finalize(args, folder)
 
 
-def main(actions=('run', 'preprocess', 'postprocess', 'export', 'iqms', 'finalize', 'clinical'), *, description=__doc__):
+def main(actions=('run', 'preprocess', 'postprocess', 'export', 'iqms', 'preview', 'finalize', 'clinical'), *, description=__doc__):
     cli = parser(description, actions if len(actions) > 1 else ())
     if len(actions) == 1:
         cli.set_defaults(action=actions[0])
@@ -133,7 +140,7 @@ def main(actions=('run', 'preprocess', 'postprocess', 'export', 'iqms', 'finaliz
         ({'run', 'preprocess'}, [('binding', 'Existing binding receipt'), ('bids', 'Verified BIDS directory'),
                                  ('pairs', 'One verified EPI key per line')]),
         (imaging, [('templateflow', 'Local TemplateFlow cache'), ('license', 'FreeSurfer license file')]),
-        ({'finalize'}, [('mriqc-flags', 'Reviewed cohort MRIQC flags')]),
+        ({'preview', 'finalize'}, [('mriqc-flags', 'Reviewed cohort MRIQC flags')]),
         ({'clinical'}, [('final-qc', 'Final QC master'), ('tables', 'Clinical study files directory'),
                         ('st-absence', 'Reviewed slice-timing exclusion CSV'), ('source-qc', 'Source QC directory'),
                         ('scan-links', 'Audited scan links with age'), ('conversion-failures', 'Conversion exclusion CSV')]),
@@ -146,6 +153,8 @@ def main(actions=('run', 'preprocess', 'postprocess', 'export', 'iqms', 'finaliz
                 cli.add_argument('--' + flag, type=Path, help=help_text)
     if 'finalize' in actions:
         cli.add_argument('--cohort-complete', action='store_true', help='Confirm the cohort is ready for final QC')
+        cli.add_argument('--allow-pending', action='store_true',
+                         help='Finalize while keeping pending reviews out of included runs')
     if imaging.intersection(actions):
         cli.add_argument('--max-cpus', type=int, help='CPU budget ceiling')
         cli.add_argument('--max-memory-gib', type=int, help='Memory budget ceiling in GiB')
@@ -161,6 +170,8 @@ def main(actions=('run', 'preprocess', 'postprocess', 'export', 'iqms', 'finaliz
     args = cli.parse_args()
     if args.jobs is not None and args.jobs < 1:
         cli.error('--jobs must be a positive integer.')
+    if args.action != 'finalize' and (getattr(args, 'cohort_complete', False) or getattr(args, 'allow_pending', False)):
+        cli.error('--cohort-complete and --allow-pending apply only to finalize.')
     run(cli, process, args=args)
 
 

@@ -1,0 +1,271 @@
+"""Synthetic participant ZIPs, multi-site merges, and review of relocated evidence."""
+from hashlib import sha256
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import zipfile
+
+from openpyxl import load_workbook
+import pytest
+
+from test_study_commands import cli, imaging, make_existing_original, study_inputs
+from test_xcpd_integrated import finalrow
+from _shared import read, sha, write
+
+SCRIPT = Path(__file__).resolve().parents[1] / 'workflow/00_26_archive.py'
+
+
+def archive(*args, fail=False):
+    p = subprocess.run([sys.executable, SCRIPT, *args], text=True, capture_output=True)
+    assert (p.returncode != 0) == fail, p.stdout + p.stderr
+    return p.stderr if fail else p.stdout
+
+
+def put(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value) if not isinstance(value, str) else value)
+    return path
+
+
+def sample(root, number='9999', epi='200', t1='100', legacy=False):
+    person = '999_S_' + number
+    tag = ('ADNI' if legacy else '') + person.replace('_', '')
+    sub = 'sub-' + tag
+    session = 'ses-20200101' if legacy else f'ses-EPII{epi}T1I{t1}'
+    bids = root / 'sources' / tag / 'bids' if legacy else root / 'bids'
+    put(bids / 'dataset_description.json', dict(Name='Synthetic', BIDSVersion='1.10.0'))
+    for kind, suffix, iid in [('anat', 'T1w', t1), ('func', 'task-rest_bold', epi)]:
+        stem = bids / sub / session / kind / (sub + '_' + session + '_' + suffix)
+        put(stem.with_suffix('.json'), dict(ImageID=iid, PhaseEncodingDirection='j'))
+        put(stem.with_suffix('.nii.gz'), 'synthetic ' + iid)
+    if legacy:
+        put(root / 'inputs/raw' / person / 'EPI' / f'{person}_EPI_2020-01-01_I{epi}.json', {})
+        put(root / 'inputs/raw/999_S_9998/T1/held.json', {})
+        put(root / 'status.json', dict(subjects={tag: dict(status='completed_QC_pending'),
+            'ADNI999S9998': dict(status='held_source_metadata', blocker='Missing metadata')}))
+        put(root / 'runs' / tag / 'work/skip.log', 'temporary')
+        put(root / 'config' / (tag + '.yaml'), 'seed: 1123')
+        pair = root / 'results' / person / 'EPI_20200101_MT1_20200101'
+        put(pair / 'pair_metadata.json', dict(ptid=person, subject=tag, execution_session_label='20200101',
+            epi_image_id=epi, mt1_image_id=t1, epi_date='20200101', mt1_date='20200101'))
+        put(pair / 'fmriprep' / (sub + '.html'), 'example')
+        put(root / 'runs' / tag / 'derivatives/fmriprep' / (sub + '.html'), 'example')
+        attempt = pair / 's10/config/runs/one/attempt-001'
+        put(attempt / 'execution.json', dict(exit_code=0))
+        put(attempt / 'output_validation.json', dict(xcpd_status='success'))
+        put(attempt / 'derivatives' / sub / 'test.tsv', 'FC')
+    else:
+        write(bids / 'participants.tsv', [dict(participant_id=sub, site='999')])
+        (root / 'metadata').mkdir()
+        write(root / 'metadata/bids_session_mapping.tsv', [dict(subject_id=person, bids_subject_id=sub,
+              bids_session_id=session, epi_image_id='I'+epi, t1_image_id='I'+t1, epi_date='2020-01-01', t1_date='2020-01-01')])
+        put(root / 'derivatives/fmriprep' / sub / session / 'test.txt', number)
+        put(root / 'derivatives/fmriprep/dataset_description.json',
+            dict(Name='synthetic', DatasetType='derivative', BIDSVersion='1.10.0'))
+        put(root / '03-imaging/analysis/demo/tsv' / person / 'test.tsv', 'matrix')
+    return person
+
+
+def test_legacy_pack_keeps_holds_and_deduplicates(tmp_path):
+    root, out, target = (tmp_path / x for x in ['legacy runtime', 'archive', 'combined'])
+    person = sample(root, legacy=True)
+    assert 'held_source_metadata' in archive('pack', root, '--dry-run')
+    assert not out.exists()
+    archive('pack', root, '--output', out)
+    assert 'Verified 2 participants' in archive('verify', out)
+    assert 'Verified 1 participants' in archive('verify', out / (person + '.zip'))
+    with zipfile.ZipFile(out / (person + '.zip')) as zip_file:
+        meta = json.loads(zip_file.read('manifest.json'))
+        files = meta['files']
+        assert not any('skip.log' in p for p in files)
+        assert 'evidence/config/ADNI999S9999.yaml' in files
+        assert len({r['member'] for p, r in files.items() if p.endswith('.html')}) == 1
+        assert meta['pairs'][0]['epi_image_id'] == 'I200'
+    sheet = load_workbook(out / 'processing_master.xlsx').active
+    assert sheet.max_row == 3
+    assert any(r[6] == 'held_source_metadata' for r in list(sheet.values)[1:])
+    archive('merge', out, '--output', target)
+    assert (target / 'original/999_S_9998/T1/held.json').exists()
+    assert (target / 'derivatives/xcp_d/sub-ADNI999S9999/test.tsv').read_text() == 'FC'
+    assert (target / 'derivatives/fmriprep/sub-ADNI999S9999.html').is_file()
+    assert len(read(target / 'bids/participants.tsv')) == 1
+    assert json.loads((target / 'metadata/archive-merge.json').read_text())['imaging_review'] == 'storage_only'
+    assert 'Storage-only' in cli('03_process.py', target, 'iqms', success=False).stderr
+    assert (root / 'runs/ADNI999S9999/work/skip.log').exists()
+
+
+def test_independent_batches_and_collisions(tmp_path):
+    a, b, merged = tmp_path / 'a', tmp_path / 'b', tmp_path / 'cohort'
+    for index, dest in enumerate((a, b)):
+        root = tmp_path / f'host {index}'
+        sample(root, str(9999-index), str(200+index), str(100+index))
+        archive('pack', root, '--output', dest)
+        assert 'new output' in archive('pack', root, '--output', dest, fail=True)
+    archive('merge', a, b, '--output', merged)
+    assert [r['participant_id'] for r in read(merged / 'bids/participants.tsv')] == ['sub-999S9998', 'sub-999S9999']
+    assert len(read(merged / 'metadata/bids_session_mapping.tsv')) == 2
+    assert len(list((merged / 'derivatives/fmriprep').glob('sub-*'))) == 2
+    assert len(list((merged / '03-imaging/analysis').rglob('test.tsv'))) == 2
+    assert 'new output' in archive('merge', a, '--output', merged, fail=True)
+    bad = tmp_path / 'rejected'
+    assert 'Duplicate participant' in archive('merge', a, a, '--output', bad, fail=True)
+    assert not bad.exists()
+    damaged = b / '999_S_9998.zip'
+    saved = damaged.read_bytes()
+    damaged.write_bytes(saved[:-8])
+    assert 'checksum' in archive('verify', b, fail=True)
+    assert 'checksum' in archive('merge', a, b, '--output', bad, fail=True)
+    assert not bad.exists()
+    damaged.unlink()
+    assert 'Missing' in archive('verify', b, fail=True)
+
+
+@pytest.mark.parametrize('member', ['../escape', '/outside', 'bids/../evil', 'bids/other/foreign', 'C:\\unsafe'])
+def test_unsafe_archive_members_never_written(tmp_path, member):
+    path = tmp_path / '999_S_9999.zip'
+    meta = dict(format='adni-rsfmri-archive-v1', subject=path.stem, bids_subject='sub-999S9999',
+                files={member: dict(member=member, sha256=sha256(b'x').hexdigest(), size=1)})
+    raw = (json.dumps(meta, indent=2, sort_keys=True) + '\n').encode()
+    with zipfile.ZipFile(path, 'w') as z:
+        z.writestr(member, b'x')
+        z.writestr('manifest.json', raw)
+        z.comment = sha256(raw).hexdigest().encode()
+    target = tmp_path / 'bad'
+    archive('merge', path, '--output', target, fail=True)
+    assert not target.exists() and not (tmp_path / 'escape').exists()
+
+
+def test_conflicting_image_and_external_link(tmp_path):
+    root = tmp_path / 'source'
+    sample(root)
+    f = root / 'bids/sub-999S9999/outside'
+    f.symlink_to(put(tmp_path / 'private.txt', 'private'))
+    assert 'External link' in archive('pack', root, '--output', tmp_path / 'a', fail=True)
+    f.unlink()
+    archive('pack', root, '--output', tmp_path / 'a')
+    sample(tmp_path / 'second', '9997')
+    archive('pack', tmp_path / 'second', '--output', tmp_path / 'b')
+    assert 'Image ID' in archive('verify', tmp_path / 'a', tmp_path / 'b', fail=True)
+
+
+def test_multiple_visits_share_one_t1_and_restore_report_links(tmp_path):
+    root, archive_dir, dest = (tmp_path / name for name in ('visits', 'archive', 'restored'))
+    person = sample(root)
+    base = root / 'bids/sub-999S9999'
+    first, second = 'ses-EPII200T1I100', 'ses-EPII201T1I100'
+    for original in (base / first).glob('*/*'):
+        contents = original.read_text().replace('200', '201')
+        put(base / second / original.parent.name / original.name.replace(first, second), contents)
+    mapping = root / 'metadata/bids_session_mapping.tsv'
+    row, = read(mapping)
+    write(mapping, [row, dict(row, bids_session_id=second, epi_image_id='I201')])
+    derivatives = root / 'derivatives/fmriprep'
+    rel = Path('logs/reports/sub-999S9999') / first / 'sub-999S9999' / first
+    (derivatives / rel.parent).mkdir(parents=True)
+    (derivatives / rel).symlink_to(derivatives / 'sub-999S9999' / first, target_is_directory=True)
+    archive('pack', root, '--output', archive_dir)
+    with zipfile.ZipFile(archive_dir / (person + '.zip')) as z:
+        meta = json.loads(z.read('manifest.json'))
+        assert len(meta['pairs']) == 2
+        assert not any(str(rel) in name for name in meta['files'])
+    archive('merge', archive_dir, '--output', dest)
+    assert len(read(dest / 'bids/participants.tsv')) == 1
+    assert len(read(dest / 'metadata/bids_session_mapping.tsv')) == 2
+    assert len(list((dest / 'bids/sub-999S9999').glob('*/anat/*.nii.gz'))) == 2
+    link = dest / 'derivatives/fmriprep' / rel
+    assert link.is_symlink() and link.resolve().is_relative_to(dest)
+    assert (link / 'test.txt').read_text() == '9999'
+
+
+def test_real_study_entrypoints_archive(tmp_path):
+    study = tmp_path / 'study'
+    study_inputs(study)
+    make_existing_original(tmp_path, study / 'nifti_from_dicom')
+    cli('01_select.py', study)
+    cli('02_bids.py', study, 'convert')
+    cli('02_bids.py', study, 'bind')
+    archive('pack', study, '--output', tmp_path / 'packed')
+    archive('merge', tmp_path / 'packed', '--output', tmp_path / 'restored')
+    for path in (study / 'bids').glob('sub-*/ses-*/*/*'):
+        assert sha(path) == sha(tmp_path / 'restored' / path.relative_to(study))
+
+
+def test_relocated_review_checks_original_execution_and_phase(tmp_path, imaging):
+    from s10_xcpd_integrated_qc import pipeline_seeded as xcpd
+    from test_study_commands import mayo_phase_row
+
+    study = tmp_path / 'study'
+    tables = study_inputs(study)
+    write(tables / 'MAYO_GO2.csv', [mayo_phase_row('200', 'AP')])
+    make_existing_original(tmp_path, study / 'nifti_from_dicom')
+    cli('01_select.py', study)
+    cli('02_bids.py', study, 'convert')
+    cli('02_bids.py', study, 'bind')
+    receipt = study / '02-bids/binding/07.binding-receipt.json'
+    plan, = json.loads((receipt.parent / '05.execution-plans.json').read_text())
+    folder = study / '03-imaging'
+    put(folder / 'cohort.json', dict(receipt=str(receipt), sha256=sha(receipt), epi_keys=[plan['epi_key']]))
+    config = imaging.template('xcpd_linc.seeded.example.json')
+    config.update(root=str(folder), verified_case_archives=True)
+    put(folder / 'xcpd.json', config)
+    identity = dict(config, repo=str(imaging.PIPELINE))
+    cid = identity['run_id'] + '-' + xcpd.digest(identity)[:12]
+    put(folder / 'postprocessing' / cid / 'configuration.json', dict(identity, _config_id=cid))
+    sub, ses = 'sub-' + plan['subject'], 'ses-' + plan['session']
+    case = folder / 'cases/I200'
+    pair = folder / 'results' / plan['ptid'] / plan['session']
+    target = case / 'results' / plan['ptid'] / plan['session']
+    pair.parent.mkdir(parents=True)
+    pair.symlink_to(target, target_is_directory=True)
+    put(folder / 'processed-pairs.json', dict(config_id=cid, pairs=[str(pair)]))
+    put(target / 'pair_metadata.json', dict(ptid=plan['ptid'], subject=plan['subject'], pair_id=plan['session'],
+        execution_session_label=plan['session'], session_scheme='image_ids', epi_image_id='200', mt1_image_id='100',
+        epi_date=plan['date'], mt1_date=plan['t1_date'], delivery_status='processing_complete_QC_pending',
+        execution_identity=dict(mriqc={}, fmriprep={})))
+    for tool in ['mriqc', 'fmriprep']:
+        put(case / 'runs' / plan['subject'] / 'logs' / f'job_{tool}_{sub}_{ses}/run.json',
+            dict(status='execution_completed_QC_required', exit_code=0, input_unchanged=True))
+    stage = target / 's10' / cid
+    row = dict(finalrow(), config_id=cid, sub=sub, ses=ses, ptid=plan['ptid'], site='999', source_pair=str(pair),
+               pair_id=plan['session'], epi_image_id='200', mt1_image_id='100', epi_date=plan['date'], mt1_date=plan['t1_date'])
+    run = 'runs/' + xcpd.run_key(row) + '/attempt-001'
+    attempt = stage / run
+    artifact = put(attempt / 'derivatives/data.tsv', 'synthetic')
+    evidence = [put(stage / 'pre_qc.json', dict(config_id=cid, rows=[row])),
+                put(attempt / 'execution.json', dict(exit_code=0, config_id=cid, input_unchanged=True)),
+                put(attempt / 'output_validation.json', dict(config_id=cid, xcpd_status='success')),
+                put(attempt / 'output_manifest.json', {'data.tsv': sha(artifact)})]
+    run_row = {k: row[k] for k in (*xcpd.KEYS, 'pre_xcpd_qc_status', 'xcpd_status', 'functional_outputs_valid')}
+    run_row['xcpd_attempt'] = str(pair / 's10' / cid / run)
+    put(stage / 'archive_ready.json', dict(config_id=cid, subject=plan['subject'],
+        status='postprocessing_complete_final_QC_pending', evidence={str(f.relative_to(target)): sha(f) for f in evidence},
+        runs=[run_row]))
+    dest = tmp_path / 'merged'
+    archive('pack', study, '--output', tmp_path / 'packages')
+    t1, = (study / 'bids').glob('sub-*/ses-*/anat/*.json')
+    original = t1.read_bytes()
+    t1.write_bytes(original + b'\n')
+    assert 'changed' in archive('pack', study, '--output', tmp_path / 'changed', fail=True)
+    assert not (tmp_path / 'changed').exists()
+    t1.write_bytes(original)
+    study.rename(tmp_path / 'offline')
+    archive('merge', tmp_path / 'packages', '--output', dest)
+    out = dest / '03-imaging'
+    flags = out / 'cohort-iqms/all_IQMs_with_QC_flags_clean.tsv'
+    flags.parent.mkdir()
+    write(flags, [dict(sub=sub, ses=ses, exclude_mriqc=0)])
+    cli('03_process.py', dest, 'preview')
+    report, = out.glob('postprocessing/*/review-preview.tsv')
+    assert read(report)[0]['phase_qc_status'] == 'mismatch'
+    assert read(report)[0]['provisional_status'] == 'pending_review'
+    changed, = out.glob('results/*/*/s10/*/runs/*/*/derivatives/data.tsv')
+    changed.write_text('edited')
+    assert 'changed' in cli('03_process.py', dest, 'finalize', '--cohort-complete', '--allow-pending', success=False).stderr
+    assert not (out / 'finalization.json').exists()
+    changed.write_text('synthetic')
+    cli('03_process.py', dest, 'finalize', '--cohort-complete', '--allow-pending')
+    final = Path(json.loads((out / 'finalization.json').read_text())['final_qc'])
+    assert read(final)[0]['source_config_id'] == cid
+    assert read(final.with_name('final_included_runs.tsv')) == []
