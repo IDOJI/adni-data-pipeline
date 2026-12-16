@@ -8,6 +8,8 @@
 
 ### 🟨 Raw BIDS input
 
+The runner uses the BOLD JSON verified at binding. A missing or invalid `PhaseEncodingDirection` removes that pair from the Step 4 execution plan. Check `metadata/pipeline_errors.xlsx` for the `Skipped` entry and both Image IDs. To [request Mayo recovery](../../03-bids/docs/02_00_prepare_bids.md#restore-a-missing-phase-encoding-direction), run a fresh Step 3 conversion and bind it. Editing a bound sidecar invalidates its recorded hash.
+
 Step 3 records the exact files and their acquisition dates in `02-bids/binding/07.binding-receipt.json` under the study folder. For the synthetic pair below, EPI I901 was acquired on January 1 and T1 I902 on January 4. Both files belong to one session in the raw BIDS dataset. [License and TemplateFlow setup](../../support/docs/00_03_installation.md) · [External BIDS](../../support/docs/00_04_setup.md#external-bids)
 
 ```text
@@ -28,6 +30,8 @@ The sessionwise fMRIPrep profile stores each T1 reconstruction in `sub-<subject>
 <a id="processing-order"></a>
 
 ## 🟩 Processing order
+
+Use `--dry-run` to inspect `cpu_limits`, `cpus_per_job` and `concurrent_jobs`. New automatic studies divide all available CPU slots equally among workers. The first acquisition calibrates memory and disk use. System, Docker, Slurm and explicit limits remain effective. Fixed-seed jobs use `--nprocs` for parallel processes and one OpenMP thread per process. The saved allocation governs resumed jobs.
 
 [![MRIQC checks each eligible pair. fMRIPrep processes T1w and BOLD images, aligns them and publishes the verified outputs.](../../../.github/diagrams/03_00_preprocessing.png)](../../../.github/diagrams/03_00_preprocessing.png)
 

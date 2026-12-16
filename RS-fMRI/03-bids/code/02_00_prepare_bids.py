@@ -36,12 +36,13 @@ def conversion_inputs(args, folder, selection):
 def convert_images(args, bids_root, nifti_dir, selection):
     writing_nifti = args.action == 'nifti'
     destination = nifti_dir if writing_nifti else bids_root
+    options = dict(philips_nfq=args.philips_nfq, mayo_qc=args.mayo_qc)
     if writing_nifti or args.dicom:
         receipt, _ = selection_receipt(args.study, selection)
         dicom = (args.dicom or args.study / 'LONI_download/sourcedata').expanduser().resolve()
-        done, total = convert(receipt, dicom, destination, original=writing_nifti, philips_nfq=args.philips_nfq)
+        done, total = convert(receipt, dicom, destination, original=writing_nifti, **options)
     else:
-        done, total = convert_original_to_bids(selection, nifti_dir, destination, philips_nfq=args.philips_nfq)
+        done, total = convert_original_to_bids(selection, nifti_dir, destination, **options)
     audit = destination / EVIDENCE / 'conversion-audit.tsv'
     for row in read(audit):
         if row['status'] != 'converted':
@@ -53,7 +54,7 @@ def convert_images(args, bids_root, nifti_dir, selection):
         raise ValueError('Some images are held or missing. Review the conversion audit.')
 
 
-def report_binding_holds(bind_dir, errors):
+def report_binding_holds(bind_dir, errors, phase):
     manifest = binding.read_csv(bind_dir / binding.NAMES['epi'])
     audit = bind_dir / binding.NAMES['files']
     held_files = defaultdict(list)
@@ -68,10 +69,19 @@ def report_binding_holds(bind_dir, errors):
         reasons = {entry['REASON'] for entry in held_files[epi] + held_files[t1] if entry['IMAGE_ID']}
         sessions = {entry['SESSION'] for entry in held_files[epi] if entry['SESSION']}
         status = 'Held'
-        if any(entry['REASON'] == 'Phase encoding direction unverified' for entry in held_files[epi]):
+        unsigned = [entry for entry in held_files[epi] if entry['REASON'] == 'Phase encoding direction unverified']
+        if unsigned:
             status = 'Skipped'
             reasons.discard('Phase encoding direction unverified')
-            reasons.add('Missing or invalid PhaseEncodingDirection')
+            for entry in unsigned:
+                sidecar = Path(entry['JSON_PATH'])
+                if not sidecar.is_file() or binding.sha(sidecar) != entry['JSON_SHA256']:
+                    reasons.add('Missing or invalid PhaseEncodingDirection at binding. BOLD JSON changed or unavailable.')
+                elif binding.read_json(sidecar).get('PhaseEncodingDirection') not in (None, ''):
+                    reasons.add('Invalid PhaseEncodingDirection in BOLD JSON. Existing values are never overwritten.')
+                else:
+                    detail = (phase or {}).get('unresolved', {}).get(epi, 'Mayo recovery not requested.')
+                    reasons.add(f'Missing PhaseEncodingDirection in BOLD JSON. {detail}')
             print(f"Error: {row['PTID']} EPI I{epi}: missing or invalid PhaseEncodingDirection. "
                   "Skipping this EPI–T1 pair.", file=sys.stderr)
         elif blocked == 'not_selected_in_stage_1':
@@ -84,6 +94,8 @@ def bids(args):
     with stage_folder(args.study, '02-bids') as folder:
         if args.philips_nfq and args.action != 'convert':
             raise ValueError('Use --philips-nfq with convert to prepare a new BIDS dataset.')
+        if args.mayo_qc and args.action != 'convert':
+            raise ValueError('Use --mayo-qc with convert to prepare a new BIDS dataset.')
         nifti_dir, selection_path = input_paths(args)
         if args.action == 'nifti':
             return convert_images(args, None, nifti_dir, selection_path)
@@ -128,12 +140,16 @@ def bids(args):
             pairing_receipt=receipt, bids_roots=[bids_root], hash_evidence=[evidence], output_dir=bind_dir))
         if bound.exists():
             saved = binding.proof_files(bound)['outputs']
+            # A binding receipt covers the converted files, but not the original
+            # Mayo backup or raw QC tables. Replay their evidence on rebind too.
+            if (conversion.get('phase_encoding') or {}).get('repairs'):
+                verify_conversion(bids_root, receipt)
             for plan in binding.read_json(saved['plans']['path']):
                 binding.verify_plan(bound, plan['epi_key'])
             summary = binding.read_json(saved['summary']['path'])
         else:
             summary = binding.run(config)
-        report_binding_holds(bind_dir, args.errors)
+        report_binding_holds(bind_dir, args.errors, conversion.get('phase_encoding'))
         print(f"Verified pairs: {summary['preprocessing_ready']}. Review {bind_dir}")
         if not summary['preprocessing_ready']:
             raise ValueError('No pairs are ready for imaging. See 04.epi-execution-manifest.csv.')
@@ -147,7 +163,7 @@ def main(*, action=None, description=__doc__):
                          help='NIfTI output folder (default: study/nifti_from_dicom)')
         cli.add_argument('--dicom', type=Path, help='Extracted DICOM root (default: study/LONI_download/sourcedata)')
         cli.add_argument('--selection', type=Path, help='Existing selection receipt')
-        cli.set_defaults(bids=None, philips_nfq=None)
+        cli.set_defaults(bids=None, philips_nfq=None, mayo_qc=None)
         args = cli.parse_intermixed_args()
         return run(cli, bids, args=args, stage='02-dicom-to-nifti')
 
@@ -159,6 +175,7 @@ def main(*, action=None, description=__doc__):
     for flag, label in [('selection', 'Existing Step 1 selection receipt'),
                         ('dicom', 'Extracted IDA download root or participant directory to search recursively (direct DICOM input with convert)'),
                         ('philips-nfq', 'Stage 1 NFQ table for reviewed Philips slice timing in a fresh paired dataset'),
+                        ('mayo-qc', 'Opt in to restoring missing BOLD directions with the Step 1 Mayo GO/2 QC table (convert only)'),
                         ('bids', 'New conversion destination or existing BIDS dataset'),
                         ('evidence', 'Independent conversion hash CSV or source-mapping JSON'),
                         ('binding-dir', 'Fresh folder for revised binding results')]:

@@ -2,13 +2,25 @@
 
 Process ADNI genotyping arrays with the pinned [GWAS_QC code](01_upstream/GWAS_QC). The workflow adapts [Eissman et al. (2024), Methods 2.4](https://doi.org/10.1002/alz.13507). [Known differences](06_docs/methods.md#known-code-differences)
 
+## 🟩 Start here
+
+For a first run, follow the [synthetic walkthrough](07_toy/README.md). Its offline imputation data and supplied ancestry group let you check local outputs without submitting a TOPMed job. The example reports heterozygosity. The paper-specific exclusion rule still needs validation. [Validation scope](06_docs/validation.md)
+
+For an existing clone, initialize the pinned SNP submodule **from the repository root**. The imaging workflow runs independently.
+
+```sh
+git submodule update --init -- SNP/01_upstream/GWAS_QC &&
+cd SNP &&
+python3 04_workflow/snp.py doctor
+```
+
 ## 🟩 Input
 
 Prepare PLINK BED/BIM/FAM files per batch, sex metadata and the reference files listed in [installation and inputs](06_docs/installation.md#inputs). Use a [separate workflow for chromosome X](06_docs/chromosome_x.md).
 
 ## 🟩 Run
 
-Start with the [runnable toy walkthrough](07_toy/README.md) to see the commands and expected outputs. It uses synthetic genotypes and an offline TOPMed fixture. For ADNI data, [configure your runtime and paths](06_docs/installation.md#1-configure-paths) and process each batch separately through post-imputation QC.
+For ADNI data, [configure your runtime and paths](06_docs/installation.md#1-configure-paths). Verify the array and genome build for each delivery, including ADNI4. Process batches separately through post-imputation QC. A command plan only previews the commands.
 
 | Stage | Run | Handoff |
 |---|---|---|

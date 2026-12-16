@@ -16,7 +16,13 @@ def analysis(args):
     ids = {r['config_id'] for r in rows}
     if len(ids) != 1 or '' in ids:
         raise ValueError('Select a non-empty final QC master with one XCP-D configuration.')
-    mapping = session_index(args.study, (row['ses'] for row in rows))
+    if (args.study / '03-imaging/merged-review.json').exists():
+        from archive_review import merged_mapping
+        mapping = merged_mapping(args.study)
+        if any(row.get('source_config_id') != row['config_id'] for row in rows):
+            raise ValueError('Harmonization requires one original XCP-D configuration across all merged studies.')
+    else:
+        mapping = session_index(args.study, (row['ses'] for row in rows))
     for row in rows:
         mapped_scan(mapping, row['sub'], row['ses'], row['epi_image_id'], row['epi_date'],
                     t1_id=row.get('mt1_image_id'), t1_date=row.get('mt1_date'))

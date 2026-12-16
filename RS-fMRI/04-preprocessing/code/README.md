@@ -6,7 +6,7 @@
 | 🟡 | [03_03_run_seeded_session.py](sessionwise_preprocessing/03_03_run_seeded_session.py) | **Default** | [Run sessionwise preprocessing with fixed random seeds.](../docs/03_12_script_reference.md#script-03-03) |
 | 🟡 | [03_04_run_session.py](sessionwise_preprocessing/03_04_run_session.py) | **Default** | [Build and execute MRIQC and fMRIPrep container commands.](../docs/03_12_script_reference.md#script-03-04) |
 | 🟡 | [03_06_publish_pairs.py](sessionwise_preprocessing/03_06_publish_pairs.py) | **Default** | [Publish verified derivatives by participant and acquisition-date pair.](../docs/03_12_script_reference.md#script-03-06) |
-| 🟢 | [03_09_mriqc_outliers.R](diagnostics/03_09_mriqc_outliers.R) | **Default** · stage 06 IQMs | [Flag session-level outliers in cohort MRIQC metrics.](../docs/03_12_script_reference.md#script-03-09) |
+| 🟢 | [03_09_mriqc_outliers.R](diagnostics/03_09_mriqc_outliers.R) | **Default** · Step 7 IQMs | [Flag session-level outliers in cohort MRIQC metrics.](../docs/03_12_script_reference.md#script-03-09) |
 | 🟡 | [03_05_observe_session.py](sessionwise_preprocessing/03_05_observe_session.py) | As needed · Session recovery | [Recover logs and exit status when the host runner loses a container.](../docs/03_12_script_reference.md#script-03-05) |
 | 🟢 | [03_07_mriqc_participant.slurm](slurm/03_07_mriqc_participant.slurm) | As needed · Slurm | [Generate participant-level MRIQC job arrays for Slurm.](../docs/03_12_script_reference.md#script-03-07) |
 | 🟢 | [03_08_mriqc_group.slurm](slurm/03_08_mriqc_group.slurm) | As needed · Slurm | [Build the MRIQC group report from participant results.](../docs/03_12_script_reference.md#script-03-08) |

@@ -9,18 +9,21 @@ config:
     nodeSpacing: 10
     rankSpacing: 26
     padding: 7
-    wrappingWidth: 105
+    wrappingWidth: 160
 ---
 flowchart TB
     A["06_00<br/>Review cohort"] --> B["03_01<br/>Dispatch"]
     B -->|iqms| IQ["imaging.py<br/>cohort_iqms"]
-    B -->|finalize| FI["imaging.py<br/>finalize"]
+    B -->|preview or finalize| FI["imaging.py<br/>review_cohort"]
     B -->|clinical| CL["03_01<br/>clinical_qc"]
     IQ --> SE["00_19<br/>IQM runner"]
-    SE --> R["03_09<br/>MRIQC flags"]
+    SE --> R["03_09<br/>Flag IQMs"]
     FI --> S["04_01<br/>Load QC backend"]
     S --> P["04_02<br/>Aggregate"]
     P -->|Euler QC| EU["06_04<br/>Euler flags"]
+    P --> VE["Review list<br/>and preview"]
+    VE -->|finalize only| FI_OUT["Final imaging<br/>decisions"]
+    FI_OUT -. included runs .-> V
     CL --> V["06_06<br/>Match visits"]
     CL --> U["06_07<br/>Audit cohort"]
     V -. matches .-> U
@@ -28,4 +31,4 @@ flowchart TB
     classDef statmind fill:#AFE1A6,stroke:#38723F,color:#16391B,stroke-width:2px
     class R,EU statmind
     classDef project fill:#FFEB91,stroke:#846914,color:#3E3106,stroke-width:2px
-    class A,B,IQ,FI,CL,SE,S,P,V,U project
+    class A,B,IQ,FI,CL,SE,S,P,V,U,VE,FI_OUT project

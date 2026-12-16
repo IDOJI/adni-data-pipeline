@@ -18,9 +18,7 @@ import imaging_resources as resources
 
 GIB = resources.GIB
 POLL_SECONDS = 20
-# Seeded multi-acquisition tool ceilings; the separate admission estimate also
-# covers orchestration and cache work outside each container's cgroup.
-BATCH_CEILINGS = {'preprocess': (4, 16), 'postprocess': (2, 8)}
+BATCH_MEMORY_GIB = {'preprocess': 16, 'postprocess': 8}
 
 
 def registry():
@@ -88,11 +86,8 @@ def available(snap, leases, max_cpus, max_memory_gib, candidate=None, *, manual=
     capacity = min(snap['cpu_limits'].values()), min(snap['memory_limits'].values())
     cpu_budget, memory_gib = resources.budget(capacity, reserve_headroom=not manual)
     engine_cpu, engine_memory = cpu_budget, memory_gib * GIB
-    host_cpu, host_memory = snap['host_idle_cpus'], snap['host_available_memory']
-    # On a single-core allocation, a fractional CPU is the normal idle
-    # measurement even on an otherwise idle host. Keep at least half a core free.
-    if capacity[0] == 1 and host_cpu >= .5:
-        host_cpu = max(1, host_cpu)
+    # A transient host idle sample must not freeze a lower CPU quota into a study.
+    host_memory = snap['host_available_memory']
     held_disk = {}
     reserved_cpu = reserved_memory = 0
     external_count = 0
@@ -107,27 +102,23 @@ def available(snap, leases, max_cpus, max_memory_gib, candidate=None, *, manual=
         engine_cpu -= max(used_cpu, lease['cpus'])
         engine_memory -= max(used_memory, lease['memory'])
         # The host's live available capacity already excludes what was consumed.
-        host_cpu -= max(0, lease['cpus'] - used_cpu)
         host_memory -= max(0, lease['memory'] - used_memory)
         for device, size in lease['disks'].items():
             held_disk[device] = held_disk.get(device, 0) + size
     for work in unassigned:
         if owned_by(work, candidate):
             # Reattach a persisted Docker attempt using its original reservation.
-            host_cpu += work['cpu_used']
             host_memory += work['memory_used']
             continue
         external_count += 1
         engine_cpu -= work['cpus']
         engine_memory -= work['memory']
-        host_cpu -= work['cpus'] - work['cpu_used']
         host_memory -= work['memory'] - work['memory_used']
     if max_cpus is not None:
         engine_cpu = min(engine_cpu, max_cpus - reserved_cpu)
     if max_memory_gib is not None:
         engine_memory = min(engine_memory, max_memory_gib * GIB - reserved_memory)
     if not manual:
-        engine_cpu = min(engine_cpu, host_cpu)
         engine_memory = min(engine_memory, host_memory)
     return dict(cpu=max(0, engine_cpu), memory=max(0, engine_memory),
                 disk={d: max(0, s['free'] - held_disk.get(d, 0)) for d, s in snap['disks'].items()},
@@ -181,18 +172,15 @@ def disk_demand(plan, snap, profile):
 
 
 def compute_demand(plan, profile, free):
-    """Reserve the full tool quotas plus any expected host-side overhead."""
+    """Reserve the CPU quota exactly once and account for host memory overhead."""
     cpu, memory = plan['cpus_per_job'], plan['memory_gib_per_job'] * GIB
     if plan.get('jobs') is not None:
         return cpu, memory
     # Cold start with enough room for a second container's worth of overhead.
     # Clip only the contingency to the available budget so a single job can run.
-    peak_cpu = profile.get('peak_cpus', 0)
     peak_memory = profile.get('peak_memory_bytes', 0)
-    cpu_estimate = math.ceil(peak_cpu * 1.25) if peak_cpu > 0 else cpu * 2
     mem_estimate = math.ceil(peak_memory * 1.25) if peak_memory > 0 else memory * 2
-    return (max(cpu, min(cpu_estimate, int(free['cpu']))),
-            max(memory, min(mem_estimate, int(free['memory']))))
+    return cpu, max(memory, min(mem_estimate, int(free['memory'])))
 
 
 def allocate_stage(stage, folder, pending, *, max_cpus=None, max_memory_gib=None, max_jobs=None, jobs=None,
@@ -225,7 +213,7 @@ def allocate_stage(stage, folder, pending, *, max_cpus=None, max_memory_gib=None
         if cpus < slots or gib // slots < resources.MIN_MEMORY_GIB:
             raise ValueError(f'--jobs {jobs} needs at least 1 CPU and {resources.MIN_MEMORY_GIB} GiB per '
                              f'concurrent pair. The allocation has {cpus} CPUs and {gib} GiB.')
-        job_cpu = min(resources.MAX_JOB_CPUS, cpus // slots)
+        job_cpu = cpus // slots
         job_gib = min(resources.MAX_JOB_MEMORY_GIB, gib // slots)
     else:
         if gib < resources.MIN_MEMORY_GIB:
@@ -237,12 +225,12 @@ def allocate_stage(stage, folder, pending, *, max_cpus=None, max_memory_gib=None
         if sizing_gib < resources.MIN_MEMORY_GIB:
             sizing_gib = gib
         auto_jobs = min(limit, max(1, pending), max(1, sizing_cpu // resources.TARGET_BATCH_CPUS),
-                        max(1, sizing_gib // resources.TARGET_BATCH_MEMORY_GIB))
-        job_cpu = min(resources.MAX_JOB_CPUS, sizing_cpu // auto_jobs)
+                        max(1, sizing_gib // BATCH_MEMORY_GIB[stage]))
+        auto_jobs = resources.balanced_jobs(sizing_cpu, auto_jobs)
+        job_cpu = sizing_cpu // auto_jobs
         job_gib = min(resources.MAX_JOB_MEMORY_GIB, sizing_gib // auto_jobs)
-        if min(limit, pending) > 1:
-            stage_cpu, stage_gib = BATCH_CEILINGS[stage]
-            job_cpu, job_gib = min(job_cpu, stage_cpu), min(job_gib, stage_gib)
+        if auto_jobs > 1:
+            job_gib = min(job_gib, BATCH_MEMORY_GIB[stage])
     if type(job_cpu) is not int or type(job_gib) is not int or min(job_cpu, job_gib) < 1:
         raise ValueError('Invalid frozen imaging CPU or memory quota.')
     if job_cpu > cpus or job_gib > gib:

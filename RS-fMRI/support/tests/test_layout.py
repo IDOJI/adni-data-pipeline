@@ -35,6 +35,48 @@ def local_links(markdown):
             yield Path(os.path.normpath(markdown.parent / relative))
 
 
+def test_reader_links_reach_the_target_section():
+    """Catch dropped anchors even when the referenced Markdown file still exists."""
+    files = {REPO / 'README.md', REPO / 'CHANGELOG.md', REPO / 'SNP/README.md',
+             REPO / 'SNP/07_toy/README.md', REPO / 'SNP/06_docs/installation.md'}
+    files.update(p for p in tracked_paths(ROOT) if p.suffix == '.md')
+    for source in files:
+        for link in re.findall(r'\]\(([^)]+)\)', source.read_text()):
+            path, _, fragment = link.strip('<>').partition('#')
+            if not fragment or '://' in path or (path and not path.endswith('.md')):
+                continue
+            target = source.parent / path if path else source
+            document = target.read_text()
+            if fragment in re.findall(r'<a (?:id|name)="([^"]+)"', document):
+                continue
+            headings = re.findall(r'^#+ (.+)', document, re.MULTILINE)
+            slugs = {re.sub(r'[^\w -]', '', title.lower()).replace(' ', '-') for title in headings}
+            assert fragment in slugs, (source, link)
+
+
+def test_starting_points_and_study_commands():
+    readme = (REPO / 'README.md').read_text()
+    assert re.findall(r'^## 🟩 (.+)', readme, re.MULTILINE) == [
+        'Overview', 'Pipeline at a Glance', 'Quick Start', 'Choose Your Starting Point',
+        'Run the Pipeline', 'Example Outputs', 'Validation and Benchmarks', 'Methods and Citation']
+    assert '00_24_run_pairing_example.py' in readme
+    assert 'SNP/07_toy/README.md' in readme
+    assert 'RS-fMRI/support/docs/00_19_pairing_study.md' in readme
+    assert '](CITATION.cff)' in readme and '](RS-fMRI/support/pipeline/CITATION.cff)' in readme
+    assert yaml.safe_load((REPO / 'CITATION.cff').read_text())['title'] == 'ADNI Data Pipeline'
+    diagram = REPO / '.github/diagrams/00_pipeline_glance.mmd'
+    assert diagram.is_file() and diagram.with_suffix('.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
+    for stage in STAGES:
+        page = (ROOT / stage / 'README.md').read_text()
+        assert re.findall(r'^## 🟩 (.+)', page, re.MULTILINE) == [
+            'Purpose', 'Required inputs', 'Run', 'Expected outputs', 'Verify', 'Next step']
+        for anchor in ('input', 'run', 'results'):
+            assert f'<a id="{anchor}"></a>' in page
+        # Copying the next command must preserve paths already set in the same terminal.
+        paths = re.findall(r'^(?:REPO|ADNI_WORK_DIR)=.*$', page, re.MULTILINE)
+        assert paths == ['REPO="${REPO:-$HOME/adni-data-pipeline}"', 'ADNI_WORK_DIR="${ADNI_WORK_DIR:-$HOME/adni-work}"']
+
+
 def script_guide(stage):
     name = '03_12_script_reference.md' if stage == '04-preprocessing' else Path(STAGES[stage]).with_suffix('.md').name
     return ROOT / stage / 'docs' / name

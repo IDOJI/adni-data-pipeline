@@ -37,7 +37,7 @@ $ADNI_WORK_DIR/
 
 ### 🟨 Download and extract DICOM series
 
-Use `09.download-candidates.txt` in ADNI IDA to download the selected images. Extract the downloads under `LONI_download/sourcedata/`. You can keep each batch in its own folder. `nifti` searches recursively for each selected Image ID and checks its participant and acquisition date against Step 1.
+Use `09.download-candidates.txt` in ADNI IDA to download the selected images. Extract the downloads under `LONI_download/sourcedata/`. You can keep each batch in its own folder. The Step 2 command searches recursively for each selected Image ID and checks its participant and acquisition date against Step 1.
 
 ```text
 $ADNI_WORK_DIR/LONI_download/sourcedata/
@@ -49,9 +49,9 @@ $ADNI_WORK_DIR/LONI_download/sourcedata/
     └── …
 ```
 
-Pass a common download folder or a single participant folder with `nifti --dicom /path/to/download`. Keep the participant ID, scan date and Image ID directory names intact. [DICOM input layouts](../../02-dicom-to-nifti/README.md#download-folders)
+Pass a common download folder or a single participant folder with `--dicom /path/to/download`. Keep the participant ID, scan date and Image ID directory names intact. [DICOM input layouts](../../02-dicom-to-nifti/README.md#download-folders)
 
-### 🟨 Convert DICOM to participant folders with `nifti`
+### 🟨 Convert DICOM to participant folders
 
 `dcm2niix` converts each verified series into one compressed NIfTI image and a JSON sidecar. Both filenames retain the participant ID, modality, acquisition date and ADNI Image ID. The audit lists which series converted and which need review.
 
@@ -155,12 +155,15 @@ $ADNI_WORK_DIR/03-imaging/analysis/<config-id>/tsv/999_S_9999/EPII901T1I902/
 
 ## 🟩 Step 7 · Review cohort quality and clinical eligibility
 
-Review the cohort quality flags and finalize the imaging decisions. The clinical step links eligible scans to clinical assessments and records which sessions are retained, held or excluded.
+Run [Step 7](../../07-quality-control/README.md) in order. Check the cohort flags, run `preview`, edit `visual_review.tsv` and repeat the preview until review is complete. Finalize imaging decisions once, then check clinical eligibility. The retained table includes pending records. Use the audit to distinguish eligible, pending, held and excluded scans.
 
 ```text
 $ADNI_WORK_DIR/03-imaging/
 ├── cohort-iqms/all_IQMs_with_QC_flags_clean.tsv
-├── postprocessing/<config-id>/finalizations/<id>/final_qc_master.tsv
+├── postprocessing/<config-id>/
+│   ├── visual_review.tsv                # Enter visual decisions here
+│   ├── review-preview.tsv               # Read provisional decisions and reasons
+│   └── finalizations/<id>/final_qc_master.tsv
 ├── finalization.json                    # Points to the finalized imaging QC table
 ├── clinical/
 └── inclusion/inclusion_audit.tsv

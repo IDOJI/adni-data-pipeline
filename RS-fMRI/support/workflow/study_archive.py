@@ -1,0 +1,367 @@
+"""Discover private studies and split their portable files by participant."""
+from contextlib import ExitStack
+import fcntl
+from pathlib import Path
+import json
+import os
+import re
+
+from archive_files import Bundle, FORMAT, INDEX, PTID, SHARED, destination, digest, encoded, require
+from _shared import read
+from s3b_image_selection.selection_identity import MAPPING_FIELDS, image_id, pair_session_id, scan_date
+
+
+def ptid(label):
+    if PTID.fullmatch(label):
+        return label
+    match = re.fullmatch(r'(?:sub-)?(?:ADNI)?(\d{3})S(\d{4,})', label)
+    require(match, f'Unsupported ADNI participant: {label}')
+    return '_S_'.join(match.groups())
+
+
+def load(path, default=None):
+    return json.loads(path.read_text()) if path.is_file() else default
+
+
+def directories(path):
+    return sorted(p for p in path.iterdir() if p.is_dir() and not p.name.startswith('.')) if path.is_dir() else []
+
+
+def tree(bundle, source, prefix, *, skip=(), include_work=False, allowed=None):
+    """Materialize local links only. A relocated external tree requires explicit restoration first."""
+    if not source.exists() and not source.is_symlink():
+        return
+    allowed = allowed or source.resolve()
+    def visit(path, name, ancestors):
+        real = path.resolve(strict=True)
+        require(real.is_relative_to(allowed), f'External link in archive input: {path}')
+        if real.is_file():
+            bundle.add(name, real)
+            return
+        require(real.is_dir() and real not in ancestors, f'Unsupported or cyclic entry: {path}')
+        for child in sorted(real.iterdir()):
+            if (child.name in skip or child.name in ('templateflow', 'license.txt', '.DS_Store', '.git')
+                    or child.name.startswith('._') or child.name.endswith('.lock')
+                    or (child.name == 'work' and not include_work)):
+                continue
+            visit(child, name / child.name, ancestors | {real})
+    visit(source, Path(prefix), set())
+
+
+def check_pair(row, subject, sub):
+    require(row['subject_id'] == subject and row['bids_subject_id'] == sub and ptid(sub) == subject,
+            'Mapping participant conflict.')
+    epi, t1 = (image_id(row[k]) for k in ('epi_image_id', 't1_image_id'))
+    ses = row['bids_session_id']
+    require(epi != t1 and re.fullmatch(r'ses-[a-zA-Z0-9]+', ses), 'Invalid pair identity.')
+    if ses.startswith('ses-EPII'):
+        require(ses == pair_session_id(epi, t1), 'Session differs from the Image IDs.')
+    for field in ('epi_date', 't1_date'):
+        scan_date(row[field])
+
+
+def mapped_row(meta):
+    from datetime import date
+    epi, t1 = scan_date(meta['epi_date']), scan_date(meta['mt1_date'])
+    return dict(subject_id=meta['ptid'], bids_subject_id='sub-' + meta['subject'],
+                bids_session_id='ses-' + meta['execution_session_label'],
+                epi_image_id='I' + image_id(meta['epi_image_id']), t1_image_id='I' + image_id(meta['mt1_image_id']),
+                epi_date=epi, t1_date=t1, interval_days=str((date.fromisoformat(t1) - date.fromisoformat(epi)).days),
+                epi_visit='', t1_visit='')
+
+
+def discover(root, original=None, dataset=None):
+    legacy = (root / 'inputs/raw').is_dir() and not (root / '03-imaging').exists()
+    imaging = root if legacy else root / '03-imaging'
+    raw = original or root / ('inputs/raw' if legacy else 'nifti_from_dicom')
+    bids = dataset or root / 'bids'
+    if not dataset and not bids.exists() and (root / '02-bids/rawdata').exists():
+        bids = root / '02-bids/rawdata'
+    if legacy:
+        require(not dataset, 'A legacy runtime already has separate per-participant BIDS roots.')
+        bids = None
+    status = load(root / 'status.json', {}) if legacy else {}
+    require(not status.get('active_subjects'), 'The source still has active participants.')
+    people, datasets = {}, {}
+    def person(label):
+        subject = ptid(label)
+        if subject not in people:
+            people[subject] = Bundle(subject, layout='legacy' if legacy else 'study', pairs=[],
+                                     status='unprocessed', bids_subject='', participant={}, images=[], review=[])
+        return people[subject].meta
+
+    for p in ([] if original else directories(raw)) + directories(imaging / 'results'):
+        if PTID.fullmatch(p.name):
+            person(p.name)
+    if legacy:
+        for label, info in status.get('subjects', {}).items():
+            data = person(label)
+            data.update(status=info.get('status', 'unknown'), blocker=info.get('blocker', ''), seed=status.get('seed'))
+        for folder in directories(root / 'sources') + directories(root / 'runs'):
+            subject = ptid(folder.name)
+            person(subject)
+            path = folder / 'bids'
+            if path.is_dir():
+                datasets.setdefault(subject, path)
+    else:
+        for p in directories(bids):
+            if p.name.startswith('sub-'):
+                data = person(p.name)
+                require(not data['bids_subject'], 'Duplicate subject labels.')
+                data.update(bids_subject=p.name, status='BIDS')
+                datasets[data['subject']] = bids
+        table = bids / 'participants.tsv'
+        if table.is_file():
+            for row in read(table, ['participant_id']):
+                data = person(row['participant_id'])
+                require(not data['participant'] and row['participant_id'] == data['bids_subject'],
+                        'Missing or duplicate BIDS participant.')
+                data['participant'] = row
+        mapping = root / 'metadata/bids_session_mapping.tsv'
+        if mapping.is_file():
+            for row in read(mapping, MAPPING_FIELDS[:7]):
+                data = person(row['subject_id'])
+                check_pair(row, data['subject'], data['bids_subject'] or row['bids_subject_id'])
+                data['pairs'].append(row)
+    require(people, 'No ADNI participants found in this study or legacy runtime.')
+    for subject, bundle in sorted(people.items()):
+        data = bundle.meta
+        if legacy and subject in datasets:
+            subs = [p.name for p in directories(datasets[subject]) if p.name.startswith('sub-')]
+            require(len(subs) == 1 and ptid(subs[0]) == subject, 'Legacy BIDS subject mismatch.')
+            data['bids_subject'] = subs[0]
+        for path in sorted((raw / subject).glob('*/*.json')):
+            found = re.search(r'_(\d{4}-\d\d-\d\d)_I(\d+)\.json$', path.name)
+            if found:
+                require(path.name.startswith(subject + '_'), 'Original file belongs to a different subject.')
+                data['images'].append(dict(modality=path.parent.name, date=found[1], image_id='I' + found[2]))
+        for path in sorted((imaging / 'results' / subject).glob('*/pair_metadata.json')):
+            meta = load(path)
+            row = mapped_row(meta)
+            check_pair(row, subject, data['bids_subject'] or row['bids_subject_id'])
+            existing = [r for r in data['pairs'] if r['bids_session_id'] == row['bids_session_id']]
+            if existing:
+                require(all(existing[0][k] == row[k] for k in MAPPING_FIELDS[:7]), 'Result conflicts with session mapping.')
+            else:
+                data['pairs'].append(row)
+            if not legacy:
+                data['status'] = 'preprocessed'
+        if not legacy and (raw / subject).is_dir() and not data['bids_subject'] and not data['pairs']:
+            data['status'] = 'original_only'
+    return people, datasets, raw, imaging, legacy
+
+
+def owner(name):
+    match = re.search(r'(?:^|/)(?:sub-)?(?:ADNI)?(\d{3}_?S_?\d{4,})(?=[_./-]|$)', name)
+    return ptid(match[1].replace('_', '')) if match else None
+
+
+def shared_tree(people, shared, source, prefix, *, published=False):
+    """Partition mixed subject trees, including FreeSurfer folders and HTML reports."""
+    if not source.is_dir():
+        return
+    for directory, folders, names in os.walk(source, onerror=raise_error):
+        base = Path(directory)
+        for name in list(folders):
+            path = base / name
+            if name in ('cache', 'work', 'templateflow', '.git') or name.startswith('._'):
+                folders.remove(name)
+            elif path.is_symlink():
+                folders.remove(name)
+                target = path.resolve(strict=True)
+                require(target.is_relative_to(source.resolve()), f'External directory link: {path}')
+                rel = path.relative_to(source).as_posix()
+                subject = owner(rel)
+                bundle = people[subject] if subject else shared
+                if published and '/logs/reports/' in rel:
+                    # A report mirror may point at the entire cohort FreeSurfer tree.
+                    # Rebuild the relative directory link after every subject is installed.
+                    bundle.meta.setdefault('links', {})[str(Path(prefix) / rel)] = str(
+                        Path(prefix) / target.relative_to(source.resolve()))
+                else:
+                    tree(bundle, target, Path(prefix) / rel, allowed=source.resolve())
+        for name in sorted(names):
+            if name.startswith('._') or name in ('.DS_Store', 'license.txt') or name.endswith('.lock'):
+                continue
+            path = base / name
+            rel = path.relative_to(source).as_posix()
+            subject = owner(rel)
+            if subject and subject not in people:
+                require(not published, f'No matching subject for derivative: {rel}')
+                subject = None
+            require(path.resolve().is_relative_to(source.resolve()), f'External file link: {path}')
+            if not subject and prefix == '03-imaging/analysis':
+                shared.add(Path('evidence') / prefix / rel, path)
+            else:
+                (people[subject] if subject else shared).add(Path(prefix) / rel, path)
+
+
+def raise_error(error):
+    raise error
+
+
+def tool_versions(root):
+    versions = {}
+    for path in sorted(root.glob('*/dataset_description.json')):
+        for generator in load(path).get('GeneratedBy', []):
+            name, version = generator.get('Name'), generator.get('Version')
+            if name and version:
+                versions[name] = version
+    return versions
+
+
+def populate(root, info, include_work):
+    people, datasets, raw, imaging, legacy = info
+    shared = Bundle(SHARED, layout='legacy' if legacy else 'study', subjects=sorted(people))
+    versions = {} if legacy else tool_versions(root / 'derivatives')
+    if not legacy:
+        for name in ('metadata', '01-selection', '02-bids/binding', 'review'):
+            tree(shared, root / name, 'evidence/' + name, allowed=root)
+        for name in ('postprocessing', 'resources', 'cohort.json', 'processed-pairs.json', 'preprocessed-pairs.json',
+                     'preprocessing.yaml', 'xcpd.json', 'finalization.json', 'clinical', 'inclusion'):
+            tree(shared, imaging / name, 'evidence/03-imaging/' + name, skip=('cache',), allowed=root)
+        shared_tree(people, shared, imaging / 'analysis', '03-imaging/analysis')
+        shared_tree(people, shared, root / 'derivatives', 'derivatives', published=True)
+        if datasets:
+            dataset = next(iter(datasets.values()))
+            for path in sorted(dataset.iterdir()):
+                if not path.name.startswith(('sub-', '.')) and path.name not in ('participants.tsv', 'dataset_description.json'):
+                    prefix = 'evidence/bids' if path.name == 'sourcedata' else 'bids'
+                    tree(shared, path, Path(prefix) / path.name, allowed=dataset.resolve())
+        if (imaging / 'processed-pairs.json').is_file():
+            from archive_review import capture
+            capture(imaging, people, shared, datasets)
+    else:
+        for name in ('status.json', 'status.html', 'timing', 'postprocessing', 'seed_policy', 'control', 'config',
+                     'validation', 'logs'):
+            path = root / name
+            if path.is_dir():
+                shared_tree(people, shared, path, 'evidence/' + name)
+            elif path.exists():
+                shared.add('evidence/' + name, path)
+
+    for subject, bundle in sorted(people.items()):
+        data = bundle.meta
+        data['versions'] = dict(versions)
+        sub = data['bids_subject']
+        tree(bundle, raw / subject, 'original/' + subject, allowed=raw.resolve())
+        if sub:
+            dataset = datasets[subject]
+            bundle.add('bids/dataset_description.json', dataset / 'dataset_description.json')
+            tree(bundle, dataset / sub, 'bids/' + sub, allowed=dataset.resolve())
+            for row in data['pairs']:
+                session = dataset / sub / row['bids_session_id']
+                if session.is_dir():
+                    for kind, suffix, field in [('func', 'bold', 'epi_image_id'), ('anat', 'T1w', 't1_image_id')]:
+                        files = list((session / kind).glob('*_' + suffix + '.json'))
+                        require(len(files) == 1, f'Expected one {kind} sidecar in {session}')
+                        meta = load(files[0])
+                        require(any(files[0].with_suffix(ext).is_file() for ext in ('.nii', '.nii.gz')), 'Missing paired NIfTI.')
+                        if meta.get('ImageID') is not None:
+                            require(image_id(meta['ImageID']) == image_id(row[field]), 'BIDS Image ID conflict.')
+                        if kind == 'func':
+                            row['phase_encoding_direction'] = meta.get('PhaseEncodingDirection', '')
+        if legacy:
+            runtime = root / 'runs' / ('ADNI' + subject.replace('_', ''))
+            tree(bundle, runtime, 'evidence/runtime', include_work=include_work, allowed=root)
+        else:
+            for row in data['pairs']:
+                case = 'I' + image_id(row['epi_image_id'])
+                source = imaging / 'cases' / case
+                if source.is_dir():
+                    for child in source.iterdir():
+                        if child.name not in ('results', 'runs') and not child.name.endswith('.lock'):
+                            tree(bundle, child, Path('evidence/cases') / case / child.name,
+                                 include_work=include_work, allowed=root)
+        for pair in directories(imaging / 'results' / subject):
+            prefix = Path('03-imaging/results') / subject / pair.name
+            tree(bundle, pair, prefix, include_work=include_work, allowed=root)
+            data['versions'].update(tool_versions(pair))
+            for path in pair.glob('s10/*/configuration.json'):
+                config = load(path)
+                if config.get('xcpd_version'):
+                    data['versions']['XCP-D'] = config['xcpd_version']
+                if 'random_seed' in config:
+                    data.setdefault('seed', config['random_seed'])
+            for tool in (('mriqc', 'fmriprep') if legacy else ('mriqc',)):
+                tree(bundle, pair / tool, 'derivatives/' + tool, skip=('logs',), allowed=root)
+            if legacy:
+                for attempt in pair.glob('s10/*/runs/*/attempt-*'):
+                    record = load(attempt / 'execution.json', {})
+                    valid = load(attempt / 'output_validation.json', {})
+                    if record.get('exit_code') == 0 and valid.get('xcpd_status') == 'success':
+                        tree(bundle, attempt / 'derivatives', 'derivatives/xcp_d', skip=('logs',), allowed=root)
+        require(bundle.files or data['pairs'] or data['status'] != 'unprocessed', f'Empty participant {subject}')
+    if include_work and not legacy:
+        tree(shared, root / 'work', 'evidence/work', include_work=True, allowed=root)
+    return shared
+
+
+def master(directory, subjects):
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill
+    from openpyxl.utils import get_column_letter
+
+    book = Workbook()
+    sheet = book.active
+    sheet.title = 'Participants'
+    sheet.append(['Subject ID', 'EPI Image ID', 'T1 Image ID', 'EPI date', 'T1 date', 'Session',
+                  'Processing status', 'Phase encoding', 'Phase QC', 'Reason', 'Package'])
+    line = 1
+    for data in sorted(subjects, key=lambda item: item['subject']):
+        for row in data['pairs'] or [{}]:
+            def original(modality, key):
+                return ', '.join(im[key] for im in data['images'] if im['modality'] == modality)
+            subject = data['subject']
+            sheet.append([subject, row.get('epi_image_id', original('EPI', 'image_id')),
+                          row.get('t1_image_id', original('T1', 'image_id')), row.get('epi_date', original('EPI', 'date')),
+                          row.get('t1_date', original('T1', 'date')), row.get('bids_session_id', ''),
+                          row.get('status', data['status']), row.get('phase_encoding_direction', ''),
+                          row.get('phase_qc_status', ''), row.get('phase_qc_reason') or data.get('blocker') or '',
+                          subject + '.zip'])
+            line += 1
+            for column in range(1, 12):
+                sheet.cell(line, column).data_type = 's'
+    for cell, width in zip(sheet[1], [18, 19, 19, 16, 16, 31, 32, 18, 22, 58, 22]):
+        cell.font = Font(bold=True, color='FFFFFF')
+        cell.fill = PatternFill('solid', fgColor='25445C')
+        sheet.column_dimensions[get_column_letter(cell.column)].width = width
+    sheet.freeze_panes = 'B2'
+    sheet.auto_filter.ref = sheet.dimensions
+    book.save(directory / 'processing_master.xlsx')
+
+
+def pack(root, output, *, include_work=False, dry_run=False, original=None, dataset=None):
+    for source in (original, dataset):
+        require(source is None or source.is_dir(), f'Missing input directory: {source}')
+    with ExitStack() as locks:
+        if not dry_run:
+            for name in ('01-selection', '02-bids', '03-imaging'):
+                path = root / name / '.running.lock'
+                if path.is_file():
+                    file = locks.enter_context(path.open('rb'))
+                    fcntl.flock(file, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        info = discover(root, original, dataset)
+        return pack_study(root, output, info, include_work, dry_run)
+
+
+def pack_study(root, output, info, include_work, dry_run):
+    people = info[0]
+    print(f'Found {len(people)} participants in {root}.')
+    if dry_run:
+        for subject, bundle in sorted(people.items()):
+            print(subject, bundle.meta['status'], len(bundle.meta['pairs']), 'mapped pairs')
+        return
+    with destination(output, [root, info[2], *set(info[1].values())]) as stage:
+        shared = populate(root, info, include_work)
+        entries = {}
+        for bundle in [*people.values(), shared]:
+            name, record = bundle.write(stage)
+            entries[name] = record
+            print(f'{name}: {record["files"]} paths, {record["unique_files"]} unique files', flush=True)
+        master(stage, [b.meta for b in people.values()])
+        for bundle in [*people.values(), shared]:
+            bundle.stable()
+        (stage / INDEX).write_bytes(encoded(dict(format=FORMAT, archives=entries,
+                                               workbook_sha256=digest(stage / 'processing_master.xlsx'))))
+    print(f'Packed {len(people)} participants into {output}')

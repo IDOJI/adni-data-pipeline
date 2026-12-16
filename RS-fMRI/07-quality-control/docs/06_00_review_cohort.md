@@ -2,14 +2,31 @@
 
 [Run this stage](../README.md)
 
-Review MRIQC flags, masks, alignment and surfaces across the cohort. Record each visual decision with its reviewer and date. Supply `DXSUM.csv`, `PTDEMOG.csv` and the reviewed `review/confirmed-st-absence.csv` for clinical eligibility. Open the final imaging master and `03-imaging/inclusion/inclusion_audit.tsv`. [Clinical inclusion](06_05_audit_eligibility.md) · [Step 8 · Harmonize connectivity across scanners with ComBat](../../08-harmonization/README.md)
+Use `iqms` and `preview` to identify required reviews before finalization. Inspect masks, alignment and surfaces. Record each decision with its reviewer and date in `visual_review.tsv`. Check `review-preview.tsv` again after editing. Once imaging decisions are final, supply `DXSUM.csv`, `PTDEMOG.csv` and the reviewed `review/confirmed-st-absence.csv` for clinical eligibility. Compare the final imaging master with `03-imaging/inclusion/inclusion_audit.tsv`. [Clinical inclusion](06_05_audit_eligibility.md) · [Step 8 · Harmonize connectivity across scanners with ComBat](../../08-harmonization/README.md)
+
+## Phase-encoding review
+
+For a [merged study](../../README.md#archive-commands), packing captures the phase comparison from each original binding. Joint review verifies the transferred raw inputs, IQMs and processing evidence and retains the source configuration IDs. Recompute cohort IQM flags and review decisions together. Clinical review requires the combined source QC registry and reviewed scan links with age, supplied with `--source-qc` and `--scan-links`.
+
+Both `preview` and `finalize` check each published Image ID pair against the binding used for preprocessing. The check reads the verified BOLD JSON and the Step 1 Mayo GO/2 and MRIQC sources even when Step 3 ran without `--mayo-qc`. Keep these files at their recorded paths. A changed fingerprint stops the review.
+
+The check matches acquisition identities and uses the NIfTI orientation to express Mayo AP or PA in the same signed voxel coordinates as `PhaseEncodingDirection`. Read `phase_json_direction`, `phase_mayo_direction`, `phase_expected_direction`, the source row numbers and `phase_qc_reason` in `review-preview.tsv`. The final master retains these fields.
+
+| `phase_qc_status` | Meaning | Effect on inclusion |
+|---|---|---|
+| `match` | The original JSON agrees with the mapped Mayo direction. | Other QC rules apply. |
+| `mismatch` | The original JSON and the mapped Mayo direction differ. | Hold inclusion for a separate phase review. |
+| `not_comparable` | No independent direction is available, the match is ambiguous or orientation is uncertain. This includes ADNI3 records without directional evidence. | Record the reason and continue other QC checks. |
+| `restored` | The original direction was missing and the verified sidecar uses a Step 3 Mayo repair. | Leave the original JSON direction blank. Other QC rules apply. |
+
+For a mismatch, inspect the acquisition evidence and edit only the review fields in `visual_review.tsv`. Record `phase_review_status`, a nonblank `phase_review_reason`, `reviewer` and `review_date`. A documented `pass` clears this hold. A documented `fail` excludes the run. An incomplete decision remains pending even when visual QC passes. Existing processing failures and exclusions still apply. Repeat `preview` before finalizing. With `--allow-pending`, pending runs remain outside the included runs and clinical handoff.
 
 ## Scripts
 
 <!-- scripts -->
 | Order | Code | Task | Input | Output |
 |---|---|---|---|---|
-| 06.00 | <a id="script-06-00"></a>[06_00_review_cohort.py](../code/06_00_review_cohort.py) | Run cohort MRIQC flagging, final imaging review or clinical eligibility checks. | Cohort derivatives and reviews | QC and inclusion records |
+| 06.00 | <a id="script-06-00"></a>[06_00_review_cohort.py](../code/06_00_review_cohort.py) | Compute cohort MRIQC flags, preview or finalize imaging decisions, or check clinical eligibility. | Cohort derivatives and reviews | QC and inclusion records |
 | 06.01 | <a id="script-06-01"></a>[06_01_motion_duration.py](../code/06_01_motion_duration.py) | Calculate usable scan duration and frame masks from motion confounds. | Confounds and repetition time | Retained duration and frame masks |
 | 06.02 | <a id="script-06-02"></a>[06_02_summarize_motion_from_confounds.py](../code/06_02_summarize_motion_from_confounds.py) | Summarize framewise displacement for each fMRIPrep run. | Confounds table | Motion metrics |
 | 06.03 | <a id="script-06-03"></a>[06_03_extract_euler_from_freesurfer.py](../code/06_03_extract_euler_from_freesurfer.py) | Extract a FreeSurfer Euler number for each hemisphere. | Surface reconstruction logs | Hemisphere Euler values |
@@ -30,7 +47,7 @@ Solid arrows show code dependencies. Dotted arrows show data or configuration pa
 
 ### 🟨 Cohort review commands
 
-The entry point dispatches one action. Finalization uses the cohort IQM flags and visual review. Clinical assessment reads the finalized cohort.
+The entry point dispatches one action. Preview and finalization use cohort IQM flags, visual review and phase-encoding checks. Clinical assessment reads the finalized cohort.
 
 [![The cohort review entry dispatches iqms, finalize or clinical. The clinical validators exchange the matched visit table.](../../../.github/diagrams/06_00_code_commands.png)](../../../.github/diagrams/06_00_code_commands.png)
 

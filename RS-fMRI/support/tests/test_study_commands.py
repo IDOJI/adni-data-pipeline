@@ -606,8 +606,43 @@ def make_existing_original(tmp_path, original, identity='complete'):
     return {p: sha(p) for p in original.rglob('*') if p.is_file()}
 
 
-@pytest.mark.parametrize('unresolved', ['', 'Indeterminate'])
-def test_bind_reports_unsigned_epi_and_restores_matched_mayo_direction(tmp_path, unresolved):
+def mayo_phase_row(iid, direction):
+    return dict(loni_image='I' + iid, RID='9999', series_date='20200101', series_type='fMRI', loni_study='S99',
+                loni_series='S' + iid, series_number=iid, series_quality='2', series_selected='1',
+                study_overallpass='1', series_comments='', study_comments='', fMRI_phase_direction=direction)
+
+
+@pytest.mark.parametrize('invalid', [False, True])
+def test_only_epi_lacks_direction_no_preprocessing_plan(tmp_path, invalid):
+    from openpyxl import load_workbook
+    study = tmp_path / 'study'
+    tables = study_inputs(study)
+    (tables / 'MAYO_GO2.csv').unlink()
+    original = study / 'nifti_from_dicom'
+    make_existing_original(tmp_path, original)
+    first, = original.glob('*/EPI/*.json')
+    meta = json.loads(first.read_text())
+    if invalid:
+        meta['PhaseEncodingDirection'] = 'AP'
+    else:
+        del meta['PhaseEncodingDirection']
+    first.write_text(json.dumps(meta))
+    cli('01_select.py', study)
+    cli('02_bids.py', study, 'convert')
+    failed = cli('02_bids.py', study, 'bind', success=False)
+    assert 'No pairs are ready for imaging' in failed.stderr
+    assert json.loads((study / '02-bids/binding/05.execution-plans.json').read_text()) == []
+    sheet = load_workbook(study / 'metadata/pipeline_errors.xlsx')['Errors']
+    headers, *rows = sheet.values
+    skipped, = [r for r in (dict(zip(headers, row)) for row in rows) if r['Status'] == 'Skipped']
+    assert skipped['Participant'] == '999_S_9999' and skipped['EPI Image ID'] == '200'
+    assert skipped['T1 Image ID'] == '100' and 'PhaseEncodingDirection' in skipped['Reason']
+    assert ('Invalid PhaseEncodingDirection' if invalid else 'Missing PhaseEncodingDirection') in skipped['Reason']
+
+
+@pytest.mark.parametrize('unresolved', ['', 'Indeterminate', None])
+def test_bind_reports_unsigned_epi_and_restores_matched_mayo_direction(tmp_path, imaging, unresolved):
+    recover = unresolved is not None
     study = tmp_path / 'study'
     tables = study_inputs(study)
     files = {
@@ -620,31 +655,38 @@ def test_bind_reports_unsigned_epi_and_restores_matched_mayo_direction(tmp_path,
     }
     for path, row in files.items():
         write(path, [*read(path), row])
-    write(tables / 'MAYO_GO2.csv', [
-        dict(loni_image='I' + iid, RID='9999', series_date='20200101', series_type='fMRI', loni_study='S99',
-             loni_series='S' + iid, series_number=iid, series_quality='2', series_selected='1',
-             study_overallpass='1', series_comments='', study_comments='', fMRI_phase_direction=direction)
-        for iid, direction in [('200', 'PA'), ('201', unresolved)]
-    ])
+    write(tables / 'MAYO_GO2.csv', [mayo_phase_row('200', 'PA' if recover else 'AP'),
+                                    mayo_phase_row('201', unresolved if recover else 'PA')])
     original = study / 'nifti_from_dicom'
     make_existing_original(tmp_path, original)
     first, = original.glob('*/EPI/*.json')
     second = first.with_name(first.name.replace('I200', 'I201'))
     meta = json.loads(first.read_text())
     meta.pop('PhaseEncodingDirection')
-    first.write_text(json.dumps(meta))
+    if recover:
+        first.write_text(json.dumps(meta))
     second.write_text(json.dumps(dict(meta, SeriesInstanceUID='1.2.201', ImageID='201')))
     shutil.copyfile(first.with_suffix('.nii.gz'), second.with_suffix('.nii.gz'))
 
     cli('01_select.py', study)
-    cli('02_bids.py', study, 'convert')
+    if recover:
+        cli('02_bids.py', study, 'convert', '--mayo-qc', tables / 'MAYO_GO2.csv')
+    else:
+        wrong = cli('02_bids.py', study, 'convert', '--mayo-qc', tables / 'MRIQC.csv', success=False)
+        assert 'Mayo GO/2 QC table recorded by Step 1' in wrong.stderr
+        cli('02_bids.py', study, 'convert')
     bold, = (study / 'bids').glob('sub-*/ses-EPII200T1I100/func/*.json')
     assert json.loads(bold.read_text()) == {**meta, 'ImageID': '200', 'PhaseEncodingDirection': 'j', 'TaskName': 'rest'}
     evidence = study / 'bids/sourcedata/conversion'
-    phase = json.loads((evidence / 'conversion.json').read_text())['phase_encoding']
-    assert phase['repairs']['200']['mayo_direction'] == 'PA'
-    assert '201' in phase['unresolved']
-    assert 'PhaseEncodingDirection' not in json.loads(first.read_text())
+    phase = json.loads((evidence / 'conversion.json').read_text()).get('phase_encoding')
+    if recover:
+        assert phase['repairs']['200']['mayo_direction'] == 'PA'
+        assert '201' in phase['unresolved']
+        assert 'PhaseEncodingDirection' not in json.loads(first.read_text())
+    else:
+        assert phase is None
+        missing, = (study / 'bids').glob('sub-*/ses-EPII201T1I100/func/*.json')
+        assert 'PhaseEncodingDirection' not in json.loads(missing.read_text())
     for _ in range(2):
         bound = cli('02_bids.py', study, 'bind')
         assert 'Verified pairs: 1' in bound.stdout
@@ -655,9 +697,34 @@ def test_bind_reports_unsigned_epi_and_restores_matched_mayo_direction(tmp_path,
     sheet = load_workbook(study / 'metadata/pipeline_errors.xlsx')['Errors']
     headers, *rows = sheet.values
     errors = [dict(zip(headers, row)) for row in rows]
+    if not recover:
+        assert errors.pop(0)['Command'] == 'convert'
     assert len(errors) == 2 and len({r['Run ID'] for r in errors}) == 2
     assert all(r['Status'] == 'Skipped' and r['EPI Image ID'] == '201'
                and 'PhaseEncodingDirection' in r['Reason'] for r in errors)
+    reason = 'missing or indeterminate' if recover else 'Mayo recovery not requested'
+    assert all(reason in r['Reason'] for r in errors)
+    folder = study / '03-imaging'
+    folder.mkdir()
+    receipt = study / '02-bids/binding/07.binding-receipt.json'
+    imaging.settings(folder / 'cohort.json', dict(receipt=receipt, sha256=sha(receipt), epi_keys=[plans[0]['epi_key']]))
+    key = 'sub-999S9999', 'ses-EPII200T1I100'
+    epi, t1, comparison = imaging.phase_checks(folder, {folder: key})[key]
+    assert (epi, t1) == ('200', '100')
+    assert comparison['phase_qc_status'] == ('restored' if recover else 'mismatch')
+    assert comparison['phase_json_direction'] == ('' if recover else 'j')
+    assert comparison['phase_expected_direction'] == ('j' if recover else 'j-')
+    if not recover:
+        bold.write_text('{}')
+        with pytest.raises(ValueError, match='changed'):
+            imaging.phase_checks(folder, {folder: key})
+    if unresolved == '':
+        for path in (evidence / 'series/I200.before-phase-encoding.json', tables / 'MAYO_GO2.csv', tables / 'MRIQC.csv'):
+            saved = path.read_bytes()
+            path.write_bytes(saved + b'\n')
+            assert 'changed' in cli('02_bids.py', study, 'bind', success=False).stderr.lower()
+            path.write_bytes(saved)
+        assert 'Verified pairs: 1' in cli('02_bids.py', study, 'bind').stdout
 
 
 def test_pair_layout_is_independent_of_nifti_directory_name(tmp_path):

@@ -37,6 +37,8 @@ The study profile uses an FD threshold of 0.3 mm and requires 240 seconds of ret
 
 Add `--dry-run` to preview available slots and the limiting resource. Cap this run with `--max-cpus`, `--max-memory-gib` or `--max-jobs`. The scheduler measures the first eligible acquisition and rechecks CPU, memory and free space before starting another.
 
+New studies divide available CPU capacity evenly across planned workers. The scheduler reserves memory headroom and respects resource reservations. One thread per process preserves the fixed-seed profile. Completed studies can be [packed for cohort review](../../README.md#archive-commands) after all writers have stopped.
+
 <a id="scripts"></a>
 
 ## 🟩 Scripts

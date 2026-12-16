@@ -1,0 +1,183 @@
+"""Streaming, content-checked ZIP64 storage for private study files."""
+from contextlib import contextmanager
+from hashlib import sha256
+import json
+import os
+from pathlib import Path, PurePosixPath
+import re
+import stat
+import tempfile
+import unicodedata
+from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED, ZIP_STORED
+
+FORMAT = 'adni-rsfmri-archive-v1'
+INDEX = 'archive-index.json'
+SHARED = 'cohort_metadata'
+PTID = re.compile(r'\d{3}_S_\d{4,}')
+ROOT = Path(__file__).resolve().parents[3]
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def encoded(data):
+    return (json.dumps(data, sort_keys=True, ensure_ascii=False, indent=2, allow_nan=False) + '\n').encode()
+
+
+def checked(name):
+    path = PurePosixPath(name)
+    require(name and not path.is_absolute() and str(path) == name and path.parts
+            and '..' not in path.parts and not re.search(r'[:\\\x00-\x1f]', name), f'Unsafe archive path: {name!r}')
+    return name
+
+
+def key(name):
+    return unicodedata.normalize('NFC', checked(name)).casefold()
+
+
+def distinct(names):
+    lookup = set()
+    for name in names:
+        normalized = key(name)
+        require(normalized not in lookup, f'Duplicate archive path: {name}')
+        lookup.add(normalized)
+
+
+@contextmanager
+def destination(path, sources):
+    path = path.expanduser().absolute()
+    require(not path.is_symlink(), 'Choose a new output directory.')
+    path = path.resolve()
+    require(not path.is_relative_to(ROOT) and not path.exists(), 'Use a new output folder outside the repository.')
+    for root in sources:
+        require(not path.is_relative_to(root.resolve()), 'The output must be outside the input.')
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=path.parent, prefix='.archive-') as temp:
+        stage = Path(temp) / 'new'
+        stage.mkdir(mode=0o700)
+        yield stage
+        require(not path.exists() and not path.is_symlink(), 'Output appeared during publication.')
+        stage.rename(path)
+
+
+def stream(source, target=None):
+    digest = sha256()
+    while block := source.read(1024 * 1024):
+        digest.update(block)
+        if target is not None:
+            target.write(block)
+    return digest.hexdigest()
+
+
+def digest(path):
+    with path.open('rb') as source:
+        return stream(source)
+
+
+def fingerprint(path):
+    status = path.stat()
+    return status.st_dev, status.st_ino, status.st_size, status.st_mtime_ns
+
+
+class Bundle:
+    def __init__(self, subject, **metadata):
+        self.meta = dict(format=FORMAT, subject=subject, **metadata)
+        self.files = {}
+        self.expected = {}
+
+    def add(self, name, path):
+        name = checked(str(name))
+        require(path.is_file(), f'Invalid file: {path}')
+        if name in self.files:
+            other = self.files[name][0]
+            require(other == path or digest(other) == digest(path), f'Conflicting files: {name}')
+            return
+        self.files[name] = path, fingerprint(path)
+
+    def write(self, directory):
+        name = self.meta['subject'] + '.zip'
+        target = directory / name
+        distinct([*self.files, 'manifest.json'])
+        require(self.expected.keys() <= self.files.keys(), 'Missing bound BIDS input.')
+        files, hashes, seen = {}, {}, {}
+        with ZipFile(target, 'x', allowZip64=True, compression=ZIP_DEFLATED, compresslevel=3) as z:
+            for rel, (path, identity) in sorted(self.files.items()):
+                require(fingerprint(path) == identity, f'File changed before packing: {path}')
+                if identity not in hashes:
+                    hashes[identity] = digest(path)
+                h = hashes[identity]
+                require(h == self.expected.get(rel, h), f'Bound BIDS input changed: {rel}')
+                if h not in seen:
+                    method = ZIP_STORED if path.suffix.lower() in ('.gz', '.zip', '.png', '.xlsx') else ZIP_DEFLATED
+                    item = ZipInfo(rel)
+                    item.compress_type = method
+                    with path.open('rb') as src, z.open(item, 'w', force_zip64=True) as output:
+                        require(stream(src, output) == h, f'File changed while packing: {path}')
+                    seen[h] = rel
+                files[rel] = dict(sha256=h, size=identity[2], member=seen[h])
+            raw = encoded(dict(self.meta, files=files))
+            z.writestr('manifest.json', raw)
+            z.comment = sha256(raw).hexdigest().encode()
+        return name, dict(sha256=digest(target), files=len(files), unique_files=len(seen))
+
+    def stable(self):
+        for path, identity in self.files.values():
+            require(fingerprint(path) == identity, f'Source changed during pack: {path}')
+
+
+def unpack(path, install=None):
+    """Read each stored member exactly once. Never ask ZIP to choose a destination."""
+    before = fingerprint(path)
+    with ZipFile(path) as z:
+        distinct(i.filename for i in z.infolist())
+        for info in z.infolist():
+            mode = stat.S_IFMT(info.external_attr >> 16)
+            require(mode in (0, stat.S_IFREG) and not info.is_dir() and info.orig_filename == info.filename
+                    and not info.flag_bits & 1, 'Unsupported ZIP entry.')
+        require(z.getinfo('manifest.json').file_size <= 256 * 1024 * 1024, 'Manifest exceeds size limit.')
+        raw = z.read('manifest.json')
+        require(sha256(raw).hexdigest().encode() == z.comment, 'Manifest checksum mismatch.')
+        manifest = json.loads(raw)
+        require(raw == encoded(manifest) and manifest['format'] == FORMAT, 'Unsupported archive format.')
+        subject = manifest['subject']
+        require((subject == SHARED or PTID.fullmatch(subject)) and path.name == subject + '.zip',
+                'Archive name and subject disagree.')
+        files = manifest['files']
+        distinct([*files, 'manifest.json'])
+        members = {}
+        for name, record in files.items():
+            member = checked(record['member'])
+            require(member in files and files[member] == record and record['size'] == z.getinfo(member).file_size,
+                    f'Missing or conflicting manifest record: {name}')
+            members.setdefault(member, []).append(name)
+        require(set(z.namelist()) == {*members, 'manifest.json'}, 'Unexpected or missing ZIP members.')
+        for member, paths in members.items():
+            expected = files[member]['sha256']
+            with z.open(member) as src:
+                if install:
+                    actual = install(manifest, paths, expected, src)
+                else:
+                    actual = stream(src)
+            require(actual == expected, f'Checksum failed: {member}')
+    require(before == fingerprint(path), f'Archive changed during verification: {path}')
+    return manifest
+
+
+def archives(source):
+    if source.is_file():
+        require(source.suffix == '.zip', 'Supply an archive directory or a participant ZIP.')
+        return [source]
+    index = json.loads((source / INDEX).read_text())
+    files = index['archives']
+    require(index['format'] == FORMAT and SHARED + '.zip' in files and len(files) > 1,
+            'Missing participant or shared package.')
+    require(set(files) == {p.name for p in source.glob('*.zip') if not p.name.startswith('._')},
+            'Missing or extra ZIPs compared with the archive index.')
+    for name, row in files.items():
+        path = source / checked(name)
+        require(not path.is_symlink() and path.is_file() and digest(path) == row['sha256'],
+                f'Archive checksum mismatch: {name}')
+    require(digest(source / 'processing_master.xlsx') == index['workbook_sha256'], 'Workbook checksum mismatch.')
+    return [source / name for name in sorted(files)]

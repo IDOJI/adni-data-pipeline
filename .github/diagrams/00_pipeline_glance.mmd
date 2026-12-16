@@ -1,0 +1,55 @@
+---
+config:
+  theme: default
+  themeVariables:
+    fontFamily: "Arial"
+    fontSize: "18px"
+    lineColor: "#526779"
+    edgeLabelBackground: "#ffffff"
+  flowchart:
+    diagramPadding: 12
+    nodeSpacing: 24
+    rankSpacing: 20
+    padding: 10
+    wrappingWidth: 280
+    curve: monotoneY
+---
+flowchart TB
+    subgraph SNP["SNP arrays · autosomes"]
+        direction TB
+        input("Check each batch and build")
+        before("Pre-imputation QC")
+        server("Manual TOPMed submission")
+        after("Post-imputation QC")
+        compare("Review jobs and variants")
+        merge("Merge arrays and run final QC")
+        input --> before --> server --> after --> compare --> merge
+    end
+    subgraph MRI["Resting-state fMRI + T1w"]
+        direction TB
+        pairs("1 · Select BOLD–T1w pairs")
+        convert("2 · Convert DICOM to NIfTI")
+        verify("3 · Build BIDS and verify pairs")
+        prep("4 · MRIQC and fMRIPrep")
+        fc("5 · XCP-D connectivity")
+        exportFC("6 · Export tables and matrices")
+        review("7 · Imaging and clinical QC")
+        combat("8 · ComBat (optional)")
+        pairs -->|DICOM| convert --> verify
+        pairs -->|Existing NIfTI| verify
+        verify --> prep --> fc
+        fc --> exportFC
+        fc --> review --> combat
+    end
+    classDef process fill:#F1F5F9,stroke:#64748B,color:#1E293B
+    classDef select fill:#DBEAFE,stroke:#3B73AD,color:#16365D
+    classDef extract fill:#D7F2E6,stroke:#288368,color:#114535
+    classDef reviewStep fill:#FFEDD5,stroke:#B66E2E,color:#683709
+    classDef result fill:#EDE9FE,stroke:#7753AD,color:#422970
+    class convert,prep,server,input process
+    class pairs select
+    class fc extract
+    class verify,review,before,after,compare reviewStep
+    class exportFC,combat,merge result
+    style MRI fill:#FFFFFF,stroke:#A4B6C8,color:#142F48
+    style SNP fill:#FFFFFF,stroke:#A4B6C8,color:#142F48

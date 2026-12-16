@@ -1,5 +1,6 @@
 """Run the seeded, verified ADNI imaging route and publish a shared QC table."""
 import csv
+from copy import copy
 import fcntl
 from io import StringIO
 import json
@@ -9,6 +10,7 @@ import platform
 import shutil
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import time
 
 import yaml
@@ -32,7 +34,8 @@ def check_bids_root(plans, bids):
         raise ValueError(f'Missing BIDS directory: {root}')
     verified_roots = {Path(plan[scan]['BIDS_ROOT']).resolve() for plan in plans for scan in ('epi', 't1')}
     if verified_roots != {root}:
-        raise ValueError(f'BIDS directory does not match the verified pairs: {root}. Run step 2 bind for this directory.')
+        raise ValueError(f'BIDS directory does not match the verified pairs: {root}. '
+                         'Use --bids with the matching Step 3 --binding path to 07.binding-receipt.json.')
     if not (root / 'dataset_description.json').is_file():
         raise ValueError(f'Missing BIDS dataset_description.json: {root}')
 
@@ -408,7 +411,12 @@ def preview(stage, allocation):
 def preprocess(args, folder):
     dry_run = getattr(args, 'dry_run', False)
     prior = json.loads((folder / 'cohort.json').read_text()) if (folder / 'cohort.json').is_file() else {}
-    receipt = existing(args.binding or prior.get('receipt') or args.study / '02-bids/binding/07.binding-receipt.json')
+    bindings = args.study / '02-bids'
+    default = bindings / 'binding/07.binding-receipt.json'
+    if not prior and not args.binding and any(p != default for p in bindings.glob('*/07.binding-receipt.json')):
+        raise ValueError('A non-default Step 3 binding exists. Select the intended dataset with '
+                         '--bids and --binding pointing to its 07.binding-receipt.json.')
+    receipt = existing(args.binding or prior.get('receipt') or default)
     if prior and not args.pairs:
         plans = cohort_plans(receipt, None, args.bids, selected_keys=prior['epi_keys'])
     else:
@@ -683,12 +691,19 @@ def qc_pairs(folder, app):
     return identities
 
 
+def review_inputs(folder, xcpd):
+    if (folder.parent / 'metadata/archive-merge.json').exists():
+        from archive_review import open_review
+        return open_review(folder, xcpd)
+    app = xcpd.Pipeline.completed_study(existing(folder / 'xcpd.json'))
+    return app, qc_pairs(folder, app), None
+
+
 def cohort_iqms(args, folder):
     """Build the two wide metric tables used by the native seeded R fitter."""
     from s10_xcpd_integrated_qc import pipeline_seeded as xcpd
     xcpd.inspect_protocol(LAB)
-    app = xcpd.Pipeline.completed_study(existing(folder / 'xcpd.json'))
-    identities = qc_pairs(folder, app)
+    app, identities, _ = review_inputs(folder, xcpd)
     cfg = {}
     for modality, modality_dir, metrics in [
             ('bold', 'func', 'aor aqi efc fd_mean dvars_std fwhm_avg snr tsnr'),
@@ -713,26 +728,114 @@ def cohort_iqms(args, folder):
                     '--out-dir', target, '--execute'], check=True)
     print(f'Review the cohort flags in {existing(target / "all_IQMs_with_QC_flags_clean.tsv")}')
 
+
+def phase_checks(folder, identities):
+    """Read the original Step 3 binding for the published subset of the Step 4 cohort."""
+    from s4_dcm2niix.convert import EVIDENCE
+    from s4_dcm2niix.phase_encoding import compare_directions
+
+    if not (folder / 'cohort.json').is_file():
+        return None  # Independent historical archives have no bound BIDS inputs.
+    receipt, plans = cohort_inputs(folder)
+    if all(p.get('session_scheme') != 'image_ids' for p in plans):
+        return None  # Historical execution labels can differ from their source session names.
+    wanted = set(identities.values())
+    plans = [p for p in plans if ('sub-' + p['subject'], 'ses-' + p['session']) in wanted]
+    if len(plans) != len(wanted):
+        raise ValueError('Published sessions differ from the bound phase QC cohort.')
+    inputs = binding.proof_files(receipt)['inputs']
+    proof = binding.proof_files(inputs['pairing_receipt']['path'])
+    repairs = {}
+    for name, source in inputs.items():
+        if name.startswith('conversion_') and name.removeprefix('conversion_').isdigit():
+            path = Path(source['path'])
+            root = str(path.parents[len(EVIDENCE.parts)])
+            phase = binding.read_json(path).get('phase_encoding') or {}
+            for iid, repair in phase.get('repairs', {}).items():
+                repairs[root, iid] = repair
+    return compare_directions(plans, proof, repairs)
+
+
+def review_cohort(app, flags, pointer, *, preview, allow_pending, checks, errors):
+    """Use the final QC rules in a private staging area before publishing a decision."""
+    from s10_xcpd_integrated_qc import pipeline_seeded as xcpd
+
+    with (app.hub / 'aggregation.lock').open('a') as lock, TemporaryDirectory(dir=app.hub, prefix='.review-') as temp:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if pointer.exists() or pointer.is_symlink():
+            raise ValueError(f'A finalization is already recorded in {pointer}. Use clinical to continue.')
+        # Keep the real cohort and attempt paths. Only the aggregation output
+        # directory changes, so preview and finalize share every QC decision.
+        staged = copy(app)
+        staged.hub = Path(temp)
+        visual = app.hub / 'visual_review.tsv'
+        edited = staged.hub / visual.name
+        if visual.exists():
+            shutil.copyfile(visual, edited)
+        original = sha(edited) if edited.exists() else None
+        flags_hash = sha(flags)
+        rows = staged.aggregate(cohort_ready=True, mriqc_flags=str(flags), phase_checks=checks)
+        if not rows:
+            raise ValueError('No completed runs available for cohort review.')
+        if sha(flags) != flags_hash or (sha(visual) if visual.exists() else None) != original:
+            raise ValueError('Review inputs changed during aggregation. Repeat preview.')
+        if original:
+            history = app.hub / 'manual_review_history' / (original + '.tsv')
+            history.parent.mkdir(exist_ok=True)
+            if not history.exists():
+                os.link(staged.hub / 'manual_review_history' / history.name, history)
+            if sha(history) != original:
+                raise ValueError(f'Cannot verify the archived visual review in {history}.')
+        review_hash = sha(edited)
+        if original != review_hash:
+            edited.replace(visual)
+        report = app.hub / 'review-preview.tsv'
+        columns = [*xcpd.KEYS, 'ptid', 'epi_image_id', 'mt1_image_id',
+                   'review_reason', 'euler_qc_status', 'euler_qc_reason', 'euler_reference_subjects',
+                   'mriqc_flag_status', 'mriqc_exclude_flag', *xcpd.PHASE_FIELDS,
+                   'phase_review_status', 'phase_review_reason',
+                   'visual_qc_status', 'euler_visual_qc_status', 'provisional_status', 'reason']
+        xcpd.tsv(report, [dict(r, provisional_status=r['final_qc_status'], reason=r['final_exclusion_reason'])
+                          for r in rows], columns)
+        for row in rows:
+            if row['phase_qc_status'] == 'mismatch':
+                errors.add(f"{row['phase_qc_reason']} Phase review: {row['phase_review_status']}.",
+                           status='Held' if row['phase_review_status'] == 'pending' else 'Reviewed',
+                           subject=row['ptid'], epi=row['epi_image_id'], t1=row['mt1_image_id'],
+                           session=row['ses'], evidence=report)
+        pending = sum(r['final_qc_status'] == 'pending_review' for r in rows)
+        print(f'Pending reviews: {pending}/{len(rows)}. Review {report}.')
+        if preview or (pending and not allow_pending):
+            print(f'Record any required visual and phase decisions in {visual}.')
+        if preview:
+            return
+        if pending and not allow_pending:
+            raise ValueError('Complete pending reviews and repeat preview, or use --allow-pending '
+                             'to keep pending runs out of clinical eligibility.')
+        result, = (staged.hub / 'finalizations').iterdir()
+        destination = app.hub / 'finalizations' / result.name
+        destination.parent.mkdir(exist_ok=True)
+        if destination.exists():
+            raise ValueError(f'Finalization already exists at {destination}.')
+        if sha(visual) != review_hash or sha(flags) != flags_hash:
+            raise ValueError('Review inputs changed before finalization. Repeat preview.')
+        result.rename(destination)
+        master = destination / 'final_qc_master.tsv'
+        settings(pointer, dict(final_qc=str(master), sha256=sha(master), pending_reviews=pending,
+                               allow_pending=allow_pending, mriqc_flags_sha256=flags_hash, review_sha256=review_hash))
+        print(f'Final imaging decisions: {master}')
+
+
 def finalize(args, folder):
-    if not args.cohort_complete:
+    preview = args.action == 'preview'
+    if not preview and not args.cohort_complete:
         raise ValueError('Finish cohort and visual review, then add --cohort-complete.')
     flags = existing(args.mriqc_flags or folder / 'cohort-iqms/all_IQMs_with_QC_flags_clean.tsv')
     from s10_xcpd_integrated_qc import pipeline_seeded as xcpd
     xcpd.inspect_protocol(LAB)
-    app = xcpd.Pipeline.completed_study(existing(folder / 'xcpd.json'))
-    qc_pairs(folder, app)
-    pointer = folder / 'finalization.json'
-    if pointer.exists():
-        raise ValueError(f'A finalization is already recorded in {pointer}. Use clinical to continue.')
-    out = app.hub / 'finalizations'
-    before = set(out.glob('*/final_qc_master.tsv'))
-    app.aggregate(cohort_ready=True, mriqc_flags=str(flags))
-    new = set(out.glob('*/final_qc_master.tsv')) - before
-    if len(new) != 1:
-        raise ValueError(f'Check the finalization in {out}. No unique new master table.')
-    master = new.pop()
-    settings(pointer, dict(final_qc=str(master), sha256=sha(master)))
-    print(f'Final imaging decisions: {master}')
+    app, identities, checks = review_inputs(folder, xcpd)
+    review_cohort(app, flags, folder / 'finalization.json', preview=preview, allow_pending=args.allow_pending,
+                  checks=checks if checks is not None else phase_checks(folder, identities), errors=args.errors)
 
 
 if __name__ == '__main__':

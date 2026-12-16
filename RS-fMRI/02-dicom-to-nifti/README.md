@@ -1,12 +1,18 @@
-# 📦 Step 2 · Convert DICOM scans to NIfTI
+# 🟥 Step 2 · Convert DICOM scans to NIfTI
 
-## Input
+## 🟩 Purpose
 
-Use the DICOM series downloaded for the Image IDs selected in [Step 1](../01-selection/README.md). If you already have NIfTI and JSON files from `Original.zip`, start at [Step 3 · Convert NIfTI to BIDS](../03-bids/README.md#run).
+Convert the DICOM series selected in [Step 1](../01-selection/README.md) into participant folders. If you already have NIfTI and JSON files from `Original.zip`, skip to [Step 3](../03-bids/README.md#run).
+
+<a id="input"></a>
+
+## 🟩 Required inputs
+
+Keep the Step 1 receipt and [install dcm2niix](../support/docs/00_03_installation.md#stage-software).
 
 <a id="download-folders"></a>
 
-### Download folders
+### 🟨 Download folders
 
 Extract the downloads under `$ADNI_WORK_DIR/LONI_download/sourcedata/`. The following examples show two selected series within that root.
 
@@ -17,16 +23,13 @@ batch-b/ADNI/999_S_9999/MPRAGE/2020-01-04_12_31_36.0/I902/
 
 <a id="run"></a>
 
-## Run
+## 🟩 Run
 
-[Install dcm2niix](../support/docs/00_03_installation.md#stage-software) and set the two paths in the same terminal. [Python setup](../support/docs/00_03_installation.md#install-the-python-environment)
-
-- **`REPO`** — the existing local `adni-data-pipeline` checkout.
-- **`ADNI_WORK_DIR`** — the private study folder containing the Step 1 selection and the extracted DICOMs.
+[Set up Python](../support/docs/00_03_installation.md#install-the-python-environment) once. Use the same [study folder](../support/docs/00_04_setup.md) throughout. These defaults preserve paths already set in this terminal.
 
 ```sh
-REPO="$HOME/adni-data-pipeline"
-ADNI_WORK_DIR="$HOME/adni-work"
+REPO="${REPO:-$HOME/adni-data-pipeline}"
+ADNI_WORK_DIR="${ADNI_WORK_DIR:-$HOME/adni-work}"
 ```
 
 ```sh
@@ -34,11 +37,13 @@ ADNI_WORK_DIR="$HOME/adni-work"
   "$REPO/RS-fMRI/02-dicom-to-nifti/code/02_00_convert_dicom.py" "$ADNI_WORK_DIR"
 ```
 
-To choose the output folder, pass its path just after `"$ADNI_WORK_DIR"`. For DICOM downloads elsewhere, append `--dicom "/path/to/downloads"`. This can point to the common download root or a single participant folder.
+To choose the output folder, pass its path just after `"$ADNI_WORK_DIR"`. For DICOMs elsewhere, append `--dicom "/path/to/downloads"`. This can point to the common download root or a single participant folder.
+
+<a id="results"></a>
+
+## 🟩 Expected outputs
 
 <a id="participant-folders"></a>
-
-## Results
 
 The default output is `$ADNI_WORK_DIR/nifti_from_dicom/`. The participant and modality layout matches the extracted `Original.zip`. Each NIfTI/JSON pair keeps its acquisition date and Image ID.
 
@@ -53,8 +58,14 @@ nifti_from_dicom/
         └── 999_S_9999_T1_2020-01-04_I902.json
 ```
 
-Pass this folder to [Step 3 · Convert NIfTI to BIDS](../03-bids/README.md#run).
+## 🟩 Verify
 
-## Code and guides
+Compare the converted count with the requested count. Check `sourcedata/conversion/conversion-audit.tsv` inside the output folder for missing or held series. Each selected acquisition needs its own image and matching sidecar.
+
+## 🟩 Next step
+
+Use [Step 3](../03-bids/README.md#run) to organize the images as BIDS. If you changed the output folder, pass that same path after `convert`.
+
+<a id="code-and-guides"></a>
 
 [Code](code/) · [Step guide](docs/02_00_convert_dicom.md) · [DICOM evidence](../03-bids/docs/02_04_convert_dicom.md#review-source-and-conversion-evidence)

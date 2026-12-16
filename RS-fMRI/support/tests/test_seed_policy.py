@@ -124,11 +124,11 @@ def test_session_wrapper_and_legacy_builder_stay_separate(tmp_path):
 
 
 @pytest.mark.parametrize('cpus,memory,count,expected', [
-    (24, 64, 9, (3, 6, 16)),
-    (24, 64, 2, (2, 8, 24)),
-    (24, 31, 9, (1, 8, 23)),
-    (4, 16, 9, (1, 3, 12)),
-    (128, 256, 9, (5, 8, 32)),
+    (24, 64, 9, (3, 8, 16)),
+    (24, 64, 2, (2, 12, 24)),
+    (24, 31, 9, (1, 24, 23)),
+    (4, 16, 9, (1, 4, 12)),
+    (128, 256, 9, (4, 32, 32)),
 ])
 def test_batch_sizes_slots_and_synchronizes_docker_quota(monkeypatch, cpus, memory, count, expected):
     batch = load('04_workflow/local_batch_seeded.py', 'seed_test_auto_batch')
