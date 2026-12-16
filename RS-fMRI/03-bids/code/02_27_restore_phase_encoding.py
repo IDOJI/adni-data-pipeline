@@ -1,4 +1,4 @@
-"""Restore missing BOLD phase-encoding polarity from the Step 1 Mayo QC sources."""
+"""Verify BOLD phase encoding against Step 1 Mayo QC and optionally restore missing polarity."""
 from collections import defaultdict
 import csv
 from hashlib import sha256
@@ -38,6 +38,14 @@ def source_tables(proof):
     return tables
 
 
+def verify_mayo_source(path, proof, mapping):
+    tables = source_tables(proof) if mapping is not None else {}
+    path = Path(path).expanduser().resolve()
+    if not tables or not path.is_file() or str(path) != tables['GO2_QC']['path']:
+        raise ValueError('--mayo-qc requires the Mayo GO/2 QC table recorded by Step 1.')
+    unchanged({path: tables['GO2_QC']['sha256']})
+
+
 def selected_source_rows(path, column, image_ids):
     rows = defaultdict(list)
     with Path(path).open(newline='', encoding='utf-8-sig') as stream:
@@ -51,7 +59,7 @@ def selected_source_rows(path, column, image_ids):
     return rows
 
 
-def phase_axis(nifti, meta, direction):
+def phase_axis(nifti, meta, direction, *, check_axis=True):
     image = nib.load(nifti)
     forms = [affine for affine, code in (image.get_qform(coded=True), image.get_sform(coded=True)) if code]
     if not forms or any(not np.isfinite(affine).all() for affine in forms):
@@ -62,14 +70,14 @@ def phase_axis(nifti, meta, direction):
     orientation = axes[0]
     axis = next(i for i, code in enumerate(orientation) if code in ('A', 'P'))
     name = 'ijk'[axis]
-    if (image.header.get_dim_info()[1] not in (None, axis)
-            or meta.get('PhaseEncodingAxis') not in (None, name)):
+    if check_axis and (image.header.get_dim_info()[1] not in (None, axis)
+                       or meta.get('PhaseEncodingAxis') not in (None, name)):
         raise ValueError('Mayo direction conflicts with the phase-encoding axis.')
     endpoint = {'AP': 'P', 'PA': 'A'}[direction]
     return name if orientation[axis] == endpoint else name + '-'
 
 
-def resolve_direction(nifti, meta, record, mayo, mriqc):
+def resolve_direction(nifti, meta, record, mayo, mriqc, *, comparing=False):
     if len(mayo) != 1 or len(mriqc) != 1:
         raise ValueError('No unique Mayo QC and MRIQC match for this Image ID.')
     number, row = mayo[0]
@@ -87,7 +95,67 @@ def resolve_direction(nifti, meta, record, mayo, mriqc):
     if direction not in ('AP', 'PA'):
         raise ValueError('Mayo QC direction is missing or indeterminate.')
     return dict(mayo_row=number, mriqc_row=spine['SOURCE_ROW'], mayo_direction=direction,
-                direction=phase_axis(nifti, meta, direction))
+                direction=phase_axis(nifti, meta, direction, check_axis=not comparing))
+
+
+def compare_directions(plans, proof, repairs):
+    """Compare the bound BOLD JSON with an independently mapped Mayo direction, once per pair."""
+    tables = source_tables(proof)
+    hashes = {table['path']: table['sha256'] for table in tables.values()}
+    if tables:
+        unchanged(hashes)
+        ids = {plan['epi_image_id'] for plan in plans}
+        mayo = selected_source_rows(tables['GO2_QC']['path'], 'loni_image', ids)
+        mriqc = selected_source_rows(tables['MRIQC']['path'], 'image_id', ids)
+        unchanged(hashes)
+    checks = {}
+    for plan in plans:
+        epi, iid = plan['epi'], plan['epi_image_id']
+        raw = Path(epi['BIDS_JSON_PATH']).read_bytes()
+        if sha256(raw).hexdigest() != epi['JSON_SHA256']:
+            raise ValueError(f'BOLD JSON changed after binding for I{iid}.')
+        meta = json.loads(raw)
+        observed = meta.get('PhaseEncodingDirection')
+        repaired = repairs.get((epi['BIDS_ROOT'], iid))
+        result = dict(phase_qc_status='not_comparable', phase_json_direction='' if repaired else observed,
+                      phase_mayo_direction='', phase_expected_direction='', phase_mayo_row='', phase_mriqc_row='',
+                      phase_qc_reason='No Step 1 Mayo GO/2 direction source.')
+        key = ('sub-' + plan['subject'], 'ses-' + plan['session'])
+        if key in checks:
+            raise ValueError('Multiple bound BOLD acquisitions for the same QC session.')
+        checks[key] = (iid, plan['t1_image_id'], result)
+        if not tables:
+            continue
+        if not mayo[iid]:
+            result['phase_qc_reason'] = 'No Mayo GO/2 direction row for this Image ID.'
+            continue
+        nifti = Path(epi['BIDS_NIFTI_PATH'])
+        if sha(nifti) != epi['NIFTI_SHA256']:
+            raise ValueError(f'BOLD NIfTI changed after binding for I{iid}.')
+        record = dict(SOURCE_IMAGE_ID=iid, SOURCE_PTID=plan['ptid'], STUDY_DATE=plan['date'],
+                      SERIES_UID=epi['SERIES_UID'])
+        try:
+            # External sidecars can omit ImageID. Binding also verifies the UID and declared IDs.
+            meta['ImageID'] = qc.integer_id(meta.get('ImageID', iid), 'I')
+            resolved = resolve_direction(nifti, meta, record, mayo[iid], mriqc[iid], comparing=True)
+        except (KeyError, ValueError, nib.filebasedimages.ImageFileError) as exc:
+            result['phase_qc_reason'] = str(exc)
+            continue
+        expected = resolved['direction']
+        result.update(phase_mayo_direction=resolved['mayo_direction'], phase_expected_direction=expected,
+                      phase_mayo_row=resolved['mayo_row'], phase_mriqc_row=resolved['mriqc_row'])
+        if repaired:
+            if observed != expected or any(repaired[k] != value for k, value in resolved.items()):
+                raise ValueError(f'BOLD direction differs from the recorded Mayo repair for I{iid}.')
+            result.update(phase_qc_status='restored', phase_qc_reason='Original JSON lacked a direction. Restored from Mayo QC.')
+        elif observed not in ('i', 'i-', 'j', 'j-', 'k', 'k-'):
+            result['phase_qc_reason'] = 'Original BOLD JSON lacks a valid PhaseEncodingDirection.'
+        elif observed == expected:
+            result.update(phase_qc_status='match', phase_qc_reason='Original JSON agrees with Mayo QC.')
+        else:
+            result.update(phase_qc_status='mismatch',
+                          phase_qc_reason=f"JSON PhaseEncodingDirection {observed} differs from Mayo {resolved['mayo_direction']} ({expected}).")
+    return checks
 
 
 def phase_repairs(dataset, evidence, proof, records, *, recorded=None, timing=None):

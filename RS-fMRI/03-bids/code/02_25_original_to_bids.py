@@ -21,7 +21,7 @@ from s4_dcm2niix.convert import (
     conversion_stems, original_stem, pair_mapping, philips_repairs, publish_pairs, save, selected_rows,
     validate_image, write_bids_metadata, write_evidence,
 )
-from s4_dcm2niix.phase_encoding import phase_repairs
+from s4_dcm2niix.phase_encoding import phase_repairs, verify_mayo_source
 from s5d_bids_identity import binding
 
 
@@ -184,7 +184,7 @@ def import_pair(original, dataset, row, bids_stem, managed, work):
                 ORIGINAL_NIFTI=str(relative), ORIGINAL_JSON_SHA256=json_hash)
 
 
-def convert_original_to_bids(receipt, original, destination, *, philips_nfq=None):
+def convert_original_to_bids(receipt, original, destination, *, philips_nfq=None, mayo_qc=None):
     if not original.is_dir():
         raise ValueError(f'Missing NIfTI directory: {original}')
     new_output(destination, [original, receipt.parent] if receipt else [original])
@@ -194,6 +194,8 @@ def convert_original_to_bids(receipt, original, destination, *, philips_nfq=None
     mapping = pair_mapping(proof, rows) if proof else None
     if philips_nfq and mapping is None:
         raise ValueError('--philips-nfq requires a Stage 1 Image ID mapping.')
+    if mayo_qc:
+        verify_mayo_source(mayo_qc, proof, mapping)
     managed = managed_records(original, selection_hash)
     uid_counts = Counter(r['SERIES_UID'] for r in rows)
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -223,7 +225,7 @@ def convert_original_to_bids(receipt, original, destination, *, philips_nfq=None
             records, audits, scans = publish_pairs(dataset, mapping, records, audits)
             audit_fields.append('bids_session_id')
         write_bids_metadata(dataset, scans, [{'Name': GENERATOR}], paired=mapping is not None)
-        phase = phase_repairs(dataset, directory, proof, records) if mapping is not None else None
+        phase = phase_repairs(dataset, directory, proof, records) if mayo_qc else None
         repairs = philips_repairs(dataset, proof, records, philips_nfq) if philips_nfq else None
         write_evidence(directory, records, audits, [*HASH_FIELDS, 'ORIGINAL_NIFTI', 'ORIGINAL_JSON_SHA256'],
                        audit_fields, receipt, selection_hash, source_layout='Original', original=str(original),

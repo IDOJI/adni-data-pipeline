@@ -30,7 +30,10 @@ KEYS = ('sub', 'ses', 'task', 'run', 'acq', 'dir', 'echo', 'rec')
 ENTITY_NAMES = dict(sub='subject', ses='session', task='task', run='run',
                     acq='acquisition', dir='direction', echo='echo', rec='reconstruction')
 MANUAL = ('visual_qc_status', 'visual_qc_reason', 'euler_visual_qc_status',
-          'euler_visual_qc_reason', 'reviewer', 'review_date', 'review_notes')
+          'euler_visual_qc_reason', 'phase_review_status', 'phase_review_reason',
+          'reviewer', 'review_date', 'review_notes')
+PHASE_FIELDS = ('phase_qc_status', 'phase_json_direction', 'phase_mayo_direction', 'phase_expected_direction',
+                'phase_mayo_row', 'phase_mriqc_row', 'phase_qc_reason')
 QC_POLICY = 'sessionwise-euler-nss-v1'
 LAB_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_UPSTREAM = LAB_ROOT / "pipeline"
@@ -642,6 +645,36 @@ def validate_outputs(attempt, row, cfg, exit_code):
     return clean(out)
 
 
+def phase_decision(row):
+    if not all(str(row.get(k) or '').strip() for k in ('phase_review_reason', 'reviewer', 'review_date')):
+        return 'pending'
+    return row.get('phase_review_status') or 'pending'
+
+
+def apply_phase_check(row, checks, previous):
+    identity = row['sub'], row['ses']
+    if checks is None:
+        if row['ses'].startswith('ses-EPII'):
+            raise ValueError('Image ID sessions require bound phase checks from Step 7.')
+        row.update(phase_qc_status='not_comparable', phase_qc_reason='No bound BOLD JSON in historical archive.')
+    else:
+        if identity not in checks:
+            raise ValueError('Missing bound phase check for a published session.')
+        epi, t1, result = checks[identity]
+        if (str(row['epi_image_id']), str(row['mt1_image_id'])) != (epi, t1):
+            raise ValueError('Phase QC Image IDs differ from the processed pair.')
+        row.update(result)
+    if row['phase_qc_status'] != 'mismatch':
+        row.update(phase_review_status='', phase_review_reason='')
+        return
+    if any(previous.get(k) != row[k] for k in ('phase_qc_status', 'phase_json_direction',
+                                               'phase_mayo_direction', 'phase_expected_direction')):
+        row.update(phase_review_status='pending', phase_review_reason='')
+    if row['phase_review_status'] not in ('', 'pass', 'fail', 'pending'):
+        raise ValueError('Invalid phase review status')
+    row['phase_review_status'] = phase_decision(row)
+
+
 def decide_final(row, cohort_ready=False):
     """Never turn missing flags or an unperformed visual review into a pass."""
     if row.get('xcpd_status') in ('failed', 'partial') or row.get('pre_xcpd_qc_status') in ('missing_metrics', 'missing_or_invalid'):
@@ -655,7 +688,12 @@ def decide_final(row, cohort_ready=False):
     if row.get('xcpd_qc_status') == 'fail': reasons.append('xcpd_quality_failed')
     if row.get('visual_qc_status') == 'fail': reasons.append('visual_qc_failed:' + str(row.get('visual_qc_reason', '')))
     if row.get('euler_visual_qc_status') == 'fail': reasons.append('anatomical_visual_qc_failed')
+    phase = phase_decision(row) if row.get('phase_qc_status') == 'mismatch' else None
+    if phase == 'fail':
+        reasons.append('phase_encoding_review_failed')
     if reasons: return 'exclude', False, ';'.join(reasons)
+    if phase and phase != 'pass':
+        return 'pending_review', None, 'phase_encoding_mismatch_review_pending'
     small_site_review = (row.get('euler_qc_status') == 'insufficient_reference'
                          and row.get('euler_visual_qc_status') == 'pass'
                          and bool(row.get('euler_visual_qc_reason'))
@@ -1004,12 +1042,12 @@ class Pipeline:
         unique(merged, 'integrated QC')
         return merged
 
-    def aggregate(self, cohort_ready=False, mriqc_flags=None):
+    def aggregate(self, cohort_ready=False, mriqc_flags=None, *, phase_checks=None):
         with (self.hub / 'aggregation.lock').open('a') as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
-            return self._aggregate(cohort_ready, mriqc_flags)
+            return self._aggregate(cohort_ready, mriqc_flags, phase_checks)
 
-    def _aggregate(self, cohort_ready=False, mriqc_flags=None):
+    def _aggregate(self, cohort_ready=False, mriqc_flags=None, phase_checks=None):
         rows = []
         for pair in self.pairs():
             p = self.stage_dir(pair) / 'pre_qc.json'
@@ -1067,9 +1105,17 @@ class Pipeline:
             if key(r) in audit: reasons.append('seeded_site_vendor_random_audit')
             required = bool(reasons) or old.get(key(r), {}).get('visual_review_required') == 'True'
             if required and not reasons:reasons.append('previously_selected_for_review')
+            previous = old.get(key(r), {})
+            r.update({k: previous.get(k, '') for k in MANUAL})
+            if cohort_ready:
+                apply_phase_check(r, phase_checks, previous)
+            else:
+                r.update({k: previous.get(k, '') for k in PHASE_FIELDS})
+            if r['phase_qc_status'] == 'mismatch':
+                reasons.append('phase_encoding_mismatch')
+                high = True
             r.update(review_priority='high' if high else ('medium' if near else ('random_audit' if key(r) in audit else ('medium' if required else 'none'))),
                      review_reason=';'.join(reasons), visual_review_required=required)
-            r.update({k: old.get(key(r), {}).get(k, '') for k in MANUAL})
             if not r['visual_qc_status']:
                 r['visual_qc_status'] = 'pending' if required else 'not_reviewed'
             if r['visual_qc_status'] not in ('pass', 'fail', 'pending', 'not_reviewed'):
@@ -1079,7 +1125,9 @@ class Pipeline:
             status, inc, why = decide_final(r, cohort_ready)
             r.update(final_qc_status=status, final_include=inc, final_exclusion_reason=why,
                      ANALYSIS_READY=False, inclusion_scope='imaging_QC_only_source_and_clinical_checks_separate')
-            visualrows.append({k: r.get(k, '') for k in list(KEYS) + ['config_id', 'review_priority', 'review_reason', 'fmriprep_report', 'xcpd_report', 'executive_summary', 'visual_review_required'] + list(MANUAL)})
+            visualrows.append({k: r.get(k, '') for k in (*KEYS, 'config_id', 'review_priority', 'review_reason',
+                               'fmriprep_report', 'xcpd_report', 'executive_summary', 'visual_review_required',
+                               *PHASE_FIELDS, *MANUAL)})
         # Human-entered fields are never filled with AI judgments; preserve every edit revision.
         if visual.exists():
             if sha(visual) != old_visual_hash:
@@ -1104,7 +1152,7 @@ class Pipeline:
             tsv(outdir / filename, [r for r in rows if condition(r)], list(rows[0]))
         included = sorted({(r['sub'], r['ses']) for r in rows if r['final_qc_status'] == 'include'})
         tsv(outdir / 'final_included_sessions.tsv', [{'sub': s, 'ses': v, 'rule': 'at_least_one_included_run'} for s, v in included], ['sub', 'ses', 'rule'])
-        counts = {field: dict(collections.Counter(str(r.get(field, 'NA')) for r in rows)) for field in ('pre_xcpd_qc_status', 'xcpd_status', 'xcpd_qc_status', 'final_qc_status', 'review_priority', 'visual_qc_status')}
+        counts = {field: dict(collections.Counter(str(r.get(field, 'NA')) for r in rows)) for field in ('pre_xcpd_qc_status', 'xcpd_status', 'xcpd_qc_status', 'final_qc_status', 'review_priority', 'visual_qc_status', 'phase_qc_status', 'phase_review_status')}
         summary = {'subjects': len({r['sub'] for r in rows}), 'sessions': len({(r['sub'], r['ses']) for r in rows}), 'runs': len(rows), 'cohort_finalization_deferred': not cohort_ready, 'counts': counts, 'qc_policy_version': QC_POLICY}
         summary.update(xcpd_attempts_total=sum(len(list(self.attempt_root(r).glob('attempt-*/execution.json'))) for r in rows),
                        visual_review_required=sum(bool(r['visual_review_required']) for r in rows),

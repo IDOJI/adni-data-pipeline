@@ -16,7 +16,7 @@ import pydicom
 
 from _shared import new_output, read, sha, write
 from s3b_image_selection.selection_identity import VERSION as SELECTION_VERSION, MAPPING_FIELDS, image_id, pair_session_id, scan_date
-from s4_dcm2niix.phase_encoding import phase_repairs
+from s4_dcm2niix.phase_encoding import phase_repairs, verify_mayo_source
 from s5d_bids_identity import binding
 
 
@@ -401,13 +401,15 @@ def write_evidence(out, rows_evidence, audits, hash_fields, audit_fields, receip
          **provenance))
 
 
-def convert(receipt, dicom, destination, *, original=False, philips_nfq=None):
+def convert(receipt, dicom, destination, *, original=False, philips_nfq=None, mayo_qc=None):
     selection_hash = sha(receipt)
     proof = binding.proof_files(receipt)
     if philips_nfq and (original or proof.get('kind') != SELECTION_VERSION):
         raise ValueError('--philips-nfq applies when preparing a new mapped BIDS dataset.')
     rows = selected_rows(proof)
     mapping = pair_mapping(proof, rows) if not original else None
+    if mayo_qc:
+        verify_mayo_source(mayo_qc, proof, mapping)
     new_output(destination, [dicom, receipt.parent])
     exe = shutil.which('dcm2niix')
     if not exe:
@@ -465,7 +467,7 @@ def convert(receipt, dicom, destination, *, original=False, philips_nfq=None):
         if not original:
             write_bids_metadata(dataset, scans, [{'Name': GENERATOR}, {'Name': 'dcm2niix', 'Version': match.group()}],
                                 paired=mapping is not None)
-        phase = phase_repairs(dataset, dataset / EVIDENCE, proof, evidence) if mapping is not None else None
+        phase = phase_repairs(dataset, dataset / EVIDENCE, proof, evidence) if mayo_qc else None
         repairs = philips_repairs(dataset, proof, evidence, philips_nfq) if philips_nfq else None
         write_evidence(dataset / EVIDENCE, evidence, audits, hash_fields, audit_fields, receipt, selection_hash,
                        executable=exe, version=match.group(), phase_encoding=phase, philips_nfq=repairs,
