@@ -66,6 +66,14 @@ Review `bids/sourcedata/conversion/conversion-audit.tsv` before binding the conv
 
 Each approved pair becomes one BIDS session named with both Image IDs. `convert` automatically generates the metadata files at the BIDS root.
 
+In the example below, the identifiers are:
+
+- **Subject ID:** the source ADNI Subject ID (PTID) is `999_S_9999`. Its BIDS subject label is `999S9999`, with the underscores removed, so the participant directory is `sub-999S9999/`.
+- **EPI Image ID:** `901`, encoded in the session label as `EPII901`.
+- **T1w Image ID:** `902`, encoded in the session label as `T1I902`.
+
+The `sub-` and `ses-` prefixes mark BIDS subject and session labels. The session label `ses-EPII901T1I902` therefore identifies one EPI/T1w pair for subject `999S9999`; the filenames repeat those subject and session labels.
+
 ```text
 bids/
 ├── dataset_description.json
