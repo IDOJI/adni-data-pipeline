@@ -68,18 +68,20 @@ Each approved pair becomes one BIDS session named with both Image IDs. `convert`
 
 In the example below, the identifiers are:
 
-- **Subject ID:** the source ADNI Subject ID (PTID) is `999_S_9999`. Its BIDS subject label is `999S9999`, with the underscores removed, so the participant directory is `sub-999S9999/`.
-- **EPI Image ID:** `901`, encoded in the session label as `EPII901`.
-- **T1w Image ID:** `902`, encoded in the session label as `T1I902`.
+- **🟩 Subject ID:** the source ADNI Subject ID (PTID) is `999_S_9999`. Its BIDS subject label is `999S9999`, with the underscores removed, so the participant directory is `sub-999S9999/`.
+- **🟨 EPI Image ID:** `901`, encoded in the session label as `EPII901`.
+- **🟧 T1w Image ID:** `902`, encoded in the session label as `T1I902`.
 
 The `sub-` and `ses-` prefixes mark BIDS subject and session labels. The session label `ses-EPII901T1I902` therefore identifies one EPI/T1w pair for subject `999S9999`; the filenames repeat those subject and session labels.
+
+GitHub does not support arbitrary text colors inside a fenced code block, so colored square markers call out the identifier roles in the tree. The markers are annotations, not part of the BIDS paths or filenames.
 
 ```text
 bids/
 ├── dataset_description.json
 ├── participants.tsv
-└── sub-999S9999/
-    └── ses-EPII901T1I902/
+└── sub-999S9999/                     🟩 Subject ID: 999S9999
+    └── ses-EPII901T1I902/            🟨 EPI ID: 901 · 🟧 T1w ID: 902
         ├── func/
         │   ├── sub-999S9999_ses-EPII901T1I902_task-rest_bold.nii.gz
         │   └── sub-999S9999_ses-EPII901T1I902_task-rest_bold.json
