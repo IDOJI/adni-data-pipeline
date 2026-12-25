@@ -25,7 +25,7 @@ python support/workflow/00_03_inspect_pipeline.py doctor
 
 At initial implementation, this repository had not performed actual ADNI downloads, DICOM conversion, full-cohort MRIQC/fMRIPrep, MRIQC fitting-population/visual QC, clinical mapping extensions, SNP processing or complete Mac-adapter validation. The Step-6 dry-run used synthetic directories/CSVs; it did not run containers or process images.
 
-GitHub Actions is configured for synthetic validation on Python 3.11/3.12. Verify remote CI outcomes separately from local test results.
+The original GitHub Actions checks have moved to [local verification](../../../README.md#local-verification). Run `python3 tools/verify_local.py` from the repository root for the current synthetic checks.
 
 
 ## 2026-11-01 numbered-layout validation

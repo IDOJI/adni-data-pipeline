@@ -499,22 +499,40 @@ def test_document_links_resolve_and_imported_code_hash_is_preserved():
     assert (ROOT / 'pipeline/config/config_adni.yaml').is_file()
 
 
-def test_ci_pytest_and_private_configuration_paths_are_current():
+def test_local_validation_uses_synthetic_inputs_and_isolates_clinica(tmp_path):
+    runner = runpy.run_path(str(REPO / 'tools/verify_local.py'))
+    assert runner['MATRIX'] == {'SNP': ('3.10', '3.12'), 'RS-fMRI': ('3.11', '3.12')}
+    workflows = REPO / '.github/workflows'
+    assert not any(p.suffix in {'.yml', '.yaml'} for p in tracked_paths(REPO) if p.parent == workflows)
+
+    calls = []
+    runner['check_snp'](lambda *args: calls.append(args), tmp_path)
+    assert calls[0] == ('python', '04_workflow/snp.py', 'doctor')
+    assert calls[1][:4] == ('python', '-m', 'unittest', 'discover')
+    assert [args[2] for args in calls[2:]] == [
+        'setup', 'prepare', 'pre', 'imputation', 'post1', 'post2', 'deduplicate',
+        'harmonize', 'merge', 'final', 'x', 'verify']
+    assert all(args[3:5] == ('--run-dir', str(tmp_path)) for args in calls[2:])
+
+    calls.clear()
+    runner['check_imaging'](lambda *args: calls.append(args), tmp_path / 'python')
+    assert calls[0] == ('python', 'support/00_00_setup.py')
+    assert calls[1][-3:] == ('requirements.txt', '-r', '08-harmonization/code/fc_harmonization/requirements.txt')
+    assert calls[2] == ('python', 'support/workflow/00_03_inspect_pipeline.py', 'doctor')
+    assert calls[3] == ('python', '-m', 'pytest', '-q')
+    clinica = '03-bids/code/post_clinica_qc/requirements.txt'
+    assert all(clinica not in args for args in calls[:4])
+    assert calls[4][-2:] == ('-r', clinica)
+    assert calls[5][:5] == ('python', '-m', 'pytest', '-q', 'pipeline/utils/tests')
+    assert not any('submodule' in args for args in calls)
+    assert clinica not in (ROOT / 'support/docs/00_03_installation.md').read_text()
+
+
+def test_pytest_and_private_configuration_paths_are_current():
     config = configparser.ConfigParser()
     config.read(ROOT / 'pytest.ini')
     assert config['pytest']['testpaths'] == 'support/tests'
     assert 'provenance' in config['pytest']['norecursedirs'].split()
-    ci = yaml.safe_load((REPO / '.github/workflows/tests.yml').read_text())
-    job = ci['jobs']['synthetic-validation']
-    assert job['defaults']['run']['working-directory'] == 'RS-fMRI'
-    commands = [step['run'] for step in job['steps'] if 'run' in step]
-    assert commands.index('python support/setup.py') < commands.index('python support/workflow/lab.py doctor')
-    assert not any('submodule update' in step.get('run', '') for step in job['steps'])
-    clinica = '03-bids/code/post_clinica_qc/requirements.txt'
-    default_suite = commands.index('python -m pytest -q')
-    assert all(clinica not in command for command in commands[:default_suite])
-    assert commands.index(f'python -m pip install -r {clinica}') > default_suite
-    assert clinica not in (ROOT / 'support/docs/00_03_installation.md').read_text()
     for suffix in ('yaml', 'json'):
         path = f'RS-fMRI/support/config/lab_config.local.{suffix}'
         result = subprocess.run(['git', '-C', str(REPO), 'check-ignore', '--no-index', path], capture_output=True, text=True)
