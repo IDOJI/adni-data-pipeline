@@ -4,9 +4,13 @@
 - Read the relevant modality's `Repository instructions.md` and README before working. The RS-fMRI protocol is ordinary owned source; review its changes in this repository. SNP/atlas submodules remain separately pinned.
 - Do not commit original images, clinical tables, genetic data, real participant IDs, private configuration, execution results, license keys or credentials. Use synthetic examples only.
 - Do not introduce a Selection Table-centered workflow. Maintain RS-fMRI implementation and guides in the eight numbered study-step directories in `RS-fMRI/`. Each stage exposes `code/`, `docs/` and a short `README.md`. Preserve stage contracts, historical command paths and source attribution.
-- Test commands: run `cd RS-fMRI`, then `python support/00_00_setup.py`, `python -m pytest -q` and `python support/workflow/00_03_inspect_pipeline.py doctor`.
-- SNP checks: run `cd SNP`, then `python3 -m unittest discover -s 05_tests -v` and `python3 04_workflow/snp.py doctor`.
 - Review owned RS-fMRI source changes with provenance and compatibility tests. SNP/atlas pins still require explicit review; core installation requires no protocol submodule update.
+
+## Local verification
+
+- After changing code, dependencies or validation settings, Codex runs `python3 tools/verify_local.py` from the repository root on the local machine. Follow the [setup instructions](README.md#local-verification). Stage new source files intended for the commit so the layout checks can see them. Keep private inputs and results outside Git.
+- Resolve failures and repeat the checks before publishing changes. Report failures, skips and missing prerequisites accurately. Synthetic checks do not validate a real cohort.
+- For a commit-only or push-only request on existing changes, skip builds and tests unless explicitly requested. Keep GitHub Actions disabled. Do not attach validation to Git hooks or require remote check results.
 
 ## Codex co-author attribution
 
