@@ -48,7 +48,7 @@ Check the selected count and review `01-selection/images/05.pairing-review.csv`.
 
 ## 🟩 Next step
 
-Download the selected Image IDs from ADNI IDA and follow [Step 2](../02-dicom-to-nifti/README.md) for DICOMs. For participant NIfTI/JSON folders, go to [Step 3](../03-bids/README.md).
+Download the selected Image IDs from ADNI IDA and follow [Step 2](../02-dicom-to-nifti/README.md) for DICOMs.
 
 <a id="code-and-guides"></a>
 
