@@ -4,6 +4,12 @@
 
 Convert the DICOM series selected in [Step 1](../01-selection/README.md) into participant folders.
 
+<a id="code-and-guides"></a>
+
+## 🟩 References
+
+[Code](code/) · [Step 2 guide](docs/02_00_convert_dicom.md) · [DICOM evidence](../03-bids/docs/02_04_convert_dicom.md#review-source-and-conversion-evidence)
+
 <a id="input"></a>
 
 ## 🟩 Required inputs
@@ -17,8 +23,8 @@ Keep the Step 1 receipt and [install dcm2niix](../support/docs/00_03_installatio
 Extract the downloads under `$ADNI_WORK_DIR/LONI_download/sourcedata/`. The following examples show two selected series within that root.
 
 ```text
-batch-a/ADNI/999_S_9999/Resting_State/2020-01-01_12_00/I901/
-batch-b/ADNI/999_S_9999/MPRAGE/2020-01-04_12_31_36.0/I902/
+batch-a/ADNI/123_S_4567/Resting_State/2020-01-01_12_00/I801/
+batch-b/ADNI/123_S_4567/MPRAGE/2020-01-04_12_31_36.0/I902/
 ```
 
 <a id="run"></a>
@@ -47,15 +53,17 @@ To choose the output folder, pass its path just after `"$ADNI_WORK_DIR"`. For DI
 
 The default output is `$ADNI_WORK_DIR/nifti_from_dicom/`. The participant and modality layout matches the extracted `Original.zip`. Each NIfTI/JSON pair keeps its acquisition date and Image ID.
 
+In the example ADNI Subject ID (PTID) `123_S_4567`, `123` identifies the site and `4567` identifies the participant. The letter `S` and both underscores are fixed.
+
 ```text
 nifti_from_dicom/
-└── 999_S_9999/
+└── 123_S_4567/
     ├── EPI/
-    │   ├── 999_S_9999_EPI_2020-01-01_I901.nii.gz
-    │   └── 999_S_9999_EPI_2020-01-01_I901.json
+    │   ├── 123_S_4567_EPI_2020-01-01_I801.nii.gz
+    │   └── 123_S_4567_EPI_2020-01-01_I801.json
     └── T1/
-        ├── 999_S_9999_T1_2020-01-04_I902.nii.gz
-        └── 999_S_9999_T1_2020-01-04_I902.json
+        ├── 123_S_4567_T1_2020-01-04_I902.nii.gz
+        └── 123_S_4567_T1_2020-01-04_I902.json
 ```
 
 ## 🟩 Verify
@@ -64,8 +72,4 @@ Compare the converted count with the requested count. Check `sourcedata/conversi
 
 ## 🟩 Next step
 
-Use [Step 3](../03-bids/README.md#run) to organize the images as BIDS. If you changed the output folder, pass that same path after `convert`.
-
-<a id="code-and-guides"></a>
-
-[Code](code/) · [Step guide](docs/02_00_convert_dicom.md) · [DICOM evidence](../03-bids/docs/02_04_convert_dicom.md#review-source-and-conversion-evidence)
+[Step 3](../03-bids/README.md#run)
