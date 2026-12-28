@@ -1,13 +1,13 @@
-"""Small helper for reading config/config_adni.yaml from Python and shell.
+"""Small helper for reading the pipeline YAML configuration from Python and shell.
 
-Usage from Python:
-    from utils.config_tools import load_config, get_value
+Python example from RS-fMRI+T1
+    from support.pipeline.utils._00_02_config_tools import load_config, get_value
     cfg = load_config()                      # uses default path or $ADNI_CONFIG
     bids_dir = get_value(cfg, "fmriprep.bids_dir")
 
-Usage from shell:
-    python -m utils.config_tools fmriprep.bids_dir
-    python -m utils.config_tools paths.raw_dicom_dir --config config/custom.yaml
+Shell examples from RS-fMRI+T1
+    python -m support.pipeline.utils._00_02_config_tools fmriprep.bids_dir
+    python -m support.pipeline.utils._00_02_config_tools paths.raw_dicom_dir --config custom.yaml
 
 If the requested key does not exist, the CLI prints an error to stderr and
 exits with status 1.
@@ -25,7 +25,7 @@ import re
 import yaml
 
 
-# Default to config/config_adni.yaml relative to repo root
+# Default to support/pipeline/config/config_adni.yaml relative to RS-fMRI+T1
 _DEFAULT_CONFIG_PATH = (
     Path(__file__).resolve().parents[1] / "config" / "config_adni.yaml"
 )
@@ -94,7 +94,7 @@ def get_value(cfg: Dict[str, Any], key_path: str) -> Any:
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
-            "Print a value from config/config_adni.yaml given a dotted key path, "
+            "Print a value from the pipeline YAML configuration given a dotted key path, "
             "for use in shell scripts."
         )
     )
@@ -108,7 +108,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=None,
         help=(
             "Optional path to a YAML config file. If omitted, uses $ADNI_CONFIG "
-            "or config/config_adni.yaml."
+            "or support/pipeline/config/config_adni.yaml."
         ),
     )
     return parser.parse_args(argv)

@@ -1,4 +1,4 @@
-"""Tests for utils.config_tools.
+"""Tests for the pipeline configuration reader.
 
 These tests cover:
 1. load_config correctly loading a valid YAML configuration file.
@@ -17,9 +17,8 @@ from pathlib import Path
 
 import pytest
 
-# Ensure the repository root (parent of the 'utils' package) is on sys.path so that
-# 'utils.config_tools' can be imported reliably, regardless of how pytest is invoked.
-REPO_ROOT = Path(__file__).resolve().parents[2]
+# Import directly from RS-fMRI+T1 even when pytest starts elsewhere.
+REPO_ROOT = Path(__file__).resolve().parents[4]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
@@ -86,7 +85,7 @@ def test_get_value_raises_key_error_for_missing_path() -> None:
 def test_cli_outputs_scalar_value(tmp_config_file: Path) -> None:
     """CLI prints a scalar value for the given key path and exits with code 0."""
 
-    # The repo root is two levels up from this test file: utils/tests/test_config_tools.py
+    # Run from support/pipeline, the working directory used by the R launcher.
     repo_root = Path(__file__).resolve().parents[2]
 
     result = subprocess.run(

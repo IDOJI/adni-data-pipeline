@@ -184,6 +184,17 @@ def test_reader_guides_have_visible_github_outlines():
     assert not problems, '\n' + '\n'.join(problems)
 
 
+def test_slurm_task_parses_arguments_before_opening_a_study(tmp_path):
+    script = ROOT / '05-postprocessing/code/xcpd_integrated_qc/04_04_slurm_task.py'
+    command = [sys.executable, '-I', '-B', script]
+    help_text = subprocess.check_output([*command, '--help'], text=True, cwd=tmp_path)
+    assert 'SLURM_ARRAY_TASK_ID' in help_text
+    invalid = subprocess.run([*command, 'missing.json', '-1'], cwd=tmp_path, text=True, capture_output=True)
+    assert invalid.returncode == 2
+    assert 'index must be non-negative' in invalid.stderr
+    assert not list(tmp_path.iterdir())
+
+
 def test_bids_commands_use_only_numbered_sources(tmp_path, monkeypatch):
     # Exercise source files with no installed aliases or inherited search paths.
     root = tmp_path / 'checkout/RS-fMRI+T1'

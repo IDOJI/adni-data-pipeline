@@ -30,12 +30,10 @@ unique. Slice count and TR validate a match; they do not establish identity.
 A match is only accepted if the slice count and TR are consistent with the
 sidecar, otherwise it is reported as ``validation_failed`` and left untouched.
 
-Usage
------
-    python s4b_slice_timing/insert_philips_slicetiming.py --config config/config_adni.yaml
-    python s4b_slice_timing/insert_philips_slicetiming.py --dry-run   # report only
+From the RS-fMRI+T1 directory, preview changes and write the TSV report.
+The dry run leaves all JSON sidecars untouched.
 
-Nothing is written in ``--dry-run`` mode; the report TSV is always written.
+    python 03-bids/code/_02_04_insert_philips_slicetiming.py --dry-run
 """
 
 from __future__ import annotations
@@ -56,7 +54,6 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-# Ensure repo root is importable so ``utils.config_tools`` resolves regardless of cwd.
 REPO_ROOT = (Path(__file__).resolve().parents[2] / 'support/pipeline')
 
 _config_tools = import_module('support.pipeline.utils._00_02_config_tools')
@@ -656,7 +653,7 @@ def run(
 def _parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--config", dest="config_path", default=None,
-                   help="Path to YAML config (default: $ADNI_CONFIG or config/config_adni.yaml).")
+                   help="Path to YAML config (default: $ADNI_CONFIG or support/pipeline/config/config_adni.yaml).")
     p.add_argument("--bids-dir", default=None,
                    help="Override paths.bids_dir.")
     p.add_argument("--metadata-csv", default=None,
