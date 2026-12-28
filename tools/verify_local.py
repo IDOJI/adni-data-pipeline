@@ -10,7 +10,7 @@ import tempfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-MATRIX = {"SNP": ("3.10", "3.12"), "RS-fMRI": ("3.11", "3.12")}
+MATRIX = {"SNP": ("3.10", "3.12"), "RS-fMRI+T1": ("3.11", "3.12")}
 
 
 def check_snp(run, directory):
@@ -27,15 +27,12 @@ def check_snp(run, directory):
 
 
 def check_imaging(run, python):
-    run("python", "support/00_00_setup.py")
+    run("python", "00-installation/code/00_00_check_layout.py")
     install = ("uv", "pip", "install", "--python", str(python))
     run(*install, "-r", "requirements.txt", "-r", "08-harmonization/code/fc_harmonization/requirements.txt")
     run("python", "support/workflow/00_03_inspect_pipeline.py", "doctor")
     run("python", "-m", "pytest", "-q")
-    # Keep optional Clinica packages out of the default compatibility suite.
-    run(*install, "-r", "03-bids/code/post_clinica_qc/requirements.txt")
-    run("python", "-m", "pytest", "-q", "support/pipeline/utils/tests",
-        "--deselect=support/pipeline/utils/tests/test_make_sample_size_table.py::test_repo_manifest_renders")
+    run("python", "-m", "pytest", "-q", "support/pipeline/utils/tests")
 
 
 def verify(module, version):

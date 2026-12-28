@@ -1,40 +1,31 @@
 ---
 config:
-  theme: default
+  theme: base
   themeVariables:
     fontFamily: Arial, sans-serif
-    fontSize: "18px"
+    fontSize: "17px"
+    lineColor: "#728197"
+  themeCSS: ".nodeLabel p {width: 334px; text-align: center; font-family: Arial, sans-serif;} .node rect {rx: 9px; ry: 9px;}"
   flowchart:
+    useMaxWidth: false
+    htmlLabels: true
+    curve: linear
+    wrappingWidth: 360
+    rankSpacing: 32
+    padding: 12
     diagramPadding: 8
-    nodeSpacing: 10
-    rankSpacing: 25
-    padding: 7
-    wrappingWidth: 132
 ---
 flowchart TB
-    map["Stage 01<br/>Pair mapping<br/>and receipt"] -.-> bids["02_00<br/>Prepare BIDS"]
-    bids --> nifti["nifti<br/>02_03<br/>dcm2niix"]
-    bids --> convert["convert<br/>02_25<br/>Build<br/>BIDS"]
-    bids --> direct["convert<br/>--dicom<br/>02_03<br/>Build<br/>BIDS"]
-    bids --> bind["bind<br/>02_26<br/>Verify pairs"]
+    Input("<b>Participant folders</b><br/>NIfTI images and JSON metadata")
+    Convert("<b>convert</b><br/>Create a BIDS session for each pair")
+    Bind("<b>bind</b><br/>Check Image IDs and file hashes")
+    Output("<b>Verified pairs</b><br/>Execution manifest and binding receipt")
 
-    files["Downloaded<br/>DICOMs"] -.-> nifti
-    files -.-> direct
-    files -. inventory .-> lists["02_01 List<br/>directories<br/>02_02 List<br/>participants"]
-    nifti -. writes .-> series["nifti_from_dicom/<br/>EPI and T1<br/>NIfTI + JSON"]
-    series -.-> convert
-    convert --> phase["02_27<br/>Restore phase encoding<br/>from Mayo QC"]
-    direct --> phase
-    phase --> timing["02_04<br/>Optional<br/>--philips-nfq<br/>Match slice timing"]
-    convert -.-> raw["bids/<br/>Pair sessions<br/>and evidence"]
-    direct -.-> raw
-    raw -.-> bind
-    bind --> checks["02_20<br/>Image checks<br/>and legacy<br/>receipts"]
-    bind -. writes .-> receipt["Binding receipt<br/>for Step 4"]
+    Input --> Convert --> Bind --> Output
 
-    classDef statmind fill:#AFE1A6,stroke:#38723F,color:#16391B,stroke-width:2px
-    class lists,timing statmind
-    classDef project fill:#FFEB91,stroke:#846914,color:#3E3106,stroke-width:2px
-    class bids,nifti,direct,convert,bind,checks,phase project
-    classDef neutral fill:#E6E9ED,stroke:#66717C,color:#26313A,stroke-width:2px
-    class files,series,raw,receipt,map neutral
+    classDef files fill:#F1F5F9,stroke:#94A3B8,color:#1E293B
+    classDef action fill:#EAF3FF,stroke:#6596CB,color:#123864
+    classDef result fill:#F0ECFF,stroke:#9881D0,color:#3B2675
+    class Input files
+    class Convert,Bind action
+    class Output result
