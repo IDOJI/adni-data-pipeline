@@ -100,7 +100,7 @@ Two independent Step 1 studies live under `pilot/reference/` and `pilot/alternat
 
 Choose one route. Keep anatomy-dependent derivatives separate. Use the same source BOLD scan, modality metadata and conversion settings throughout.
 
-**For an external NIfTI/JSON archive** such as an extracted `Original.zip`, use one input folder containing the BOLD and both T1w scans.
+**For external NIfTI/JSON files**, use one input folder containing the BOLD and both T1w scans.
 
 ```sh
 NIFTI="/path/to/participant-folders"
@@ -118,8 +118,9 @@ DICOM="/path/to/downloads"
 for arm in reference alternative
 do
   study="$EXP/pilot/$arm"
-  python 02-dicom-to-nifti/code/02_00_convert_dicom.py "$study" --dicom "$DICOM" &&
-  python 03-bids/code/02_00_prepare_bids.py "$study" convert
+  NIFTI_DIR="$study/nifti_from_dicom"
+  python 02-dicom-to-nifti/code/02_00_convert_dicom.py "$study" "$NIFTI_DIR" --dicom "$DICOM" &&
+  python 03-bids/code/02_00_prepare_bids.py "$study" convert "$NIFTI_DIR"
 done
 ```
 

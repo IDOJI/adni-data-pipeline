@@ -68,8 +68,11 @@ def test_starting_points_and_study_commands():
     assert diagram.is_file() and diagram.with_suffix('.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
     for stage in STAGES:
         page = (ROOT / stage / 'README.md').read_text()
-        assert re.findall(r'^## 🟩 (.+)', page, re.MULTILINE) == [
+        expected_headings = [
             'Purpose', 'Required inputs', 'Run', 'Expected outputs', 'Verify', 'Next step']
+        if stage == '02-dicom-to-nifti':
+            expected_headings.insert(1, 'References')
+        assert re.findall(r'^## 🟩 (.+)', page, re.MULTILINE) == expected_headings, stage
         for anchor in ('input', 'run', 'results'):
             assert f'<a id="{anchor}"></a>' in page
         # Copying the next command must preserve paths already set in the same terminal.

@@ -8,7 +8,7 @@ Convert the DICOM series selected in [Step 1](../01-selection/README.md) into pa
 
 ## 🟩 References
 
-[Code](code/) · [Step 2 guide](docs/02_00_convert_dicom.md) · [DICOM evidence](../03-bids/docs/02_04_convert_dicom.md#review-source-and-conversion-evidence)
+[Code](code/) · [Step 2 guide](docs/02_00_convert_dicom.md) · [DICOM evidence](docs/02_04_convert_dicom.md#review-source-and-conversion-evidence)
 
 <a id="input"></a>
 
@@ -38,12 +38,15 @@ REPO="${REPO:-$HOME/adni-data-pipeline}"
 ADNI_WORK_DIR="${ADNI_WORK_DIR:-$HOME/adni-work}"
 ```
 
+- Choose a new output folder for all participants. Set `NIFTI_DIR` before running the command to override the default path.
+
 ```sh
+NIFTI_DIR="${NIFTI_DIR:-$ADNI_WORK_DIR/nifti_from_dicom}"
 "$REPO/RS-fMRI/.venv/bin/python" \
-  "$REPO/RS-fMRI/02-dicom-to-nifti/code/02_00_convert_dicom.py" "$ADNI_WORK_DIR"
+  "$REPO/RS-fMRI/02-dicom-to-nifti/code/02_00_convert_dicom.py" "$ADNI_WORK_DIR" "$NIFTI_DIR"
 ```
 
-To choose the output folder, pass its path just after `"$ADNI_WORK_DIR"`. For DICOMs elsewhere, append `--dicom "/path/to/downloads"`. This can point to the common download root or a single participant folder.
+For DICOMs elsewhere, append `--dicom "/path/to/downloads"`. This can point to the common download root or a single participant folder.
 
 <a id="results"></a>
 
@@ -51,7 +54,7 @@ To choose the output folder, pass its path just after `"$ADNI_WORK_DIR"`. For DI
 
 <a id="participant-folders"></a>
 
-The default output is `$ADNI_WORK_DIR/nifti_from_dicom/`. The participant and modality layout matches the extracted `Original.zip`. Each NIfTI/JSON pair keeps its acquisition date and Image ID.
+The default output is `$ADNI_WORK_DIR/nifti_from_dicom/`. Each participant has an `EPI/` folder for resting-state fMRI and a `T1/` folder for structural scans. Each NIfTI/JSON pair keeps its acquisition date and Image ID.
 
 In the example ADNI Subject ID (PTID) `123_S_4567`, `123` identifies the site and `4567` identifies the participant. The letter `S` and both underscores are fixed.
 
