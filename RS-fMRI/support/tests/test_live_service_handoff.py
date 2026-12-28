@@ -1,13 +1,14 @@
 """Live cutover contracts using synthetic state and no imaging containers."""
+from importlib import import_module
 import importlib.util
 import json
 from pathlib import Path
 import sys
 import pytest
 ROOT=Path(__file__).resolve().parents[2]
-sys.path.insert(0,str(ROOT/'04_workflow'))
-import live_services as live
-import queue_service as queue
+sys.path.insert(0,str(ROOT/'support/workflow'))
+live = import_module('support.workflow.00_18_live_services')
+queue = import_module('support.workflow.00_07_queue_service')
 import compute_slots
 
 def load(name,path):
@@ -17,10 +18,10 @@ def test_new_and_existing_subjects_use_distinct_runner_sources():
     q=queue.Queue.__new__(queue.Queue);q.deployment={'legacy_subjects':['ADNI999S9999'],'legacy_preprocessing':'/private/legacy'}
     q.legacy_runner=object();q.runner=object()
     assert q.backend('ADNI999S9999')==(q.legacy_runner,Path('/private/legacy/run.py'))
-    assert q.backend('ADNI998S9998')==(q.runner,queue.STEP/'run.py')
+    assert q.backend('ADNI998S9998')==(q.runner,queue.STEP/'03_04_run_session.py')
 
 def test_sessionwise_command_preserves_surface_cifti_and_scientific_settings(tmp_path):
-    runner=load('sessionwise_adapter',ROOT/'pipeline/s7b_sessionwise_preprocessing/run.py')
+    runner=load('sessionwise_adapter',ROOT/'04-preprocessing/code/sessionwise_preprocessing/03_04_run_session.py')
     cfg={'runtime':str(tmp_path),'resources':{'cpus':4,'docker_memory':'8g','omp_nthreads':2,'workflow_memory_mb':6000},
          'output_spaces':['MNI152NLin6Asym:res-2','MNI152NLin2009cAsym','fsnative','fsaverage:den-10k','func'],
          'random_seed':357,'freesurfer_license':'/private/license.txt','work_revision':'existing-revision'}
@@ -37,7 +38,7 @@ def test_common_compute_limit_remains_five(tmp_path):
         with compute_slots.lease('ADNI999S9999','xcpd'):pass
 
 def test_preexisting_exit_receipt_completes_without_relaunch(tmp_path,monkeypatch):
-    observer=load('handoff_observer',ROOT/'pipeline/s7b_sessionwise_preprocessing/observe.py')
+    observer=load('handoff_observer',ROOT/'04-preprocessing/code/sessionwise_preprocessing/03_05_observe_session.py')
     runtime=tmp_path/'runtime';bids=runtime/'bids';bids.mkdir(parents=True);(bids/'input').write_bytes(b'original')
     folder=runtime/'logs/attempt';folder.mkdir(parents=True);p=folder/'run.json';case={'subject':'ADNI999S9999','session':'M000'}
     rec={'stage':'fmriprep','case':case,'image':{'resolved':'image@digest'},'config':{'runtime':str(runtime)},'status':'running',
@@ -49,7 +50,7 @@ def test_preexisting_exit_receipt_completes_without_relaunch(tmp_path,monkeypatc
     assert json.loads(p.read_text())['input_unchanged'] is True
 
 def test_receipt_with_wrong_identity_is_rejected(tmp_path):
-    observer=load('handoff_observer_conflict',ROOT/'pipeline/s7b_sessionwise_preprocessing/observe.py')
+    observer=load('handoff_observer_conflict',ROOT/'04-preprocessing/code/sessionwise_preprocessing/03_05_observe_session.py')
     p=tmp_path/'run.json';p.write_text(json.dumps({'stage':'fmriprep','case':{'subject':'ADNI999S9999','session':'M000'},'image':{'resolved':'original'}}))
     (tmp_path/'handoff-container-exit.json').write_text(json.dumps({'case':{'subject':'ADNI998S9998'},'image':'other'}))
     with pytest.raises(ValueError,match='identity'):observer.adopt(p)
@@ -60,8 +61,8 @@ def test_compatibility_deployment_rejects_changed_scientific_config(tmp_path):
 
 
 def compatibility_fixture(tmp_path):
-    p=load('fixture_pipeline',ROOT/'pipeline/s10_xcpd_integrated_qc/pipeline.py')
-    cfg=p.load(ROOT/'03_config/xcpd_linc.example.json');cfg.update(root=str(tmp_path),repo=str(p.DEFAULT_UPSTREAM))
+    p=load('fixture_pipeline',ROOT/'05-postprocessing/code/xcpd_integrated_qc/04_02_run_xcpd.py')
+    cfg=p.load(ROOT/'05-postprocessing/code/xcpd_linc.example.json');cfg.update(root=str(tmp_path),repo=str(p.DEFAULT_UPSTREAM))
     cp=tmp_path/'cfg.json';p.save(cp,cfg);cid=cfg['run_id']+'-'+p.digest(cfg)[:12]
     hub=tmp_path/'postprocessing'/cid;p.save(hub/'configuration.json',{**cfg,'_config_id':cid})
     (tmp_path/'continuous5').mkdir();p.save(tmp_path/'continuous5/settings.json',{'target_concurrency':5,'global_compute_limit':5})

@@ -1,23 +1,34 @@
 """Convert selected ADNI DICOM series to participant NIfTI folders or a BIDS dataset."""
+from importlib import import_module
+import sys
+from pathlib import Path
 from collections import Counter, defaultdict
 from datetime import date
 import hashlib
 import json
 import math
 import os
-from pathlib import Path
 import re
 import shutil
 import subprocess
 from tempfile import TemporaryDirectory
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
 import nibabel as nib
 import pydicom
 
 from _shared import new_output, read, sha, write
-from s3b_image_selection.selection_identity import VERSION as SELECTION_VERSION, MAPPING_FIELDS, image_id, pair_session_id, scan_date
-from s4_dcm2niix.phase_encoding import phase_repairs, verify_mayo_source
-from s5d_bids_identity import binding
+_selection_identity = import_module('01-selection.code.image_selection.01_05_selection_identity')
+SELECTION_VERSION = _selection_identity.VERSION
+MAPPING_FIELDS = _selection_identity.MAPPING_FIELDS
+image_id = _selection_identity.image_id
+pair_session_id = _selection_identity.pair_session_id
+scan_date = _selection_identity.scan_date
+_restore_phase_encoding = import_module('03-bids.code.02_27_restore_phase_encoding')
+phase_repairs = _restore_phase_encoding.phase_repairs
+verify_mayo_source = _restore_phase_encoding.verify_mayo_source
+binding = import_module('03-bids.code.bids_identity.02_26_bind_pairs')
 
 
 EVIDENCE = Path('sourcedata/conversion')
@@ -308,7 +319,7 @@ def publish_pairs(dataset, mapping, evidence, audits):
 
 def philips_repairs(dataset, proof, records, nfq_path, *, recorded=None):
     """Prepare or replay only a mapped EPI's missing SliceTiming from a pinned Stage 1 NFQ table."""
-    from s4b_slice_timing import insert_philips_slicetiming as timing
+    timing = import_module('03-bids.code.02_04_insert_philips_slicetiming')
     if proof.get('kind') != SELECTION_VERSION:
         raise ValueError('Philips timing repair requires a paired Stage 1 selection.')
     qc = binding.read_json(proof['inputs']['source_qc_receipt']['path'])

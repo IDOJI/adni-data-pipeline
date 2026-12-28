@@ -1,10 +1,13 @@
 """Preprocess verified pairs, run XCP-D, export analysis data and complete QC."""
+from importlib import import_module
+import sys
+from pathlib import Path
 from collections import defaultdict
 from contextlib import nullcontext
 import csv
 from io import StringIO
-from pathlib import Path
-import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 if sys.platform == 'win32':
     sys.exit('On Windows, open a WSL 2 terminal and use the Linux setup for RS-fMRI. See support/docs/00_02_platform_execution.md.')
@@ -13,9 +16,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "support/start"))
 
 from support.study import existing, finalized_master, fixed_text, parser, run, selection_receipt, settings, stage_folder
 from _shared import read, unchanged, verify_bundle
-from s3b_image_selection.selection_identity import image_id, scan_date
-from s9a_validate_clinical import run as clinical
-from s9b_validate_inclusion import run as inclusion
+_selection_identity = import_module('01-selection.code.image_selection.01_05_selection_identity')
+image_id = _selection_identity.image_id
+scan_date = _selection_identity.scan_date
+clinical = import_module('07-quality-control.code.06_06_validate_clinical')
+inclusion = import_module('07-quality-control.code.06_07_validate_inclusion')
 from session_mapping import mapped_scan, session_index, study_selection
 
 
@@ -115,7 +120,7 @@ def process(args):
         if args.action == 'clinical':
             clinical_qc(args, folder)
         elif args.action == 'export':
-            from s12_metrics_summary.analysis import export_study
+            export_study = import_module('06-export.code.05_01_analysis_tables').export_study
             export_study(folder, args.format or 'tsv')
         else:
             from support.imaging import run_images, preprocess, postprocess, cohort_iqms, finalize

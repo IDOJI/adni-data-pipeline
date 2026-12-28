@@ -1,4 +1,5 @@
 """Synthetic volumes establish signal values, space restrictions and missing-ROI behavior."""
+from importlib import import_module
 import csv
 import hashlib
 import importlib.util
@@ -13,46 +14,15 @@ import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-STEP = ROOT / 'pipeline/s11_atlas_bold'
-spec = importlib.util.spec_from_file_location('atlas_bold_step', STEP / 'run.py')
+STEP = ROOT / '05-postprocessing/code/atlas_bold'
+spec = importlib.util.spec_from_file_location('atlas_bold_step', STEP / '04_11_extract_atlas_signals.py')
 a = importlib.util.module_from_spec(spec); spec.loader.exec_module(a)
 
 
-def test_setup_reuses_only_verified_public_cache_payloads(tmp_path, monkeypatch):
-    root = tmp_path.resolve()
-    config = root / 'support/config'
-    config.mkdir(parents=True)
-    for name in ('legacy-paths.json', 'stage-paths.json'):
-        (config / name).write_text('{}')
-    stage = root / '05-postprocessing'
-    previous, current = stage / 'atlas_bold', stage / 'code/atlas_bold'
-    cache = Path('02_atlases/templateflow/tpl-example')
-    for folder in (previous, current):
-        (folder / cache).mkdir(parents=True)
-    data = b'public synthetic atlas'
-    checksum = hashlib.sha256(data).hexdigest()
-    payload = dict(size=len(data), sha256=checksum, annex_hash_algorithm='sha256', annex_digest=checksum,
-                   url='https://templateflow.s3.amazonaws.com/example')
-    names = ('valid', 'mismatch', 'already-present', 'redirected')
-    payloads = [dict(payload, cache_path=str(cache / name)) for name in names]
-    (current / 'templateflow_payloads.json').write_text(json.dumps({'payloads': payloads}))
-    for name in ('valid', 'already-present', 'unlisted'):
-        (previous / cache / name).write_bytes(data)
-    (previous / cache / 'mismatch').write_bytes(b'?' * len(data))
-    (previous / cache / 'redirected').symlink_to(previous / cache / 'valid')
-    (current / cache / 'already-present').write_bytes(b'existing bytes')
-
-    setup = runpy.run_path(str(ROOT / 'support/00_00_setup.py'))['setup']
-    setup(root)
-    assert {p.name for p in (current / cache).iterdir()} == {'valid', 'already-present'}
-    assert (current / cache / 'already-present').read_bytes() == b'existing bytes'
-    (previous / cache / 'valid').write_bytes(b'changed after setup')
-    setup(root)
-    from sources import fetch_payload
-    monkeypatch.setitem(fetch_payload.__globals__, 'ROOT', current)
-    monkeypatch.setattr('urllib.request.urlopen', lambda *a, **kw: pytest.fail('Unexpected download'))
-    assert fetch_payload(payloads[0]) == 'valid'
-    assert (current / cache / 'valid').read_bytes() == data
+def test_only_current_atlas_sources_are_used():
+    assert STEP == ROOT / '05-postprocessing/code/atlas_bold'
+    assert (STEP / 'templateflow_payloads.json').is_file()
+    assert not (ROOT / '05-postprocessing/atlas_bold').exists()
 
 
 def save(path, data, affine=None):
@@ -208,7 +178,7 @@ def test_memory_cap_and_overwrite_protection(tmp_path):
 
 def test_failed_cli_writes_audit_and_nonzero_status(tmp_path):
     bold, mask, catalog = fixture(tmp_path); save(mask, np.zeros((4,4,4),dtype=np.uint8))
-    command=[sys.executable,str(STEP/'run.py'),'extract','--bold',str(bold),'--mask',str(mask),'--atlas','test','--space','MNI152NLin6Asym','--input-kind','denoised','--catalog',str(catalog),'--output-dir',str(tmp_path/'out')]
+    command=[sys.executable,str(STEP/'04_11_extract_atlas_signals.py'),'extract','--bold',str(bold),'--mask',str(mask),'--atlas','test','--space','MNI152NLin6Asym','--input-kind','denoised','--catalog',str(catalog),'--output-dir',str(tmp_path/'out')]
     rec=subprocess.run(command,capture_output=True,text=True)
     assert rec.returncode==2 and (tmp_path/'out/artifact.json').is_file()
 

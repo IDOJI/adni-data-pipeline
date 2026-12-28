@@ -2,15 +2,18 @@
 """Inspect the protocol, plan commands and run explicit scalar exports; never submit jobs."""
 from __future__ import annotations
 
+from importlib import import_module
+import sys
+from pathlib import Path
 import argparse
 import copy
 import json
 import os
-from pathlib import Path
 import re
 import shlex
 import subprocess
-import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import yaml
 
@@ -19,8 +22,8 @@ if str(WORKFLOW) not in sys.path:
     sys.path.insert(0, str(WORKFLOW))
 
 ROOT = Path(__file__).resolve().parents[2]
-PIPELINE = ROOT / 'pipeline'
-LOCK = ROOT / '03_config/upstream.lock.json'
+PIPELINE = ROOT / 'support/pipeline'
+LOCK = ROOT / 'support/config/upstream.lock.json'
 
 
 def git(*args, cwd=ROOT):
@@ -30,18 +33,12 @@ def git(*args, cwd=ROOT):
 def doctor():
     from protocol_source import inspect_protocol
     result = inspect_protocol(ROOT)
-    stages = (
-        's1_setup_account', 's2_download', 's3_organize', 's3a_source_qc', 's3b_image_selection',
-        's4_dcm2niix', 's4b_slice_timing', 's5_post_clinica_qc', 's5c_validate_handoff',
-        's5d_bids_identity', 's6_mriqc', 's7_fmriprep', 's7a_volume_workflow',
-        's7b_sessionwise_preprocessing', 's7c_ants_iteration_logging', 's7d_processing_timing',
-        's8_final_qc', 's8a_motion_duration_qc', 's9_clinical_imaging_merge', 's9a_validate_clinical',
-        's9b_validate_inclusion', 's10_xcpd_integrated_qc', 's11_atlas_bold', 's12_metrics_summary',
-        's13_reproducibility', 's14_fc_harmonization',
-    )
-    for step in stages:
-        if not (PIPELINE / step / 'README.md').is_file():
-            raise ValueError('Missing integrated protocol step: ' + step)
+    stages = json.loads((ROOT / 'support/config/stage-paths.json').read_text())
+    sources = json.loads((ROOT / 'support/config/legacy-paths.json').read_text())
+    for step, method in stages.items():
+        guide = ROOT / sources[method + '/README.md']
+        if not guide.is_file():
+            raise ValueError('Missing integrated protocol guide: ' + step)
     result['documented_stages'] = list(stages)
     return result
 
@@ -233,8 +230,8 @@ def commands(config, session_handoff=None, archive_root=None, metrics_status=Non
             'caveats': ['Step 6 is subject-scoped and may process other BIDS sessions; subset group IQMs before outlier fitting.',
                         'Upstream --dry-run can write job files; it is not a read-only command.',
                         'HPC settings are not fully honored by all upstream scripts. Inspect generated Slurm jobs.',
-                        'For Step 4 run start/02_bids.py "$ADNI_WORK_DIR" original on the selected DICOMs, '
-                        'then start/02_bids.py "$ADNI_WORK_DIR" convert.',
+                        'Use 02-dicom-to-nifti/code/02_00_convert_dicom.py for the selected DICOMs, '
+                        'then 03-bids/code/02_00_prepare_bids.py to build BIDS.',
                         'Step 4b defaults to dry-run; inspect identity and slice axis before applying.',
                         'Step 5b, MRIQC group/outliers, final QC and clinical merge require explicit input arguments; see README.']}
 
@@ -267,7 +264,7 @@ def main():
             result = render_config(a.lab_config, a.output_dir, a.handoff)
         elif a.action == 'harmonize-fc':
             sys.path.insert(0, str(PIPELINE))
-            from s14_fc_harmonization.run import run
+            run = import_module('08-harmonization.code.fc_harmonization.07_01_harmonize_cohort').run
             result = run(a.config, a.audit_only)
             if result['status'] == 'blocked' and not a.audit_only:
                 print(json.dumps(result, indent=2, ensure_ascii=False))

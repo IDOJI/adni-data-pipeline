@@ -1,17 +1,18 @@
 """Synthetic automatic source-review skip policy boundaries."""
+from importlib import import_module
 import json
 from pathlib import Path
 import sys
 import pytest
 
 LAB=Path(__file__).resolve().parents[2]
-sys.path.insert(0,str(LAB/'04_workflow'))
-sys.path.insert(0,str(LAB/'pipeline/s5d_bids_identity'))
+sys.path.insert(0,str(LAB/'support/workflow'))
+sys.path.insert(0,str(LAB/'03-bids/code/bids_identity'))
 import source_review as review
-import rolling
-import queue_service as queue
-import continuation
-import source_review_metrics
+rolling = import_module('support.workflow.00_06_rolling')
+queue = import_module('support.workflow.00_07_queue_service')
+continuation = import_module('03-bids.code.bids_identity.02_23_verify_continuation')
+source_review_metrics = import_module('support.workflow.00_20_source_review_metrics')
 
 SUB='ADNI999S0001'
 def row():

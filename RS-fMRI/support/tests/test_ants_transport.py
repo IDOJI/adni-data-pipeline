@@ -11,8 +11,8 @@ from types import SimpleNamespace
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-STEP = ROOT / 'pipeline/s7c_ants_iteration_logging'
-spec = importlib.util.spec_from_file_location('ants_log_transport', STEP / 'run.py')
+STEP = ROOT / '04-preprocessing/code/diagnostics'
+spec = importlib.util.spec_from_file_location('ants_log_transport', STEP / '03_17_log_registration.py')
 transport = importlib.util.module_from_spec(spec); spec.loader.exec_module(transport)
 
 
@@ -52,7 +52,7 @@ sys.exit(7)
 ''');real.chmod(0o755)
     env={**os.environ,'PATH':str(STEP)+os.pathsep+str(binpath)+os.pathsep+os.environ['PATH'],
          'ADNI_ANTS_LOG_ROOT':str(tmp_path/'logs')}
-    child=subprocess.Popen([sys.executable,str(STEP/'antsRegistration'),str(release),'--verbose','0','--random-seed','357'],env=env,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+    child=subprocess.Popen([sys.executable,str(STEP/'03_18_ants_registration'),str(release),'--verbose','0','--random-seed','357'],env=env,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
     try:
         deadline=time.monotonic()+10;progress=None
         while time.monotonic()<deadline:

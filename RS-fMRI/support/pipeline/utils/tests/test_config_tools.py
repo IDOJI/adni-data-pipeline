@@ -10,6 +10,7 @@ These tests cover:
 
 from __future__ import annotations
 
+from importlib import import_module
 import subprocess
 import sys
 from pathlib import Path
@@ -22,7 +23,9 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from utils.config_tools import get_value, load_config
+_config_tools = import_module('support.pipeline.utils.00_02_config_tools')
+get_value = _config_tools.get_value
+load_config = _config_tools.load_config
 
 
 @pytest.fixture
@@ -90,7 +93,7 @@ def test_cli_outputs_scalar_value(tmp_config_file: Path) -> None:
         [
             sys.executable,
             "-m",
-            "utils.config_tools",
+            "utils.00_02_config_tools",
             "scalar_value",
             "--config",
             str(tmp_config_file),

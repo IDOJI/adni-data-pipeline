@@ -84,7 +84,7 @@ def test_run_session_heuristics_creates_expected_outputs(tmp_path, monkeypatch, 
 
     # Build argv as if called from the command line
     argv = [
-        "run_session_heuristics.py",
+        "02_14_run_session_heuristics.py",
         "--input-csv",
         str(input_csv),
         "--output-dir",
@@ -100,10 +100,10 @@ def test_run_session_heuristics_creates_expected_outputs(tmp_path, monkeypatch, 
     # Run the script as a module so we don't depend on package layout
     runpy.run_path(
         str(
-            Path(__file__).resolve().parents[2]
-            / "s5_post_clinica_qc"
+            Path(__file__).resolve().parents[4]
+            / "03-bids/code/post_clinica_qc"
             / "create_report"
-            / "run_session_heuristics.py"
+            / "02_14_run_session_heuristics.py"
         ),
         run_name="__main__",
     )

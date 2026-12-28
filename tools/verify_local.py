@@ -34,8 +34,8 @@ def check_imaging(run, python):
     run("python", "-m", "pytest", "-q")
     # Keep optional Clinica packages out of the default compatibility suite.
     run(*install, "-r", "03-bids/code/post_clinica_qc/requirements.txt")
-    run("python", "-m", "pytest", "-q", "pipeline/utils/tests",
-        "--deselect=pipeline/utils/tests/test_make_sample_size_table.py::test_repo_manifest_renders")
+    run("python", "-m", "pytest", "-q", "support/pipeline/utils/tests",
+        "--deselect=support/pipeline/utils/tests/test_make_sample_size_table.py::test_repo_manifest_renders")
 
 
 def verify(module, version):

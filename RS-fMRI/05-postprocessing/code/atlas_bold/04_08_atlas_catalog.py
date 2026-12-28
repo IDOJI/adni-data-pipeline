@@ -1,14 +1,21 @@
 #!/usr/bin/env python3
 """Build reproducible metadata for the atlas files already stored in this step."""
+from importlib import import_module
+import sys
+from pathlib import Path
 import argparse
 import csv
 import json
-from pathlib import Path
 import re
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 import nibabel as nb
 import numpy as np
-from sources import ROOT, digest, verify
+_atlas_sources = import_module('05-postprocessing.code.atlas_bold.04_07_atlas_sources')
+ROOT = _atlas_sources.ROOT
+digest = _atlas_sources.digest
+verify = _atlas_sources.verify
 
 
 def label_ids(path):

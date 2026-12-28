@@ -1,7 +1,12 @@
+from importlib import import_module
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
 import plotly.express as px
 import ast
 import pandas as pd
-from config import CONFIG
+CONFIG = import_module('03-bids.code.post_clinica_qc.create_report.scripts.02_15_report_config').CONFIG
 import os
 
 # Optional notebook-only dependencies

@@ -15,8 +15,8 @@ def load(name, path):
     return module
 
 
-handoff = load('handoff', 'pipeline/s5c_validate_handoff/run.py')
-upstream = load('upstream_filters', 'pipeline/s7_fmriprep/make_bids_filters.py')
+handoff = load('handoff', '03-bids/code/02_19_validate_handoff.py')
+upstream = load('upstream_filters', '04-preprocessing/code/slurm/03_10_make_bids_filters.py')
 
 
 def table(tmp_path, visits=('bl', 'm12')):

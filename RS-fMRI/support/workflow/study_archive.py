@@ -1,14 +1,22 @@
 """Discover private studies and split their portable files by participant."""
+from importlib import import_module
+import sys
+from pathlib import Path
 from contextlib import ExitStack
 import fcntl
-from pathlib import Path
 import json
 import os
 import re
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
 from archive_files import Bundle, FORMAT, INDEX, PTID, SHARED, destination, digest, encoded, require
 from _shared import read
-from s3b_image_selection.selection_identity import MAPPING_FIELDS, image_id, pair_session_id, scan_date
+_selection_identity = import_module('01-selection.code.image_selection.01_05_selection_identity')
+MAPPING_FIELDS = _selection_identity.MAPPING_FIELDS
+image_id = _selection_identity.image_id
+pair_session_id = _selection_identity.pair_session_id
+scan_date = _selection_identity.scan_date
 
 
 def ptid(label):

@@ -6,12 +6,12 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]/'support/workflow'))
 import seed_policy
 
-base = seed_policy.load_backend(Path(__file__).with_name('guarded_runner.py'), 'seeded_pair_gate')
+base = seed_policy.load_backend(Path(__file__).with_name('02_21_prepare_pair.py'), 'seeded_pair_gate')
 original_prepare, original_dispatch = base.prepare, base.dispatch
 
 
 def backend():
-    return seed_policy.load_backend((Path(__file__).resolve().parents[3] / 'pipeline')/'s7b_sessionwise_preprocessing/run_seeded.py',
+    return seed_policy.load_backend(Path(__file__).resolve().parents[3] / '04-preprocessing/code/sessionwise_preprocessing/03_03_run_seeded_session.py',
                                     'guarded_seeded_session')
 
 

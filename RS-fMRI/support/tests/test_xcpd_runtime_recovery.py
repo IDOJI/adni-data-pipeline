@@ -1,3 +1,4 @@
+from importlib import import_module
 import importlib.util
 import json
 from pathlib import Path
@@ -5,14 +6,14 @@ from types import SimpleNamespace
 import sys
 import pytest
 ROOT=Path(__file__).resolve().parents[2]
-sys.path.insert(0,str(ROOT/'04_workflow'))
-import live_services as live
-spec=importlib.util.spec_from_file_location('recovery_pipeline',ROOT/'pipeline/s10_xcpd_integrated_qc/pipeline.py')
+sys.path.insert(0,str(ROOT/'support/workflow'))
+live = import_module('support.workflow.00_18_live_services')
+spec=importlib.util.spec_from_file_location('recovery_pipeline',ROOT/'05-postprocessing/code/xcpd_integrated_qc/04_02_run_xcpd.py')
 p=importlib.util.module_from_spec(spec);spec.loader.exec_module(p)
 
 
 def test_override_changes_only_execution_resources_and_records_provenance(tmp_path):
-    cfg=p.load(ROOT/'03_config/xcpd_linc.example.json');cfg.update(root=str(tmp_path),_config_id='unchanged')
+    cfg=p.load(ROOT/'05-postprocessing/code/xcpd_linc.example.json');cfg.update(root=str(tmp_path),_config_id='unchanged')
     before=json.loads(json.dumps(cfg));attempt=tmp_path/'attempt';attempt.mkdir()
     row={'sub':'sub-ADNI999S9999','ses':'ses-M000','task':'task-rest','run':'','acq':'','dir':'','echo':'','rec':'','source_pair':str(tmp_path/'pair')}
     override={'resources':{'cpus':2,'omp_nthreads':1,'mem_mb':12000,'docker_memory':'16g'}}

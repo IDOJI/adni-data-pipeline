@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-ROOT = Path(__file__).resolve().parents[2] / 'pipeline/s8_final_qc'
+ROOT = Path(__file__).resolve().parents[2] / '07-quality-control/code'
 
 
 def load(name):
@@ -18,8 +18,8 @@ def load(name):
     return module
 
 
-qc = load('finalize_inclusion')
-motion = load('summarize_motion_from_confounds')
+qc = load('06_04_finalize_inclusion')
+motion = load('06_02_summarize_motion_from_confounds')
 
 
 @pytest.mark.parametrize('bad', [-324, -576])
@@ -67,7 +67,7 @@ def test_standalone_missing_qc_is_pending_and_tsv_is_supported(tmp_path):
     pd.DataFrame(rows).to_csv(tmp_path / 'motion.tsv', sep='\t', index=False)
     pd.DataFrame([dict(sub='other', ses='ses-1', site='site', avg_en=-100)]).to_csv(tmp_path / 'euler.tsv', sep='\t', index=False)
     pd.DataFrame([dict(sub='other', ses='ses-1', excluded_any=False)]).to_csv(tmp_path / 'iqm.tsv', sep='\t', index=False)
-    command = [sys.executable, str(ROOT / 'finalize_inclusion.py'), '--motion-summary', str(tmp_path / 'motion.tsv'),
+    command = [sys.executable, str(ROOT / '06_04_finalize_inclusion.py'), '--motion-summary', str(tmp_path / 'motion.tsv'),
                '--euler-summary', str(tmp_path / 'euler.tsv'), '--iqm-outliers', str(tmp_path / 'iqm.tsv'),
                '--output-dir', str(tmp_path / 'output')]
     result = subprocess.run(command, capture_output=True, text=True)

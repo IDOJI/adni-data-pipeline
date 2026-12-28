@@ -1,4 +1,5 @@
 """Verify paired-pilot measurements against Step 6 TSV exports from synthetic XCP-D runs."""
+from importlib import import_module
 from pathlib import Path
 import sys
 from types import SimpleNamespace
@@ -9,12 +10,12 @@ import pytest
 import yaml
 
 LAB = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(LAB / name) for name in ('support/workflow', 'support/start', 'pipeline')]
+sys.path[:0] = [str(LAB / name) for name in ('support/workflow', 'support/start', 'support/pipeline')]
 
 import paired_connectivity as paired
 from _shared import sha
-from s10_xcpd_integrated_qc import pipeline_seeded as xcpd
-from s12_metrics_summary.analysis import pair_export
+xcpd = import_module('05-postprocessing.code.xcpd_integrated_qc.04_01_seeded_xcpd')
+pair_export = import_module('06-export.code.05_01_analysis_tables').pair_export
 
 
 def export_fixture(study, monkeypatch, hashed):

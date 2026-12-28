@@ -1,5 +1,8 @@
 """Fixed-concurrency S6/S7 queue. No model/API calls or new pairing inference."""
 from __future__ import annotations
+from importlib import import_module
+import sys
+from pathlib import Path
 import argparse
 import concurrent.futures
 import csv
@@ -10,14 +13,14 @@ import hashlib
 import importlib.util
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
-import sys
 import threading
 import time
 import traceback
 import zipfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import nibabel as nib
 import numpy as np
@@ -26,9 +29,9 @@ import compute_slots
 import source_review
 
 LAB=Path(__file__).resolve().parents[2]
-STEP=LAB/'pipeline/s7b_sessionwise_preprocessing'
-sys.path.insert(0, str(LAB / 'pipeline/s5d_bids_identity'))
-import guarded_runner
+STEP=LAB/'04-preprocessing/code/sessionwise_preprocessing'
+sys.path.insert(0, str(LAB / '03-bids/code/bids_identity'))
+guarded_runner = import_module('03-bids.code.bids_identity.02_21_prepare_pair')
 HERE=ROOT=DEPLOYMENT=None
 PY=Path(sys.executable)
 ORIGINAL=set()
@@ -71,7 +74,7 @@ def successful(record):
                 and record.get('exit_code') == 0 and record.get('input_unchanged'))
 
 def stage_command(script, config, stage, subject):
-    return [str(PY),str(LAB/'pipeline/s7c_ants_iteration_logging/run.py'),
+    return [str(PY),str(LAB/'04-preprocessing/code/diagnostics/03_17_log_registration.py'),
             '--runner',str(script),'--','--config',str(config),'run',
             '--stage',stage,'--subject',subject]
 
@@ -124,21 +127,22 @@ class Queue:
         self.deployment=json.loads(Path(DEPLOYMENT).read_text())
         for path,digest in {**self.deployment['legacy_sources_sha256'],**self.deployment['integrated_sources_sha256']}.items():
             if sha(path)!=digest:raise ValueError('Deployment source changed: '+path)
-        self.runner = load_module('adni_local_runner', STEP/'run.py')
-        self.legacy_runner = load_module('legacy_adni_local_runner', Path(self.deployment['legacy_preprocessing'])/'run.py')
-        self.final = load_module('adni_date_publisher', STEP/'publish_pairs.py')
+        self.runner = load_module('adni_local_runner', STEP/'03_04_run_session.py')
+        if self.deployment['legacy_subjects']:
+            self.legacy_runner = load_module('legacy_adni_local_runner', Path(self.deployment['legacy_preprocessing'])/'run.py')
+        self.final = load_module('adni_date_publisher', STEP/'03_06_publish_pairs.py')
         self.extraction_lock = threading.Lock()
 
     def backend(self, subject):
         if subject in self.deployment['legacy_subjects']:
             return self.legacy_runner, Path(self.deployment['legacy_preprocessing'])/'run.py'
-        return self.runner, STEP/'run.py'
+        return self.runner, STEP/'03_04_run_session.py'
 
     def verified_continuations(self):
         scope = self.settings.get('verified_continuation')
         if not scope:
             return None, None
-        adapter = load_module('verified_pair_continuation', LAB/'pipeline/s5d_bids_identity/continuation.py')
+        adapter = load_module('verified_pair_continuation', LAB/'03-bids/code/bids_identity/02_23_verify_continuation.py')
         registry = adapter.load_registry(scope['path'], scope['sha256'])
         return adapter, registry
 
@@ -149,7 +153,7 @@ class Queue:
         if subject not in registry['subjects']:
             raise ValueError('Unverified pair held outside continuation scope')
         scope = self.settings['verified_continuation']
-        return [str(PY), str(LAB/'pipeline/s5d_bids_identity/continuation.py'),
+        return [str(PY), str(LAB/'03-bids/code/bids_identity/02_23_verify_continuation.py'),
                 '--registry', scope['path'], '--registry-sha256', scope['sha256'],
                 '--subject', subject, '--stage', stage]
 
@@ -232,7 +236,7 @@ class Queue:
         cfg['runs']=[{'subject':sub,'session':ses,'ptid':row['ptid'],'bold_image_id':row['epi_image_id'],'phase':row['phase']}]
         config = case_dir/'config.yaml'
         config.write_text(yaml.safe_dump(cfg,allow_unicode=True,sort_keys=False))
-        manifest_module = load_module('adni_source_manifest',script.with_name('make_source_manifest.py'))
+        manifest_module = load_module('adni_source_manifest',script.with_name('03_02_make_source_manifest.py'))
         manifest, details = manifest_module.inspect(cfg)
         save(case_dir/'manifest.json',manifest)
         runner.prepare(cfg)
@@ -315,7 +319,7 @@ class Queue:
                 if existing:
                     if existing.get('status')=='running':
                         self.update(sub,'observing_existing_'+stage)
-                        observer=load_module('adni_orphan_observer',STEP/'observe.py')
+                        observer=load_module('adni_orphan_observer',STEP/'03_05_observe_session.py')
                         path=sorted((ROOT/'runs'/sub/'logs').glob(f'*_{stage}_sub-{sub}_ses-*/run.json'))[-1]
                         observer.adopt(path)
                         if successful(latest(sub,stage)):
@@ -418,7 +422,7 @@ class Queue:
                         if not pending and not futures and not external:
                             mode='verified_scope_finished' if self.settings.get('verified_continuation') else 'queue_exhausted'
                         prep_running=compute_slots.running_subjects(include_xcpd=False)
-                        snapshot={'controller_source':__file__,'controller_pid':os.getpid(),'ants_iteration_logging_launcher':str(LAB/'pipeline/s7c_ants_iteration_logging/run.py'),'new_subject_runner':str(STEP/'run.py'),'code_deployment_sha256':sha(DEPLOYMENT),'updated_at':now(),'mode':mode,'target_concurrency':target,
+                        snapshot={'controller_source':__file__,'controller_pid':os.getpid(),'ants_iteration_logging_launcher':str(LAB/'04-preprocessing/code/diagnostics/03_17_log_registration.py'),'new_subject_runner':str(STEP/'03_04_run_session.py'),'code_deployment_sha256':sha(DEPLOYMENT),'updated_at':now(),'mode':mode,'target_concurrency':target,
                                   'active_subjects':sorted(prep_running),'active_count':len(prep_running),
                                   'global_compute_limit':5,'global_active_subjects':sorted(all_running),'global_active_count':len(all_running),
                                   'original_subjects_active':sorted(prep_running & ORIGINAL),'pending':len(pending),
@@ -449,7 +453,7 @@ if __name__=='__main__':
     compute_slots.configure(ROOT)
     q=Queue()
     if args.check:
-        q.check_sources();print(json.dumps({'controller_source':__file__,'integrated_runner':str(STEP/'run.py'),'legacy_subjects_preserved':len(q.deployment['legacy_subjects']),'planned_subjects':len(q.plan)}))
+        q.check_sources();print(json.dumps({'controller_source':__file__,'integrated_runner':str(STEP/'03_04_run_session.py'),'legacy_subjects_preserved':len(q.deployment['legacy_subjects']),'planned_subjects':len(q.plan)}))
     elif args.prepare_first:
         for row in q.plan[:args.prepare_first]:
             try:

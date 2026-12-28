@@ -2,7 +2,7 @@ import importlib.util,json,sys
 from pathlib import Path
 import pandas as pd
 import pytest
-spec=importlib.util.spec_from_file_location('metrics_export',Path(__file__).resolve().parents[2]/'pipeline/s12_metrics_summary/run.py');m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+spec=importlib.util.spec_from_file_location('metrics_export',Path(__file__).resolve().parents[2]/'06-export/code/05_03_summarize_scans.py');m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 
 def fixture(tmp):
  p=tmp/'example';p.mkdir();(p/'relocation_receipt.json').write_text(json.dumps({'status':'archived_and_local_space_reclaimed'}))
@@ -57,7 +57,7 @@ def test_integrated_export_results_cli(tmp_path):
  pair,_=fixture(tmp_path)
  archive=tmp_path/'external archive';target=archive/'999_S_9999'/'EPI_20000101_MT1_20000102';target.parent.mkdir(parents=True)
  pair.rename(target);status=tmp_path/'runtime'/'metrics.json'
- lab=Path(__file__).resolve().parents[2]/'04_workflow/lab.py'
+ lab=Path(__file__).resolve().parents[2]/'support/workflow/00_03_inspect_pipeline.py'
  child=subprocess.run([sys.executable,str(lab),'export-results','--archive-root',str(archive),'--status',str(status)],capture_output=True,text=True)
  assert child.returncode==0,child.stdout+child.stderr
  assert json.loads(status.read_text())['pairs'][str(target)]=='exported'

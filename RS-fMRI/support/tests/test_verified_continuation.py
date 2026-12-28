@@ -1,4 +1,5 @@
 """Synthetic continuation safety boundaries; no real participant data."""
+from importlib import import_module
 import importlib.util
 import json
 from pathlib import Path
@@ -9,11 +10,11 @@ import pytest
 import yaml
 
 LAB = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(LAB / 'pipeline/s5d_bids_identity'))
-sys.path.insert(0, str(LAB / '04_workflow'))
-import continuation as gate
-import queue_service as queue
-import queue_watchdog as watchdog
+sys.path.insert(0, str(LAB / '03-bids/code/bids_identity'))
+sys.path.insert(0, str(LAB / 'support/workflow'))
+gate = import_module('03-bids.code.bids_identity.02_23_verify_continuation')
+queue = import_module('support.workflow.00_07_queue_service')
+watchdog = import_module('support.workflow.00_14_queue_watchdog')
 
 
 def test_registry_requires_preserved_scope(tmp_path):

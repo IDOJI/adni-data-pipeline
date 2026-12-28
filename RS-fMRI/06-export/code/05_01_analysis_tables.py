@@ -1,19 +1,26 @@
 """Stage 12 analysis tables from the verified study imaging outputs."""
+from importlib import import_module
+import sys
+from pathlib import Path
 import csv
 import json
 import re
 import shutil
 import subprocess
-from pathlib import Path
 from tempfile import TemporaryDirectory
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import numpy as np
 import pandas as pd
 
 from _shared import sha
 from session_mapping import mapped_pair, session_index
-from s10_xcpd_integrated_qc import offload_completed, pipeline as s10
-from .run import Row, freesurfer
+offload_completed = import_module('05-postprocessing.code.xcpd_integrated_qc.04_06_offload_completed')
+s10 = import_module('05-postprocessing.code.xcpd_integrated_qc.04_02_run_xcpd')
+_summarize_scans = import_module('06-export.code.05_03_summarize_scans')
+Row = _summarize_scans.Row
+freesurfer = _summarize_scans.freesurfer
 
 SCHEMA = 1
 

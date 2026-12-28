@@ -7,7 +7,7 @@ import zipfile
 import pytest
 
 ROOT=Path(__file__).resolve().parents[2]
-spec=importlib.util.spec_from_file_location('source_gate',ROOT/'04_workflow/source_archive_gate.py')
+spec=importlib.util.spec_from_file_location('source_gate',ROOT/'support/workflow/00_09_source_archive_gate.py')
 gate=importlib.util.module_from_spec(spec);spec.loader.exec_module(gate)
 
 
@@ -64,7 +64,7 @@ def test_verified_source_switch_preserves_scope_and_starts_services(tmp_path):
 def test_feeder_does_not_prepare_before_source_is_ready(tmp_path):
     import subprocess,sys
     h=tmp_path/'continuous5';h.mkdir();status=h/'source-status.json';status.write_text(json.dumps({'status':'waiting_for_copy'}))
-    result=subprocess.run([sys.executable,str(ROOT/'04_workflow/verified_batch_feed.py'),
+    result=subprocess.run([sys.executable,str(ROOT/'support/workflow/00_08_verified_batch_feed.py'),
                            '--root',str(tmp_path),'--deployment',str(tmp_path/'not-used.json'),
                            '--gate-status',str(status)],capture_output=True,text=True,timeout=20)
     assert result.returncode==0,result.stderr

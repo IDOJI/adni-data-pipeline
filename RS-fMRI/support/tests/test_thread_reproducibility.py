@@ -12,21 +12,21 @@ import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-STAGE = ROOT / "pipeline/s13_reproducibility"
+STAGE = ROOT / "05-postprocessing/code/reproducibility"
 
 
 def load(name):
     sys.path.insert(0, str(STAGE))
-    spec = importlib.util.spec_from_file_location("test_threads_" + name, STAGE / (name + ".py"))
+    spec = importlib.util.spec_from_file_location("test_threads_" + name, STAGE / name)
     obj = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(obj)
     return obj
 
 
-cmp = load("compare")
-runner = load("run")
-execution = load("execute")
-priority = load("priority")
+cmp = load("04_16_compare_thread_trials.py")
+runner = load("04_13_test_threads.py")
+execution = load("04_15_execute_thread_trials.py")
+priority = load("04_14_priority.py")
 
 
 def test_priority_capacity_preserves_five_and_checks_memory():
@@ -93,7 +93,7 @@ def test_priority_admission_does_not_wait_for_pending_queue_and_releases_subject
                            read=cmp.read, save=cmp.save, now=lambda: "synthetic", shutil=shutil)
     _, _, holder = priority.install(base, tmp_path)
     assert base.idle_reasons(plan) == []
-    adapter = base.module("04_workflow/compute_slots.py")
+    adapter = base.module("support/workflow/compute_slots.py")
     with pytest.raises(ValueError, match="gate"):
         with adapter.lease("ADNI999S9999", "reproducibility"):
             pass
@@ -303,7 +303,7 @@ def test_thread_adapter_keeps_science_and_seed_and_does_not_change_production():
     assert "OPENBLAS_NUM_THREADS=1" in result and "OPENBLAS_NUM_THREADS=99" not in result
     assert result[-2:] == ["--force", "syn-sdc"]
     assert result[result.index("--random-seed") + 1] == "1123"
-    production = execution.module("04_workflow/seed_policy.py")
+    production = execution.module("support/workflow/seed_policy.py")
     with pytest.raises(ValueError, match="requires omp_nthreads: 1"):
         production.require({"seed_policy": "fixed-seed-v1", "random_seed": 1123, "resources": {"omp_nthreads": 4}})
 
@@ -316,7 +316,7 @@ def test_actual_application_threads_and_production_quota_namespace(tmp_path):
     assert result["omp_nthreads"] == 4
     with pytest.raises(ValueError, match="Actual application"):
         execution.verify_application_threads(tmp_path, "fmriprep.toml", 1, 8)
-    budget = execution.module("04_workflow/cpu_budget.py")
+    budget = execution.module("support/workflow/00_10_cpu_budget.py")
     assert not budget.NAMES.match("adni-repro-fmriprep-ADNI999S9999-case-t04-r01")
     assert not budget.NAMES.match("adni-repro-xcpd-ADNI999S9999-case-t04-r01")
 
@@ -336,7 +336,7 @@ def test_idle_gate_respects_pending_queue_and_unknown_status(tmp_path, monkeypat
 
 
 def test_configuration_rejects_oversubscription_and_unreviewed_margins():
-    cfg = cmp.read(ROOT / "03_config/thread_reproducibility.example.json")
+    cfg = cmp.read(ROOT / "05-postprocessing/code/thread_reproducibility.example.json")
     assert runner.validate_config(cfg)
     cfg["threads"] = [1, 16]
     with pytest.raises(ValueError, match="CPU budget"):
@@ -369,7 +369,7 @@ def test_report_selects_only_measured_passing_and_unconfounded_candidates(tmp_pa
 
 
 def test_dry_run_cannot_start_imaging(tmp_path, monkeypatch):
-    cfg = cmp.read(ROOT / "03_config/thread_reproducibility.example.json")
+    cfg = cmp.read(ROOT / "05-postprocessing/code/thread_reproducibility.example.json")
     monkeypatch.setattr(runner, "verified_plan", lambda root: cfg)
     monkeypatch.setattr(runner, "idle_reasons", lambda plan: ["existing production"])
     monkeypatch.setattr(runner, "run_trial", lambda *a: pytest.fail("Dry run started imaging"))

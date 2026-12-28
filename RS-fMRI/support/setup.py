@@ -1,4 +1,4 @@
-"""Set up command compatibility in a new checkout."""
+"""Check the numbered study layout without generating links."""
 from pathlib import Path
 from runpy import run_path
 

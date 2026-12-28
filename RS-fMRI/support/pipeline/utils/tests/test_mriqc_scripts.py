@@ -20,7 +20,7 @@ import pytest
 
 # Repository and script locations
 REPO_ROOT = Path(__file__).resolve().parents[2]
-SCRIPTS_DIR = REPO_ROOT / "s6_mriqc"
+SCRIPTS_DIR = REPO_ROOT.parents[1] / '04-preprocessing/code/slurm'
 
 
 def _setup_stub_binaries(
@@ -118,7 +118,7 @@ def test_adni_mriqc_uses_explicit_config_over_env(tmp_path: Path, monkeypatch: p
     )
 
     result = subprocess.run(
-        ["bash", str(SCRIPTS_DIR / "adni_mriqc.slurm"), "--config", str(explicit_cfg)],
+        ["bash", str(SCRIPTS_DIR / "03_07_mriqc_participant.slurm"), "--config", str(explicit_cfg)],
         cwd=str(REPO_ROOT),
         check=False,
         capture_output=True,
@@ -160,7 +160,7 @@ def test_adni_mriqc_errors_on_missing_required_config_value(
     )
 
     result = subprocess.run(
-        ["bash", str(SCRIPTS_DIR / "adni_mriqc.slurm"), "--config", str(cfg_path)],
+        ["bash", str(SCRIPTS_DIR / "03_07_mriqc_participant.slurm"), "--config", str(cfg_path)],
         cwd=str(REPO_ROOT),
         check=False,
         capture_output=True,
@@ -200,7 +200,7 @@ def test_adni_mriqc_errors_when_bids_dir_missing_on_disk(
     )
 
     result = subprocess.run(
-        ["bash", str(SCRIPTS_DIR / "adni_mriqc.slurm"), "--config", str(cfg_path)],
+        ["bash", str(SCRIPTS_DIR / "03_07_mriqc_participant.slurm"), "--config", str(cfg_path)],
         cwd=str(REPO_ROOT),
         check=False,
         capture_output=True,
@@ -258,7 +258,7 @@ def test_adni_mriqc_attempts_to_build_image_when_missing(
     )
 
     result = subprocess.run(
-        ["bash", str(SCRIPTS_DIR / "adni_mriqc.slurm"), "--config", str(cfg_path)],
+        ["bash", str(SCRIPTS_DIR / "03_07_mriqc_participant.slurm"), "--config", str(cfg_path)],
         cwd=str(REPO_ROOT),
         check=False,
         capture_output=True,
@@ -307,7 +307,7 @@ def test_mriqc_group_errors_on_missing_required_config_value(
     monkeypatch.setenv("ADNI_CONFIG", str(cfg_path))
 
     result = subprocess.run(
-        ["bash", str(SCRIPTS_DIR / "mriqc_group.slurm")],
+        ["bash", str(SCRIPTS_DIR / "03_08_mriqc_group.slurm")],
         cwd=str(REPO_ROOT),
         check=False,
         capture_output=True,

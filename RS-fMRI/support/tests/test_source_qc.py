@@ -11,10 +11,10 @@ import yaml
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / 'pipeline/s3a_source_qc'))
-spec = importlib.util.spec_from_file_location('source_qc_step', ROOT / 'pipeline/s3a_source_qc/run.py')
+sys.path.insert(0, str(ROOT / '01-selection/code/source_qc'))
+spec = importlib.util.spec_from_file_location('source_qc_step', ROOT / '01-selection/code/source_qc/01_01_audit_source_qc.py')
 step = importlib.util.module_from_spec(spec); spec.loader.exec_module(step)
-handoff_spec = importlib.util.spec_from_file_location('source_handoff', ROOT / 'pipeline/s5c_validate_handoff/run.py')
+handoff_spec = importlib.util.spec_from_file_location('source_handoff', ROOT / '03-bids/code/02_19_validate_handoff.py')
 handoff = importlib.util.module_from_spec(handoff_spec); handoff_spec.loader.exec_module(handoff)
 
 
@@ -147,7 +147,7 @@ def test_handoff_source_date_or_uid_mismatch_blocks_record(tmp_path):
 
 
 def test_gated_handoff_config_and_its_audit_are_bound_to_sources(tmp_path):
-    spec = importlib.util.spec_from_file_location('source_qc_workflow', ROOT / '04_workflow/lab.py')
+    spec = importlib.util.spec_from_file_location('source_qc_workflow', ROOT / 'support/workflow/00_03_inspect_pipeline.py')
     workflow = importlib.util.module_from_spec(spec); spec.loader.exec_module(workflow)
     sources, nfq = fixture(tmp_path)
     q = tmp_path / 'qc'; step.process(sources, nfq, q)
@@ -167,7 +167,7 @@ def test_all_blocked_handoff_cli_fails_closed_with_an_audit(tmp_path):
     sources, nfq = fixture(tmp_path, ('4',))
     q = tmp_path / 'qc'; step.process(sources, nfq, q)
     source = write(tmp_path / 'step5.tsv', [dict(Subject_ID='999_S_9999', VISCODE='bl', Image_ID='101', Scan_Date='2020-01-01')])
-    result = subprocess.run([sys.executable, str(ROOT / 'pipeline/s5c_validate_handoff/run.py'),
+    result = subprocess.run([sys.executable, str(ROOT / '03-bids/code/02_19_validate_handoff.py'),
                              '--input', str(source), '--source-qc', str(q), '--output-dir', str(tmp_path / 'out')], capture_output=True, text=True)
     assert result.returncode == 2
     assert (tmp_path / 'out/source_qc_audit.tsv').is_file()
@@ -175,7 +175,7 @@ def test_all_blocked_handoff_cli_fails_closed_with_an_audit(tmp_path):
 
 def test_native_source_qc_cli_accepts_explicit_raw_files(tmp_path):
     sources, nfq = fixture(tmp_path)
-    result = subprocess.run([sys.executable, str(ROOT / 'pipeline/s3a_source_qc/run.py'), '--mriqc-table', str(sources['MRIQC']),
+    result = subprocess.run([sys.executable, str(ROOT / '01-selection/code/source_qc/01_01_audit_source_qc.py'), '--mriqc-table', str(sources['MRIQC']),
                              '--adni3-qc', str(sources['ADNI3_QC']), '--nfq', 'synthetic=' + str(next(iter(nfq.values()))),
                              '--output-dir', str(tmp_path / 'cli')], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr

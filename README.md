@@ -25,7 +25,6 @@ git clone https://github.com/IDOJI/adni-data-pipeline.git "$HOME/adni-data-pipel
 cd "$HOME/adni-data-pipeline/RS-fMRI" &&
 python3 -m venv .venv &&
 . .venv/bin/activate &&
-python support/00_00_setup.py &&
 python -m pip install -r requirements.txt -r 08-harmonization/code/fc_harmonization/requirements.txt &&
 python support/workflow/00_03_inspect_pipeline.py doctor
 ```

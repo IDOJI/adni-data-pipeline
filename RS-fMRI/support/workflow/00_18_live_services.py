@@ -14,7 +14,7 @@ import time
 
 import compute_slots
 import source_review
-from protocol_source import inspect_protocol
+from protocol_source import inspect_protocol, qc_script
 
 LAB = Path(__file__).resolve().parents[2]
 
@@ -38,15 +38,21 @@ def verify_deployment(path, config_path):
     if sha(config_path) != dep['xcpd_config_sha256']:
         raise ValueError('Historical scientific configuration changed')
     cfg = load(config_path)
-    pinned = LAB / 'pipeline'
+    pinned = LAB / 'support/pipeline'
     inspect_protocol(LAB)
     binding = dep.get('repository_binding')
     if binding:
         if binding['historical_repo'] != cfg['repo'] or Path(binding['effective_repo']).resolve() != pinned.resolve():
             raise ValueError('Repository binding differs from the reviewed integrated source')
     for stem in ('summarize_motion_from_confounds','extract_euler_from_freesurfer','finalize_inclusion'):
-        expected = binding['s8_sha256'][stem] if binding else sha(Path(cfg['repo'])/'s8_final_qc'/(stem+'.py'))
-        if expected != sha(pinned/'s8_final_qc'/(stem+'.py')):
+        if binding:
+            expected = binding['s8_sha256'][stem]
+        elif Path(cfg['repo']).resolve() == pinned.resolve():
+            expected = sha(qc_script(pinned, stem))
+        else:
+            # Compare the external deployment with the reviewed source before rebinding.
+            expected = sha(Path(cfg['repo']) / 's8_final_qc' / (stem + '.py'))
+        if expected != sha(qc_script(pinned, stem)):
             raise ValueError('Historical S8 semantics differ from the pinned upstream')
     for name, digest in {**dep['legacy_sources_sha256'],**dep.get('integrated_sources_sha256',{})}.items():
         if sha(name) != digest:
@@ -86,7 +92,7 @@ def execution_command_builder(original_command, override, config_id):
 
 def pipeline(config_path, deployment):
     dep, original = verify_deployment(deployment, config_path)
-    p = module('live_integrated_xcpd', LAB / 'pipeline/s10_xcpd_integrated_qc/pipeline.py')
+    p = module('live_integrated_xcpd', LAB / '05-postprocessing/code/xcpd_integrated_qc/04_02_run_xcpd.py')
     if dep.get('xcpd_execution_override'):
         p.command = execution_command_builder(p.command, dep['xcpd_execution_override'], dep['xcpd_config_id'])
     original_upstream = p.upstream

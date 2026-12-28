@@ -6,25 +6,35 @@ preprocessing or scientific inclusion. Visit labels are retained as provenance.
 """
 from __future__ import annotations
 
+from importlib import import_module
+import sys
+from pathlib import Path
 import argparse
 from collections import Counter, defaultdict
 from contextlib import contextmanager
 from datetime import datetime, timezone
 import json
 import os
-from pathlib import Path
 import re
 import shutil
-import sys
 from tempfile import TemporaryDirectory
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'pipeline'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'support/pipeline'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _shared import REPO, new_output, read, sha, snapshot, unchanged, verify_bundle, write
-import pairing
-from series_evidence import equipment, series_class
+pairing = import_module('01-selection.code.image_selection.01_07_pair_scans')
+_series_evidence = import_module('01-selection.code.image_selection.01_06_series_evidence')
+equipment = _series_evidence.equipment
+series_class = _series_evidence.series_class
 
-from selection_identity import MAPPING_FIELDS, VERSION, image_id, pair_session_id, scan_date
+_selection_identity = import_module('01-selection.code.image_selection.01_05_selection_identity')
+MAPPING_FIELDS = _selection_identity.MAPPING_FIELDS
+VERSION = _selection_identity.VERSION
+image_id = _selection_identity.image_id
+pair_session_id = _selection_identity.pair_session_id
+scan_date = _selection_identity.scan_date
 
 NAMES = {'candidates': '00.candidate-images.csv', 'policy': '01.pairing-policy.json',
          'pool': '02.t1-reference-pool.csv', 'links': '03.epi-t1-candidates.csv',
@@ -388,8 +398,8 @@ def run(config, *, metadata_dir=None):
         receipt = {'kind': VERSION, 'created_utc': datetime.now(timezone.utc).isoformat(),
                    'inputs': {k: {'path': str(p), 'sha256': hashes[str(p)]} for k, p in inputs.items()},
                    'outputs': {k: {'path': str(paths[k]), 'sha256': sha(stage / name)} for k, name in NAMES.items() if k != 'receipt'},
-                   'implementation_sha256': {**{name: sha(Path(__file__).with_name(name)) for name in ('run.py', 'pairing.py', 'series_evidence.py', 'selection_identity.py')},
-                                             '../scanner_evidence.py': sha(Path(__file__).resolve().parents[3] / 'pipeline/scanner_evidence.py')},
+                   'implementation_sha256': {**{name: sha(Path(__file__).with_name(name)) for name in ('01_04_select_images.py', '01_07_pair_scans.py', '01_06_series_evidence.py', '01_05_selection_identity.py')},
+                                             '../scanner_evidence.py': sha(Path(__file__).resolve().parents[3] / 'support/pipeline/scanner_evidence.py')},
                    'analysis_ready': False, 'summary': summary}
         (stage / NAMES['receipt']).write_text(json.dumps(receipt, indent=2) + '\n')
         publish_bundle(stage, out, metadata, paths)

@@ -1,24 +1,29 @@
 #%%
-from parsers.anchors import AnchorTable
-from parsers.dicom_parser import DICOMMetadata
-from parsers.nifti_parser import NiftiParser
-from parsers.structural_probe import StructuralProbe
-from config.dicom_fields import dcm_keep_fields
-from parsers.path_strategies.default_flat import DefaultFlatStrategy
-from parsers.path_strategies.per_subject import PerSubjectStrategy
-from tqdm import tqdm
-import os
+from importlib import import_module
+import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
+AnchorTable = import_module('03-bids.code.post_clinica_qc.create_mastersheet.parsers.02_07_anchors').AnchorTable
+DICOMMetadata = import_module('03-bids.code.post_clinica_qc.create_mastersheet.parsers.02_11_dicom_parser').DICOMMetadata
+NiftiParser = import_module('03-bids.code.post_clinica_qc.create_mastersheet.parsers.02_12_nifti_parser').NiftiParser
+StructuralProbe = import_module('03-bids.code.post_clinica_qc.create_mastersheet.parsers.02_13_structural_probe').StructuralProbe
+dcm_keep_fields = import_module('03-bids.code.post_clinica_qc.create_mastersheet.config.02_06_dicom_fields').dcm_keep_fields
+DefaultFlatStrategy = import_module('03-bids.code.post_clinica_qc.create_mastersheet.parsers.path_strategies.02_09_default_flat').DefaultFlatStrategy
+PerSubjectStrategy = import_module('03-bids.code.post_clinica_qc.create_mastersheet.parsers.path_strategies.02_10_per_subject').PerSubjectStrategy
+from tqdm import tqdm
+import os
+
 import pandas as pd
-import sys
 
 # Ensure repo root (so we can import utils.config_tools) is on sys.path
 REPO_ROOT = Path(__file__).resolve().parents[4] / 'support/pipeline'
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from utils.config_tools import load_config, get_value  # type: ignore
+_config_tools = import_module('support.pipeline.utils.00_02_config_tools')
+load_config = _config_tools.load_config
+get_value = _config_tools.get_value  # type: ignore
 
 #%%
 

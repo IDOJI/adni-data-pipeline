@@ -22,33 +22,8 @@ def runtime_files():
 core.runtime_files = runtime_files
 original_docker = core.docker
 
-# These are the historical relative filenames stored in the container command's
-# seed receipt. Read the current source bytes using those same local aliases.
-_SOURCE_PATHS = {
-    ROOT / '04-preprocessing/code/sessionwise_preprocessing': (
-        '03-imaging/sessionwise_preprocessing', 'run.py', 'run_seeded.py'),
-    ROOT / '04-preprocessing/code/volume_workflow': (
-        '03-imaging/volume_workflow', 'pipeline.py', 'pipeline_seeded.py'),
-    ROOT / '05-postprocessing/code/xcpd_integrated_qc': (
-        '03-imaging/xcpd_integrated_qc', 'pipeline.py', 'pipeline_seeded.py'),
-}
-
-
-def receipt_path(source):
-    source = Path(source)
-    target = source.resolve()
-    family = _SOURCE_PATHS.get(target.parent)
-    if family:
-        directory, *names = family
-        for name in names:
-            historical = ROOT / directory / name
-            if historical.resolve() == target:
-                return historical
-    return source
-
-
 def docker(argv, stage, seed, root, sources=()):
-    command = original_docker(argv, stage, seed, root, [receipt_path(path) for path in sources])
+    command = original_docker(argv, stage, seed, root, sources)
     if stage != 'xcpd':
         return command
     # XCP-D 26.2.0 loads seeds.master from TOML but ignores the CLI's random_seed key.
@@ -70,13 +45,13 @@ core.docker = docker
 
 def session_backend(entry):
     entry = Path(entry).resolve()
-    backend = core.load_backend(entry.with_name('run.py'), 'seeded_session_backend')
+    backend = core.load_backend(entry.with_name('03_04_run_session.py'), 'seeded_session_backend')
     original_command, original_load = backend.command, backend.load
 
     def command(cfg, stage, case, image):
         seed = core.require(cfg)
         argv, work = original_command(cfg, stage, case, image)
-        sources = [entry, entry.with_name('run.py')]
+        sources = [entry, entry.with_name('03_04_run_session.py')]
         if cfg.get('work_root'):
             relative = work.relative_to(Path(cfg['runtime']) / 'work')
             managed_work = Path(cfg['work_root']) / relative
@@ -95,8 +70,49 @@ def session_backend(entry):
         return cfg
 
     backend.command, backend.load = command, load
-    backend.__file__ = str(receipt_path(entry))
+    backend.__file__ = str(entry)
     return backend
+
+
+def volume_backend(entry):
+    entry = Path(entry).resolve()
+    base = core.load_backend(entry.with_name('03_21_volume_workflow.py'), 'seeded_volume_backend')
+    build, read = base.build_command, base.read_config
+
+    def seeded_build(cfg, stage, run, image=None):
+        seed = core.require(cfg, None)
+        return docker(build(cfg, stage, run, image), stage, seed, cfg['paths']['logs'],
+                      [entry, entry.with_name('03_21_volume_workflow.py')])
+
+    def seeded_read(path):
+        cfg = read(path)
+        seed = core.require(cfg, None)
+        # Freeze before the original executor creates its first preparing receipt.
+        core.freeze(cfg['paths']['logs'], seed)
+        return cfg
+
+    base.build_command, base.read_config = seeded_build, seeded_read
+    return base
+
+
+def xcpd_backend(entry):
+    entry = Path(entry).resolve()
+    base = core.load_backend(entry.with_name('04_02_run_xcpd.py'), 'seeded_xcpd_backend')
+    command, original_init = base.command, base.Pipeline.__init__
+
+    def seeded_init(self, config_path):
+        cfg = base.load(config_path)
+        seed = core.require(cfg)
+        base.validate_qc_policy(cfg)
+        core.freeze(cfg['root'], seed)
+        original_init(self, config_path)
+
+    def seeded_command(cfg, row, attempt, name, create=True):
+        return docker(command(cfg, row, attempt, name, create), 'xcpd', core.require(cfg), cfg['root'],
+                      [entry, entry.with_name('04_02_run_xcpd.py')])
+
+    base.Pipeline.__init__, base.command = seeded_init, seeded_command
+    return base
 
 
 def __getattr__(name):

@@ -1,4 +1,5 @@
 """Verify the normal export command with signed synthetic imaging derivatives."""
+from importlib import import_module
 from pathlib import Path
 import subprocess
 import sys
@@ -7,10 +8,10 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "pipeline"))
+sys.path.insert(0, str(ROOT / "support/pipeline"))
 
 from _shared import sha
-from s10_xcpd_integrated_qc import pipeline as s10
+s10 = import_module('05-postprocessing.code.xcpd_integrated_qc.04_02_run_xcpd')
 from test_metrics_summary import fixture as metrics_fixture
 
 
@@ -94,7 +95,7 @@ def study_fixture(tmp):
 
 
 def export(study):
-    return subprocess.run([sys.executable, ROOT / "03-imaging/run.py", study, "export"],
+    return subprocess.run([sys.executable, ROOT / "04-preprocessing/code/sessionwise_preprocessing/03_01_imaging.py", study, "export"],
                           text=True, capture_output=True)
 
 

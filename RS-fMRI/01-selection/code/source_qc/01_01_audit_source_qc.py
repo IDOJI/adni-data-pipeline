@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
 """Audit original ADNI MRI QC, deletion and raw NFQ evidence before conversion."""
+from importlib import import_module
+import sys
+from pathlib import Path
 import argparse
 from collections import Counter
 import json
-from pathlib import Path
-import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'pipeline'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'support/pipeline'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _shared import finish, new_output, read, snapshot, unchanged, write, sha
-import qc_registry as qc
-import nfq_quality as nfq
+qc = import_module('01-selection.code.source_qc.01_02_qc_registry')
+nfq = import_module('01-selection.code.source_qc.01_03_nfq_quality')
 
 
 def process(sources, nfq_sources, output_dir):
@@ -50,7 +53,7 @@ def process(sources, nfq_sources, output_dir):
     return finish(output, 'source_qc_v1', hashes, {
         'images': len(audits), 'source_qc_status': dict(Counter(r['SOURCE_QC_STATUS'] for r in audits)),
         'policy': 'Blocked source evidence cannot proceed; absent/unverified QC is pending, not pass. NFQ grade is independent of ST.',
-        'implementation_sha256': {name: sha(Path(__file__).with_name(name)) for name in ('run.py', 'qc_registry.py', 'nfq_quality.py')},
+        'implementation_sha256': {name: sha(Path(__file__).with_name(name)) for name in ('01_01_audit_source_qc.py', '01_02_qc_registry.py', '01_03_nfq_quality.py')},
         't1_pairing_validated': False, 'nfq_sources_provided': sorted(nfq_sources)})
 
 

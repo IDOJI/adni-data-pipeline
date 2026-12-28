@@ -1,3 +1,4 @@
+from importlib import import_module
 import csv
 import importlib.util
 import json
@@ -11,11 +12,11 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-STEP = ROOT / 'pipeline/s5d_bids_identity'
+STEP = ROOT / '03-bids/code/bids_identity'
 sys.path.insert(0, str(STEP))
-import binding as b
-import guarded_runner as g
-import guarded_runner_seeded as seeded
+b = import_module('03-bids.code.bids_identity.02_26_bind_pairs')
+g = import_module('03-bids.code.bids_identity.02_21_prepare_pair')
+seeded = import_module('03-bids.code.bids_identity.02_22_prepare_seeded_pair')
 
 
 def csvwrite(p, rows):
@@ -318,7 +319,7 @@ def test_v4_binds_each_epi_to_its_own_cross_date_session(tmp_path, missing_secon
 def test_historical_binding_api_remains_available():
     import inspect
     # Both historical module paths are used in private pipeline scripts.
-    from s5d_bids_identity import binding as packaged
+    packaged = import_module('03-bids.code.bids_identity.02_26_bind_pairs')
     released = {name for name, fn in inspect.getmembers(b.legacy, inspect.isfunction)
                 if fn.__module__ == b.legacy.__name__ and not name.startswith('_')}
     for api in (b, packaged):

@@ -6,28 +6,33 @@ an existing-BIDS intake and Docker transport within the unified pipeline.
 """
 from __future__ import annotations
 
+from importlib import import_module
+import sys
+from pathlib import Path
 import argparse
 import datetime as dt
 import hashlib
 import importlib.util
 import json
 import os
-from pathlib import Path
 import re
 import shutil
 import subprocess
-import sys
 import uuid
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 import pandas as pd
 import yaml
 
 VERSION = "1.0.0"
-REPO = Path(__file__).resolve().parents[3] / "pipeline"
-if str(REPO.parent / "04_workflow") not in sys.path:
-    sys.path.insert(0, str(REPO.parent / "04_workflow"))
+REPO = Path(__file__).resolve().parents[3] / "support/pipeline"
+if str(REPO.parent / "workflow") not in sys.path:
+    sys.path.insert(0, str(REPO.parent / "workflow"))
 from protocol_source import inspect_protocol
-from processing_time import add_timing, refresh_safely
+_processing_time = import_module('support.workflow.00_12_processing_time')
+add_timing = _processing_time.add_timing
+refresh_safely = _processing_time.refresh_safely
 
 
 def now():
@@ -74,8 +79,8 @@ def runtime(cfg):
 
 def environment():
     env = os.environ.copy()
-    env["PATH"] = str(REPO.parent / ".venv/bin") + os.pathsep + env.get("PATH", "")
-    env["R_LIBS_USER"] = str(REPO.parent / ".R-library")
+    env["PATH"] = str(REPO.parents[1] / ".venv/bin") + os.pathsep + env.get("PATH", "")
+    env["R_LIBS_USER"] = str(REPO.parents[1] / ".R-library")
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     env["PYTHONPATH"] = str(REPO) + os.pathsep + env.get("PYTHONPATH", "")
     return env
@@ -153,7 +158,7 @@ def paths_for(cfg, case):
 
 def intake(cfg):
     root = runtime(cfg)
-    parser = import_file("upstream_nifti_parser", REPO / "s5_post_clinica_qc/create_mastersheet/parsers/nifti_parser.py")
+    parser = import_file("upstream_nifti_parser", REPO.parents[1] / "03-bids/code/post_clinica_qc/create_mastersheet/parsers/02_12_nifti_parser.py")
     rows, identity = [], []
     for case in cfg["runs"]:
         paths = paths_for(cfg, case)
@@ -176,13 +181,13 @@ def intake(cfg):
     anchor = target / "bids_anchor_metadata.csv"
     frame.to_csv(anchor, index=False)
     pd.DataFrame(identity).to_csv(target / "identity_map.tsv", sep="\t", index=False)
-    run_logged([sys.executable, REPO / "s5_post_clinica_qc/create_report/run_session_heuristics.py",
+    run_logged([sys.executable, REPO.parents[1] / "03-bids/code/post_clinica_qc/create_report/02_14_run_session_heuristics.py",
                 "--input-csv", anchor, "--output-dir", target / "strict_upstream",
                 "--fmriprep-subjects-csv", target / "strict_subjects.csv"],
                root / "logs/step5_heuristics.log")
-    scripts = REPO / "s5_post_clinica_qc/create_report/scripts"
-    heuristic = import_file("upstream_heuristics", scripts / "heuristics.py")
-    columns = import_file("upstream_columns", scripts / "config.py").CONFIG
+    scripts = REPO.parents[1] / "03-bids/code/post_clinica_qc/create_report/scripts"
+    heuristic = import_file("upstream_heuristics", scripts / "02_16_heuristics.py")
+    columns = import_file("upstream_columns", scripts / "02_15_report_config.py").CONFIG
     checks = ("filter_missing_data_adnidap", "filter_missing_data", "filter_missing_t1w",
               "filter_low_scan_depth", "filter_invalid_repetition_time", "filter_short_duration",
               "filter_low_percent_phase_fov", "filter_out_bad_coils")
@@ -201,9 +206,9 @@ def intake(cfg):
         decisions.append(result)
     pd.DataFrame(decisions).to_csv(target / "intake_decisions.tsv", sep="\t", index=False)
     dump(target / "intake_provenance.json", {"time": now(), "anchor_sha256": sha(anchor),
-         "source_parser": str(Path(parser.__file__).relative_to(REPO)), "source_parser_sha256": sha(parser.__file__),
+         "source_parser": str(Path(parser.__file__).relative_to(REPO.parents[1])), "source_parser_sha256": sha(parser.__file__),
          "source_heuristics_sha256": sha(heuristic.__file__), "DICOM_processing": "not_applicable_existing_BIDS",
-         "protocol_source": inspect_protocol(REPO.parent), "upstream_commit": inspect_protocol(REPO.parent)["upstream_commit"]})
+         "protocol_source": inspect_protocol(REPO.parents[1]), "upstream_commit": inspect_protocol(REPO.parents[1])["upstream_commit"]})
     print(json.dumps(decisions, indent=2))
 
 
@@ -304,7 +309,7 @@ def run_stage(cfg, stage, case, profile):
         record = {"started_at": now(), "stage": stage, "case": case, "profile": profile,
                   "strict_upstream_eligible": bool(eligible.iloc[0]), "status": "running", "runner_version": VERSION,
                   "runner_sha256": sha(__file__), "config": cfg, "image": im, "command": argv,
-                  "input_before": inputs, "protocol_source": inspect_protocol(REPO.parent), "upstream_commit": inspect_protocol(REPO.parent)["upstream_commit"]}
+                  "input_before": inputs, "protocol_source": inspect_protocol(REPO.parents[1]), "upstream_commit": inspect_protocol(REPO.parents[1])["upstream_commit"]}
         dump(folder / "run.json", record)
         print(f"Running {stage}: {folder}", flush=True)
         record["execution_started_at"] = now()

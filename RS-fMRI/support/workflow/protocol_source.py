@@ -197,3 +197,13 @@ def inspect_protocol(root=None, *, require_clean=True):
         'legacy_git_metadata_present': (protocol / '.git').exists(),
         'scientific_validation': 'not_established_by_source_checks',
     }
+
+
+def qc_script(protocol, name):
+    """Locate the numbered QC scripts used by the integrated XCP-D runner."""
+    scripts = {
+        'summarize_motion_from_confounds': '06_02_summarize_motion_from_confounds.py',
+        'extract_euler_from_freesurfer': '06_03_extract_euler_from_freesurfer.py',
+        'finalize_inclusion': '06_04_finalize_inclusion.py',
+    }
+    return Path(protocol).parents[1] / '07-quality-control/code' / scripts[name]

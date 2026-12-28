@@ -1,6 +1,6 @@
 # 🟥 🧭 Find a processing stage
 
-For the copy-and-paste commands, start with the [seven-stage study guide](../../README.md). Implementation files live in the numbered study-stage directories. The historical paths here keep earlier commands and run records usable.
+For the copy-and-paste commands, start with the [eight-stage study guide](../../README.md). Implementation files live in the numbered study-stage directories.
 
 ## 🟩 Processing stages
 

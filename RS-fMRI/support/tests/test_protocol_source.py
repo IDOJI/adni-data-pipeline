@@ -140,36 +140,6 @@ def test_preprocessing_task_folders_preserve_the_original_method_inventory(check
         assert flat[field] == grouped[field]
 
 
-def test_preprocessing_setup_preserves_older_direct_and_chained_links(tmp_path):
-    setup = runpy.run_path(str(ROOT / 'support/00_00_setup.py'))['setup']
-    stage = Path('04-preprocessing')
-    config = tmp_path / 'support/config'
-    config.mkdir(parents=True)
-    (config / 'stage-paths.json').write_text('{}')
-    actual = json.loads((ROOT / 'support/config/legacy-paths.json').read_text())
-    links = {}
-    for old in ('mriqc/adni_mriqc.slurm', 'mriqc/adni_outlier_pipeline.R'):
-        target = Path(actual[str(stage / old)])
-        current = tmp_path / target
-        current.parent.mkdir(exist_ok=True, parents=True)
-        current.write_text('synthetic source')
-        previous = stage / 'code' / target.name
-        indirect = stage / target.name
-        historic = stage / old
-        for alias in (previous, indirect, historic):
-            links[str(alias)] = str(target)
-        (tmp_path / historic).parent.mkdir(exist_ok=True)
-        retired = tmp_path / stage / 'code/statmind' / target.name
-        (tmp_path / historic).symlink_to(os.path.relpath(retired, (tmp_path / historic).parent))
-        (tmp_path / indirect).symlink_to(os.path.relpath(tmp_path / previous, (tmp_path / indirect).parent))
-    (config / 'legacy-paths.json').write_text(json.dumps(links))
-    assert setup(tmp_path) == 4
-    assert setup(tmp_path) == 0
-    assert not (tmp_path / stage / 'code/statmind').exists()
-    for alias, target in links.items():
-        assert (tmp_path / alias).resolve() == tmp_path / target
-
-
 def test_redirected_canonical_source_and_generated_alias_are_rejected(checkout):
     _, root = checkout
     canonical = root / '03-bids/code/02_03_convert_dicom.py'
@@ -265,7 +235,7 @@ def test_origin_manifest_and_history_index_are_consistent(checkout):
 
 
 def test_import_contains_source_and_attribution_instead_of_subject_results():
-    manifest = json.loads((ROOT / '03_config/protocol_sources.json').read_text())
+    manifest = json.loads((ROOT / 'support/config/protocol_sources.json').read_text())
     assert manifest['files']['LICENSE']
     assert manifest['files']['CITATION.cff']
     assert all(Path(name).suffix not in {'.csv', '.tsv', '.nii', '.gz', '.png', '.svg', '.html', '.ipynb'}
@@ -273,7 +243,7 @@ def test_import_contains_source_and_attribution_instead_of_subject_results():
 
 
 def test_sample_size_rendering_uses_explicit_synthetic_input(tmp_path):
-    path = ROOT / 'pipeline/s8_final_qc/make_sample_size_table.py'
+    path = ROOT / '07-quality-control/code/06_09_make_sample_size_table.py'
     spec = importlib.util.spec_from_file_location('integrated_sample_size', path)
     module = importlib.util.module_from_spec(spec)
     import sys
@@ -290,7 +260,7 @@ def test_sample_size_rendering_uses_explicit_synthetic_input(tmp_path):
 
 def test_notebook_reference_copies_have_no_recorded_execution_outputs():
     import hashlib
-    manifest = json.loads((ROOT / '03_config/protocol_notebooks.json').read_text())
+    manifest = json.loads((ROOT / 'support/config/protocol_notebooks.json').read_text())
     assert len(manifest['notebooks']) == 5
     for record in manifest['notebooks']:
         path = ROOT / record['export_path']

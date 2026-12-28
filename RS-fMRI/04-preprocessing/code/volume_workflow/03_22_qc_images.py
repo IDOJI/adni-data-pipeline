@@ -8,16 +8,19 @@ Only one 3-D time point is loaded at a time. The whole 4-D series is never loade
 """
 from __future__ import annotations
 
+from importlib import import_module
+import sys
+from pathlib import Path
 import argparse
 import datetime as dt
 import hashlib
 import json
 import os
-from pathlib import Path
 import platform
 import re
-import sys
 import uuid
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 import matplotlib
 matplotlib.use("Agg")
@@ -25,7 +28,7 @@ import matplotlib.pyplot as plt
 import nibabel as nib
 import numpy as np
 from nilearn import plotting
-from audit_outputs import xcpd_output_root
+xcpd_output_root = import_module('04-preprocessing.code.volume_workflow.03_23_audit_outputs').xcpd_output_root
 
 
 class QCError(ValueError):

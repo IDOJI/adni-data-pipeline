@@ -1,15 +1,19 @@
 """Policy-bound isolated-pair adapter for Step 7.B; existing live runners stay intact."""
 from __future__ import annotations
+from importlib import import_module
+import sys
+from pathlib import Path
 import argparse
 from datetime import date
 import importlib.util
 import json
 import re
 import shutil
-from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 import yaml
-import binding
+binding = import_module('03-bids.code.bids_identity.02_26_bind_pairs')
 
 
 PAIRED_SESSION_SCHEME = 'paired-acquisition-dates-v2'
@@ -73,7 +77,7 @@ def execution_session(plan, cfg=None):
 
 
 def backend():
-    path = (Path(__file__).resolve().parents[3] / 'pipeline') / 's7b_sessionwise_preprocessing/run.py'
+    path = Path(__file__).resolve().parents[3] / '04-preprocessing/code/sessionwise_preprocessing/03_04_run_session.py'
     spec = importlib.util.spec_from_file_location('binding_step7b', path)
     mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
     return mod
@@ -165,7 +169,7 @@ def prepare(receipt, epi_key, base, template):
     (base / 'isolated-inputs.json').write_text(json.dumps(manifest, indent=2))
     config_path = base / 'verified-config.yaml'
     config_path.write_text(yaml.safe_dump(cfg, sort_keys=False))
-    pre_path = Path(mod.__file__).with_name('make_source_manifest.py')
+    pre_path = Path(mod.__file__).with_name('03_02_make_source_manifest.py')
     spec = importlib.util.spec_from_file_location('binding_preflight', pre_path)
     pre = importlib.util.module_from_spec(spec); spec.loader.exec_module(pre)
     manifest, _ = pre.inspect(cfg)

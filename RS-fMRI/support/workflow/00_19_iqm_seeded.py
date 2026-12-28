@@ -54,7 +54,7 @@ def main():
                  'status': 'running', 'command': argv}
         receipt = args.out_dir/'seed-policy.json'
         receipt.write_text(json.dumps(proof, indent=2)+'\n')
-        result = subprocess.run(argv, cwd=LAB/'pipeline', env=environment())
+        result = subprocess.run(argv, cwd=LAB/'support/pipeline', env=environment())
         proof.update(status='completed' if result.returncode == 0 else 'failed', returncode=result.returncode)
         receipt.write_text(json.dumps(proof, indent=2)+'\n')
         raise SystemExit(result.returncode)

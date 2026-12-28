@@ -1,7 +1,15 @@
 """Research NFQ matching rules, independent of slice-timing availability."""
+from importlib import import_module
+import sys
+from pathlib import Path
 import math
 from collections import defaultdict
-from qc_registry import date_key, integer_id, text
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+_qc_registry = import_module('01-selection.code.source_qc.01_02_qc_registry')
+date_key = _qc_registry.date_key
+integer_id = _qc_registry.integer_id
+text = _qc_registry.text
 
 def seconds(value):
     raw = text(value)

@@ -23,18 +23,21 @@ Usage
 
 from __future__ import annotations
 
+from importlib import import_module
+import sys
+from pathlib import Path
 import argparse
 import csv
 import html
-import sys
-from pathlib import Path
 from typing import List, Optional, Tuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 REPO_ROOT = (Path(__file__).resolve().parents[2] / 'support/pipeline')
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-DEFAULT_MANIFEST = REPO_ROOT / "s8_final_qc" / "sample_size_stages.tsv"
+DEFAULT_MANIFEST = Path(__file__).resolve().parent / "sample_size_stages.tsv"
 HEADERS = ["Pipeline Stage", "GitHub Folder", "Description",
            "Dropped (Sub/Ses)", "Subjects/Sessions"]
 
@@ -220,7 +223,9 @@ RENDERERS = {"md": render_markdown, "markdown": render_markdown,
 def _default_manifest() -> Path:
     """Resolve the manifest path from config if available, else the repo default."""
     try:
-        from utils.config_tools import load_config, get_value
+        _config_tools = import_module('support.pipeline.utils.00_02_config_tools')
+        load_config = _config_tools.load_config
+        get_value = _config_tools.get_value
         cfg = load_config()
         return Path(get_value(cfg, "sample_size.manifest"))
     except Exception:

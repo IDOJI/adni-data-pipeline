@@ -3,7 +3,7 @@
 # Merge per-subject Clinica BIDS outputs into a single BIDS_all tree.
 #
 # This script is now config-driven and reads paths from config/config_adni.yaml
-# via utils.config_tools:
+# via utils.00_02_config_tools:
 #   - paths.clinica_bids_individual_dir : root for per-subject BIDS outputs
 #   - paths.clinica_bids_dir           : merged BIDS_all root
 #   - paths.clinica_subjects_list      : text file with one subject ID per line
@@ -34,13 +34,13 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ -n "$CONFIG_PATH" ]]; then
-  BIDS_INDIV=$(python -m utils.config_tools paths.clinica_bids_individual_dir --config "$CONFIG_PATH")
-  BIDS_ALL=$(python -m utils.config_tools paths.clinica_bids_dir --config "$CONFIG_PATH")
-  SUB_LIST=$(python -m utils.config_tools paths.clinica_subjects_list --config "$CONFIG_PATH")
+  BIDS_INDIV=$(python -m utils.00_02_config_tools paths.clinica_bids_individual_dir --config "$CONFIG_PATH")
+  BIDS_ALL=$(python -m utils.00_02_config_tools paths.clinica_bids_dir --config "$CONFIG_PATH")
+  SUB_LIST=$(python -m utils.00_02_config_tools paths.clinica_subjects_list --config "$CONFIG_PATH")
 else
-  BIDS_INDIV=$(python -m utils.config_tools paths.clinica_bids_individual_dir)
-  BIDS_ALL=$(python -m utils.config_tools paths.clinica_bids_dir)
-  SUB_LIST=$(python -m utils.config_tools paths.clinica_subjects_list)
+  BIDS_INDIV=$(python -m utils.00_02_config_tools paths.clinica_bids_individual_dir)
+  BIDS_ALL=$(python -m utils.00_02_config_tools paths.clinica_bids_dir)
+  SUB_LIST=$(python -m utils.00_02_config_tools paths.clinica_subjects_list)
 fi
 
 if [[ -z "${BIDS_INDIV:-}" || -z "${BIDS_ALL:-}" || -z "${SUB_LIST:-}" ]]; then

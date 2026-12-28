@@ -2,7 +2,7 @@
 #
 # Create a CSV listing all DICOM directories for downstream QC.
 # The root DICOM directory is read from config/config_adni.yaml
-# (paths.raw_dicom_dir) via the utils.config_tools helper.
+# (paths.raw_dicom_dir) via the utils.00_02_config_tools helper.
 # or provided as an argument with the --path2dicom option
 #
 # Optional arguments:
@@ -48,7 +48,7 @@ if [[ -n "${CONFIG_PATH}" ]]; then
   fi
   echo "sourcing config from: ${CONFIG_PATH}"
   cd "${SCRIPT_DIR}/../../support/pipeline"
-  DICOM_ROOT=$(python -m utils.config_tools paths.raw_dicom_dir --config "${CONFIG_PATH}")
+  DICOM_ROOT=$(python -m utils.00_02_config_tools paths.raw_dicom_dir --config "${CONFIG_PATH}")
 fi
 
 if [[ -z "${DICOM_ROOT:-}" ]]; then

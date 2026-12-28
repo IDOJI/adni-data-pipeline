@@ -1,4 +1,5 @@
 """Source identity and acquisition preservation for direct ADNI DICOM conversion."""
+from importlib import import_module
 import json
 import os
 from pathlib import Path
@@ -14,11 +15,11 @@ from pydicom.dataset import Dataset, FileDataset, FileMetaDataset
 from pydicom.uid import ExplicitVRLittleEndian, MRImageStorage
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'pipeline'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'support/pipeline'))
 from _shared import read, sha, write
-from s4_dcm2niix import convert as direct
-from s4_dcm2niix.original_to_bids import bids_sidecar
-from s4_dcm2niix.phase_encoding import phase_axis
+direct = import_module('03-bids.code.02_03_convert_dicom')
+bids_sidecar = import_module('03-bids.code.02_25_original_to_bids').bids_sidecar
+phase_axis = import_module('03-bids.code.02_27_restore_phase_encoding').phase_axis
 
 
 @pytest.mark.parametrize('sign,direction,expected', [(1, 'AP', 'j-'), (-1, 'PA', 'j-'), (-1, 'AP', 'j')])
@@ -280,7 +281,7 @@ def test_partial_and_split_conversion_keeps_only_verified_outputs(tmp_path, monk
 
 
 def mapped_selection(base):
-    from s3b_image_selection.selection_identity import pair_session_id
+    pair_session_id = import_module('01-selection.code.image_selection.01_05_selection_identity').pair_session_id
     receipt = setup_selection(base)
     proof = json.loads(receipt.read_text())
     outputs = proof['outputs']
@@ -357,7 +358,7 @@ def test_paired_dataset_never_publishes_half_a_session(tmp_path):
 
 def test_philips_repair_is_pinned_to_mapped_epi_and_stage_one_nfq(tmp_path):
     from test_bids_binding import fixture
-    from s4_dcm2niix.original_to_bids import convert_original_to_bids
+    convert_original_to_bids = import_module('03-bids.code.02_25_original_to_bids').convert_original_to_bids
     receipt = mapped_selection(tmp_path)
     _, _, _, _, template = fixture(tmp_path)
     original = tmp_path / 'nifti_from_dicom'

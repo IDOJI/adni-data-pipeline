@@ -2,7 +2,7 @@
 
 # Config-driven helper to compute rerun subject list for fMRIPrep.
 #
-# Reads paths from config/config_adni.yaml via utils.config_tools:
+# Reads paths from config/config_adni.yaml via utils.00_02_config_tools:
 #   - fmriprep.bids_dir           : BIDS root
 #   - fmriprep.output_dir         : fMRIPrep derivatives root
 #   - paths.fmriprep_results_root : root for results/scripts
@@ -36,13 +36,13 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ -n "$CONFIG_PATH" ]]; then
-  BIDS=$(python -m utils.config_tools fmriprep.bids_dir --config "$CONFIG_PATH")
-  DERIV=$(python -m utils.config_tools fmriprep.output_dir --config "$CONFIG_PATH")
-  RESULTS_ROOT=$(python -m utils.config_tools paths.fmriprep_results_root --config "$CONFIG_PATH")
+  BIDS=$(python -m utils.00_02_config_tools fmriprep.bids_dir --config "$CONFIG_PATH")
+  DERIV=$(python -m utils.00_02_config_tools fmriprep.output_dir --config "$CONFIG_PATH")
+  RESULTS_ROOT=$(python -m utils.00_02_config_tools paths.fmriprep_results_root --config "$CONFIG_PATH")
 else
-  BIDS=$(python -m utils.config_tools fmriprep.bids_dir)
-  DERIV=$(python -m utils.config_tools fmriprep.output_dir)
-  RESULTS_ROOT=$(python -m utils.config_tools paths.fmriprep_results_root)
+  BIDS=$(python -m utils.00_02_config_tools fmriprep.bids_dir)
+  DERIV=$(python -m utils.00_02_config_tools fmriprep.output_dir)
+  RESULTS_ROOT=$(python -m utils.00_02_config_tools paths.fmriprep_results_root)
 fi
 
 OUTDIR="$RESULTS_ROOT/scripts"

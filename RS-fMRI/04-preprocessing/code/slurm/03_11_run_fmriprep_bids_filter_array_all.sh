@@ -2,7 +2,7 @@
 
 # Config-driven fMRIPrep array launcher.
 #
-# Reads paths from config/config_adni.yaml via utils.config_tools:
+# Reads paths from config/config_adni.yaml via utils.00_02_config_tools:
 #   - fmriprep.bids_dir             : BIDS root (Clinica output)
 #   - fmriprep.output_dir           : fMRIPrep derivatives root (mounted as /out)
 #   - fmriprep.work_dir             : fMRIPrep work dir (mounted as /work)
@@ -96,21 +96,21 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ -n "$CONFIG_PATH" ]]; then
-  idir=$(python -m utils.config_tools fmriprep.bids_dir --config "$CONFIG_PATH")
-  deriv_root=$(python -m utils.config_tools fmriprep.output_dir --config "$CONFIG_PATH")
-  work_root=$(python -m utils.config_tools fmriprep.work_dir --config "$CONFIG_PATH")
-  results_root=$(python -m utils.config_tools paths.fmriprep_results_root --config "$CONFIG_PATH")
-  csv_path=$(python -m utils.config_tools paths.fmriprep_heuristics_csv --config "$CONFIG_PATH")
-  img_path=$(python -m utils.config_tools containers.fmriprep_image --config "$CONFIG_PATH")
-  fs_license=$(python -m utils.config_tools containers.freesurfer_license --config "$CONFIG_PATH")
+  idir=$(python -m utils.00_02_config_tools fmriprep.bids_dir --config "$CONFIG_PATH")
+  deriv_root=$(python -m utils.00_02_config_tools fmriprep.output_dir --config "$CONFIG_PATH")
+  work_root=$(python -m utils.00_02_config_tools fmriprep.work_dir --config "$CONFIG_PATH")
+  results_root=$(python -m utils.00_02_config_tools paths.fmriprep_results_root --config "$CONFIG_PATH")
+  csv_path=$(python -m utils.00_02_config_tools paths.fmriprep_heuristics_csv --config "$CONFIG_PATH")
+  img_path=$(python -m utils.00_02_config_tools containers.fmriprep_image --config "$CONFIG_PATH")
+  fs_license=$(python -m utils.00_02_config_tools containers.freesurfer_license --config "$CONFIG_PATH")
 else
-  idir=$(python -m utils.config_tools fmriprep.bids_dir)
-  deriv_root=$(python -m utils.config_tools fmriprep.output_dir)
-  work_root=$(python -m utils.config_tools fmriprep.work_dir)
-  results_root=$(python -m utils.config_tools paths.fmriprep_results_root)
-  csv_path=$(python -m utils.config_tools paths.fmriprep_heuristics_csv)
-  img_path=$(python -m utils.config_tools containers.fmriprep_image)
-  fs_license=$(python -m utils.config_tools containers.freesurfer_license)
+  idir=$(python -m utils.00_02_config_tools fmriprep.bids_dir)
+  deriv_root=$(python -m utils.00_02_config_tools fmriprep.output_dir)
+  work_root=$(python -m utils.00_02_config_tools fmriprep.work_dir)
+  results_root=$(python -m utils.00_02_config_tools paths.fmriprep_results_root)
+  csv_path=$(python -m utils.00_02_config_tools paths.fmriprep_heuristics_csv)
+  img_path=$(python -m utils.00_02_config_tools containers.fmriprep_image)
+  fs_license=$(python -m utils.00_02_config_tools containers.freesurfer_license)
 fi
 
 # A CLI subject list (inline / file / sessions CSV) takes precedence over any CSV.

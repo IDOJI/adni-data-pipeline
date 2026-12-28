@@ -1,7 +1,12 @@
+from importlib import import_module
+import sys
+from pathlib import Path
 import os
 import re
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[6]))
 import pandas as pd
-from .base import PathStrategy
+PathStrategy = import_module('03-bids.code.post_clinica_qc.create_mastersheet.parsers.path_strategies.02_08_path_strategy').PathStrategy
 
 class DefaultFlatStrategy(PathStrategy):
     def __init__(self, base_dir, modality="fmri", bids_base_dir=None):

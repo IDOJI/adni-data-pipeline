@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 """Explicit XCP-D acquisition frames and UID-backed raw BIDS to 9.B links."""
+from importlib import import_module
+import sys
+from pathlib import Path
 import argparse
 import json
-from pathlib import Path
 import re
-import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 import nibabel as nb
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'pipeline'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'support/pipeline'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from atlas_contracts import tr_seconds
+tr_seconds = import_module('05-postprocessing.code.atlas_bold.04_10_atlas_contracts').tr_seconds
 from _shared import finish, new_output, read, sha, snapshot, write, verify_bundle
 
 ENTITIES = ('sub', 'ses', 'task', 'acq', 'run', 'echo', 'dir', 'rec')
@@ -58,7 +61,7 @@ def timing(raw_bold, raw_json, bold, bold_json, outliers, dummy_volumes, output_
     if type(dummy_volumes) is not int or dummy_volumes < 0:
         raise ValueError('Dummy count must be an explicit nonnegative integer')
     entities = same_run(raw_bold, bold)
-    paths = [Path(__file__).with_name('atlas_contracts.py'), raw_bold, raw_json, bold, bold_json, outliers]
+    paths = [Path(__file__).with_name('04_10_atlas_contracts.py'), raw_bold, raw_json, bold, bold_json, outliers]
     output = new_output(output_dir, paths); hashes = snapshot(paths)
     raw, derivative = nb.load(raw_bold), nb.load(bold)
     rm, dm = sidecar(raw_bold, raw_json), sidecar(bold, bold_json)
@@ -102,7 +105,7 @@ def link_run(inclusion, image_id, raw_bold, raw_json, bold, bold_json, preproces
     if len(rows) != 1 or rows[0]['INCLUSION_STATUS'] not in {'eligible', 'pending'} or rows[0].get('SOURCE_MODALITY') != 'EPI':
         raise ValueError('Image is not a uniquely retained EPI image')
     row = rows[0]; entities = same_run(raw_bold, bold)
-    paths = [Path(__file__).with_name('atlas_contracts.py'), directory / 'artifact.json', directory / 'inclusion_audit.tsv', raw_bold, raw_json, bold, bold_json, preprocessed_json]
+    paths = [Path(__file__).with_name('04_10_atlas_contracts.py'), directory / 'artifact.json', directory / 'inclusion_audit.tsv', raw_bold, raw_json, bold, bold_json, preprocessed_json]
     output = new_output(output_dir, paths); hashes = snapshot(paths)
     raw_meta, dm = sidecar(raw_bold, raw_json), sidecar(bold, bold_json)
     uid = raw_meta.get('SeriesInstanceUID')

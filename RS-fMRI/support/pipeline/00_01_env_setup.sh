@@ -79,20 +79,20 @@ else
   _warn "module load $HPC_PY_MODULE failed. Please ensure the module name is correct in the script header."
 fi
 
-# ensure python is available for utils.config_tools
+# ensure python is available for utils.00_02_config_tools
 if ! command -v python >/dev/null 2>&1; then
   _err "python not found in PATH. Ensure python is available (e.g., module load python) before sourcing this script."
   return 1 2>/dev/null || exit 1
 fi
 
-# helper to call utils.config_tools and return trimmed value
+# helper to call utils.00_02_config_tools and return trimmed value
 get_cfg(){
   local key="$1"
   local out
-  if ! out="$(python -m utils.config_tools "$key" --config "$CONFIG_PATH" 2>/dev/null)"; then
-    _warn "Failed to read $key via utils.config_tools (attempting again with visible stderr)..."
+  if ! out="$(python -m utils.00_02_config_tools "$key" --config "$CONFIG_PATH" 2>/dev/null)"; then
+    _warn "Failed to read $key via utils.00_02_config_tools (attempting again with visible stderr)..."
     # show error to help debugging
-    python -m utils.config_tools "$key" --config "$CONFIG_PATH"
+    python -m utils.00_02_config_tools "$key" --config "$CONFIG_PATH"
     return 1
   fi
   # trim whitespace/newline

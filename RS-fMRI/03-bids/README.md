@@ -17,7 +17,7 @@ Organize the Step 2 images into one BIDS session per selected BOLD–T1w pair an
 
 ## 🟩 Run
 
-[Set up Python](../support/docs/00_03_installation.md#install-the-python-environment) once. After a code update, both `convert` and `bind` automatically restore missing Python module links before loading the BIDS code. Use the same [study folder](../support/docs/00_04_setup.md) throughout. These defaults preserve paths already set in this terminal.
+[Set up Python](../support/docs/00_03_installation.md#install-the-python-environment) once. Use the same [study folder](../support/docs/00_04_setup.md) throughout. These defaults preserve paths already set in this terminal.
 
 ```sh
 REPO="${REPO:-$HOME/adni-data-pipeline}"

@@ -1,15 +1,19 @@
 """Verify BOLD phase encoding against Step 1 Mayo QC and optionally restore missing polarity."""
+from importlib import import_module
+import sys
+from pathlib import Path
 from collections import defaultdict
 import csv
 from hashlib import sha256
 import json
-from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import nibabel as nib
 import numpy as np
 
 from _shared import sha, unchanged
-from s3a_source_qc import qc_registry as qc
+qc = import_module('01-selection.code.source_qc.01_02_qc_registry')
 
 
 def source_tables(proof):

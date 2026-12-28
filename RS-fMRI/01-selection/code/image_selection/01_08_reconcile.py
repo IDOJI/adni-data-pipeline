@@ -1,12 +1,18 @@
 """Explain the union of legacy Search/QC IDs and new IDA inventory. Never selects images."""
+from importlib import import_module
+import sys
+from pathlib import Path
 import argparse
 from collections import Counter
 import json
-from pathlib import Path
 
-import sys
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'pipeline'))
-from selection_identity import VERSION, image_id, scan_date
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'support/pipeline'))
+_selection_identity = import_module('01-selection.code.image_selection.01_05_selection_identity')
+VERSION = _selection_identity.VERSION
+image_id = _selection_identity.image_id
+scan_date = _selection_identity.scan_date
 from _shared import finish, new_output, read, sha, snapshot, unchanged, write
 
 

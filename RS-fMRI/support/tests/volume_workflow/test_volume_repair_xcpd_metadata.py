@@ -1,4 +1,5 @@
 """Prove that the narrow XCP-D metadata fix cannot change voxel payloads."""
+from importlib import import_module
 import gzip
 import json
 from pathlib import Path
@@ -8,8 +9,8 @@ import tempfile
 import unittest
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "pipeline/s7a_volume_workflow"))
-import repair_xcpd_metadata as repair
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "04-preprocessing/code/volume_workflow"))
+repair = import_module('04-preprocessing.code.volume_workflow.03_24_repair_xcpd_metadata')
 
 
 def image(path, units=10, tr=1.5, endian='<', value=1.0):

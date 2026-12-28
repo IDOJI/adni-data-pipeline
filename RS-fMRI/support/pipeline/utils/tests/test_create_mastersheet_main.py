@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-MAIN_DIR = REPO_ROOT / "s5_post_clinica_qc" / "create_mastersheet"
+MAIN_DIR = REPO_ROOT.parents[1] / '03-bids/code/post_clinica_qc' / "create_mastersheet"
 
 
 def test_main_errors_when_paths_missing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -35,7 +35,7 @@ def test_main_errors_when_paths_missing(tmp_path: Path, monkeypatch: pytest.Monk
     # main.py imports its sibling ``parsers``/``config`` packages by name, so it
     # must be run as a script from its own directory rather than via ``-m``.
     result = subprocess.run(
-        ["python", "main.py", "--config", str(cfg)],
+        ["python", "02_05_build_mastersheet.py", "--config", str(cfg)],
         cwd=str(MAIN_DIR),
         check=False,
         capture_output=True,
@@ -75,7 +75,7 @@ def test_main_runs_with_stubbed_parsers(tmp_path: Path, monkeypatch: pytest.Monk
     import importlib.util
 
     spec = importlib.util.spec_from_file_location(
-        "create_mastersheet_main_stub", MAIN_DIR / "main.py"
+        "create_mastersheet_main_stub", MAIN_DIR / "02_05_build_mastersheet.py"
     )
     assert spec is not None and spec.loader is not None
     main_mod = importlib.util.module_from_spec(spec)
@@ -131,7 +131,7 @@ def test_main_runs_with_stubbed_parsers(tmp_path: Path, monkeypatch: pytest.Monk
 
     # Run the module as a script with the stubbed components
     result = subprocess.run(
-        ["python", "main.py", "--config", str(cfg_path)],
+        ["python", "02_05_build_mastersheet.py", "--config", str(cfg_path)],
         cwd=str(MAIN_DIR),
         check=False,
         capture_output=True,

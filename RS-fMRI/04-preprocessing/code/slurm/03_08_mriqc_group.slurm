@@ -26,7 +26,7 @@ export PYTHONPATH="$protocol_dir${PYTHONPATH:+:$PYTHONPATH}"
 
 ## MRIQC group level script for ADNI fMRI data.
 #
-# Paths are read from config/config_adni.yaml via utils.config_tools:
+# Paths are read from config/config_adni.yaml via utils.00_02_config_tools:
 #   - mriqc.bids_dir         : BIDS root input dir
 #   - mriqc.output_dir       : MRIQC derivatives root (mounted as /out)
 #   - containers.mriqc_image : Apptainer/Singularity image path for MRIQC
@@ -37,9 +37,9 @@ export PYTHONPATH="$protocol_dir${PYTHONPATH:+:$PYTHONPATH}"
 #   sbatch --export=ALL,ADNI_CONFIG=...,MRIQC_DRY_RUN=1 03_08_mriqc_group.slurm   # dry-run
 
 # Resolve paths from config (ADNI_CONFIG or default config/config_adni.yaml)
-BIDS=$(python -m utils.config_tools mriqc.bids_dir)
-OUT=$(python -m utils.config_tools mriqc.output_dir)
-IMG=$(python -m utils.config_tools containers.mriqc_image)
+BIDS=$(python -m utils.00_02_config_tools mriqc.bids_dir)
+OUT=$(python -m utils.00_02_config_tools mriqc.output_dir)
+IMG=$(python -m utils.00_02_config_tools containers.mriqc_image)
 DRY_RUN="${MRIQC_DRY_RUN:-0}"
 
 if [[ -z "${BIDS:-}" || -z "${OUT:-}" || -z "${IMG:-}" ]]; then

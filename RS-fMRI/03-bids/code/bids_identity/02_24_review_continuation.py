@@ -4,9 +4,13 @@ Identity, source QC, same-day pairing and protocol scope remain mandatory. Only
 the protocol-status review flag can receive a documented technical continuation;
 this never establishes imaging QC approval or research inclusion.
 """
-import json
+from importlib import import_module
+import sys
 from pathlib import Path
-import binding
+import json
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+binding = import_module('03-bids.code.bids_identity.02_26_bind_pairs')
 
 SCOPE = 'technical_retry_only'
 ALLOWED_FLAGS = {'epi_source:protocol_status_review:2'}

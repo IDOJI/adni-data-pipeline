@@ -1,17 +1,22 @@
 """Verify existing single-pair runtimes before reusing results or continuing work."""
 from __future__ import annotations
 
+from importlib import import_module
+import sys
+from pathlib import Path
 import argparse
 import importlib.util
 import json
-from pathlib import Path
 import subprocess
-import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import binding
-from guarded_runner import execution_session, verified_pair_dates
+binding = import_module('03-bids.code.bids_identity.02_26_bind_pairs')
+_prepare_pair = import_module('03-bids.code.bids_identity.02_21_prepare_pair')
+execution_session = _prepare_pair.execution_session
+verified_pair_dates = _prepare_pair.verified_pair_dates
 
 STAGES = ('mriqc', 'fmriprep')
 FIELDS = {'bold': ('epi', 'NIFTI_SHA256'), 'bold_json': ('epi', 'JSON_SHA256'),
@@ -86,7 +91,7 @@ def verify_route(registry, subject, config=None, script=None, row=None):
     if script is not None and Path(script).resolve() != Path(route['backend']).resolve():
         raise ValueError('Queue backend differs from registered continuation')
     if route.get('receipt_type') == 'technical_review_continuation':
-        import review_continuation
+        review_continuation = import_module('03-bids.code.bids_identity.02_24_review_continuation')
         plan = review_continuation.verify_plan(route['receipt'], route['epi_key'])
     else:
         plan = binding.verify_plan(route['receipt'], route['epi_key'])

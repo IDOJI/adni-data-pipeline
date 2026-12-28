@@ -1,15 +1,20 @@
 """Bind Stage 1 Image ID pairs to exact BIDS paths; verify older receipts with their original validator."""
+from importlib import import_module
+import sys
+from pathlib import Path
 import argparse
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 import importlib
 import json
-from pathlib import Path
-import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'pipeline'))
-legacy = importlib.import_module('s5d_bids_identity.02_20_bind_images')
-from s3b_image_selection.selection_identity import VERSION as SELECTION_VERSION, pair_session_id
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'support/pipeline'))
+legacy = import_module('03-bids.code.bids_identity.02_20_bind_images')
+_selection_identity = import_module('01-selection.code.image_selection.01_05_selection_identity')
+SELECTION_VERSION = _selection_identity.VERSION
+pair_session_id = _selection_identity.pair_session_id
 
 VERSION = 'bids-image-pair-v4'
 NAMES = legacy.NAMES
@@ -30,7 +35,10 @@ def pair_source(row, observation):
 
 
 def bind_pairs(proof, images, epis, roots, expected):
-    from s4_dcm2niix.convert import EVIDENCE, pair_mapping, pair_stem
+    _convert_dicom = import_module('03-bids.code.02_03_convert_dicom')
+    EVIDENCE = _convert_dicom.EVIDENCE
+    pair_mapping = _convert_dicom.pair_mapping
+    pair_stem = _convert_dicom.pair_stem
 
     selected = [r for r in images if true(r['PAIR_SELECTED'])]
     mapping = {p['epi_image_id'][1:]: p for p in pair_mapping(proof, selected)}
@@ -129,7 +137,9 @@ def run(config):
     inputs = {k: Path(cfg[k]).resolve() for k in ('images', 'epi_manifest', 'pairing_receipt')}
     inputs['config'] = Path(config).resolve()
     inputs.update({f'hash_evidence_{i}': Path(p).resolve() for i, p in enumerate(cfg['hash_evidence'])})
-    from s4_dcm2niix.convert import EVIDENCE, verify_conversion
+    _convert_dicom = import_module('03-bids.code.02_03_convert_dicom')
+    EVIDENCE = _convert_dicom.EVIDENCE
+    verify_conversion = _convert_dicom.verify_conversion
     for i, root in enumerate(cfg['bids_roots']):
         dataset = Path(root).resolve()
         record = dataset / EVIDENCE / 'conversion.json'

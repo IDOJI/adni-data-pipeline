@@ -1,4 +1,5 @@
 """Transport, live-stream and failure contracts; all inputs are synthetic."""
+from importlib import import_module
 import importlib.util
 import json
 import os
@@ -11,8 +12,8 @@ from types import SimpleNamespace
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-STEP = ROOT / 'pipeline/s7c_ants_iteration_logging'
-spec = importlib.util.spec_from_file_location('ants_log_transport', STEP / 'run.py')
+STEP = ROOT / '04-preprocessing/code/diagnostics'
+spec = importlib.util.spec_from_file_location('ants_log_transport', STEP / '03_17_log_registration.py')
 transport = importlib.util.module_from_spec(spec); spec.loader.exec_module(transport)
 
 
@@ -52,7 +53,7 @@ sys.exit(7)
 ''');real.chmod(0o755)
     env={**os.environ,'PATH':str(STEP)+os.pathsep+str(binpath)+os.pathsep+os.environ['PATH'],
          'ADNI_ANTS_LOG_ROOT':str(tmp_path/'logs')}
-    child=subprocess.Popen([sys.executable,str(STEP/'antsRegistration'),str(release),'--verbose','0','--random-seed','357'],env=env,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+    child=subprocess.Popen([sys.executable,str(STEP/'03_18_ants_registration'),str(release),'--verbose','0','--random-seed','357'],env=env,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
     try:
         deadline=time.monotonic()+10;progress=None
         while time.monotonic()<deadline:
@@ -75,16 +76,16 @@ sys.exit(7)
 
 
 def test_queue_uses_logging_for_both_legacy_and_new_stage_dispatch():
-    sys.path.insert(0,str(ROOT/'04_workflow'))
-    import queue_service as q
-    for script in [Path('/private/frozen/run.py'),ROOT/'pipeline/s7b_sessionwise_preprocessing/run.py']:
+    sys.path.insert(0,str(ROOT/'support/workflow'))
+    q = import_module('support.workflow.00_07_queue_service')
+    for script in [Path('/private/frozen/run.py'),ROOT/'04-preprocessing/code/sessionwise_preprocessing/03_04_run_session.py']:
         argv=q.stage_command(script,Path('/private/config.yaml'),'fmriprep','ADNI999S9999')
-        assert Path(argv[1])==STEP/'run.py'
+        assert Path(argv[1])==STEP/'03_17_log_registration.py'
         assert argv[argv.index('--runner')+1]==str(script)
         assert argv[argv.index('--')+1:]==['--config','/private/config.yaml','run','--stage','fmriprep','--subject','ADNI999S9999']
 
 def activation_module():
-    spec=importlib.util.spec_from_file_location('ants_idle_activation',STEP/'activate_when_idle.py')
+    spec=importlib.util.spec_from_file_location('ants_idle_activation',STEP/'03_16_activate_when_idle.py')
     m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);return m
 
 
@@ -131,7 +132,7 @@ def test_idle_activation_is_graceful_and_restores_original_policy(tmp_path,monke
 
 def test_bare_verbose_preserves_following_computational_option():
     import runpy
-    f = runpy.run_path(str(STEP / "antsRegistration"))["verbose_args"]
+    f = runpy.run_path(str(STEP / "03_18_ants_registration"))["verbose_args"]
     args = ["--masks", "[", "mask,", "NULL", "]", "-v", "--winsorize-image-intensities", "[", "0.025,", "0.975", "]", "--write-composite-transform", "0"]
     assert f(args) == args[:5] + args[6:] + ["--verbose", "1"]
     assert f(["--version"]) == ["--version", "--verbose", "1"]
