@@ -2,7 +2,7 @@
 
 [Set up your study](00_04_setup.md) · [Stage commands](../../README.md#steps-and-commands)
 
-`ADNI_WORK_DIR` is the private study folder outside this checkout. Step 2 writes participant NIfTI files under `nifti_from_dicom/` by default. Step 3 reads that folder or existing NIfTI/JSON files from an extracted `Original.zip`. [Step 2 commands](../../02-dicom-to-nifti/README.md#run) · [Step 3 commands](../../03-bids/README.md#run)
+`ADNI_WORK_DIR` is the private study folder outside this checkout. Step 2 writes the participant folders to `NIFTI_DIR`, which defaults to `$ADNI_WORK_DIR/nifti_from_dicom/`. Pass that same folder to `convert` in Step 3. [Step 2 commands](../../02-dicom-to-nifti/README.md#run) · [Step 3 commands](../../03-bids/README.md#run)
 
 The trees follow the synthetic participant `999_S_9999`. EPI I901 was acquired on 2020-01-01 and T1 I902 on 2020-01-04. Their mapping row has `interval_days=3`.
 

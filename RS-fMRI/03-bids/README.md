@@ -2,17 +2,16 @@
 
 ## 🟩 Purpose
 
-Create one BIDS session per selected pair and verify both source identities before preprocessing. For existing ADNI BIDS, skip conversion and [verify the pairs](#verify-the-boldt1w-pairs).
+Organize the Step 2 images into one BIDS session per selected BOLD–T1w pair and verify both images before preprocessing.
 
 <a id="input"></a>
 
 ## 🟩 Required inputs
 
-Use the receipt and mapping from [Step 1](../01-selection/README.md). Each new BIDS session needs NIfTI/JSON files in the participant’s `EPI/` and `T1/` folders from [Step 2](../02-dicom-to-nifti/README.md) or an extracted `Original.zip`.
+- [Step 1](../01-selection/README.md#results) provides the selection receipt (`01-selection/images/07.run-manifest.json`) and pair mapping (`metadata/bids_session_mapping.tsv`).
+- [Step 2](../02-dicom-to-nifti/README.md#results) provides the NIfTI images and JSON files in each participant’s `EPI/` and `T1/` folders.
 
 <a id="convert-downloaded-dicoms-into-participant-folders"></a><a id="dicom-to-nifti"></a>
-
-For existing BIDS, supply the reviewed selection and [conversion evidence](docs/02_08_verify_image_pairs.md). [External BIDS paths](../support/docs/00_04_setup.md#external-bids)
 
 <a id="run"></a>
 
@@ -29,31 +28,21 @@ ADNI_WORK_DIR="${ADNI_WORK_DIR:-$HOME/adni-work}"
 
 ### 🟨 Build the BIDS dataset
 
-Choose **one** conversion command below. Both require the Step 1 receipt and `metadata/bids_session_mapping.tsv` and write to a new `$ADNI_WORK_DIR/bids/`. If that folder already exists, [choose a fresh destination](docs/02_00_prepare_bids.md#choose-a-revised-bids-destination).
-
-Both commands keep the BOLD JSON direction as supplied. To [restore a missing direction](docs/02_00_prepare_bids.md#restore-a-missing-phase-encoding-direction), append `--mayo-qc "$ADNI_WORK_DIR/LONI_download/clindata/MAYO_GO2.csv"` to your chosen conversion command.
-
-#### Use the default NIfTI output
+- `NIFTI_DIR` is the [Step 2 output folder](../02-dicom-to-nifti/README.md#participant-folders). In a new terminal, set it to the folder you used in Step 2.
 
 ```sh
+NIFTI_DIR="${NIFTI_DIR:-$ADNI_WORK_DIR/nifti_from_dicom}"
 "$REPO/RS-fMRI/.venv/bin/python" \
-  "$REPO/RS-fMRI/03-bids/code/02_00_prepare_bids.py" "$ADNI_WORK_DIR" convert
+  "$REPO/RS-fMRI/03-bids/code/02_00_prepare_bids.py" "$ADNI_WORK_DIR" convert "$NIFTI_DIR"
 ```
 
-#### Use an extracted `Original.zip` or a custom NIfTI folder
-
-Start here if the scans are already converted. Pass the directory whose immediate children are the participant folders. If extraction creates `Original/Original/`, use the inner `Original/` that contains those folders.
-
-```sh
-"$REPO/RS-fMRI/.venv/bin/python" \
-  "$REPO/RS-fMRI/03-bids/code/02_00_prepare_bids.py" "$ADNI_WORK_DIR" convert "/path/to/extracted/Original/Original"
-```
+`convert` creates `$ADNI_WORK_DIR/bids/`. If that folder already exists, [choose a fresh destination](docs/02_00_prepare_bids.md#choose-a-revised-bids-destination).
 
 <a id="verify-the-boldt1w-pairs"></a>
 
 ### 🟨 Verify BOLD–T1w pairs
 
-Review `bids/sourcedata/conversion/conversion-audit.tsv` before binding the converted pairs. For an external conversion, place the independent hashes in `review/conversion-hashes.csv` or add `--evidence "/path/to/conversion-hashes.csv"`. Use `--selection` for a receipt stored elsewhere.
+Review `bids/sourcedata/conversion/conversion-audit.tsv`. Then run `bind` to check each pair against the Step 1 selection and the file hashes recorded by `convert`.
 
 ```sh
 "$REPO/RS-fMRI/.venv/bin/python" \
@@ -96,7 +85,7 @@ The default `bind` writes the execution manifest and `02-bids/binding/07.binding
 
 Read `02-bids/binding/04.epi-execution-manifest.csv` for the readiness decision on each pair. Only pairs marked `PREPROCESSING_READY` can proceed.
 
-`bind` skips each pair whose BOLD JSON lacks a valid `PhaseEncodingDirection`. It appends the Image IDs and reason to `metadata/pipeline_errors.xlsx`. Other verified pairs can proceed. If none qualify, `bind` reports an error after recording the skips.
+`bind` skips each pair whose BOLD JSON lacks a valid `PhaseEncodingDirection`. It appends the Image IDs and reason to `metadata/pipeline_errors.xlsx`. Other verified pairs can proceed. If none qualify, `bind` reports an error after recording the skips. [Restore a missing direction](docs/02_00_prepare_bids.md#restore-a-missing-phase-encoding-direction)
 
 ## 🟩 Next step
 

@@ -1,20 +1,25 @@
-# Steps 2 and 3 · Conversion and binding reference
+# Step 3 · Build BIDS and verify BOLD–T1w pairs
 
-[Run Step 2](../../02-dicom-to-nifti/README.md#run) · [Run Step 3](../README.md#run)
+[Run Step 3](../README.md#run) · [All Step 3 guides](README.md)
 
-## Step 2 · Convert DICOM scans to NIfTI
+Step 3 groups the selected images into BIDS sessions with `convert`. After reviewing the conversion audit, run `bind` to identify the pairs ready for preprocessing.
 
-Use `nifti "$NIFTI_DIR"` to choose where to write the participant folders. Each `<participant>/EPI/` or `<participant>/T1/` subfolder contains NIfTI and JSON files named by acquisition date and Image ID. [DICOM input and NIfTI output examples](02_04_convert_dicom.md)
+<a id="step-2--convert-dicom-scans-to-nifti"></a>
 
-## Step 3 · Convert NIfTI to BIDS
+## Choose the starting point
 
-Use `convert "$NIFTI_DIR"` with the folder from Step 2 or the folder containing already converted files from `Original.zip`. Both `nifti` and `convert` default to `$ADNI_WORK_DIR/nifti_from_dicom/` when the path is omitted. A relative path starts in your current working directory.
+| Available data | How to proceed |
+|---|---|
+| [Step 2 output](../../02-dicom-to-nifti/docs/02_00_convert_dicom.md#continue-to-step-3) | Run `convert "$NIFTI_DIR"` with the same folder used in Step 2. The default is `$ADNI_WORK_DIR/nifti_from_dicom/`. |
+| Existing ADNI BIDS dataset | Go to [pair verification](#verify-the-pairs). Supply the reviewed selection and conversion evidence. |
 
-The converter requires the Step 1 receipt and uses its `metadata/bids_session_mapping.tsv` to write one BIDS session per approved pair. Repeated EPI acquisitions on the same day get separate sessions. A shared T1w is placed in each mapped session. The audit and hashes under `bids/sourcedata/conversion/` tie each published image to its source.
+<a id="step-3--convert-nifti-to-bids"></a>
 
-For historical imports, `convert --legacy-date-sessions` permits date-based sessions when the Image ID mapping is unavailable. To bind a dataset imported without a Step 1 receipt, supply the reviewed selection and independent conversion evidence.
+## Build the BIDS sessions
 
-`bind` checks the exact images, headers, acquisition identity and selection against the recorded hashes. `02-bids/binding/04.epi-execution-manifest.csv` lists ready pairs. Use the binding receipt in [Step 4 · Preprocess fMRI with fMRIPrep](../../04-preprocessing/README.md). [Pair verification](02_08_verify_image_pairs.md) · [Philips slice timing](02_05_restore_philips_slice_timing.md)
+The [conversion command](../README.md#nifti-to-bids) reads the participant folders and conversion records from `NIFTI_DIR`. It uses the Step 1 receipt and its `metadata/bids_session_mapping.tsv` to pair the images. The default destination is a new `$ADNI_WORK_DIR/bids/` folder. If it already exists, [choose a fresh destination](#choose-a-revised-bids-destination).
+
+Each approved pair gets one [BIDS session](../README.md#results) labelled with both Image IDs. Repeated EPI acquisitions on the same day get separate sessions. A shared T1w appears in each mapped session. Review `bids/sourcedata/conversion/conversion-audit.tsv` and the recorded hashes before binding. For missing Philips slice timing, see the [Philips recovery guide](02_05_restore_philips_slice_timing.md).
 
 ### Restore a missing phase-encoding direction
 
@@ -28,12 +33,22 @@ An archived numeric UID with zero-padded components is kept verbatim when it exa
 
 The private `sourcedata/conversion/conversion.json` records the source table fingerprints, matched rows, derived direction and original and repaired sidecar hashes. Binding replays the repair. To apply this to an already converted dataset, build a fresh BIDS destination. [Mayo QC field specification](https://adni.bitbucket.io/reference/docs/MAYOADIRL_MRI_IMAGEQC/ADNI_data_file_specifications_quality.pdf#page=3) · [BIDS direction convention](https://bids-specification.readthedocs.io/en/stable/modality-specific-files/magnetic-resonance-imaging-data.html#in-plane-spatial-encoding)
 
+## Verify the pairs
+
+Run [`bind`](../README.md#verify-the-boldt1w-pairs) on the reviewed dataset. It compares the images, headers, acquisition identities and recorded hashes with the selection. For an external dataset, supply `--bids PATH` and [independent conversion evidence](02_08_verify_image_pairs.md).
+
+| Default output under `$ADNI_WORK_DIR/` | What to check |
+|---|---|
+| `02-bids/binding/04.epi-execution-manifest.csv` | Only pairs marked `PREPROCESSING_READY` can proceed. Review `READINESS_BLOCKERS` for other pairs. |
+| `metadata/pipeline_errors.xlsx` | Look up held or skipped pairs by Image ID. If no pair qualifies, `bind` reports an error. |
+| `02-bids/binding/07.binding-receipt.json` | Keep the receipt with its matching BIDS dataset for [Step 4 · Preprocessing](../../04-preprocessing/README.md). |
+
 ## Choose a revised BIDS destination
 
-From `RS-fMRI/`, pass the revised NIfTI folder and use fresh paths for BIDS and its binding. Review the conversion audit before running `bind`.
+From `RS-fMRI/`, keep `NIFTI_DIR` set to the Step 2 output and choose fresh paths for BIDS and its binding. Review the conversion audit before running `bind`.
 
 ```sh
-NIFTI_DIR="$ADNI_WORK_DIR/revised NIfTI"
+NIFTI_DIR="${NIFTI_DIR:-$ADNI_WORK_DIR/nifti_from_dicom}"
 BIDS="$ADNI_WORK_DIR/02-bids/revised-rawdata"
 .venv/bin/python 03-bids/code/02_00_prepare_bids.py "$ADNI_WORK_DIR" convert "$NIFTI_DIR" --bids "$BIDS"
 ```
@@ -46,16 +61,19 @@ Review `$BIDS/sourcedata/conversion/conversion-audit.tsv` first. Then verify the
 
 In [Step 4](../../04-preprocessing/README.md#revised-binding), keep `--bids "$BIDS"` and pass `--binding "$ADNI_WORK_DIR/02-bids/revised-binding/07.binding-receipt.json"`. An existing preprocessing cohort retains its original receipt.
 
-For a workflow that builds BIDS directly from DICOM, use `convert --dicom "/path/to/extracted/DICOMs"`.
+## Other conversion options
+
+- To build BIDS directly from DICOM, use `convert --dicom "/path/to/extracted/DICOMs"` without a NIfTI folder argument. To retain separate participant NIfTI folders, start with [Step 2](../../02-dicom-to-nifti/docs/02_00_convert_dicom.md).
+- For historical imports without an Image ID mapping, `convert --legacy-date-sessions` permits date-based sessions. To bind a standalone import, supply the reviewed selection and independent `--evidence` outside the BIDS directory.
 
 ## Scripts
 
-Both steps use the same entry point. Rows 02.05–02.19 document the optional legacy review route.
+The table lists the scripts in this folder, including the shared conversion tools. For the standard Step 3 workflow, follow 02.00, 02.25 and 02.26. Rows 02.05–02.19 cover optional historical Clinica review.
 
 <!-- scripts -->
 | Order | Code | Task | Input | Output |
 |---|---|---|---|---|
-| 02.00 | <a id="script-02-00"></a>[02_00_prepare_bids.py](../code/02_00_prepare_bids.py) | Convert DICOM series into participant folders, build BIDS and verify BOLD–T1w pairs. | Selected DICOM series and selection receipt, or existing BIDS with evidence | Participant folders, BIDS dataset and binding receipt |
+| 02.00 | <a id="script-02-00"></a>[02_00_prepare_bids.py](../code/02_00_prepare_bids.py) | Convert DICOM series into participant folders, build BIDS and verify BOLD–T1w pairs. | Participant NIfTI/JSON or DICOM series with a selection receipt, or existing BIDS with evidence | Participant folders, BIDS dataset and binding receipt |
 | 02.01 | <a id="script-02-01"></a>[02_01_create_dicom_dir_csv.sh](../code/02_01_create_dicom_dir_csv.sh) | List downloaded DICOM directories in a CSV for review. | DICOM directories | Directory inventory |
 | 02.02 | <a id="script-02-02"></a>[02_02_make_subject_list_for_conversions.sh](../code/02_02_make_subject_list_for_conversions.sh) | List participants with extracted DICOMs for Clinica conversion. | Directory inventory | Participant list |
 | 02.03 | <a id="script-02-03"></a>[02_03_convert_dicom.py](../code/02_03_convert_dicom.py) | Convert selected series with dcm2niix and record image IDs and file hashes. | DICOM and selection receipt | NIfTI, sidecars and conversion audit |
@@ -93,7 +111,7 @@ Solid arrows show code dependencies. Dotted arrows show data or configuration pa
 
 ### 🟨 Conversion and binding
 
-The entry point runs `nifti` for DICOM conversion, `convert` for BIDS organization and `bind` for pair verification. The Mayo recovery branch requires `--mayo-qc`. The inventory and Philips slice-timing tools run separately.
+Follow the `convert` branch from the participant folders to `bids/`, then the `bind` branch to the Step 4 receipt. The shared diagram also shows the [Step 2](../../02-dicom-to-nifti/docs/02_00_convert_dicom.md) input path. Mayo recovery requires `--mayo-qc`.
 
 [![02_00 dispatches nifti, convert or bind. Convert can restore missing phase encoding on request and apply reviewed Philips slice timing.](../../../.github/diagrams/02_00_code_conversion.png)](../../../.github/diagrams/02_00_code_conversion.png)
 
