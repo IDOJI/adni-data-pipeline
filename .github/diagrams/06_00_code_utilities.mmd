@@ -18,12 +18,11 @@ flowchart TB
     E["06_03<br/>Euler"] -. Euler .-> D
     D -. sessions .-> I["06_05<br/>Link visits"]
     I -. visit table .-> P["06_10<br/>Plot visits"]
-    D -. inclusion .-> N["06_08<br/>Count cases"]
-    N -. counts .-> C["06_09<br/>Stage counts"]
+    A["Counts manifest"] -.-> C["06_09<br/>Stage counts"]
 
     classDef statmind fill:#AFE1A6,stroke:#38723F,color:#16391B,stroke-width:2px
-    class M,D,E,I,P,N,C statmind
+    class M,D,E,I,P,C statmind
     classDef project fill:#FFEB91,stroke:#846914,color:#3E3106,stroke-width:2px
     class T project
     classDef neutral fill:#E6E9ED,stroke:#66717C,color:#26313A,stroke-width:2px
-    class F neutral
+    class F,A neutral

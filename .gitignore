@@ -48,38 +48,43 @@ pass.txt
 *.tar.gz
 license.txt
 
+# Keep local studies, caches and settings left after the directory move private.
+/RS-fMRI/
+
 # Private execution configs and generated imaging artifacts
 **/*.local.json
 **/*.local.yaml
-RS-fMRI/support/pipeline/**/config.json
+RS-fMRI+T1/support/pipeline/**/config.json
 *.nii
 *.nii.gz
 *.dtseries.nii
 *.sif
 
 # Explicit user-approved CC0 public MRI sample; retain all other imaging exclusions.
-!/RS-fMRI/support/reproducibility/public_data/ds000030-1.0.0/sub-10159/anat/sub-10159_T1w.nii.gz
-!/RS-fMRI/support/reproducibility/public_data/ds000030-1.0.0/sub-10159/func/sub-10159_task-rest_bold.nii.gz
+!/RS-fMRI+T1/support/reproducibility/public_data/ds000030-1.0.0/sub-10159/anat/sub-10159_T1w.nii.gz
+!/RS-fMRI+T1/support/reproducibility/public_data/ds000030-1.0.0/sub-10159/func/sub-10159_task-rest_bold.nii.gz
 
 # Original result/assets may remain in an initialized live clone, never as imported source.
-/RS-fMRI/support/pipeline/.claude/
-/RS-fMRI/support/pipeline/.github/
-/RS-fMRI/support/pipeline/WARP.md
-/RS-fMRI/support/pipeline/**/*.png
-/RS-fMRI/support/pipeline/**/*.svg
-/RS-fMRI/support/pipeline/**/*.html
-/RS-fMRI/support/pipeline/**/*.ipynb
-/RS-fMRI/support/pipeline/s4_clinica/adni_subs.txt
+/RS-fMRI+T1/support/pipeline/.claude/
+/RS-fMRI+T1/support/pipeline/.github/
+/RS-fMRI+T1/support/pipeline/WARP.md
+/RS-fMRI+T1/support/pipeline/**/*.png
+/RS-fMRI+T1/support/pipeline/**/*.svg
+/RS-fMRI+T1/support/pipeline/**/*.html
+/RS-fMRI+T1/support/pipeline/**/*.ipynb
+/RS-fMRI+T1/support/pipeline/s4_clinica/adni_subs.txt
 
 # Local R dependency libraries; never publish installed packages.
 .R-library/
 
 # Private artifacts in the stage-based source layout
-RS-fMRI/0[1-8]-*/**/config.json
-RS-fMRI/0[1-8]-*/**/*.png
-RS-fMRI/0[1-8]-*/**/*.svg
-RS-fMRI/0[1-8]-*/**/*.html
-RS-fMRI/0[1-8]-*/**/*.ipynb
+RS-fMRI+T1/0[0-8]-*/**/config.json
+RS-fMRI+T1/legacy/**/config.json
+RS-fMRI+T1/legacy/**/adni_subs.txt
+RS-fMRI+T1/0[1-8]-*/**/*.png
+RS-fMRI+T1/0[1-8]-*/**/*.svg
+RS-fMRI+T1/0[1-8]-*/**/*.html
+RS-fMRI+T1/0[1-8]-*/**/*.ipynb
 
 # Private and downloaded atlas data
-/RS-fMRI/05-postprocessing/code/atlas_bold/02_atlases/
+/RS-fMRI+T1/05-postprocessing/code/atlas_bold/02_atlases/
