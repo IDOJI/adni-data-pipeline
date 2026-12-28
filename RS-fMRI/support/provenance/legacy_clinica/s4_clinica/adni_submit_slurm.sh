@@ -55,9 +55,9 @@ if [[ -n "$CONFIG_PATH" ]]; then
   fi
   echo "sourcing config from: $CONFIG_PATH"
   cd ${SCRIPT_DIR}/..
-  DICOM_ROOT=$(python -m utils.config_tools paths.raw_dicom_dir --config "$CONFIG_PATH")
-  path2slurmJobs=$(python -m utils.config_tools paths.slurm_jobs_dir --config "${CONFIG_PATH}")
-  path2subjectList=$(python -m utils.config_tools paths.raw_subject_list --config "${CONFIG_PATH}")
+  DICOM_ROOT=$(python -m utils.00_02_config_tools paths.raw_dicom_dir --config "$CONFIG_PATH")
+  path2slurmJobs=$(python -m utils.00_02_config_tools paths.slurm_jobs_dir --config "${CONFIG_PATH}")
+  path2subjectList=$(python -m utils.00_02_config_tools paths.raw_subject_list --config "${CONFIG_PATH}")
 
 fi
 

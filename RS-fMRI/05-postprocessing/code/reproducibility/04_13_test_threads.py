@@ -2,6 +2,9 @@
 """Plan, run and assess isolated tolerance-based numerical-thread experiments."""
 from __future__ import annotations
 
+from importlib import import_module
+import sys
+from pathlib import Path
 import argparse
 import copy
 import fcntl
@@ -10,21 +13,39 @@ import itertools
 import json
 import math
 import os
-from pathlib import Path
 import platform
 import re
 import shutil
 import statistics
 import subprocess
-import sys
 import time
 import uuid
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from compare import calibrate, compare, completed, digest, evaluate, protect, read, save, sha
-from execute import LAB, checked_copy, check_tree, docker_names, images, module, now, run_trial, tree_hashes
+_compare_thread_trials = import_module('05-postprocessing.code.reproducibility.04_16_compare_thread_trials')
+calibrate = _compare_thread_trials.calibrate
+compare = _compare_thread_trials.compare
+completed = _compare_thread_trials.completed
+digest = _compare_thread_trials.digest
+evaluate = _compare_thread_trials.evaluate
+protect = _compare_thread_trials.protect
+read = _compare_thread_trials.read
+save = _compare_thread_trials.save
+sha = _compare_thread_trials.sha
+_execute_thread_trials = import_module('05-postprocessing.code.reproducibility.04_15_execute_thread_trials')
+LAB = _execute_thread_trials.LAB
+checked_copy = _execute_thread_trials.checked_copy
+check_tree = _execute_thread_trials.check_tree
+docker_names = _execute_thread_trials.docker_names
+images = _execute_thread_trials.images
+module = _execute_thread_trials.module
+now = _execute_thread_trials.now
+run_trial = _execute_thread_trials.run_trial
+tree_hashes = _execute_thread_trials.tree_hashes
 
 
 def validate_config(cfg):
@@ -285,7 +306,7 @@ def run(root, execute=False, wait_idle=False, poll=60):
                 "idle_blockers": idle_reasons(plan)}
     with (root / "controller.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        slots = module("04_workflow/compute_slots.py")
+        slots = module("support/workflow/compute_slots.py")
         slots.configure(plan["shared_compute_root"])
         try:
             for case in plan["cases"]:

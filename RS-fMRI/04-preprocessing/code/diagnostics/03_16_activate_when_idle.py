@@ -9,7 +9,7 @@ import subprocess
 import time
 
 LAB = Path(__file__).resolve().parents[3]
-LAUNCHER = LAB / 'pipeline/s7c_ants_iteration_logging/run.py'
+LAUNCHER = LAB / '04-preprocessing/code/diagnostics/03_17_log_registration.py'
 
 
 def save(path, data):

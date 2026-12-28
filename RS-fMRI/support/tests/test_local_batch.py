@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-P = Path(__file__).resolve().parents[2] / '04_workflow/local_batch.py'
+P = Path(__file__).resolve().parents[2] / 'support/workflow/00_05_local_batch.py'
 spec = importlib.util.spec_from_file_location('local_batch_test', P)
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)

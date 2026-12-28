@@ -44,7 +44,7 @@ id_cols <- c("participant_id", "ses_id")
 # 0. I/O paths (config-driven, with command-line overrides)
 # =========================================================================
 # No paths are hardcoded. Each input/output is read from config/config_adni.yaml
-# (via utils.config_tools) and can be overridden with a flag:
+# (via utils.00_02_config_tools) and can be overridden with a flag:
 #
 #   Rscript 04-preprocessing/code/diagnostics/03_09_mriqc_outliers.R \
 #     [--config config/config_adni.yaml] \
@@ -59,7 +59,7 @@ id_cols <- c("participant_id", "ses_id")
   if (!is.na(i) && i < length(.cli)) .cli[[i + 1]] else NA_character_
 }
 
-# Rscript resolves compatibility links. The seeded source() runner supplies the protocol working directory.
+# The seeded source() runner supplies the protocol working directory.
 .script <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
 repo_root <- if (length(.script) == 1)
   normalizePath(file.path(dirname(normalizePath(.script)), "..", "..", "..", "support", "pipeline")) else normalizePath(getwd())
@@ -73,7 +73,7 @@ cfg_get <- function(key) {
   Sys.setenv(PYTHONPATH = paste(repo_root, old, sep = .Platform$path.sep))
   on.exit(Sys.setenv(PYTHONPATH = old), add = TRUE)
   val <- tryCatch(
-    suppressWarnings(system2("python", c("-m", "utils.config_tools", key,
+    suppressWarnings(system2("python", c("-m", "utils.00_02_config_tools", key,
                                          "--config", shQuote(config_path)),
                              stdout = TRUE, stderr = FALSE)),
     error = function(e) character(0)

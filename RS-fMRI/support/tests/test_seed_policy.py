@@ -8,7 +8,7 @@ import tomllib
 import pytest
 
 LAB = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(LAB/'04_workflow'))
+sys.path.insert(0, str(LAB/'support/workflow'))
 import seed_policy as policy
 
 
@@ -33,10 +33,10 @@ def test_invalid_seed_fails_closed(seed):
 
 def test_new_run_examples_use_master_seed_1123():
     assert policy.DEFAULT_SEED == 1123
-    for name in ('03_config/local_batch.example.json', '03_config/local_batch.seeded.example.json',
-                 '03_config/xcpd_linc.example.json', '03_config/xcpd_linc.seeded.example.json',
-                 'pipeline/s7a_volume_workflow/config.example.json',
-                 'pipeline/s7a_volume_workflow/config.seeded.example.json'):
+    for name in ('04-preprocessing/code/sessionwise_preprocessing/local_batch.example.json', '04-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json',
+                 '05-postprocessing/code/xcpd_linc.example.json', '05-postprocessing/code/xcpd_linc.seeded.example.json',
+                 '04-preprocessing/code/volume_workflow/config.example.json',
+                 '04-preprocessing/code/volume_workflow/config.seeded.example.json'):
         cfg = json.loads((LAB / name).read_text())
         cfg = cfg.get('preprocessing_template', cfg)
         if isinstance(cfg, str):
@@ -45,9 +45,9 @@ def test_new_run_examples_use_master_seed_1123():
 
 
 def test_old_xcpd_policy_rejected_before_seed_runtime_creation(tmp_path):
-    entry = LAB / 'pipeline/s10_xcpd_integrated_qc/pipeline_seeded.py'
+    entry = LAB / '05-postprocessing/code/xcpd_integrated_qc/04_01_seeded_xcpd.py'
     backend = policy.xcpd_backend(entry)
-    cfg = json.loads((LAB / '03_config/xcpd_linc.seeded.example.json').read_text())
+    cfg = json.loads((LAB / '05-postprocessing/code/xcpd_linc.seeded.example.json').read_text())
     cfg.pop('qc_policy_version')
     cfg['root'] = str(tmp_path / 'runtime')
     path = tmp_path / 'old.json'; path.write_text(json.dumps(cfg))
@@ -96,7 +96,7 @@ def test_mriqc_adapter_has_no_unsupported_cli_option(tmp_path):
     bad[bad.index(policy.MRIQC_IMAGE)] = 'mriqc@sha256:unreviewed'
     with pytest.raises(ValueError, match='audited image'):
         policy.docker(bad, 'mriqc', 357, tmp_path)
-    boot = load('04_workflow/seed_runtime/mriqc_bootstrap.py', 'seed_test_boot')
+    boot = load('support/workflow/seed_runtime/mriqc_bootstrap.py', 'seed_test_boot')
     with pytest.raises(ValueError, match='audited image'):
         boot.transform(b'not the reviewed source')
 
@@ -109,14 +109,14 @@ def session_config(root):
 
 
 def test_session_wrapper_and_legacy_builder_stay_separate(tmp_path):
-    seeded = load('pipeline/s7b_sessionwise_preprocessing/run_seeded.py', 'seed_test_session')
-    legacy = load('pipeline/s7b_sessionwise_preprocessing/run.py', 'seed_test_legacy')
+    seeded = load('04-preprocessing/code/sessionwise_preprocessing/03_03_run_seeded_session.py', 'seed_test_session')
+    legacy = load('04-preprocessing/code/sessionwise_preprocessing/03_04_run_session.py', 'seed_test_legacy')
     cfg = session_config(tmp_path/'new')
     case = {'subject':'ADNI999S9999', 'session':'20000101'}
     seeded_cmd, _ = seeded.command(cfg, 'fmriprep', case, 'example@sha256:test')
     legacy_cmd, _ = legacy.command(cfg, 'fmriprep', case, 'example@sha256:test')
     assert '--skull-strip-fixed-seed' in seeded_cmd and '--skull-strip-fixed-seed' not in legacy_cmd
-    assert Path(seeded._backend.__file__).name == 'run_seeded.py'
+    assert Path(seeded._backend.__file__).name == '03_03_run_seeded_session.py'
     assert '--random-seed' not in seeded.command(cfg, 'mriqc', case, policy.MRIQC_IMAGE)[0]
     cfg['resources']['omp_nthreads'] = 2
     with pytest.raises(ValueError, match='omp_nthreads'):
@@ -131,7 +131,7 @@ def test_session_wrapper_and_legacy_builder_stay_separate(tmp_path):
     (128, 256, 9, (4, 32, 32)),
 ])
 def test_batch_sizes_slots_and_synchronizes_docker_quota(monkeypatch, cpus, memory, count, expected):
-    batch = load('04_workflow/local_batch_seeded.py', 'seed_test_auto_batch')
+    batch = load('support/workflow/00_04_local_batch_seeded.py', 'seed_test_auto_batch')
     resources = batch.imaging_resources
     monkeypatch.setattr(resources, 'docker_capacity', lambda: (cpus, memory * resources.GIB))
     cfg = dict(auto_resources=True, max_subjects=5, preprocessing_template={'resources': {'omp_nthreads': 1}},
@@ -150,7 +150,7 @@ def test_batch_sizes_slots_and_synchronizes_docker_quota(monkeypatch, cpus, memo
 
 
 def test_resource_probe_rejects_invalid_data_and_refuses_inadequate_memory(monkeypatch):
-    resources = load('04_workflow/imaging_resources.py', 'test_imaging_resources')
+    resources = load('support/workflow/imaging_resources.py', 'test_imaging_resources')
     from subprocess import CompletedProcess
 
     def docker(command, **kwargs):
@@ -165,7 +165,7 @@ def test_resource_probe_rejects_invalid_data_and_refuses_inadequate_memory(monke
 
 
 def test_batch_rebinds_only_unexecuted_routes_and_selects_seeded_postprocessing(tmp_path):
-    batch = load('04_workflow/local_batch_seeded.py', 'seed_test_batch')
+    batch = load('support/workflow/00_04_local_batch_seeded.py', 'seed_test_batch')
     root = tmp_path/'batch'
     (root/'config').mkdir(parents=True)
     (root/'control').mkdir()
@@ -174,10 +174,10 @@ def test_batch_rebinds_only_unexecuted_routes_and_selects_seeded_postprocessing(
     batch.base.save(root/'control/manifest.json', {'registry_sha256':'old'})
     batch.bind_prepared_routes(root)
     new = batch.base.read(root/'config/continuation.json')
-    assert new['subjects']['ADNI999S9999']['backend'].endswith('/run_seeded.py')
+    assert new['subjects']['ADNI999S9999']['backend'].endswith('/03_03_run_seeded_session.py')
     assert batch.base.read(root/'control/manifest.json')['registry_sha256'] == batch.base.sha(root/'config/continuation.json')
-    post = batch.module('test_post', 'pipeline/s10_xcpd_integrated_qc/pipeline.py')
-    assert Path(post.__file__).name == 'pipeline_seeded.py'
+    post = batch.module('test_post', '05-postprocessing/code/xcpd_integrated_qc/04_02_run_xcpd.py')
+    assert Path(post.__file__).name == '04_01_seeded_xcpd.py'
     log = root/'case/logs/old/run.json'
     log.parent.mkdir(parents=True)
     log.write_text('{}')
@@ -186,7 +186,7 @@ def test_batch_rebinds_only_unexecuted_routes_and_selects_seeded_postprocessing(
 
 
 def test_r_wrapper_requires_isotree_seed_support_and_new_output(tmp_path):
-    r = load('04_workflow/iqm_seeded.py', 'seed_test_r')
+    r = load('support/workflow/00_19_iqm_seeded.py', 'seed_test_r')
     cmd = r.command('/external/config.yaml', tmp_path/'new')
     expression = cmd[cmd.index('-e')+1]
     assert 'set.seed(1123)' in expression and 'iso_seed' in expression
@@ -199,7 +199,7 @@ def test_r_wrapper_requires_isotree_seed_support_and_new_output(tmp_path):
 
 def test_actual_session_receipt_cache_and_transport_include_seed_controls(tmp_path, monkeypatch):
     from types import SimpleNamespace
-    seeded = load('pipeline/s7b_sessionwise_preprocessing/run_seeded.py', 'seed_receipt_session')
+    seeded = load('04-preprocessing/code/sessionwise_preprocessing/03_03_run_seeded_session.py', 'seed_receipt_session')
     cfg = session_config(tmp_path/'run')
     case = {'subject':'ADNI999S9999', 'session':'20000101'}
     intake = Path(cfg['runtime'])/'results/step5/intake_decisions.tsv'
@@ -231,8 +231,8 @@ def test_actual_session_receipt_cache_and_transport_include_seed_controls(tmp_pa
 
 
 def test_volume_and_xcpd_real_builders_propagate_fixed_seed(tmp_path):
-    volume = load('pipeline/s7a_volume_workflow/pipeline_seeded.py', 'seed_volume')
-    cfg = json.loads((LAB/'pipeline/s7a_volume_workflow/config.seeded.example.json').read_text())
+    volume = load('04-preprocessing/code/volume_workflow/03_20_seeded_volume_workflow.py', 'seed_volume')
+    cfg = json.loads((LAB/'04-preprocessing/code/volume_workflow/config.seeded.example.json').read_text())
     cfg['paths'] = {key:str(tmp_path/key) for key in volume.PATH_KEYS}
     cfg['fs_license'] = str(tmp_path/'license.txt')
     cfg['random_seed'] = 357
@@ -248,8 +248,8 @@ def test_volume_and_xcpd_real_builders_propagate_fixed_seed(tmp_path):
     assert '--skull-strip-fixed-seed' in args and 'ANTS_RANDOM_SEED=357' in args
     args = volume.build_command(cfg, 'xcpd', run, 'example@sha256:synthetic')
     assert '--skull-strip-fixed-seed' not in args and 'PYTHONHASHSEED=357' in args
-    post = load('pipeline/s10_xcpd_integrated_qc/pipeline_seeded.py', 'seed_xcpd')
-    cfg = json.loads((LAB/'03_config/xcpd_linc.seeded.example.json').read_text())
+    post = load('05-postprocessing/code/xcpd_integrated_qc/04_01_seeded_xcpd.py', 'seed_xcpd')
+    cfg = json.loads((LAB/'05-postprocessing/code/xcpd_linc.seeded.example.json').read_text())
     cfg.update(random_seed=357, root=str(tmp_path/'post'), _config_id='synthetic', license='/external/license.txt', templateflow='/external/templateflow')
     row = {'sub':'sub-ADNI999S9999', 'ses':'ses-M000', 'task':'task-rest', 'source_pair':str(tmp_path/'pair')}
     args = post.command(cfg, row, tmp_path/'attempt', 'synthetic')
@@ -267,8 +267,8 @@ def test_volume_and_xcpd_real_builders_propagate_fixed_seed(tmp_path):
 
 
 def test_volume_refuses_historical_log_root_before_initializing_policy(tmp_path):
-    volume = load('pipeline/s7a_volume_workflow/pipeline_seeded.py', 'seed_old_volume')
-    cfg = json.loads((LAB/'pipeline/s7a_volume_workflow/config.seeded.example.json').read_text())
+    volume = load('04-preprocessing/code/volume_workflow/03_20_seeded_volume_workflow.py', 'seed_old_volume')
+    cfg = json.loads((LAB/'04-preprocessing/code/volume_workflow/config.seeded.example.json').read_text())
     cfg['paths'] = {key:str(tmp_path/key) for key in volume.PATH_KEYS}
     cfg['fs_license'] = str(tmp_path/'license.txt')
     cfg['random_seed'] = 357
@@ -283,8 +283,8 @@ def test_volume_refuses_historical_log_root_before_initializing_policy(tmp_path)
 
 
 def test_guarded_entry_preserves_gates_and_selects_seeded_backend(tmp_path):
-    gate = load('pipeline/s5d_bids_identity/guarded_runner_seeded.py', 'seed_guard')
-    assert Path(gate.backend().__file__).name == 'run_seeded.py'
+    gate = load('03-bids/code/bids_identity/02_22_prepare_seeded_pair.py', 'seed_guard')
+    assert Path(gate.backend().__file__).name == '03_03_run_seeded_session.py'
     template = tmp_path/'template.yaml'
     template.write_text('random_seed: 357\nresources:\n  omp_nthreads: 1\n')
     with pytest.raises(ValueError, match='seed_policy'):
@@ -292,17 +292,17 @@ def test_guarded_entry_preserves_gates_and_selects_seeded_backend(tmp_path):
     assert not (tmp_path/'runtime').exists()
 
 
-def test_numbered_runner_reuses_the_historical_seed_cache_identity(tmp_path):
+def test_numbered_runner_records_current_seed_sources(tmp_path):
     import hashlib
 
-    pair = LAB / '03-imaging/sessionwise_preprocessing'
-    historical = [pair / 'run_seeded.py', pair / 'run.py']
-    expected = {str(path.relative_to(LAB)): policy.sha(path) for path in historical}
+    pair = LAB / '04-preprocessing/code/sessionwise_preprocessing'
+    sources = [pair / '03_03_run_seeded_session.py', pair / '03_04_run_session.py']
+    expected = {str(path.relative_to(LAB)): policy.sha(path) for path in sources}
     digest = hashlib.sha256(json.dumps(expected, sort_keys=True).encode()).hexdigest()
     cfg = session_config(tmp_path / 'run')
     case = {'subject': 'ADNI999S9999', 'session': '20000101'}
     signatures = []
-    for entry in (historical[0], historical[0].resolve()):
+    for entry in (sources[0], sources[0].resolve()):
         command, _ = policy.session_backend(entry).command(cfg, 'fmriprep', case, 'example@sha256:test')
         assert f'ADNI_SEEDED_RUNNER_SHA256={digest}' in command
         signatures.append(command)

@@ -1,28 +1,46 @@
 """Arrange selected NIfTI/JSON pairs from a participant directory as BIDS."""
+from importlib import import_module
+import sys
+from pathlib import Path
 from collections import Counter, defaultdict
 import gzip
 import hashlib
 import json
 import math
-from pathlib import Path
 import re
 import shutil
 from tempfile import TemporaryDirectory
 
 import zlib
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
 import nibabel as nib
 from pydicom.uid import RE_VALID_UID
 
-from s3b_image_selection.selection_identity import scan_date
+scan_date = import_module('01-selection.code.image_selection.01_05_selection_identity').scan_date
 from _shared import new_output, read, sha
-from s4_dcm2niix.convert import (
-    AUDIT_FIELDS, EVIDENCE, GENERATOR, HASH_FIELDS, ORIGINAL_HASH_FIELDS, HeldSeries,
-    conversion_stems, original_stem, pair_mapping, philips_repairs, publish_pairs, save, selected_rows,
-    validate_image, write_bids_metadata, write_evidence,
-)
-from s4_dcm2niix.phase_encoding import phase_repairs, verify_mayo_source
-from s5d_bids_identity import binding
+_convert_dicom = import_module('03-bids.code.02_03_convert_dicom')
+AUDIT_FIELDS = _convert_dicom.AUDIT_FIELDS
+EVIDENCE = _convert_dicom.EVIDENCE
+GENERATOR = _convert_dicom.GENERATOR
+HASH_FIELDS = _convert_dicom.HASH_FIELDS
+ORIGINAL_HASH_FIELDS = _convert_dicom.ORIGINAL_HASH_FIELDS
+HeldSeries = _convert_dicom.HeldSeries
+conversion_stems = _convert_dicom.conversion_stems
+original_stem = _convert_dicom.original_stem
+pair_mapping = _convert_dicom.pair_mapping
+philips_repairs = _convert_dicom.philips_repairs
+publish_pairs = _convert_dicom.publish_pairs
+save = _convert_dicom.save
+selected_rows = _convert_dicom.selected_rows
+validate_image = _convert_dicom.validate_image
+write_bids_metadata = _convert_dicom.write_bids_metadata
+write_evidence = _convert_dicom.write_evidence
+_restore_phase_encoding = import_module('03-bids.code.02_27_restore_phase_encoding')
+phase_repairs = _restore_phase_encoding.phase_repairs
+verify_mayo_source = _restore_phase_encoding.verify_mayo_source
+binding = import_module('03-bids.code.bids_identity.02_26_bind_pairs')
 
 
 def discover_rows(original):

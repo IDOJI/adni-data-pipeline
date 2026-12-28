@@ -1,9 +1,14 @@
+from importlib import import_module
+import sys
+from pathlib import Path
 import os
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
 import pandas as pd
 import re
 import hashlib
-from parsers.path_strategies.base import PathStrategy
-from parsers.path_strategies.default_flat import DefaultFlatStrategy
+PathStrategy = import_module('03-bids.code.post_clinica_qc.create_mastersheet.parsers.path_strategies.02_08_path_strategy').PathStrategy
+DefaultFlatStrategy = import_module('03-bids.code.post_clinica_qc.create_mastersheet.parsers.path_strategies.02_09_default_flat').DefaultFlatStrategy
 
 class AnchorTable:
     def __init__(self, strategy, cache_path="data/anchor_df.csv", hash_path="data/anchor_hash.txt"):

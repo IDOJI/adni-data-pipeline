@@ -1,10 +1,16 @@
 """Check downstream scan identities against the same selection used for binding."""
-import json
+from importlib import import_module
+import sys
 from pathlib import Path
+import json
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from _shared import sha
-from s3b_image_selection.selection_identity import image_id, scan_date
-from s5d_bids_identity import binding
+_selection_identity = import_module('01-selection.code.image_selection.01_05_selection_identity')
+image_id = _selection_identity.image_id
+scan_date = _selection_identity.scan_date
+binding = import_module('03-bids.code.bids_identity.02_26_bind_pairs')
 
 
 def study_selection(study):
@@ -29,7 +35,9 @@ def session_index(study, sessions):
     proof = binding.proof_files(receipt)
     if proof.get('kind') != 'image_pair_selection_v4':
         return None
-    from s4_dcm2niix.convert import pair_mapping, selected_rows
+    _convert_dicom = import_module('03-bids.code.02_03_convert_dicom')
+    pair_mapping = _convert_dicom.pair_mapping
+    selected_rows = _convert_dicom.selected_rows
     rows = pair_mapping(proof, selected_rows(proof))
     return {(row['bids_subject_id'], row['bids_session_id']): row for row in rows}
 

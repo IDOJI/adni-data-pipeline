@@ -1,23 +1,28 @@
 #!/usr/bin/env python3
 """Describe mask exclusion versus EPI reference and anatomical tissue support; never change QC."""
+from importlib import import_module
+import sys
+from pathlib import Path
 import argparse
 import json
-from pathlib import Path
-import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 import nibabel as nb
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'pipeline'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'support/pipeline'))
 from _shared import finish, new_output, read, sha, snapshot, write, verify_bundle
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from atlas_contracts import entities, grid_equal
+_atlas_contracts = import_module('05-postprocessing.code.atlas_bold.04_10_atlas_contracts')
+entities = _atlas_contracts.entities
+grid_equal = _atlas_contracts.grid_equal
 
 
 def diagnose(extraction, mask, boldref, t1w, gm_probability, anatomical_mask, output_dir):
     folder = Path(extraction).resolve(); rec = verify_bundle(folder, 'atlas_bold_timeseries_v1')
     required = {'atlas_on_bold_grid.nii.gz', 'roi_coverage.tsv'}
     if not required <= set(rec['outputs_sha256']): raise ValueError('Missing extraction evidence')
-    paths = [Path(__file__).with_name('atlas_contracts.py'), folder / 'artifact.json', *[folder / n for n in sorted(required)], mask, boldref, t1w, gm_probability, anatomical_mask]
+    paths = [Path(__file__).with_name('04_10_atlas_contracts.py'), folder / 'artifact.json', *[folder / n for n in sorted(required)], mask, boldref, t1w, gm_probability, anatomical_mask]
     output = new_output(output_dir, paths); hashes = snapshot(paths)
     if hashes[str(Path(mask).resolve())] not in rec['inputs_sha256'].values():
         raise ValueError('Diagnostic mask was not used by extraction')

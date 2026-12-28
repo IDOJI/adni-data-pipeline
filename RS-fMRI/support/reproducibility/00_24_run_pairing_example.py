@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Exercise Image ID selection and BIDS binding offline with a synthetic study."""
-import argparse
-from pathlib import Path
-import subprocess
+from importlib import import_module
 import sys
+from pathlib import Path
+import argparse
+import subprocess
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import numpy as np
 
@@ -11,9 +14,15 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(ROOT / 'support/pipeline'))
 from _shared import read, sha, unchanged, verify_bundle
-from s4_dcm2niix.convert import original_stem, verify_conversion
-from s5d_bids_identity import binding
-from toy import external, image, table, write_json
+_convert_dicom = import_module('03-bids.code.02_03_convert_dicom')
+original_stem = _convert_dicom.original_stem
+verify_conversion = _convert_dicom.verify_conversion
+binding = import_module('03-bids.code.bids_identity.02_26_bind_pairs')
+_run_synthetic_example = import_module('support.reproducibility.00_21_run_synthetic_example')
+external = _run_synthetic_example.external
+image = _run_synthetic_example.image
+table = _run_synthetic_example.table
+write_json = _run_synthetic_example.write_json
 
 
 SUBJECT = '999_S_9999'

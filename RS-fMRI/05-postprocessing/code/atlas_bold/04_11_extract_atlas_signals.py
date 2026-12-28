@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Extract discrete-atlas BOLD means with explicit space, label and coverage audits."""
+from importlib import import_module
+import sys
+from pathlib import Path
 import argparse
 from collections import Counter
 import csv
 import json
 import math
-from pathlib import Path
 import re
-import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 import nibabel as nb
 from nibabel.processing import resample_from_to
@@ -16,8 +19,11 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT.parents[2] / "support/pipeline"))
-from sources import verify
-from atlas_contracts import entities, tr_seconds, grid_equal
+verify = import_module('05-postprocessing.code.atlas_bold.04_07_atlas_sources').verify
+_atlas_contracts = import_module('05-postprocessing.code.atlas_bold.04_10_atlas_contracts')
+entities = _atlas_contracts.entities
+tr_seconds = _atlas_contracts.tr_seconds
+grid_equal = _atlas_contracts.grid_equal
 from _shared import finish, new_output, read, sha, snapshot, unchanged, verify_bundle, write
 
 
@@ -53,7 +59,7 @@ def registered(catalog, atlas_id):
         if e['source'] == 'templateflow':
             template = lock['templateflow']['templates'][e['space']]
             path = ROOT / lock['templateflow']['path'] / template['path']
-            from sources import git
+            git = import_module('05-postprocessing.code.atlas_bold.04_07_atlas_sources').git
             if git(path, 'rev-parse', 'HEAD') != template['commit'] or template['commit'] != e['source_commit']:
                 raise ValueError('Template dataset commit mismatch')
         elif lock[e['source']]['commit'] != e['source_commit']:
@@ -159,7 +165,7 @@ def process(bold, mask, atlas_id, space, input_kind, output_dir, catalog=None, b
     current = entities(bold)
     if current.get('space') and current['space'] != space:
         raise ValueError('BOLD filename space differs from declared space')
-    paths = files + [ROOT / 'atlas_contracts.py', Path(bold), Path(mask)] + [Path(p) for p in (bold_json, sample_mask) if p]
+    paths = files + [ROOT / '04_10_atlas_contracts.py', Path(bold), Path(mask)] + [Path(p) for p in (bold_json, sample_mask) if p]
     retained = None
     if run_link and (not inclusion or not image_id):
         raise ValueError('Run link requires inclusion evidence and image ID')
@@ -174,13 +180,13 @@ def process(bold, mask, atlas_id, space, input_kind, output_dir, catalog=None, b
             verify_bundle(directory, kind)
             paths.extend([Path(directory) / 'artifact.json', Path(directory) / filename])
     if frame_map or run_link:
-        paths.append(ROOT / 'adapters.py')
+        paths.append(ROOT / '04_09_atlas_inputs.py')
     if run_link:
         paths.extend([Path(inclusion) / 'artifact.json', Path(inclusion) / 'inclusion_audit.tsv'])
     output = new_output(output_dir, paths)
     hashes = snapshot(paths)
     if run_link:
-        from adapters import validated_run_link
+        validated_run_link = import_module('05-postprocessing.code.atlas_bold.04_09_atlas_inputs').validated_run_link
         retained = validated_run_link(run_link, inclusion, image_id, bold, hashes[str(Path(bold).resolve())])
     image = nb.load(bold, mmap=True, keep_file_open=True)
     brain = nb.load(mask)
@@ -203,7 +209,7 @@ def process(bold, mask, atlas_id, space, input_kind, output_dir, catalog=None, b
     tr = tr_seconds(image, metadata)
     acquisition = None
     if frame_map:
-        from adapters import validated_frame_map
+        validated_frame_map = import_module('05-postprocessing.code.atlas_bold.04_09_atlas_inputs').validated_frame_map
         acquisition = validated_frame_map(frame_map, hashes[str(Path(bold).resolve())], image.shape[3], tr, bold)
     frames = time_mask(sample_mask, image.shape[3])
     if len(frames) < 2:
@@ -304,8 +310,8 @@ def process(bold, mask, atlas_id, space, input_kind, output_dir, catalog=None, b
         'maximum_loaded_bold_frames': 1, 'inclusion_status': retained['INCLUSION_STATUS'] if retained else 'not_checked',
         'time_axis_status': 'original_acquisition_mapped' if acquisition else 'input_relative_only',
         'run_link_status': 'uid_date_raw_bids_sources_verified' if run_link else 'direct_inclusion' if inclusion else 'not_checked',
-        'adapter_sha256': sha(ROOT / 'adapters.py') if frame_map or run_link else None,
-        'contracts_sha256': sha(ROOT / 'atlas_contracts.py'),
+        'adapter_sha256': sha(ROOT / '04_09_atlas_inputs.py') if frame_map or run_link else None,
+        'contracts_sha256': sha(ROOT / '04_10_atlas_contracts.py'),
         'spatial_registration_verified': False, 'implementation_sha256': sha(__file__),
         'scope': 'Volumetric label means and QC only; no atlas warping, denoising, FC, or final research-readiness claim.'})
 

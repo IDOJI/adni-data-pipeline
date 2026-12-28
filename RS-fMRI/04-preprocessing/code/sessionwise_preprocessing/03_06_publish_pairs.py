@@ -1,8 +1,12 @@
 """Publish completed outputs under participant/EPI_YYYYMMDD_MT1_YYYYMMDD."""
-import argparse,datetime,json,os,shutil,subprocess,sys,fcntl
+from importlib import import_module
+import sys
 from pathlib import Path
+import argparse,datetime,json,os,shutil,subprocess,fcntl
 from tempfile import TemporaryDirectory
 from zoneinfo import ZoneInfo
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 def pair_id_for_dates(epi_date, mt1_date):
     epi = datetime.date.fromisoformat(epi_date)
@@ -12,7 +16,7 @@ def pair_id_for_dates(epi_date, mt1_date):
 
 def archive_id(plan, dates):
     if plan.get('session_scheme') == 'image_ids':
-        from s3b_image_selection.selection_identity import pair_session_id
+        pair_session_id = import_module('01-selection.code.image_selection.01_05_selection_identity').pair_session_id
         label = pair_session_id(plan['epi_image_id'], plan['t1_image_id']).removeprefix('ses-')
         if label != plan['session']:
             raise ValueError('Session label disagrees with verified EPI/T1 Image IDs')
@@ -93,9 +97,9 @@ def publish_verified_pair(root):
     import sys
     import yaml
 
-    sys.path.insert(0, str((Path(__file__).resolve().parents[3] / 'pipeline') / 's5d_bids_identity'))
-    import guarded_runner_seeded as gate
-    import continuation
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3] / '03-bids/code/bids_identity'))
+    gate = import_module('03-bids.code.bids_identity.02_22_prepare_seeded_pair')
+    continuation = import_module('03-bids.code.bids_identity.02_23_verify_continuation')
 
     root = Path(root).resolve()
     config = root / 'pair/verified-config.yaml'

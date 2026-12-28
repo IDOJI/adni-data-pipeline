@@ -13,10 +13,13 @@ The intent is that config paths in `config/config_adni.yaml` can point to these
 outputs for use by later pipeline steps.
 """
 
-import argparse
-import os
+from importlib import import_module
 import sys
 from pathlib import Path
+import argparse
+import os
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 
 # Allow running this script directly (so that "scripts" can be imported)
 HERE = Path(__file__).resolve().parent
@@ -26,7 +29,7 @@ if str(HERE) not in sys.path:
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from scripts.session_pipeline import SessionFilterPipeline
+SessionFilterPipeline = import_module('03-bids.code.post_clinica_qc.create_report.scripts.02_18_session_pipeline').SessionFilterPipeline
 
 
 # Keep this in sync with `SessionFilterPipeline.display_phase_summary`

@@ -1,4 +1,5 @@
 """Synthetic idle-handoff tests: no real containers, services or private data."""
+from importlib import import_module
 import importlib.util
 import json
 import plistlib
@@ -8,10 +9,10 @@ from types import SimpleNamespace
 import pytest
 
 LAB = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(LAB/'04_workflow'))
-import independent_repository as migration
-import cpu_budget
-import live_services
+sys.path.insert(0, str(LAB/'support/workflow'))
+migration = import_module('support.workflow.00_17_independent_repository')
+cpu_budget = import_module('support.workflow.00_10_cpu_budget')
+live_services = import_module('support.workflow.00_18_live_services')
 
 
 def save(path, value):
@@ -80,17 +81,17 @@ def test_pending_batch_never_stops_services(tmp_path, monkeypatch):
 
 
 def test_owned_binding_never_reads_absent_legacy_source(tmp_path):
-    path = LAB/'pipeline/s10_xcpd_integrated_qc/pipeline.py'
+    path = LAB/'05-postprocessing/code/xcpd_integrated_qc/04_02_run_xcpd.py'
     spec = importlib.util.spec_from_file_location('independent_test_xcpd', path)
     pipeline = importlib.util.module_from_spec(spec);spec.loader.exec_module(pipeline)
-    cfg = pipeline.load(LAB/'03_config/xcpd_linc.example.json')
+    cfg = pipeline.load(LAB/'05-postprocessing/code/xcpd_linc.example.json')
     cfg.update(root=str(tmp_path), repo=str(tmp_path/'absent-original-checkout'))
     config = tmp_path/'config.json';save(config, cfg)
     cid = cfg['run_id']+'-'+pipeline.digest(cfg)[:12]
     save(tmp_path/'postprocessing'/cid/'configuration.json', {**cfg, '_config_id':cid})
     save(tmp_path/'continuous5/settings.json', {'target_concurrency':5, 'global_compute_limit':5})
     binding = {'historical_repo':cfg['repo'],'effective_repo':str(pipeline.DEFAULT_UPSTREAM),
-        's8_sha256':{name:live_services.sha(pipeline.DEFAULT_UPSTREAM/'s8_final_qc'/(name+'.py'))
+        's8_sha256':{name:live_services.sha(live_services.qc_script(pipeline.DEFAULT_UPSTREAM, name))
                     for name in ['summarize_motion_from_confounds','extract_euler_from_freesurfer','finalize_inclusion']}}
     dep = tmp_path/'deployment.json';save(dep, {'root':str(tmp_path), 'xcpd_config_sha256':live_services.sha(config),
         'legacy_sources_sha256':{}, 'xcpd_config_id':cid, 'active_xcpd':{}, 'repository_binding':binding})
@@ -103,7 +104,7 @@ def test_owned_binding_never_reads_absent_legacy_source(tmp_path):
 
 
 def test_adapter_uses_environment_inside_owned_repository():
-    path = LAB/'pipeline/s7b_sessionwise_preprocessing/run.py'
+    path = LAB/'04-preprocessing/code/sessionwise_preprocessing/03_04_run_session.py'
     spec = importlib.util.spec_from_file_location('independent_adapter',path)
     adapter = importlib.util.module_from_spec(spec);spec.loader.exec_module(adapter)
     env = adapter.environment()
@@ -141,7 +142,7 @@ def test_cpu_service_moves_to_owned_source_without_starting_a_service(tmp_path, 
         'old_deployment':'/runtime/old-deployment.json', 'deployment':'/runtime/new-deployment.json','runtime':'/runtime'}
     migration.rewire_services(plan)
     data = plistlib.loads(path.read_bytes())
-    assert data['ProgramArguments'][2]==str(LAB/'04_workflow/cpu_budget.py')
+    assert data['ProgramArguments'][2]==str(LAB/'support/workflow/00_10_cpu_budget.py')
     assert '/old/checkout' not in json.dumps(data)
     assert (proof/'plists-before'/(label+'.plist')).exists()
 
@@ -163,13 +164,13 @@ def test_complete_idle_handoff_stays_stopped_and_preserves_original_configuratio
     label = 'com.codex.adni-sb-cpu-budget';plist = folder/(label+'.plist')
     plist.write_bytes(plistlib.dumps({'Label':label,'ProgramArguments':['/absent/original/checkout/.venv/bin/python','/old-tool.py']}))
     names = ['summarize_motion_from_confounds','extract_euler_from_freesurfer','finalize_inclusion']
-    protocol = LAB/'pipeline'
+    protocol = LAB/'support/pipeline'
     plan.update(repository=str(LAB.parent),python=str(LAB/'.venv/bin/python'),proof_directory=str(proof),
         files=[],bound_sources=[],settings_before_sha256=migration.sha(tmp_path/'continuous5/settings.json'),
         old_deployment=str(proof/'deployment.before.json'),old_deployment_sha256=migration.sha(proof/'deployment.before.json'),
         deployment=str(proof/'deployment.integrated.json'),xcpd_config=str(config),services=[label],
         old_python='/absent/original/checkout/.venv/bin/python',old_repository='/absent/original/checkout',
-        historical_s8_sha256={n:migration.sha(protocol/'s8_final_qc'/(n+'.py')) for n in names})
+        historical_s8_sha256={n:migration.sha(migration.qc_script(protocol, n)) for n in names})
     calls=[]
     def runner(args, **kwargs):
         calls.append(args);return SimpleNamespace(stdout='',stderr='',returncode=0)

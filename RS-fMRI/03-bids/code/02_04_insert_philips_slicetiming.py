@@ -40,6 +40,9 @@ Nothing is written in ``--dry-run`` mode; the report TSV is always written.
 
 from __future__ import annotations
 
+from importlib import import_module
+import sys
+from pathlib import Path
 import argparse
 import csv
 import json
@@ -47,17 +50,19 @@ import math
 import os
 import re
 import shutil
-import sys
 from datetime import datetime
-from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 # Ensure repo root is importable so ``utils.config_tools`` resolves regardless of cwd.
 REPO_ROOT = (Path(__file__).resolve().parents[2] / 'support/pipeline')
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from utils.config_tools import load_config, get_value  # noqa: E402
+_config_tools = import_module('support.pipeline.utils.00_02_config_tools')
+load_config = _config_tools.load_config
+get_value = _config_tools.get_value  # noqa: E402
 
 
 # --------------------------------------------------------------------------- #

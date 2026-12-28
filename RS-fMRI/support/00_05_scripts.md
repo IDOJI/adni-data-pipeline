@@ -2,7 +2,7 @@
 
 | Code | Purpose |
 |---|---|
-| [00_00_setup.py](00_00_setup.py) | Install historical command paths in a checkout. |
+| [00_00_setup.py](00_00_setup.py) | Check the numbered study directories without writing to the checkout. |
 | [00_01_env_setup.sh](pipeline/00_01_env_setup.sh) | Prepare the protocol environment. |
 | [00_02_config_tools.py](pipeline/utils/00_02_config_tools.py) | Read the protocol configuration from shell or Python. |
 | [00_03_inspect_pipeline.py](workflow/00_03_inspect_pipeline.py) | Check the installation and inspect protocol commands. |
@@ -62,7 +62,7 @@
 
 | File | Role | Used by |
 |---|---|---|
-| [setup.py](setup.py) | Provide the historical setup command and Python interface. | [Setup · compatibility](00_00_setup.py) |
+| [setup.py](setup.py) | Run the read-only layout check. | [Setup · layout check](00_00_setup.py) |
 | [imaging.py](start/support/imaging.py) | Schedule verified pairs, run isolated workers and publish handoffs. | [Steps 4–5, 7 · imaging dispatcher](../04-preprocessing/code/sessionwise_preprocessing/03_01_imaging.py) |
 | [mriqc_bootstrap.py](workflow/seed_runtime/mriqc_bootstrap.py) | Set MRIQC random seeds inside its container. | [Step 4 · MRIQC container entry](workflow/fixed_seed_v1/seed_policy.py) |
 | [sitecustomize.py](workflow/seed_runtime/sitecustomize.py) | Set seeds at Python startup inside the MRIQC container. | [Step 4 · MRIQC child processes](workflow/fixed_seed_v1/seed_policy.py) |

@@ -19,7 +19,7 @@
 | [`config/`](config/) | Settings templates, version pins and source records |
 | [`workflow/`](workflow/) | Batch orchestration, resource checks, recovery and the pairing study |
 | [`tests/`](tests/) | Software tests and fixtures |
-| [`pipeline/`](pipeline/README.md) | Shared processing utilities and compatibility paths |
+| [`pipeline/`](pipeline/README.md) | Shared processing utilities |
 | [`provenance/`](provenance/) | Source history and archived references |
 
 [Protocol methods](docs/00_01_protocol_index.md) · [Shared script index](00_05_scripts.md) · [Pinned versions](config/00_06_versions.md) · [Update an existing checkout](docs/00_14_update_guide.md)

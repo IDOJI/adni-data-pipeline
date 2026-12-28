@@ -4,7 +4,7 @@
 #
 # This script will create job_array_input files and corresponding SLURM job
 # array scripts to process subjects in batches of 499.
-# Paths are read from config/config_adni.yaml via utils.config_tools:
+# Paths are read from config/config_adni.yaml via utils.00_02_config_tools:
 #   - mriqc.bids_dir             : BIDS root input dir
 #   - mriqc.output_dir           : MRIQC derivatives root (mounted as /out)
 #   - mriqc.work_dir             : MRIQC work dir (mounted as /work)
@@ -46,19 +46,19 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ -n "$CONFIG_PATH" ]]; then
-  idir=$(python -m utils.config_tools mriqc.bids_dir --config "$CONFIG_PATH")
-  deriv_root=$(python -m utils.config_tools mriqc.output_dir --config "$CONFIG_PATH")
-  work_root=$(python -m utils.config_tools mriqc.work_dir --config "$CONFIG_PATH")
-  results_root=$(python -m utils.config_tools paths.mriqc_results_root --config "$CONFIG_PATH")
-  csv_path=$(python -m utils.config_tools qc.heuristics_final_table --config "$CONFIG_PATH")
-  img_path=$(python -m utils.config_tools containers.mriqc_image --config "$CONFIG_PATH")
+  idir=$(python -m utils.00_02_config_tools mriqc.bids_dir --config "$CONFIG_PATH")
+  deriv_root=$(python -m utils.00_02_config_tools mriqc.output_dir --config "$CONFIG_PATH")
+  work_root=$(python -m utils.00_02_config_tools mriqc.work_dir --config "$CONFIG_PATH")
+  results_root=$(python -m utils.00_02_config_tools paths.mriqc_results_root --config "$CONFIG_PATH")
+  csv_path=$(python -m utils.00_02_config_tools qc.heuristics_final_table --config "$CONFIG_PATH")
+  img_path=$(python -m utils.00_02_config_tools containers.mriqc_image --config "$CONFIG_PATH")
 else
-  idir=$(python -m utils.config_tools mriqc.bids_dir)
-  deriv_root=$(python -m utils.config_tools mriqc.output_dir)
-  work_root=$(python -m utils.config_tools mriqc.work_dir)
-  results_root=$(python -m utils.config_tools paths.mriqc_results_root)
-  csv_path=$(python -m utils.config_tools qc.heuristics_final_table)
-  img_path=$(python -m utils.config_tools containers.mriqc_image)
+  idir=$(python -m utils.00_02_config_tools mriqc.bids_dir)
+  deriv_root=$(python -m utils.00_02_config_tools mriqc.output_dir)
+  work_root=$(python -m utils.00_02_config_tools mriqc.work_dir)
+  results_root=$(python -m utils.00_02_config_tools paths.mriqc_results_root)
+  csv_path=$(python -m utils.00_02_config_tools qc.heuristics_final_table)
+  img_path=$(python -m utils.00_02_config_tools containers.mriqc_image)
 fi
 
 if [[ -z "${idir:-}" || -z "${deriv_root:-}" || -z "${work_root:-}" || -z "${results_root:-}" || -z "${csv_path:-}" ]]; then

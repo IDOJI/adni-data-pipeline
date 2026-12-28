@@ -12,8 +12,8 @@ def module(name, path):
     spec=importlib.util.spec_from_file_location(name,ROOT/path)
     value=importlib.util.module_from_spec(spec);spec.loader.exec_module(value);return value
 
-receipt=module('receipt_contract','04_workflow/processing_time.py')
-observer=module('observer_contract','04_workflow/processing_timing.py')
+receipt=module('receipt_contract','support/workflow/00_12_processing_time.py')
+observer=module('observer_contract','support/workflow/00_11_processing_timing.py')
 
 @pytest.fixture(autouse=True)
 def no_real_observation(monkeypatch):

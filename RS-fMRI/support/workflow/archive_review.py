@@ -1,8 +1,12 @@
 """Read-only handoff from completed Image ID studies to joint Step 7 review."""
+from importlib import import_module
+import sys
+from pathlib import Path
 from copy import copy
 import json
-from pathlib import Path
 import re
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from archive_files import checked, digest, encoded, require
 from _shared import read
@@ -11,7 +15,7 @@ from _shared import read
 def capture(folder, people, shared, datasets):
     """Check native receipts on the source host before recording portable evidence."""
     from support import imaging
-    from s10_xcpd_integrated_qc import pipeline_seeded as xcpd
+    xcpd = import_module('05-postprocessing.code.xcpd_integrated_qc.04_01_seeded_xcpd')
 
     app = xcpd.Pipeline.completed_study(folder / 'xcpd.json')
     identities = imaging.qc_pairs(folder, app)

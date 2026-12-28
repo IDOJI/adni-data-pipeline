@@ -1,21 +1,24 @@
 #!/usr/bin/env python3
 """Run a private anatomical-reference study across Steps 1, 3, 4, 5 and 6."""
+from importlib import import_module
+import sys
+from pathlib import Path
 import argparse
 from collections import Counter
 import json
 import math
-from pathlib import Path
 import platform
 from statistics import mean
 import subprocess
-import sys
 from tempfile import TemporaryDirectory
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / 'start'), str(HERE.parent / 'pipeline')]
 from _shared import finish, new_output, read, sha, snapshot, unchanged, verify_bundle, write
 from pairing_cohort import ARMS, PLAN_FIELDS, RECEIPT, SEED, compare, pilot, verify_inputs
-from s5d_bids_identity.binding import proof_files
+proof_files = import_module('03-bids.code.bids_identity.02_26_bind_pairs').proof_files
 
 
 def directory(path):

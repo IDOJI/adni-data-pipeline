@@ -1,4 +1,5 @@
 """Collection-to-exact-pair regression tests; all images and identities are synthetic."""
+from importlib import import_module
 import importlib.util
 import json
 from pathlib import Path
@@ -7,9 +8,9 @@ import sys
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-STEP = ROOT / 'pipeline/s3b_image_selection'
+STEP = ROOT / '01-selection/code/image_selection'
 sys.path.insert(0, str(STEP))
-spec = importlib.util.spec_from_file_location('date_image_selection', STEP / 'run.py')
+spec = importlib.util.spec_from_file_location('date_image_selection', STEP / '01_04_select_images.py')
 selection = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(selection)
 from _shared import finish, read, write
@@ -44,7 +45,7 @@ def setup(tmp, rows=None, qualities=None):
 def test_collection_to_binding_and_guarded_runner(tmp_path):
     # The actual binding fixture contains synthetic NIfTI/JSON and independent hashes.
     from test_bids_binding import fixture
-    import binding
+    binding = import_module('03-bids.code.bids_identity.02_26_bind_pairs')
     binding_cfg, binding_path, _, _, _ = fixture(tmp_path, session='EPII200T1I100')
     cfg, path, _ = setup(tmp_path)
     summary = selection.run(path)
@@ -247,7 +248,7 @@ def test_confirmed_conversion_exclusion_cannot_reenter_reference_pool(tmp_path):
 
 
 def test_selection_source_changes_invalidate_binding_receipt(tmp_path):
-    from s5d_bids_identity import binding
+    binding = import_module('03-bids.code.bids_identity.02_26_bind_pairs')
     cfg, path, source = setup(tmp_path)
     selection.run(path)
     source.write_text('changed')
@@ -276,7 +277,7 @@ def test_existing_outputs_and_input_mutation_are_rejected(tmp_path, monkeypatch)
 
 
 def test_mixed_ida_search_is_not_a_download_list(tmp_path):
-    from reconcile import reconcile
+    reconcile = import_module('01-selection.code.image_selection.01_08_reconcile').reconcile
     cfg, path, source = setup(tmp_path)
     descriptions = ['MPRAGE','Axial rsfMRI (Eyes Open)','relCBF','Perfusion_Weighted',
                     'MoCoSeries','Axial pCASL (Eyes Open)','Axial MB DTI','Advanced fMRI',
@@ -335,7 +336,7 @@ def test_date_mapping_may_not_promote_archive_or_visit_date(tmp_path):
 
 def test_missing_grades_are_listed_for_inspection_and_excluded_from_study_download(tmp_path):
     from test_bids_binding import fixture
-    import binding
+    binding = import_module('03-bids.code.bids_identity.02_26_bind_pairs')
     binding_cfg, binding_path, *_ = fixture(tmp_path)
     cfg, path, _ = setup(tmp_path, qualities=[
         quality('100','T1', SOURCE_QC_STATUS='pending', QC_STATUS='unknown', QUALITY='', QC_REASON='no_matched_quality_record'),

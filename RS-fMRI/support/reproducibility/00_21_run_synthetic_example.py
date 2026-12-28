@@ -149,23 +149,23 @@ def fingerprint():
     try: commit = subprocess.check_output(['git', '-C', str(ROOT), 'rev-parse', 'HEAD'], text=True).strip()
     except subprocess.CalledProcessError: commit = None
     code = {str(p.relative_to(ROOT)): sha(p) for p in sorted(ROOT.rglob('*.py')) if '.venv' not in p.parts and '__pycache__' not in p.parts}
-    return dict(python=sys.version, platform=platform.platform(), machine=platform.machine(), packages=packages, git_commit=commit, code_sha256=code, upstream=json.loads((ROOT / '03_config/upstream.lock.json').read_text()), scope='Environment/code evidence, not a claim of numerical equivalence')
+    return dict(python=sys.version, platform=platform.platform(), machine=platform.machine(), packages=packages, git_commit=commit, code_sha256=code, upstream=json.loads((ROOT / 'support/config/upstream.lock.json').read_text()), scope='Environment/code evidence, not a claim of numerical equivalence')
 
 
 def commands(root):
     i = root / 'inputs'; o = root / 'outputs'
-    custom = ROOT / 'pipeline'
+    custom = ROOT
     def cmd(path, *args): return [sys.executable, str(path), *map(str, args)]
     return {
-        '3a': cmd(custom / 's3a_source_qc/run.py', '--mriqc-table', i/'MRIQC.csv', '--adni3-qc', i/'MAYO.csv', '--nfq', 'toy='+str(i/'NFQ.csv'), '--output-dir', o/'3a'),
-        '5c': cmd(custom / 's5c_validate_handoff/run.py', '--input', i/'final_heuristics.tsv', '--source-qc', o/'3a', '--output-dir', o/'5c'),
-        '5d': cmd(custom / 's5d_bids_identity/binding.py', '--config', i/'binding.json'),
-        '8': cmd(ROOT / 'pipeline/s8_final_qc/summarize_motion_from_confounds.py', '--derivatives-dir', i/'derivative_fixture', '--output-dir', o/'8'),
-        '8a': cmd(custom / 's8a_motion_duration_qc/run.py', '--bids-root', i/'bids', '--derivatives-root', i/'derivative_fixture', '--output-dir', o/'8a'),
-        '9a': cmd(custom / 's9a_validate_clinical/run.py', '--included', i/'included.tsv', '--scan-links', i/'scan_links.csv', '--dxsum', i/'DXSUM.csv', '--ptdemog', i/'PTDEMOG.csv', '--output-dir', o/'9a'),
-        '9b': cmd(custom / 's9b_validate_inclusion/run.py', '--source-qc', o/'3a', '--clinical', o/'9a', '--confirmed-st-absence', i/'confirmed_st_absence.csv', '--output-dir', o/'9b'),
-        '11': cmd(custom / 's11_atlas_bold/run.py', 'extract', '--bold', i/'atlas'/(BOLD+'_space-'+SPACE+'_desc-denoised_bold.nii.gz'), '--mask', i/'atlas/mask.nii.gz', '--atlas', 'toy', '--catalog', i/'atlas/catalog.json', '--space', SPACE, '--input-kind', 'denoised', '--bold-json', i/'atlas/bold.json', '--output-dir', o/'11'),
-        '12': cmd(custom / 's12_metrics_summary/run.py', '--archive-root', root/'fixture_archive', '--status', o/'12/status.json'),
+        '3a': cmd(custom / '01-selection/code/source_qc/01_01_audit_source_qc.py', '--mriqc-table', i/'MRIQC.csv', '--adni3-qc', i/'MAYO.csv', '--nfq', 'toy='+str(i/'NFQ.csv'), '--output-dir', o/'3a'),
+        '5c': cmd(custom / '03-bids/code/02_19_validate_handoff.py', '--input', i/'final_heuristics.tsv', '--source-qc', o/'3a', '--output-dir', o/'5c'),
+        '5d': cmd(custom / '03-bids/code/bids_identity/02_26_bind_pairs.py', '--config', i/'binding.json'),
+        '8': cmd(ROOT / '07-quality-control/code/06_02_summarize_motion_from_confounds.py', '--derivatives-dir', i/'derivative_fixture', '--output-dir', o/'8'),
+        '8a': cmd(custom / '07-quality-control/code/06_01_motion_duration.py', '--bids-root', i/'bids', '--derivatives-root', i/'derivative_fixture', '--output-dir', o/'8a'),
+        '9a': cmd(custom / '07-quality-control/code/06_06_validate_clinical.py', '--included', i/'included.tsv', '--scan-links', i/'scan_links.csv', '--dxsum', i/'DXSUM.csv', '--ptdemog', i/'PTDEMOG.csv', '--output-dir', o/'9a'),
+        '9b': cmd(custom / '07-quality-control/code/06_07_validate_inclusion.py', '--source-qc', o/'3a', '--clinical', o/'9a', '--confirmed-st-absence', i/'confirmed_st_absence.csv', '--output-dir', o/'9b'),
+        '11': cmd(custom / '05-postprocessing/code/atlas_bold/04_11_extract_atlas_signals.py', 'extract', '--bold', i/'atlas'/(BOLD+'_space-'+SPACE+'_desc-denoised_bold.nii.gz'), '--mask', i/'atlas/mask.nii.gz', '--atlas', 'toy', '--catalog', i/'atlas/catalog.json', '--space', SPACE, '--input-kind', 'denoised', '--bold-json', i/'atlas/bold.json', '--output-dir', o/'11'),
+        '12': cmd(custom / '06-export/code/05_03_summarize_scans.py', '--archive-root', root/'fixture_archive', '--status', o/'12/status.json'),
     }
 
 
@@ -183,11 +183,11 @@ def run(root, step):
     receipt = root / 'outputs' / ('done-' + step + '.json')
     if receipt.exists(): raise FileExistsError('Step already run; use a new toy root to repeat: ' + step)
     if step == '10':
-        qc = load_module('pipeline/s10_xcpd_integrated_qc/qc_report.py')
+        qc = load_module('05-postprocessing/code/xcpd_integrated_qc/04_05_qc_report.py')
         pair = root / PAIR
         row = json.loads((pair / 's10/toy-fixture/pre_qc.json').read_text())['rows'][0]
         row.update(xcpd_status='synthetic_fixture', xcpd_qc_status='review_required', xcpd_warnings=[WARNING])
-        cfg = json.loads((ROOT / '03_config/xcpd_linc.example.json').read_text())
+        cfg = json.loads((ROOT / '05-postprocessing/code/xcpd_linc.example.json').read_text())
         qc.write(pair, [row], cfg, 'toy-fixture')
         command = ['Python API qc_report.write', WARNING]
     else:

@@ -2,6 +2,9 @@
 """Auditable, shell-free Docker execution for the ADNI rs-fMRI volume protocol."""
 from __future__ import annotations
 
+from importlib import import_module
+import sys
+from pathlib import Path
 import argparse
 import copy
 import csv
@@ -10,17 +13,17 @@ import gzip
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
 import shlex
 import shutil
 import socket
 import struct
 import subprocess
-import sys
 import uuid
 
-import repair_xcpd_metadata as xcpd_metadata
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
+xcpd_metadata = import_module('04-preprocessing.code.volume_workflow.03_24_repair_xcpd_metadata')
 
 PATH_KEYS = ("bids", "fmriprep_output", "xcpd_output", "fmriprep_work", "xcpd_work", "templateflow", "logs")
 IDENTIFIER = re.compile(r"^[A-Za-z0-9]+$")

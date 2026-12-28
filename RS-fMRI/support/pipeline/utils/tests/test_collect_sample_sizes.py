@@ -7,7 +7,7 @@ import importlib.util
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-MODULE_PATH = REPO_ROOT / "s8_final_qc" / "collect_sample_sizes.py"
+MODULE_PATH = REPO_ROOT.parents[1] / '07-quality-control/code' / "06_08_collect_sample_sizes.py"
 
 _spec = importlib.util.spec_from_file_location("collect_sample_sizes", MODULE_PATH)
 csz = importlib.util.module_from_spec(_spec)
@@ -119,7 +119,7 @@ def test_write_manifest_roundtrips_and_renders(tmp_path: Path) -> None:
     # The renderer used by the whole toolchain should accept the written manifest.
     from importlib import import_module
     import sys
-    sys.path.insert(0, str(REPO_ROOT / "s8_final_qc"))
-    mst = import_module("make_sample_size_table")
+    sys.path.insert(0, str(REPO_ROOT.parents[1] / '07-quality-control/code'))
+    mst = import_module("06_09_make_sample_size_table")
     loaded = mst.load_stages(manifest, "sub", "ses")
     assert loaded[0].sessions == 2

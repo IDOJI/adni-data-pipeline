@@ -10,7 +10,7 @@ import pytest
 
 LAB = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(LAB / 'support/workflow'))
-sys.path.insert(0, str(LAB / 'pipeline'))
+sys.path.insert(0, str(LAB / 'support/pipeline'))
 from _shared import read, sha, write
 import paired_review as review
 

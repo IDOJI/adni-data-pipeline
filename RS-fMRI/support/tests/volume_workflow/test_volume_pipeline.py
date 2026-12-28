@@ -1,3 +1,4 @@
+from importlib import import_module
 import copy
 import hashlib
 import json
@@ -9,8 +10,8 @@ import tempfile
 import unittest
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "pipeline/s7a_volume_workflow"))
-import pipeline
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "04-preprocessing/code/volume_workflow"))
+pipeline = import_module('04-preprocessing.code.volume_workflow.03_21_volume_workflow')
 
 
 class PipelineTests(unittest.TestCase):
@@ -117,7 +118,7 @@ class PipelineTests(unittest.TestCase):
         for flag, value in expected.items():
             self.assertEqual(cmd[cmd.index(flag) + 1], value)
 
-    @mock.patch("pipeline.subprocess.run")
+    @mock.patch.object(pipeline.subprocess, "run")
     def test_resolve_image_uses_repository_digest(self, run):
         run.return_value = subprocess.CompletedProcess([], 0, json.dumps([{
             "Id": "sha256:imageid", "RepoDigests": ["nipreps/fmriprep@sha256:abcdef"],
@@ -125,8 +126,8 @@ class PipelineTests(unittest.TestCase):
         result = pipeline.resolve_image("nipreps/fmriprep:25.2.7")
         self.assertEqual(result["resolved"], "nipreps/fmriprep@sha256:abcdef")
 
-    @mock.patch("pipeline.resolve_image")
-    @mock.patch("pipeline.subprocess.run")
+    @mock.patch.object(pipeline, "resolve_image")
+    @mock.patch.object(pipeline.subprocess, "run")
     def test_nonzero_exit_is_recorded_and_lock_released(self, docker, image):
         image.return_value = {"resolved": "nipreps/fmriprep@sha256:abc", "os": "linux", "architecture": "amd64"}
         docker.return_value = subprocess.CompletedProcess([], 17)
@@ -140,8 +141,8 @@ class PipelineTests(unittest.TestCase):
         self.assertFalse((logroot / "pipeline.lock").exists())
         self.assertNotIn("shell", docker.call_args.kwargs)
 
-    @mock.patch("pipeline.resolve_image")
-    @mock.patch("pipeline.subprocess.run")
+    @mock.patch.object(pipeline, "resolve_image")
+    @mock.patch.object(pipeline.subprocess, "run")
     def test_repeated_runs_preserve_separate_provenance(self, docker, image):
         image.return_value = {"resolved": "nipreps/fmriprep@sha256:abc", "os": "linux", "architecture": "amd64"}
         docker.return_value = subprocess.CompletedProcess([], 0)
@@ -211,8 +212,8 @@ class PipelineTests(unittest.TestCase):
         changed["postprocessing"]["fd_threshold_mm"] = .4
         self.assertNotEqual(self.signature(config=changed, stage="xcpd"), xcp_original)
 
-    @mock.patch("pipeline.resolve_image")
-    @mock.patch("pipeline.subprocess.run")
+    @mock.patch.object(pipeline, "resolve_image")
+    @mock.patch.object(pipeline.subprocess, "run")
     def test_unknown_cache_prevents_docker_and_preserves_failure_log(self, docker, image):
         image.return_value = {"resolved": "nipreps/fmriprep@sha256:abc", "os": "linux", "architecture": "amd64"}
         work = Path(self.config["paths"]["fmriprep_work"]) / f"sub-{self.run['subject']}" / f"ses-{self.run['session']}"
@@ -226,8 +227,8 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(record["status"], "failed")
         self.assertFalse((logroot / "pipeline.lock").exists())
 
-    @mock.patch("pipeline.resolve_image")
-    @mock.patch("pipeline.subprocess.run")
+    @mock.patch.object(pipeline, "resolve_image")
+    @mock.patch.object(pipeline.subprocess, "run")
     def test_source_and_citations_captured_even_after_failed_container(self, docker, image):
         image.return_value = {"resolved": "nipreps/fmriprep@sha256:abc", "os": "linux", "architecture": "amd64"}
         output = Path(self.config["paths"]["fmriprep_output"])
@@ -291,9 +292,9 @@ class PipelineTests(unittest.TestCase):
         path.write_text(json.dumps(record))
         return path
 
-    @mock.patch("pipeline.xcpd_metadata.repair_run")
-    @mock.patch("pipeline.resolve_image")
-    @mock.patch("pipeline.subprocess.run")
+    @mock.patch.object(pipeline.xcpd_metadata, "repair_run")
+    @mock.patch.object(pipeline, "resolve_image")
+    @mock.patch.object(pipeline.subprocess, "run")
     def test_xcpd_success_runs_repair_and_captures_frozen_sources(self, docker, image, repair):
         self.prepare_xcpd_inputs()
         image.return_value = {"resolved": "pennlinc/xcp_d@sha256:abc", "os": "linux", "architecture": "amd64"}
@@ -324,9 +325,9 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual((path.parent / helper["path"]).read_bytes(), helper_source)
         self.assertEqual(helper["sha256"], hashlib.sha256(helper_source).hexdigest())
 
-    @mock.patch("pipeline.xcpd_metadata.repair_run")
-    @mock.patch("pipeline.resolve_image")
-    @mock.patch("pipeline.subprocess.run")
+    @mock.patch.object(pipeline.xcpd_metadata, "repair_run")
+    @mock.patch.object(pipeline, "resolve_image")
+    @mock.patch.object(pipeline.subprocess, "run")
     def test_xcpd_repair_failure_marks_successful_container_run_failed(self, docker, image, repair):
         self.prepare_xcpd_inputs()
         image.return_value = {"resolved": "pennlinc/xcp_d@sha256:abc", "os": "linux", "architecture": "amd64"}
@@ -345,9 +346,9 @@ class PipelineTests(unittest.TestCase):
         self.assertFalse((paths["logs"] / "pipeline.lock").exists())
         self.assertFalse(pipeline.xcpd_run_lock(paths, self.run).exists())
 
-    @mock.patch("pipeline.xcpd_metadata.repair_run")
-    @mock.patch("pipeline.resolve_image")
-    @mock.patch("pipeline.subprocess.run")
+    @mock.patch.object(pipeline.xcpd_metadata, "repair_run")
+    @mock.patch.object(pipeline, "resolve_image")
+    @mock.patch.object(pipeline.subprocess, "run")
     def test_xcpd_container_failure_never_calls_repair(self, docker, image, repair):
         self.prepare_xcpd_inputs()
         image.return_value = {"resolved": "pennlinc/xcp_d@sha256:abc", "os": "linux", "architecture": "amd64"}
@@ -362,7 +363,7 @@ class PipelineTests(unittest.TestCase):
         self.assertNotIn("metadata_repair", record)
         self.assertTrue((path.parent / record["metadata_repair_source"]["path"]).is_file())
 
-    @mock.patch("pipeline.xcpd_metadata.repair_run")
+    @mock.patch.object(pipeline.xcpd_metadata, "repair_run")
     def test_finalize_preserves_execution_and_uses_only_selected_lock(self, repair):
         repair.return_value = {"status": "already_valid_no_op"}
         source = self.save_execution()
@@ -384,7 +385,7 @@ class PipelineTests(unittest.TestCase):
                          pipeline.xcpd_metadata.SOURCE_BYTES)
         repair.assert_called_once()
 
-    @mock.patch("pipeline.xcpd_metadata.repair_run")
+    @mock.patch.object(pipeline.xcpd_metadata, "repair_run")
     def test_finalize_refuses_latest_failed_running_or_changed_input_not_older_success(self, repair):
         self.save_execution()
         changes = [{"status": "failed"}, {"status": "running"}, {"exit_code": 7},
@@ -396,7 +397,7 @@ class PipelineTests(unittest.TestCase):
                     pipeline.finalize_xcpd(self.config, self.config_path, self.run)
         repair.assert_not_called()
 
-    @mock.patch("pipeline.xcpd_metadata.repair_run")
+    @mock.patch.object(pipeline.xcpd_metadata, "repair_run")
     def test_finalize_failure_records_failure_without_rewriting_run(self, repair):
         source = self.save_execution()
         source_bytes = source.read_bytes()
@@ -410,8 +411,8 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(record["metadata_repair"]["status"], "failed")
         self.assertEqual(source.read_bytes(), source_bytes)
 
-    @mock.patch("pipeline.xcpd_metadata.repair_run")
-    @mock.patch("pipeline.subprocess.run")
+    @mock.patch.object(pipeline.xcpd_metadata, "repair_run")
+    @mock.patch.object(pipeline.subprocess, "run")
     def test_selected_output_lock_blocks_execute_and_finalize_without_removing_other_lock(self, docker, repair):
         self.prepare_xcpd_inputs()
         self.save_execution()
@@ -433,7 +434,7 @@ class PipelineTests(unittest.TestCase):
             pipeline.main(["finalize-xcpd", "--stage", "fmriprep", "--subject", self.run["subject"]])
         self.assertEqual(error.exception.code, 2)
 
-    @mock.patch("pipeline.xcpd_metadata.repair_run")
+    @mock.patch.object(pipeline.xcpd_metadata, "repair_run")
     def test_finalize_rejects_absent_history_and_different_output(self, repair):
         with self.assertRaisesRegex(pipeline.PipelineError, "No selected XCP-D"):
             pipeline.finalize_xcpd(self.config, self.config_path, self.run)
@@ -444,7 +445,7 @@ class PipelineTests(unittest.TestCase):
             pipeline.finalize_xcpd(self.config, self.config_path, self.run)
         repair.assert_not_called()
 
-    @mock.patch("pipeline.xcpd_metadata.repair_run")
+    @mock.patch.object(pipeline.xcpd_metadata, "repair_run")
     def test_finalize_detects_legacy_record_change_before_repair(self, repair):
         source = self.save_execution()
         latest = pipeline.latest_completed_xcpd_run

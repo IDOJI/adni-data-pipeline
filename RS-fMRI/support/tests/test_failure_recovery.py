@@ -1,4 +1,5 @@
 """Synthetic failure admission and execution-only recovery checks."""
+from importlib import import_module
 import importlib.util
 import json
 from pathlib import Path
@@ -7,14 +8,14 @@ from types import SimpleNamespace
 import pytest
 
 LAB = Path(__file__).resolve().parents[2]
-SOURCE = LAB/'04_workflow'
+SOURCE = LAB/'support/workflow'
 sys.path.insert(0, str(SOURCE))
-sys.path.insert(0, str(LAB/'pipeline/s5d_bids_identity'))
+sys.path.insert(0, str(LAB/'03-bids/code/bids_identity'))
 def module(name):
     spec = importlib.util.spec_from_file_location('recovery_test_'+name, SOURCE/(name+'.py'))
     m = importlib.util.module_from_spec(spec);spec.loader.exec_module(m);return m
-rolling = module('rolling')
-recovery = module('recovery_runner')
+rolling = module('00_06_rolling')
+recovery = module('00_15_recovery_runner')
 
 def test_terminal_failure_frees_slot_without_losing_history():
     states={'A':{'status':'deferred_or_failed','retry_plan':{'mriqc':{'remaining':0}}}}
@@ -73,7 +74,7 @@ def test_effective_execution_is_recorded_separately_from_cache_command(tmp_path)
     assert proof['effective_resource_argv'][3]=='16g' and proof['LLM_calls']==0
 
 def test_technical_retry_retains_review_and_rejects_other_blockers():
-    import review_continuation as review
+    review = import_module('03-bids.code.bids_identity.02_24_review_continuation')
     row={'EPI_KEY':'TEST:2000-01-01:I1','PTID':'TEST','EPI_IMAGE_ID':'1',
          'PROPOSED_T1_IMAGE_ID':'2','REVIEW_FLAGS':'epi_source:protocol_status_review:2',
          'READINESS_BLOCKERS':'pairing_review_pending','BIDS_IDENTITY_STATUS':'verified'}

@@ -1,13 +1,16 @@
 """Rolling subject window with isolated workers and unchanged verified S6/S7 runners."""
+from importlib import import_module
+import sys
+from pathlib import Path
 import argparse
 import fcntl
 import json
 import os
-from pathlib import Path
 import subprocess
-import sys
 import time
-import queue_service as q
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+q = import_module('support.workflow.00_07_queue_service')
 import source_review
 
 

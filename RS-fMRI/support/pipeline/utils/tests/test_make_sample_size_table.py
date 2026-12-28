@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-MODULE_PATH = REPO_ROOT / "s8_final_qc" / "make_sample_size_table.py"
+MODULE_PATH = REPO_ROOT.parents[1] / '07-quality-control/code' / "06_09_make_sample_size_table.py"
 
 _spec = importlib.util.spec_from_file_location("make_sample_size_table", MODULE_PATH)
 mst = importlib.util.module_from_spec(_spec)
@@ -116,7 +116,7 @@ def test_bad_row_raises(tmp_path: Path) -> None:
 
 def test_repo_manifest_renders(tmp_path: Path) -> None:
     """The committed manifest should load and render without error."""
-    manifest = REPO_ROOT / "s8_final_qc" / "sample_size_stages.tsv"
+    manifest = REPO_ROOT.parents[1] / '07-quality-control/code' / "sample_size_stages.tsv"
     stages = mst.load_stages(manifest, "sub", "ses")
     assert len(stages) >= 5
     assert stages[0].dropped_str == "-"

@@ -1,4 +1,5 @@
 """Behavioral audit tests: temporal alignment, provenance, and explicit incompleteness."""
+from importlib import import_module
 import csv
 import gzip
 import json
@@ -8,8 +9,16 @@ import sys
 import tempfile
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "pipeline/s7a_volume_workflow"))
-from audit_outputs import Audit, AuditError, column, infer_dummy, motion_duration_gate, nifti_header, sha256, xcpd_output_root
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "04-preprocessing/code/volume_workflow"))
+_audit_outputs = import_module('04-preprocessing.code.volume_workflow.03_23_audit_outputs')
+Audit = _audit_outputs.Audit
+AuditError = _audit_outputs.AuditError
+column = _audit_outputs.column
+infer_dummy = _audit_outputs.infer_dummy
+motion_duration_gate = _audit_outputs.motion_duration_gate
+nifti_header = _audit_outputs.nifti_header
+sha256 = _audit_outputs.sha256
+xcpd_output_root = _audit_outputs.xcpd_output_root
 
 
 def save_json(path, data):

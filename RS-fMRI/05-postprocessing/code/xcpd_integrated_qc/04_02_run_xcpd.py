@@ -1,6 +1,9 @@
 """Run-level ADNI S8/XCP-D orchestration. No model/API calls or data uploads."""
 from __future__ import annotations
 
+from importlib import import_module
+import sys
+from pathlib import Path
 import argparse
 import collections
 import contextlib
@@ -11,16 +14,16 @@ import importlib.util
 import json
 import math
 import os
-from pathlib import Path
 import platform
 import re
 import shlex
 import shutil
 import subprocess
-import sys
 import time
 import tomllib
 import uuid
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 import nibabel as nib
 import numpy as np
@@ -36,11 +39,14 @@ PHASE_FIELDS = ('phase_qc_status', 'phase_json_direction', 'phase_mayo_direction
                 'phase_mayo_row', 'phase_mriqc_row', 'phase_qc_reason')
 QC_POLICY = 'sessionwise-euler-nss-v1'
 LAB_ROOT = Path(__file__).resolve().parents[3]
-DEFAULT_UPSTREAM = LAB_ROOT / "pipeline"
-if str(LAB_ROOT / "04_workflow") not in sys.path:
-    sys.path.insert(0, str(LAB_ROOT / "04_workflow"))
+DEFAULT_UPSTREAM = LAB_ROOT / "support/pipeline"
+if str(LAB_ROOT / "support/workflow") not in sys.path:
+    sys.path.insert(0, str(LAB_ROOT / "support/workflow"))
+from protocol_source import qc_script
 from protocol_source import inspect_protocol
-from processing_time import add_timing, refresh_safely
+_processing_time = import_module('support.workflow.00_12_processing_time')
+add_timing = _processing_time.add_timing
+refresh_safely = _processing_time.refresh_safely
 
 
 def now():
@@ -127,7 +133,7 @@ def unique(rows, label):
 
 
 def upstream(repo, name):
-    path = Path(repo) / 's8_final_qc' / (name + '.py')
+    path = qc_script(repo, name)
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -789,7 +795,7 @@ class Pipeline:
         return Path(pair) / 's10' / self.config_id
 
     def verify_complete_pair(self, pair):
-        spec = importlib.util.spec_from_file_location('offload_gate', Path(__file__).with_name('offload_completed.py'))
+        spec = importlib.util.spec_from_file_location('offload_gate', Path(__file__).with_name('04_06_offload_completed.py'))
         mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
         pair = Path(pair)
         if self.cfg.get('verified_case_archives'):
@@ -823,7 +829,7 @@ class Pipeline:
         save(sd / 'provenance.json', {'created_at': now(), 'pipeline_sha256': sha(__file__),
              'repo_commit': inspect_protocol(LAB_ROOT)['repository_commit'],
              'protocol_source': inspect_protocol(LAB_ROOT),
-             's8_sha256': {n: sha(Path(self.cfg['repo']) / 's8_final_qc' / (n + '.py')) for n in ('summarize_motion_from_confounds', 'extract_euler_from_freesurfer', 'finalize_inclusion')},
+             's8_sha256': {n: sha(qc_script(self.cfg['repo'], n)) for n in ('summarize_motion_from_confounds', 'extract_euler_from_freesurfer', 'finalize_inclusion')},
              'pair_metadata': load(Path(pair) / 'pair_metadata.json'), 'xcpd_image': self.cfg['image']})
         for name, subset in [('auto_qc', rows), ('candidates', [r for r in rows if r['candidate']]),
                              ('excluded', [r for r in rows if r['pre_xcpd_qc_status'] == 'fail']),
@@ -881,7 +887,7 @@ class Pipeline:
                  'expected_rois': self.cfg['expected_rois'], 'space': self.cfg['space'],
                  'duration_settings':{k:self.cfg[k] for k in ('fd_threshold','min_time','dummy_scans','motion_filter_type','head_radius','censor_between')},
                  'tr':row['tr'],'n_original_volumes':row['n_original_volumes']})
-            shutil.copy2(Path(__file__).with_name('container_entry.py'), attempt / 'container_entry.py')
+            shutil.copy2(Path(__file__).with_name('04_03_container_entry.py'), attempt / 'container_entry.py')
             # Seeded command generation publishes a shared immutable source snapshot.
             with (self.hub / 'command.lock').open('a') as lock:
                 fcntl.flock(lock, fcntl.LOCK_EX)
@@ -1210,7 +1216,7 @@ class Pipeline:
         if not complete:
             return False
         sd = self.stage_dir(pair)
-        report_spec = importlib.util.spec_from_file_location('individual_qc_report', Path(__file__).with_name('qc_report.py'))
+        report_spec = importlib.util.spec_from_file_location('individual_qc_report', Path(__file__).with_name('04_05_qc_report.py'))
         reports = importlib.util.module_from_spec(report_spec); report_spec.loader.exec_module(reports)
         report_paths = reports.write(Path(pair), clean(merged), self.cfg, self.config_id)
         receipt = {'status': 'postprocessing_complete_final_QC_pending', 'config_id': self.config_id,
@@ -1332,7 +1338,7 @@ def main():
             if args.action == 'slurm':
                 # Export only; never submit jobs automatically.
                 s = p.cfg['slurm']
-                script = ['#!/bin/bash', f'#SBATCH --partition={s["partition"]}', f'#SBATCH --cpus-per-task={s["cpus"]}', f'#SBATCH --mem={s["mem_gb"]}G', f'#SBATCH --time={s["time"]}', f'#SBATCH --array=0-{max(0, len(commands)-1)}', 'set -euo pipefail', '# Review paths and the Apptainer image on the target cluster before submission.', 'python3 ' + shlex.quote(str(Path(__file__).with_name('slurm_task.py').resolve(strict=True))) + ' ' + shlex.quote(str(p.config_path)) + ' "$SLURM_ARRAY_TASK_ID"']
+                script = ['#!/bin/bash', f'#SBATCH --partition={s["partition"]}', f'#SBATCH --cpus-per-task={s["cpus"]}', f'#SBATCH --mem={s["mem_gb"]}G', f'#SBATCH --time={s["time"]}', f'#SBATCH --array=0-{max(0, len(commands)-1)}', 'set -euo pipefail', '# Review paths and the Apptainer image on the target cluster before submission.', 'python3 ' + shlex.quote(str(Path(__file__).with_name('04_04_slurm_task.py').resolve(strict=True))) + ' ' + shlex.quote(str(p.config_path)) + ' "$SLURM_ARRAY_TASK_ID"']
                 (p.hub / 'xcpd_array.slurm').write_text('\n'.join(script) + '\n')
             print(json.dumps({'candidates': len(commands), 'mapping': str(p.hub / 'dry_run.json')})); return
         while True:

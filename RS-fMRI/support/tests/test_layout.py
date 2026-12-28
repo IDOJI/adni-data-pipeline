@@ -178,7 +178,7 @@ def test_reader_guides_have_visible_github_outlines():
     assert not problems, '\n' + '\n'.join(problems)
 
 
-def test_bids_commands_restore_missing_import_links(tmp_path, monkeypatch):
+def test_bids_commands_use_only_numbered_sources(tmp_path, monkeypatch):
     # Use only tracked sources so the developer's installed aliases cannot mask a missing link.
     root = tmp_path / 'checkout/RS-fMRI'
     for source in tracked_paths(ROOT):
@@ -199,119 +199,29 @@ def test_bids_commands_restore_missing_import_links(tmp_path, monkeypatch):
     subprocess.run([sys.executable, ROOT / '01-selection/code/01_00_select_scans.py', study], check=True)
     command = [sys.executable, root / '03-bids/code/02_00_prepare_bids.py', study]
     subprocess.run([*command, 'convert', study / 'nifti_from_dicom'], check=True)
-    phase = root / '03-bids/dcm2niix/phase_encoding.py'
-    original = root / '03-bids/code/02_27_restore_phase_encoding.py'
-    assert phase.is_symlink() and phase.resolve() == original
-    phase.unlink()
     subprocess.run([*command, 'bind'], check=True)
-    assert phase.resolve() == original
     assert (study / '02-bids/binding/07.binding-receipt.json').is_file()
-
-    phase.unlink()
-    phase.write_text('local edit')
-    result = subprocess.run([*command, 'bind'], capture_output=True, text=True)
-    assert result.returncode and str(phase) in result.stderr
-    assert phase.read_text() == 'local edit'
+    assert not (root / '03-bids/dcm2niix').exists()
+    assert not any(p.is_symlink() for p in root.rglob('*'))
 
 
-def test_setup_migrates_links_from_an_existing_checkout(tmp_path):
-    root = tmp_path / 'RS-fMRI'
-    config = root / 'support/config'
-    config.mkdir(parents=True)
-    stage = root / '08-harmonization'
-    stage.mkdir()
-    settings = stage / 'profile.json'
-    settings.write_text('{}')
-    (config / 'stage-paths.json').write_text('{}')
-    aliases = {'04-harmonization/config': '08-harmonization/config',
-               '08-harmonization/config/profile.json': '08-harmonization/profile.json',
-               'support/config/old.json': '08-harmonization/profile.json'}
-    (config / 'legacy-paths.json').write_text(json.dumps(aliases))
-    (config / 'old.json').symlink_to('../../04-harmonization/config/profile.json')
-    setup = runpy.run_path(str(ROOT / 'support/setup.py'))['setup']
-    assert setup(root) == 2
-    assert setup(root) == 0
-    assert (config / 'old.json').resolve() == settings
-
-
-def test_setup_updates_renumbered_checkout_links(tmp_path):
-    setup = runpy.run_path(str(ROOT / 'support/setup.py'))['setup']
-    root = tmp_path / 'RS-fMRI'
-    config = root / 'support/config'
-    config.mkdir(parents=True)
-    current = root / '04-preprocessing/code/03_00_preprocess.py'
-    current.parent.mkdir(parents=True)
-    current.write_text('pass\n')
-    old = root / '03-preprocessing/code/03_00_preprocess.py'
-    old.parent.mkdir(parents=True)
-    notes = old.parent.parent / 'notes.txt'
-    notes.write_text('private note')
-    (config / 'stage-paths.json').write_text('{}')
-    command = root / 'support/start/03_process.py'
-    command.parent.mkdir()
-    command.symlink_to(os.path.relpath(old, command.parent))
-    paths = {str(path.relative_to(root)): str(current.relative_to(root)) for path in (command, old)}
-    (config / 'legacy-paths.json').write_text(json.dumps(paths))
-
-    assert setup(root) == 2
-    assert setup(root) == 0
-    assert command.resolve() == old.resolve() == current
-    assert notes.read_text() == 'private note'
-
-
-def test_setup_migrates_the_retired_source_directory(tmp_path):
-    setup = runpy.run_path(str(ROOT / 'support/setup.py'))['setup']
-    root = tmp_path / 'RS-fMRI'
-    config = root / 'support/config'
-    config.mkdir(parents=True)
-    package = Path('03-bids/code/post_clinica_qc/create_report/scripts')
-    target = package / '02_15_report_config.py'
-    current = root / target
-    current.parent.mkdir(parents=True)
-    current.write_text('setting = 1\n')
-    historical = Path('02-bids/post_clinica_qc/config.py')
-    import_name = package / 'config.py'
-    chain = Path('02-bids/old_script.py')
-    links = {str(name): str(target) for name in (historical, import_name, chain)}
-    (config / 'stage-paths.json').write_text('{}')
-    (config / 'legacy-paths.json').write_text(json.dumps(links))
-    assert setup(root) == 3
-    retired = root / '03-bids/code/statmind'
-    assert not retired.exists()
-    old_directory = retired / 'post_clinica_qc/create_report/scripts'
-    old_directory.mkdir(parents=True)
-    old_target = old_directory / current.name
-    old_import = old_directory / import_name.name
-    old_import.symlink_to(old_target.name)
-    (root / import_name).unlink()
-    direct = root / historical
-    direct.unlink()
-    direct.symlink_to(os.path.relpath(old_target, direct.parent))
-    indirect = root / chain
-    indirect.unlink()
-    indirect.symlink_to(os.path.relpath(direct, indirect.parent))
-    # Local edits under the old path and unrelated redirects are never overwritten.
-    old_target.write_text('local edit\n')
-    with pytest.raises(ValueError, match='Unexpected compatibility link'):
+def test_setup_never_writes_legacy_paths(tmp_path):
+    root = tmp_path / 'checkout'
+    for stage in STAGES:
+        for folder in ('code', 'docs'):
+            (root / stage / folder).mkdir(parents=True)
+        (root / stage / 'README.md').write_text('test')
+    setup = runpy.run_path(str(ROOT / 'support/00_00_setup.py'))['setup']
+    before = set(root.rglob('*'))
+    assert setup(root) == setup(root) == 0
+    assert set(root.rglob('*')) == before
+    (root / '03-bids/code').rename(root / 'elsewhere')
+    (root / '03-bids/code').symlink_to(root / 'elsewhere')
+    with pytest.raises(ValueError, match='redirected'):
         setup(root)
-    assert old_target.read_text() == 'local edit\n'
-    old_target.unlink()
-    keep = old_directory / 'notes.txt'
-    keep.write_text('private note\n')
-    assert setup(root) == 2
-    assert not old_import.is_symlink()
-    assert keep.read_text() == 'private note\n'
-    assert all((root / name).resolve() == current for name in links)
-    old_import.symlink_to('my_config.py')
-    assert setup(root) == 0 and old_import.readlink() == Path('my_config.py')
-    old_import.unlink()
-    keep.unlink()
-    assert setup(root) == 0 and not retired.exists()
 
 
-def test_stage_layout_and_compatibility_paths():
-    assert (ROOT / 'pipeline').is_dir()
-    assert (ROOT / 'provenance').is_dir()
+def test_numbered_layout_and_current_paths():
     tracked = tracked_paths(ROOT)
     assert {p.relative_to(ROOT).parts[0] for p in tracked if p.parent != ROOT} == {*STAGES, 'support'}
     # Dedicated directories are reserved for multi-file implementations and dependencies.
@@ -364,16 +274,12 @@ def test_stage_layout_and_compatibility_paths():
                 assert source in inventory, (source, guide)
     assert not (ROOT / '01_upstream').exists()
     assert not (ROOT / '02_custom').exists()
-    for legacy, current in json.loads((ROOT / 'support/config/legacy-paths.json').read_text()).items():
-        assert (ROOT / legacy).is_symlink(), legacy
-        assert (ROOT / legacy).resolve() == ROOT / current, legacy
-    for legacy, current in json.loads((ROOT / 'config/stage-paths.json').read_text()).items():
-        source = ROOT / current
-        method_readme = source / 'README.md'
-        assert not source.is_symlink() and method_readme.is_symlink()
-        assert method_readme not in tracked and method_readme.resolve() in tracked
-        assert (ROOT / 'pipeline' / legacy).resolve() == source
-    lock = json.loads((ROOT / '03_config/upstream.lock.json').read_text())
+    historical = json.loads((ROOT / 'support/config/legacy-paths.json').read_text())
+    for old in historical:
+        assert not (ROOT / old).is_symlink(), old
+    for old in ('02-bids', '03-imaging', '03-preprocessing', '04-postprocessing', 'pipeline', 'stages'):
+        assert not (ROOT / old).exists(), old
+    lock = json.loads((ROOT / 'support/config/upstream.lock.json').read_text())
     module = configparser.ConfigParser()
     module.read(REPO / '.gitmodules')
     assert 'submodule "upstream/ADNI_fMRI_protocol"' not in module
@@ -528,8 +434,7 @@ def test_numbered_markdown_and_github_stage_indexes():
 def test_document_links_resolve_and_imported_code_hash_is_preserved():
     tracked = tracked_paths(REPO)
     visible = tracked | {parent for path in tracked for parent in path.parents if parent.is_relative_to(REPO)}
-    # Select actual documentation from the index. Some support/docs/*.md files
-    # on disk are historic aliases for a stage's numbered guide.
+    # Resolve links only against tracked documentation.
     directories = [ROOT / name for name in STAGES] + [ROOT / 'support/docs']
     files = {path for path in tracked if path.suffix == '.md'
              and any(path.is_relative_to(directory) for directory in directories)}
@@ -539,11 +444,11 @@ def test_document_links_resolve_and_imported_code_hash_is_preserved():
     for path in files:
         for target in local_links(path):
             assert target in visible and target.exists(), (path, target)
-    imported = json.loads((ROOT / '03_config/imported_sources.json').read_text())['motion_duration_qc']
+    imported = json.loads((ROOT / 'support/config/imported_sources.json').read_text())['motion_duration_qc']
     assert hashlib.sha256((ROOT / imported['destination']).read_bytes()).hexdigest() == imported['sha256']
     # The external data hierarchy and upstream source schema keep their names.
-    assert 'ADNI_DATA/config/' in (ROOT / '06_docs/protocol-index.md').read_text()
-    assert (ROOT / 'pipeline/config/config_adni.yaml').is_file()
+    assert 'ADNI_DATA/config/' in (ROOT / 'support/docs/00_01_protocol_index.md').read_text()
+    assert (ROOT / 'support/pipeline/config/config_adni.yaml').is_file()
 
 
 def test_local_validation_uses_synthetic_inputs_and_isolates_clinica(tmp_path):
@@ -570,7 +475,7 @@ def test_local_validation_uses_synthetic_inputs_and_isolates_clinica(tmp_path):
     clinica = '03-bids/code/post_clinica_qc/requirements.txt'
     assert all(clinica not in args for args in calls[:4])
     assert calls[4][-2:] == ('-r', clinica)
-    assert calls[5][:5] == ('python', '-m', 'pytest', '-q', 'pipeline/utils/tests')
+    assert calls[5][:5] == ('python', '-m', 'pytest', '-q', 'support/pipeline/utils/tests')
     assert not any('submodule' in args for args in calls)
     assert clinica not in (ROOT / 'support/docs/00_03_installation.md').read_text()
 
@@ -587,8 +492,8 @@ def test_pytest_and_private_configuration_paths_are_current():
 
 
 def test_protocol_document_links_resolve_to_owned_sources():
-    index = (ROOT / 'support/docs/protocol-index.md').resolve()
+    index = ROOT / 'support/docs/00_01_protocol_index.md'
     linked = set(local_links(index))
-    for stage in (ROOT / 'pipeline').glob('s*'):
-        if (stage / 'README.md').is_file():
-            assert (stage / 'README.md').resolve() in linked
+    for stage in STAGES:
+        assert ROOT / stage / 'README.md' in linked
+    assert all(path.exists() for path in linked)

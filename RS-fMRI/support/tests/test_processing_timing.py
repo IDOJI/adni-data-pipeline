@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import pytest
 
-PATH=Path(__file__).resolve().parents[2]/'04_workflow/processing_timing.py'
+PATH=Path(__file__).resolve().parents[2]/'support/workflow/00_11_processing_timing.py'
 spec=importlib.util.spec_from_file_location('processing_timing_under_test',PATH)
 timing=importlib.util.module_from_spec(spec);spec.loader.exec_module(timing)
 SUB='ADNI999S0001'

@@ -1,15 +1,22 @@
 #!/usr/bin/env python3
 """Compare selected numerical products and identity evidence; never infer scientific equivalence."""
 from __future__ import annotations
+from importlib import import_module
+import sys
+from pathlib import Path
 import argparse
 import csv
 import json
-from pathlib import Path
 import re
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import nibabel as nib
 import numpy as np
-from toy import PAIR, sha, write_json
+_run_synthetic_example = import_module('support.reproducibility.00_21_run_synthetic_example')
+PAIR = _run_synthetic_example.PAIR
+sha = _run_synthetic_example.sha
+write_json = _run_synthetic_example.write_json
 
 PUBLIC = ['derivatives/fmriprep/sub-*/**/*.nii.gz', 'derivatives/fmriprep/sub-*/**/*.tsv', 'xcpd/derivatives/sub-*/**/*.nii.gz', 'xcpd/derivatives/sub-*/**/*.tsv']
 SYNTHETIC = ['outputs/5c/valid_sessions.tsv', 'outputs/9a/clinical_validation.tsv', 'outputs/9b/inclusion_audit.tsv', 'outputs/8/motion_summary.tsv', 'outputs/8a/paper_motion_summary.tsv', 'outputs/11/timeseries.tsv', 'outputs/11/frames.tsv', 'outputs/11/roi_coverage.tsv', str(PAIR/'results/metrics.csv')]

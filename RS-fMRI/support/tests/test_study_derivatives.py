@@ -94,7 +94,7 @@ def test_two_distinct_t1_reconstructions_keep_their_anatomy_and_freesurfer_outpu
 
 def test_different_pairs_with_same_dates_have_distinct_archives(tmp_path, monkeypatch):
     lab = Path(__file__).resolve().parents[2]
-    for path in ('support/start', 'support/workflow', 'pipeline'):
+    for path in ('support/start', 'support/workflow', 'support/pipeline'):
         monkeypatch.syspath_prepend(str(lab / path))
     from support import imaging
     plans = [dict(session_scheme='image_ids', epi_image_id=str(epi), t1_image_id='101',
@@ -162,7 +162,7 @@ def test_cohort_descriptor_keeps_run_specific_configuration_hashes_in_native_met
 def test_raw_provenance_resolves_across_imported_legacy_names(tmp_path, monkeypatch):
     import hashlib
     lab = Path(__file__).resolve().parents[2]
-    for path in ('support/start', 'pipeline'):
+    for path in ('support/start', 'support/pipeline'):
         monkeypatch.syspath_prepend(str(lab / path))
     from support.derivatives import raw_reference
     imaging = tmp_path / '03-imaging'
@@ -195,7 +195,7 @@ def test_raw_provenance_resolves_across_imported_legacy_names(tmp_path, monkeypa
 def test_no_empty_publication_or_partial_success(tmp_path, monkeypatch, status):
     from types import SimpleNamespace
     lab = Path(__file__).resolve().parents[2]
-    for path in ('support/start','support/workflow','pipeline'):
+    for path in ('support/start','support/workflow','support/pipeline'):
         monkeypatch.syspath_prepend(str(lab / path))
     from support.imaging import verify_processed
     stage = tmp_path / '03-imaging'

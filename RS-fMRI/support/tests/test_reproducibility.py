@@ -12,7 +12,7 @@ import pytest
 import yaml
 
 ROOT=Path(__file__).resolve().parents[2]
-KIT=ROOT/'07_reproducibility'
+KIT=ROOT/'support/reproducibility'
 sys.path.insert(0,str(KIT))
 
 
@@ -22,7 +22,7 @@ def mod(name):
 
 
 def test_complete_example_and_reference_detect_changes(tmp_path):
-    toy=mod('toy');compare=mod('compare');root=tmp_path/'one'
+    toy=mod('00_21_run_synthetic_example');compare=mod('00_23_compare_outputs');root=tmp_path/'one'
     toy.init(root);toy.run(root,'all');toy.verify(root)
     second=tmp_path/'two';shutil.copytree(root,second)
     assert compare.compare(root,second,mode='synthetic')['status']=='PASS'
@@ -35,21 +35,21 @@ def test_complete_example_and_reference_detect_changes(tmp_path):
 
 
 def test_manual_publication_requires_completed_pair(tmp_path):
-    toy = mod('toy')
+    toy = mod('00_21_run_synthetic_example')
     fixture = tmp_path / 'fixture'
     toy.init(fixture)
     toy.run(fixture, '5d')
     binding = fixture / 'outputs/5d'
     plan, = json.loads((binding / '05.execution-plans.json').read_text())
-    template = json.loads((ROOT / '03_config/local_batch.seeded.example.json').read_text())['preprocessing_template']
+    template = json.loads((ROOT / '04-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json').read_text())['preprocessing_template']
     (tmp_path / 'cache').mkdir()
     (tmp_path / 'license.txt').write_text('Synthetic fixture')
     template.update(source_templateflow=str(tmp_path / 'cache'), freesurfer_license=str(tmp_path / 'license.txt'))
     config = tmp_path / 'template.yaml'
     config.write_text(yaml.safe_dump(template))
-    guard = toy.load_module('pipeline/s5d_bids_identity/guarded_runner_seeded.py')
+    guard = toy.load_module('03-bids/code/bids_identity/02_22_prepare_seeded_pair.py')
     guard.prepare(binding / '07.binding-receipt.json', plan['epi_key'], tmp_path / 'pair', config)
-    publisher = ROOT / 'pipeline/s7b_sessionwise_preprocessing/publish_pairs.py'
+    publisher = ROOT / '04-preprocessing/code/sessionwise_preprocessing/03_06_publish_pairs.py'
     result = subprocess.run([sys.executable, str(publisher), '--root', str(tmp_path)], capture_output=True, text=True)
     assert result.returncode != 0 and 'Complete mriqc successfully' in result.stderr
     assert not (tmp_path / 'runs').exists()
@@ -57,7 +57,7 @@ def test_manual_publication_requires_completed_pair(tmp_path):
 
 
 def test_voxel_tolerances_grid_masks_and_missingness(tmp_path):
-    compare=mod('compare');a=tmp_path/'a.nii.gz';b=tmp_path/'b.nii.gz'
+    compare=mod('00_23_compare_outputs');a=tmp_path/'a.nii.gz';b=tmp_path/'b.nii.gz'
     nib.save(nib.Nifti1Image(np.ones((2,2,2),np.float32),np.eye(4)),a)
     nib.save(nib.Nifti1Image(np.ones((2,2,2),np.float32)+1e-6,np.eye(4)),b)
     assert compare.compare_image(a,b,1e-5,0)['status']=='within_tolerance'
@@ -73,7 +73,7 @@ def test_voxel_tolerances_grid_masks_and_missingness(tmp_path):
 
 
 def test_text_identity_and_row_order_are_not_normalized(tmp_path):
-    compare=mod('compare');a=tmp_path/'a.tsv';b=tmp_path/'b.tsv'
+    compare=mod('00_23_compare_outputs');a=tmp_path/'a.tsv';b=tmp_path/'b.tsv'
     a.write_text('participant_id\tvalue\n001\t1\n002\t2\n')
     b.write_text('participant_id\tvalue\n1\t1\n2\t2\n')
     assert compare.compare_table(a,b,1,1)['status']=='fail'
@@ -82,7 +82,7 @@ def test_text_identity_and_row_order_are_not_normalized(tmp_path):
 
 
 def test_public_fetch_with_pinned_cache_and_command_contract(tmp_path,monkeypatch):
-    public=mod('public');toy=mod('toy');cache=tmp_path/'cache';cache.mkdir()
+    public=mod('00_22_run_public_example');toy=mod('00_21_run_synthetic_example');cache=tmp_path/'cache';cache.mkdir()
     files=[]
     sources={
         'sub-10159/anat/sub-10159_T1w.nii.gz':np.zeros((4,4,4),np.float32),
@@ -119,7 +119,7 @@ def test_public_fetch_with_pinned_cache_and_command_contract(tmp_path,monkeypatc
 
 
 def test_public_xcpd_uses_existing_analysis_argument_builder(tmp_path):
-    public=mod('public');pipeline=public.load_module('pipeline/s10_xcpd_integrated_qc/pipeline.py')
+    public=mod('00_22_run_public_example');pipeline=public.load_module('05-postprocessing/code/xcpd_integrated_qc/04_02_run_xcpd.py')
     cfg=public.xcp_config();row=public.public_row(tmp_path)
     args=pipeline.xcp_args(cfg,row)
     assert args[args.index('--nuisance-regressors')+1]=='36P'
@@ -131,7 +131,7 @@ def test_public_xcpd_uses_existing_analysis_argument_builder(tmp_path):
 
 
 def test_comparison_cannot_pass_without_products_or_matching_identity(tmp_path):
-    compare=mod('compare');a=tmp_path/'a';b=tmp_path/'b';a.mkdir();b.mkdir()
+    compare=mod('00_23_compare_outputs');a=tmp_path/'a';b=tmp_path/'b';a.mkdir();b.mkdir()
     assert compare.compare(a,b)['status']=='FAIL'
     for p in [a,b]:(p/'comparison_identity.json').write_text('{}')
     assert compare.compare(a,b)['status']=='FAIL'
@@ -143,7 +143,7 @@ def test_comparison_cannot_pass_without_products_or_matching_identity(tmp_path):
 
 def test_public_comparison_checks_completion_input_hashes_and_actual_argv(tmp_path):
     # Unit-test evidence only, not an imaging execution record.
-    compare=mod('compare');toy=mod('toy');roots=[tmp_path/'a',tmp_path/'b']
+    compare=mod('00_23_compare_outputs');toy=mod('00_21_run_synthetic_example');roots=[tmp_path/'a',tmp_path/'b']
     images={name:name+'@sha256:synthetic-test' for name in ('mriqc','fmriprep','xcpd')}
     for root in roots:
         root.mkdir();(root/'input.txt').write_text('synthetic-input')
@@ -163,7 +163,7 @@ def test_public_comparison_checks_completion_input_hashes_and_actual_argv(tmp_pa
 
 
 def test_real_sample_is_bundled_and_default_staging_is_offline(tmp_path,monkeypatch):
-    public=mod('public');toy=mod('toy');spec=public.specification()
+    public=mod('00_22_run_public_example');toy=mod('00_21_run_synthetic_example');spec=public.specification()
     bundled=KIT/spec['bundled_path']
     assert spec['distribution']=='ordinary_git_blobs'
     assert len(spec['files'])==5 and sum(e['bytes'] for e in spec['files'])==35696832
@@ -183,7 +183,7 @@ def test_real_sample_is_bundled_and_default_staging_is_offline(tmp_path,monkeypa
 
 
 def test_missing_bundle_never_falls_back_to_network(tmp_path,monkeypatch):
-    public=mod('public');spec=public.specification();spec['bundled_path']=str(tmp_path/'missing')
+    public=mod('00_22_run_public_example');spec=public.specification();spec['bundled_path']=str(tmp_path/'missing')
     monkeypatch.setattr(public,'specification',lambda:spec)
     monkeypatch.setattr(public.urllib.request,'urlopen',lambda *a,**k:pytest.fail('Missing bundle must not trigger a download'))
     root=tmp_path/'output'
@@ -192,7 +192,7 @@ def test_missing_bundle_never_falls_back_to_network(tmp_path,monkeypatch):
 
 
 def test_git_ignore_exception_only_allows_two_approved_nii_files():
-    public=mod('public');spec=public.specification()
+    public=mod('00_22_run_public_example');spec=public.specification()
     prefix='RS-fMRI/support/reproducibility/'+spec['bundled_path']+'/'
     for entry in spec['files']:
         if entry['path'].endswith('.nii.gz'):
@@ -204,7 +204,7 @@ def test_git_ignore_exception_only_allows_two_approved_nii_files():
 
 
 def test_public_bids_omits_invalid_ontology_ids_only_from_execution_copy(tmp_path):
-    public = mod('public')
+    public = mod('00_22_run_public_example')
     root = tmp_path / 'public'
     public.fetch(root)
     source = json.loads((root / 'download/task-rest_bold.json').read_text())
@@ -217,7 +217,7 @@ def test_public_bids_omits_invalid_ontology_ids_only_from_execution_copy(tmp_pat
 
 
 def test_public_xcpd_validation_uses_matching_confounds(tmp_path):
-    public = mod('public')
+    public = mod('00_22_run_public_example')
     directory = tmp_path / 'derivatives/fmriprep/sub-toy001/ses-M000/func'
     directory.mkdir(parents=True)
     prefix = 'sub-toy001_ses-M000_task-rest'

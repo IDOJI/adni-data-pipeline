@@ -9,7 +9,7 @@ import pytest
 import yaml
 
 LAB = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(LAB/'04_workflow'))
+sys.path.insert(0, str(LAB/'support/workflow'))
 import seed_policy
 
 
@@ -20,9 +20,9 @@ def load(relative, name):
 @pytest.mark.parametrize('stage', ['mriqc', 'fmriprep'])
 @pytest.mark.parametrize('entry', ['run_stage', 'main'])
 def test_real_session_logging_batch_transport_and_recovery(tmp_path, monkeypatch, stage, entry):
-    session = load('pipeline/s7b_sessionwise_preprocessing/run_seeded.py', 'seed_transport_session')
-    batch = load('04_workflow/local_batch_seeded.py', 'seed_transport_batch')
-    logging = batch.module('logging', 'pipeline/s7c_ants_iteration_logging/run.py')
+    session = load('04-preprocessing/code/sessionwise_preprocessing/03_03_run_seeded_session.py', 'seed_transport_session')
+    batch = load('support/workflow/00_04_local_batch_seeded.py', 'seed_transport_batch')
+    logging = batch.module('logging', '04-preprocessing/code/diagnostics/03_17_log_registration.py')
     root = tmp_path/'runtime'
     case = {'subject':'ADNI999S9999', 'session':'20000101'}
     image = seed_policy.MRIQC_IMAGE if stage == 'mriqc' else 'example@sha256:synthetic'
@@ -110,8 +110,8 @@ def test_real_session_logging_batch_transport_and_recovery(tmp_path, monkeypatch
 
 
 def test_logging_cli_transports_reach_the_seeded_backend(tmp_path, monkeypatch):
-    session = load('pipeline/s7b_sessionwise_preprocessing/run_seeded.py', 'seed_cli_adapter')
-    logging = load('pipeline/s7c_ants_iteration_logging/run.py', 'seed_cli_logging')
+    session = load('04-preprocessing/code/sessionwise_preprocessing/03_03_run_seeded_session.py', 'seed_cli_adapter')
+    logging = load('04-preprocessing/code/diagnostics/03_17_log_registration.py', 'seed_cli_logging')
     calls = []
     original = SimpleNamespace(run=lambda argv, **kw:calls.append(argv))
     session.subprocess = logging.Transport(original)
@@ -121,7 +121,7 @@ def test_logging_cli_transports_reach_the_seeded_backend(tmp_path, monkeypatch):
 
 
 def test_r_paths_and_interpreter_survive_working_directory_change(tmp_path, monkeypatch):
-    iqm = load('04_workflow/iqm_seeded.py', 'seed_r_environment')
+    iqm = load('support/workflow/00_19_iqm_seeded.py', 'seed_r_environment')
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv('PATH', '/system/bin')
     monkeypatch.setenv('R_LIBS_USER', '/external/user-r-library')

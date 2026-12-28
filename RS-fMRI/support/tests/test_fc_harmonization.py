@@ -1,4 +1,5 @@
 """Exercise normal XCP-D filenames, archive evidence, selection and upstream ComBat."""
+from importlib import import_module
 from collections import Counter
 from pathlib import Path
 import json
@@ -10,10 +11,12 @@ import pandas as pd
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / 'pipeline'))
+sys.path.insert(0, str(ROOT / 'support/pipeline'))
 from _shared import finish, read, sha, write
-from s10_xcpd_integrated_qc import pipeline as s10
-from s14_fc_harmonization import connectome, model, run as stage
+s10 = import_module('05-postprocessing.code.xcpd_integrated_qc.04_02_run_xcpd')
+connectome = import_module('08-harmonization.code.fc_harmonization.07_02_connectome')
+model = import_module('08-harmonization.code.fc_harmonization.07_03_combat_model')
+stage = import_module('08-harmonization.code.fc_harmonization.07_01_harmonize_cohort')
 
 LABELS = [f'region-{i:03}' for i in range(256)]
 
@@ -69,7 +72,7 @@ def archive(base, profile, index):
 
 
 def profile():
-    cfg = json.loads((ROOT / '03_config/xcpd_linc.seeded.example.json').read_text())
+    cfg = json.loads((ROOT / '05-postprocessing/code/xcpd_linc.seeded.example.json').read_text())
     return {**cfg, '_config_id':cfg['run_id'] + '-' + s10.digest(cfg)[:12]}
 
 
@@ -92,7 +95,7 @@ def config(tmp_path, records):
 
 
 def cli(cfg, *opts):
-    return subprocess.run([sys.executable, ROOT / '04_workflow/lab.py', 'harmonize-fc',
+    return subprocess.run([sys.executable, ROOT / 'support/workflow/00_03_inspect_pipeline.py', 'harmonize-fc',
                            '--config', cfg, *opts], text=True, capture_output=True)
 
 

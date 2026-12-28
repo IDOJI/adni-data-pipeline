@@ -39,20 +39,26 @@ plotly). Override any input path with the matching ``--*`` flag.
 
 from __future__ import annotations
 
+from importlib import import_module
+import sys
+from pathlib import Path
 import argparse
 import csv
 import re
-import sys
-from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 REPO_ROOT = (Path(__file__).resolve().parents[2] / 'support/pipeline')
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 # Reuse the renderer's Stage model + Markdown output so both tools agree.
-sys.path.insert(0, str(REPO_ROOT / "s8_final_qc"))
-from make_sample_size_table import Stage, render_markdown, HEADERS  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+_make_sample_size_table = import_module('07-quality-control.code.06_09_make_sample_size_table')
+Stage = _make_sample_size_table.Stage
+render_markdown = _make_sample_size_table.render_markdown
+HEADERS = _make_sample_size_table.HEADERS  # noqa: E402
 
 BidsId = Tuple[str, str]  # (sub, ses)
 
@@ -131,12 +137,12 @@ def mriqc_exclude_series(mq, exclude_col: str):
 
 def run_s5_pipeline(mastersheet_csv: Path):
     """Import and run the Step-5 SessionFilterPipeline on the mastersheet."""
-    report_dir = REPO_ROOT / "s5_post_clinica_qc" / "create_report"
+    report_dir = REPO_ROOT.parents[1] / "03-bids/code/post_clinica_qc" / "create_report"
     for p in (report_dir, report_dir / "scripts"):
         if str(p) not in sys.path:
             sys.path.insert(0, str(p))
     try:
-        from scripts.session_pipeline import SessionFilterPipeline
+        SessionFilterPipeline = import_module('03-bids.code.post_clinica_qc.create_report.scripts.02_18_session_pipeline').SessionFilterPipeline
     except Exception as e:  # noqa: BLE001
         raise RuntimeError(
             "Could not import the Step-5 SessionFilterPipeline "
@@ -267,7 +273,7 @@ def _resolve(cfg: dict, key: str, override: Optional[str]) -> Path:
     if override:
         p = Path(override)
     else:
-        from utils.config_tools import get_value
+        get_value = import_module('support.pipeline.utils.00_02_config_tools').get_value
         p = Path(get_value(cfg, f"sample_size.{key}"))
     if not p.is_absolute():
         p = REPO_ROOT / p
@@ -304,7 +310,9 @@ def write_idset(ids: Set[BidsId], path: Path) -> None:
 
 def main(argv: Optional[List[str]] = None) -> int:
     args = _parse_args(argv)
-    from utils.config_tools import load_config, get_value
+    _config_tools = import_module('support.pipeline.utils.00_02_config_tools')
+    load_config = _config_tools.load_config
+    get_value = _config_tools.get_value
     cfg = load_config(args.config_path)
 
     try:

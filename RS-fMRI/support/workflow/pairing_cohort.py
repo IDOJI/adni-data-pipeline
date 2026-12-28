@@ -1,15 +1,24 @@
 """Compare anatomical reference policies and plan prospective, isolated study arms."""
+from importlib import import_module
+import sys
+from pathlib import Path
 from collections import Counter, defaultdict
 import json
 import math
-from pathlib import Path
 import random
 import re
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
 from _shared import read, sha, snapshot, write
-from s3b_image_selection import run as selection
-from s3b_image_selection.selection_identity import VERSION, image_id, scan_date
-from s5d_bids_identity.binding import proof_files, verify_plan
+selection = import_module('01-selection.code.image_selection.01_04_select_images')
+_selection_identity = import_module('01-selection.code.image_selection.01_05_selection_identity')
+VERSION = _selection_identity.VERSION
+image_id = _selection_identity.image_id
+scan_date = _selection_identity.scan_date
+_bind_pairs = import_module('03-bids.code.bids_identity.02_26_bind_pairs')
+proof_files = _bind_pairs.proof_files
+verify_plan = _bind_pairs.verify_plan
 
 POLICIES = {'same_day': 0, 'days_90': 90, 'days_180': 180, 'days_365': 365,
             'unrestricted': None, 'past_only': None}

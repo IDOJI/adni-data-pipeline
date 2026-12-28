@@ -1,13 +1,16 @@
 """Audit or harmonize eligible 4S256 functional connectivity across scanners."""
-from pathlib import Path
+from importlib import import_module
 import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "support/start"))
 from hashlib import sha256
 from support.study import existing, finalized_master, parser, run, settings, stage_folder
 from _shared import read
 from session_mapping import mapped_scan, session_index
-from s14_fc_harmonization.run import run as harmonize
+harmonize = import_module('08-harmonization.code.fc_harmonization.07_01_harmonize_cohort').run
 
 
 def analysis(args):

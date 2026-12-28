@@ -88,7 +88,7 @@ def install(base, root, existing_estimate_mb=4000):
     """Adapt scheduling/reporting only; keep the frozen scientific source intact."""
     original_module, original_report = base.module, base.report
     plan = base.verified_plan(root)
-    slots = original_module("04_workflow/compute_slots.py")
+    slots = original_module("support/workflow/compute_slots.py")
     slots.configure(plan["shared_compute_root"])
     holder = {"gate_held": False}
 
@@ -147,7 +147,7 @@ def install(base, root, existing_estimate_mb=4000):
                 held.close()
 
     def adapted_module(relative):
-        if relative != "04_workflow/compute_slots.py":
+        if relative != "support/workflow/compute_slots.py":
             return original_module(relative)
         slots.lease = lease
         return slots

@@ -1,3 +1,4 @@
+from importlib import import_module
 import importlib.util
 import json
 from pathlib import Path
@@ -5,10 +6,10 @@ import sys
 from types import SimpleNamespace
 import pytest
 ROOT=Path(__file__).resolve().parents[2]
-sys.path.insert(0,str(ROOT/'04_workflow'))
-import rolling
+sys.path.insert(0,str(ROOT/'support/workflow'))
+rolling = import_module('support.workflow.00_06_rolling')
 
-spec=importlib.util.spec_from_file_location('qc_reports',ROOT/'pipeline/s10_xcpd_integrated_qc/qc_report.py')
+spec=importlib.util.spec_from_file_location('qc_reports',ROOT/'05-postprocessing/code/xcpd_integrated_qc/04_05_qc_report.py')
 reports=importlib.util.module_from_spec(spec);spec.loader.exec_module(reports)
 
 

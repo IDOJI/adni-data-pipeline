@@ -1,17 +1,20 @@
 """Run the seeded, verified ADNI imaging route and publish a shared QC table."""
+from importlib import import_module
+import sys
+from pathlib import Path
 import csv
 from copy import copy
 import fcntl
 from io import StringIO
 import json
 import os
-from pathlib import Path
 import platform
 import shutil
 import subprocess
-import sys
 from tempfile import TemporaryDirectory
 import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 import yaml
 
@@ -20,12 +23,14 @@ from .derivatives import publish as publish_derivatives, raw_reference
 from _shared import read, sha
 import imaging_resources
 from imaging_scheduler import allocate_stage, run_jobs
-from s5d_bids_identity import binding
-from s7b_sessionwise_preprocessing.publish_pairs import archive_id, publish_verified_pair
+binding = import_module('03-bids.code.bids_identity.02_26_bind_pairs')
+_publish_pairs = import_module('04-preprocessing.code.sessionwise_preprocessing.03_06_publish_pairs')
+archive_id = _publish_pairs.archive_id
+publish_verified_pair = _publish_pairs.publish_verified_pair
 
-sys.path.insert(0, str(PIPELINE / 's5d_bids_identity'))
-import guarded_runner_seeded as gate
-import continuation
+sys.path.insert(0, str(LAB / '03-bids/code/bids_identity'))
+gate = import_module('03-bids.code.bids_identity.02_22_prepare_seeded_pair')
+continuation = import_module('03-bids.code.bids_identity.02_23_verify_continuation')
 
 
 def check_bids_root(plans, bids):
@@ -228,7 +233,7 @@ def postprocess_storage(app, row):
     attempt, record = app.latest(row)
     if not record or record['status'] not in ('prepared', 'running'):
         attempt, _ = app.plan_attempt(row)
-    from s10_xcpd_integrated_qc.pipeline import attempt_work
+    attempt_work = import_module('05-postprocessing.code.xcpd_integrated_qc.04_02_run_xcpd').attempt_work
     publish = [Path(app.cfg['fmriprep_root']).with_name('xcp_d')] if app.cfg.get('fmriprep_root') else []
     return writable_paths([*publish, app.attempt_root(row), attempt, attempt_work(app.cfg, row, attempt), attempt / 'derivatives'])
 
@@ -259,7 +264,7 @@ def cohort_inputs(folder):
 
 
 def case_evidence(folder, receipt, plan, prep, compare_runtime):
-    from s10_xcpd_integrated_qc.offload_completed import verify_completed_pair
+    verify_completed_pair = import_module('05-postprocessing.code.xcpd_integrated_qc.04_06_offload_completed').verify_completed_pair
 
     case = case_path(folder, plan)
     runtime = case / 'pair/processing'
@@ -494,7 +499,7 @@ def run_xcpd_case(app, row, errors):
 
 
 def postprocess(args, folder):
-    from s10_xcpd_integrated_qc import pipeline_seeded as xcpd
+    xcpd = import_module('05-postprocessing.code.xcpd_integrated_qc.04_01_seeded_xcpd')
 
     dry_run = getattr(args, 'dry_run', False)
     handoff = verified_handoff(folder, persist=not dry_run)
@@ -623,7 +628,7 @@ def postprocess(args, folder):
 
 
 def verify_processed(output, pairs, app):
-    from s10_xcpd_integrated_qc import pipeline_seeded as xcpd
+    xcpd = import_module('05-postprocessing.code.xcpd_integrated_qc.04_01_seeded_xcpd')
 
     sources = []
     for pair in pairs:
@@ -701,7 +706,7 @@ def review_inputs(folder, xcpd):
 
 def cohort_iqms(args, folder):
     """Build the two wide metric tables used by the native seeded R fitter."""
-    from s10_xcpd_integrated_qc import pipeline_seeded as xcpd
+    xcpd = import_module('05-postprocessing.code.xcpd_integrated_qc.04_01_seeded_xcpd')
     xcpd.inspect_protocol(LAB)
     app, identities, _ = review_inputs(folder, xcpd)
     cfg = {}
@@ -731,8 +736,8 @@ def cohort_iqms(args, folder):
 
 def phase_checks(folder, identities):
     """Read the original Step 3 binding for the published subset of the Step 4 cohort."""
-    from s4_dcm2niix.convert import EVIDENCE
-    from s4_dcm2niix.phase_encoding import compare_directions
+    EVIDENCE = import_module('03-bids.code.02_03_convert_dicom').EVIDENCE
+    compare_directions = import_module('03-bids.code.02_27_restore_phase_encoding').compare_directions
 
     if not (folder / 'cohort.json').is_file():
         return None  # Independent historical archives have no bound BIDS inputs.
@@ -758,7 +763,7 @@ def phase_checks(folder, identities):
 
 def review_cohort(app, flags, pointer, *, preview, allow_pending, checks, errors):
     """Use the final QC rules in a private staging area before publishing a decision."""
-    from s10_xcpd_integrated_qc import pipeline_seeded as xcpd
+    xcpd = import_module('05-postprocessing.code.xcpd_integrated_qc.04_01_seeded_xcpd')
 
     with (app.hub / 'aggregation.lock').open('a') as lock, TemporaryDirectory(dir=app.hub, prefix='.review-') as temp:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -831,7 +836,7 @@ def finalize(args, folder):
     if not preview and not args.cohort_complete:
         raise ValueError('Finish cohort and visual review, then add --cohort-complete.')
     flags = existing(args.mriqc_flags or folder / 'cohort-iqms/all_IQMs_with_QC_flags_clean.tsv')
-    from s10_xcpd_integrated_qc import pipeline_seeded as xcpd
+    xcpd = import_module('05-postprocessing.code.xcpd_integrated_qc.04_01_seeded_xcpd')
     xcpd.inspect_protocol(LAB)
     app, identities, checks = review_inputs(folder, xcpd)
     review_cohort(app, flags, folder / 'finalization.json', preview=preview, allow_pending=args.allow_pending,

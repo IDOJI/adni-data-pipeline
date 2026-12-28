@@ -17,6 +17,8 @@ import shutil
 import subprocess
 import time
 
+from protocol_source import qc_script
+
 LAB = Path(__file__).resolve().parents[2]
 MANAGED = re.compile(r'^(?:statmind-(?:mriqc|fmriprep)-|(?:adni|statmind)-xcpd-)ADNI\d+S\d+-')
 
@@ -121,14 +123,14 @@ def install_sources(plan):
 def deployment(plan):
     """Bind historical analysis identity to reviewed owned source without an old read."""
     proof = Path(plan['proof_directory']);old = read(proof/'deployment.before.json')
-    cfg = read(plan['xcpd_config']);protocol = LAB/'pipeline'
+    cfg = read(plan['xcpd_config']);protocol = LAB/'support/pipeline'
     steps = ('summarize_motion_from_confounds', 'extract_euler_from_freesurfer', 'finalize_inclusion')
     binding = {'historical_repo':cfg['repo'], 'effective_repo':str(protocol),
                's8_sha256':plan['historical_s8_sha256'], 'source_binding_only':True}
-    if binding['s8_sha256'] != {s:sha(protocol/'s8_final_qc'/(s+'.py')) for s in steps}:
+    if binding['s8_sha256'] != {s:sha(qc_script(protocol, s)) for s in steps}:
         raise ValueError('S8 behavior differs from the historical deployment')
-    result = {**old, 'legacy_preprocessing':str(LAB/'pipeline/s7b_sessionwise_preprocessing'),
-              'legacy_xcpd':str(LAB/'pipeline/s10_xcpd_integrated_qc'), 'legacy_subjects':[],
+    result = {**old, 'legacy_preprocessing':str(LAB/'04-preprocessing/code/sessionwise_preprocessing'),
+              'legacy_xcpd':str(LAB/'05-postprocessing/code/xcpd_integrated_qc'), 'legacy_subjects':[],
               'active_xcpd':{}, 'legacy_sources_sha256':{}, 'repository_binding':binding}
     result['integrated_sources_sha256'] = {
         str(LAB/path):sha(LAB/path) for path in plan['bound_sources']}
@@ -139,7 +141,7 @@ def deployment(plan):
     settings = read(proof/'settings.before.json')
     registry = read(proof/'continuation.before.json')
     for route in registry['subjects'].values():
-        route.update(backend=str(LAB/'pipeline/s7b_sessionwise_preprocessing/run.py'))
+        route.update(backend=str(LAB/'04-preprocessing/code/sessionwise_preprocessing/03_04_run_session.py'))
         route['backend_sha256'] = sha(route['backend'])
         # Input/config/receipt identities are never changed or re-signed here.
     registry['source_rebinding'] = {'at':now(), 'previous_registry':settings['verified_continuation'],
@@ -163,7 +165,7 @@ def rewire_services(plan):
         args = [plan['python'] if x == plan['old_python'] else
                 plan['deployment'] if x == plan['old_deployment'] else x for x in args]
         if label.endswith('-cpu-budget'):
-            args = [plan['python'], '-u', str(LAB/'04_workflow/cpu_budget.py'),
+            args = [plan['python'], '-u', str(LAB/'support/workflow/00_10_cpu_budget.py'),
                     '--root', plan['runtime'], '--cpus', '1.5', 'watch']
         data['ProgramArguments'] = args
         data.setdefault('EnvironmentVariables', {}).update(
@@ -209,10 +211,10 @@ def verify(plan, runner=subprocess.run):
     prefix = ['/usr/bin/sandbox-exec', '-p', profile] if Path('/usr/bin/sandbox-exec').exists() else []
     commands = [
         [plan['python'], '-c', 'import numpy,pandas,nibabel,yaml,scipy,nilearn; print("imports passed")'],
-        [plan['python'], str(LAB/'04_workflow/lab.py'), 'doctor'],
-        [plan['python'], str(LAB/'04_workflow/live_services.py'), '--config', plan['xcpd_config'],
+        [plan['python'], str(LAB/'support/workflow/00_03_inspect_pipeline.py'), 'doctor'],
+        [plan['python'], str(LAB/'support/workflow/00_18_live_services.py'), '--config', plan['xcpd_config'],
          '--deployment', plan['deployment'], 'check'],
-        [plan['python'], str(LAB/'04_workflow/queue_service.py'), '--root', plan['runtime'],
+        [plan['python'], str(LAB/'support/workflow/00_07_queue_service.py'), '--root', plan['runtime'],
          '--deployment', plan['deployment'], '--check']]
     if plan.get('rscript'):
         library = str(LAB/'.R-library')

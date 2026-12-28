@@ -1,17 +1,20 @@
 """Shared file layout and command handling for the numbered study commands."""
+from importlib import import_module
+import sys
+from pathlib import Path
 import argparse
 from contextlib import contextmanager
 import fcntl
 import json
 import os
-from pathlib import Path
 import subprocess
-import sys
 import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from .error_log import StudyErrors
 
 LAB = Path(__file__).resolve().parents[3]
-PIPELINE = LAB / 'pipeline'
+PIPELINE = LAB / 'support/pipeline'
 sys.path.insert(0, str(PIPELINE))
 sys.path.insert(0, str(LAB / 'support/workflow'))
 
@@ -144,7 +147,11 @@ def settings(path, values):
 
 
 def template(name):
-    return json.loads((LAB / '03_config' / name).read_text())
+    templates = {
+        'local_batch.seeded.example.json': '04-preprocessing/code/sessionwise_preprocessing',
+        'xcpd_linc.seeded.example.json': '05-postprocessing/code',
+    }
+    return json.loads((LAB / templates[name] / name).read_text())
 
 
 def existing(path):
@@ -155,7 +162,7 @@ def existing(path):
 
 
 def selection_receipt(study, override=None):
-    from s5d_bids_identity.binding import proof_files
+    proof_files = import_module('03-bids.code.bids_identity.02_26_bind_pairs').proof_files
     path = existing(override or study / '01-selection/images/07.run-manifest.json')
     return path, proof_files(path)
 

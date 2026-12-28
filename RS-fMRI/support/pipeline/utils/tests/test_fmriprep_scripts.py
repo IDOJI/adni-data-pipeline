@@ -17,10 +17,10 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-FMRIPREP_DIR = REPO_ROOT / "s7_fmriprep"
+FMRIPREP_DIR = REPO_ROOT.parents[1] / '04-preprocessing/code/slurm'
 
 _mbf_spec = importlib.util.spec_from_file_location(
-    "make_bids_filters", FMRIPREP_DIR / "make_bids_filters.py")
+    "make_bids_filters", FMRIPREP_DIR / "03_10_make_bids_filters.py")
 mbf = importlib.util.module_from_spec(_mbf_spec)
 _mbf_spec.loader.exec_module(mbf)  # type: ignore[union-attr]
 
@@ -75,7 +75,7 @@ def test_run_fmriprep_exits_on_missing_required_config(tmp_path: Path, monkeypat
     result = subprocess.run(
         [
             "bash",
-            str(FMRIPREP_DIR / "run_fmriprep_bids_filter_array_all.sh"),
+            str(FMRIPREP_DIR / "03_11_run_fmriprep_bids_filter_array_all.sh"),
             "--config",
             str(cfg),
         ],
@@ -118,7 +118,7 @@ def test_run_fmriprep_errors_when_bids_root_missing(tmp_path: Path, monkeypatch:
     result = subprocess.run(
         [
             "bash",
-            str(FMRIPREP_DIR / "run_fmriprep_bids_filter_array_all.sh"),
+            str(FMRIPREP_DIR / "03_11_run_fmriprep_bids_filter_array_all.sh"),
             "--config",
             str(cfg),
         ],
@@ -170,7 +170,7 @@ def test_run_fmriprep_inline_subjects_dry_run(tmp_path: Path, monkeypatch: pytes
     cfg, results = _list_mode_config(tmp_path)
 
     result = subprocess.run(
-        ["bash", str(FMRIPREP_DIR / "run_fmriprep_bids_filter_array_all.sh"),
+        ["bash", str(FMRIPREP_DIR / "03_11_run_fmriprep_bids_filter_array_all.sh"),
          "--config", str(cfg),
          "--subjects", "002_S_0413 sub-ADNI130S1234 ADNI077S0999",
          "--dry-run"],
@@ -195,7 +195,7 @@ def test_run_fmriprep_subject_list_and_ignore_done(tmp_path: Path, monkeypatch: 
     donedir.mkdir(parents=True)
     (donedir / "sub-ADNI002S0413.done").write_text("", encoding="utf-8")
 
-    base = ["bash", str(FMRIPREP_DIR / "run_fmriprep_bids_filter_array_all.sh"),
+    base = ["bash", str(FMRIPREP_DIR / "03_11_run_fmriprep_bids_filter_array_all.sh"),
             "--config", str(cfg), "--subject-list", str(sub_file), "--dry-run"]
 
     # Without --ignore-done: the done subject is skipped.
@@ -250,7 +250,7 @@ def test_run_fmriprep_sessions_csv_generates_filters(tmp_path: Path, monkeypatch
     _write_sessions_csv(sess, [("002_S_0413", "m72"), ("002_S_0413", "m84")])
 
     result = subprocess.run(
-        ["bash", str(FMRIPREP_DIR / "run_fmriprep_bids_filter_array_all.sh"),
+        ["bash", str(FMRIPREP_DIR / "03_11_run_fmriprep_bids_filter_array_all.sh"),
          "--config", str(cfg), "--sessions-csv", str(sess), "--ignore-done"],
         cwd=str(REPO_ROOT), check=False, capture_output=True, text=True,
     )
@@ -308,7 +308,7 @@ def test_rerun_fmriprep_creates_rerun_list(tmp_path: Path, monkeypatch: pytest.M
     result = subprocess.run(
         [
             "bash",
-            str(FMRIPREP_DIR / "rerun_fmriprep_bold_create_job_array.sh"),
+            str(FMRIPREP_DIR / "03_13_rerun_fmriprep_bold_create_job_array.sh"),
             "--config",
             str(cfg),
         ],

@@ -1,22 +1,30 @@
 """Isolated end-to-end thread trials using the owned 7.B and S10 builders."""
 from __future__ import annotations
 
+from importlib import import_module
+import sys
+from pathlib import Path
 import copy
 import datetime as dt
 import importlib.util
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
-import sys
 import time
 import tomllib
 import uuid
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
 import nibabel as nib
 
-from compare import check_write, inventory, read, save, sha
+_compare_thread_trials = import_module('05-postprocessing.code.reproducibility.04_16_compare_thread_trials')
+check_write = _compare_thread_trials.check_write
+inventory = _compare_thread_trials.inventory
+read = _compare_thread_trials.read
+save = _compare_thread_trials.save
+sha = _compare_thread_trials.sha
 
 LAB = Path(__file__).resolve().parents[3]
 THREAD_ENV = ("OMP_NUM_THREADS", "ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS")
@@ -130,7 +138,7 @@ def docker_names():
 def execute_container(argv, log, expected_image, experiment, threads, logging=False):
     log = Path(log)
     log.parent.mkdir(parents=True, exist_ok=True)
-    effective = module("pipeline/s7c_ants_iteration_logging/run.py").augment(argv, log.parent) if logging else argv
+    effective = module("04-preprocessing/code/diagnostics/03_17_log_registration.py").augment(argv, log.parent) if logging else argv
     name = effective[effective.index("--name") + 1]
     expected_cpus = round(float(effective[effective.index("--cpus") + 1]) * 10**9)
     expected_memory = int(effective[effective.index("--memory") + 1][:-1]) * 2**30
@@ -238,7 +246,7 @@ def run_trial(root, plan, case, threads, repeat):
                    random_seed=plan["random_seed"])
         cfg["resources"] = {"cpus": plan["workflow_cpus"], "omp_nthreads": threads,
                             "workflow_memory_mb": plan["workflow_memory_mb"], "docker_memory": plan["docker_memory"]}
-        backend = module("pipeline/s7b_sessionwise_preprocessing/run.py")
+        backend = module("04-preprocessing/code/sessionwise_preprocessing/03_04_run_session.py")
         backend.prepare(cfg)
         backend.intake(cfg)
         image = plan["images"]["fmriprep"]
@@ -267,7 +275,7 @@ def run_trial(root, plan, case, threads, repeat):
         record["executions"]["fmriprep"]["application_threads"] = verify_application_threads(
             trial / "preprocess/derivatives/fmriprep", "fmriprep.toml", threads, plan["workflow_cpus"])
         save(trial / "trial.json", record)
-        post = module("pipeline/s10_xcpd_integrated_qc/pipeline.py")
+        post = module("05-postprocessing/code/xcpd_integrated_qc/04_02_run_xcpd.py")
         xcfg = copy.deepcopy(plan["xcpd_settings"])
         xcfg["resources"] = {"cpus": plan["workflow_cpus"], "omp_nthreads": threads,
                              "mem_mb": plan["workflow_memory_mb"], "docker_memory": plan["docker_memory"]}

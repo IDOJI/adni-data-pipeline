@@ -1,11 +1,17 @@
 """Verify participant identity, restore logical paths, and publish a new BIDS cohort."""
-from contextlib import nullcontext
+from importlib import import_module
+import sys
 from pathlib import Path
+from contextlib import nullcontext
 import json
 import os
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
 from _shared import write
-from s3b_image_selection.selection_identity import MAPPING_FIELDS, image_id
+_selection_identity = import_module('01-selection.code.image_selection.01_05_selection_identity')
+MAPPING_FIELDS = _selection_identity.MAPPING_FIELDS
+image_id = _selection_identity.image_id
 from archive_files import SHARED, archives, checked, destination, digest, encoded, key, require, stream, unpack
 from study_archive import check_pair, master, owner, ptid
 

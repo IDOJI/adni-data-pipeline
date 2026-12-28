@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 
-PATH = Path(__file__).resolve().parents[2] / "pipeline/s3b_image_selection/pairing.py"
+PATH = Path(__file__).resolve().parents[2] / "01-selection/code/image_selection/01_07_pair_scans.py"
 SPEC = importlib.util.spec_from_file_location("date_pairing", PATH)
 pairing = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(pairing)

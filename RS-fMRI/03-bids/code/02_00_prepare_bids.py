@@ -1,25 +1,24 @@
 """Convert selected DICOMs to participant NIfTIs, organize BIDS sessions and verify EPI–T1 pairs."""
-from collections import defaultdict
-from pathlib import Path
-from runpy import run_path
+from importlib import import_module
 import sys
+from pathlib import Path
+from collections import defaultdict
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 ROOT = Path(__file__).resolve().parents[2]
-# Updates can add import aliases before the next manual setup.
-try:
-    setup = run_path(str(ROOT / 'support/00_00_setup.py'))['setup']
-    setup(ROOT, bids_only=True)
-except (OSError, ValueError, RuntimeError) as error:
-    sys.exit(f'RS-fMRI BIDS setup: {error}')
-
 sys.path.insert(0, str(ROOT / 'support/start'))
 
 from support.study import existing, parser, run, selection_receipt, settings, stage_folder, study_bids
 from _shared import new_output, read
-from s3b_image_selection.selection_identity import VERSION as SELECTION_VERSION
-from s4_dcm2niix.convert import EVIDENCE, GENERATOR, convert, verify_conversion
-from s4_dcm2niix.original_to_bids import convert_original_to_bids
-from s5d_bids_identity import binding
+SELECTION_VERSION = import_module('01-selection.code.image_selection.01_05_selection_identity').VERSION
+_convert_dicom = import_module('03-bids.code.02_03_convert_dicom')
+EVIDENCE = _convert_dicom.EVIDENCE
+GENERATOR = _convert_dicom.GENERATOR
+convert = _convert_dicom.convert
+verify_conversion = _convert_dicom.verify_conversion
+convert_original_to_bids = import_module('03-bids.code.02_25_original_to_bids').convert_original_to_bids
+binding = import_module('03-bids.code.bids_identity.02_26_bind_pairs')
 
 
 def input_paths(args):

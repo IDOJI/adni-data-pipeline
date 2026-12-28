@@ -1,14 +1,17 @@
 """Choose ADNI images using their source QC, image IDs and acquisition dates."""
-from pathlib import Path
+from importlib import import_module
 import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "support/start"))
 
 from support.study import existing, parser, run, settings, stage_folder
 from _shared import read, snapshot, verify_bundle
-from s3a_source_qc import run as qc
-from s3b_image_selection import run as selection
-from s5d_bids_identity.binding import proof_files
+qc = import_module('01-selection.code.source_qc.01_01_audit_source_qc')
+selection = import_module('01-selection.code.image_selection.01_04_select_images')
+proof_files = import_module('03-bids.code.bids_identity.02_26_bind_pairs').proof_files
 
 
 def select(args):

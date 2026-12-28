@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 ROOT=Path(__file__).resolve().parents[2]
-spec=importlib.util.spec_from_file_location('relocation',ROOT/'04_workflow/runtime_relocation.py')
+spec=importlib.util.spec_from_file_location('relocation',ROOT/'support/workflow/00_16_runtime_relocation.py')
 m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 
 

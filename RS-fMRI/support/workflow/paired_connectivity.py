@@ -1,8 +1,12 @@
 """Measure paired differences in Step 6 exports without fitting ComBat or changing QC."""
+from importlib import import_module
+import sys
+from pathlib import Path
 from collections import Counter
 import json
 import math
-from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import numpy as np
 from scipy.stats import t
@@ -10,14 +14,24 @@ import yaml
 
 from _shared import read, sha, snapshot, write
 from pairing_cohort import ARMS, RECEIPT
-from s3b_image_selection.selection_identity import image_id, pair_session_id, scan_date
-from s5d_bids_identity import binding
-from s10_xcpd_integrated_qc import pipeline_seeded as xcpd
-from s12_metrics_summary.analysis import canonical_roi, read_tsv, verify_hashes
-from s14_fc_harmonization.connectome import ATLAS, N_ROI, UPPER, require
+_selection_identity = import_module('01-selection.code.image_selection.01_05_selection_identity')
+image_id = _selection_identity.image_id
+pair_session_id = _selection_identity.pair_session_id
+scan_date = _selection_identity.scan_date
+binding = import_module('03-bids.code.bids_identity.02_26_bind_pairs')
+xcpd = import_module('05-postprocessing.code.xcpd_integrated_qc.04_01_seeded_xcpd')
+_analysis_tables = import_module('06-export.code.05_01_analysis_tables')
+canonical_roi = _analysis_tables.canonical_roi
+read_tsv = _analysis_tables.read_tsv
+verify_hashes = _analysis_tables.verify_hashes
+_connectome = import_module('08-harmonization.code.fc_harmonization.07_02_connectome')
+ATLAS = _connectome.ATLAS
+N_ROI = _connectome.N_ROI
+UPPER = _connectome.UPPER
+require = _connectome.require
 from support.imaging import verified_handoff
 from support.study import template
-import processing_time
+processing_time = import_module('support.workflow.00_12_processing_time')
 
 
 def paired_difference(ref, alt):

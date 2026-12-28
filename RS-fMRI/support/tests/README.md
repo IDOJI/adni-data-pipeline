@@ -52,7 +52,7 @@
 | [test_study_derivatives.py](test_study_derivatives.py) | Per-session publication, distinct anatomy and incomplete runs. | [Steps 4–5 · study derivatives](../start/support/derivatives.py) |
 | [test_pipeline_error_workbook.py](test_pipeline_error_workbook.py) | Shared workbook, concurrent appends and evidence for skips or failures. | [Steps 1–8 · error reporting](../start/support/error_log.py) |
 | [test_study_review.py](test_study_review.py) | Revised binding selection, repeatable preview, deferred reviews and finalization. | [Steps 4 and 7 · imaging review](../start/support/imaging.py) |
-| [test_layout.py](test_layout.py) | Numbered stage files, GitHub links and historical commands. | [Setup · repository layout](../00_00_setup.py) |
+| [test_layout.py](test_layout.py) | Numbered stage files, GitHub links and link-free commands. | [Setup · repository layout](../00_00_setup.py) |
 | [test_protocol_source.py](test_protocol_source.py) | Source hashes, original attribution and modified checkouts. | [Setup · provenance](../workflow/protocol_source.py) |
 | [test_reproducibility.py](test_reproducibility.py) | Public and synthetic examples, numerical differences and missing data. | [Validation · example outputs](../reproducibility/00_23_compare_outputs.py) |
 | [test_workflow.py](test_workflow.py) | Installation checks, external configurations and dry runs. | [Setup · workflow inspection](../workflow/00_03_inspect_pipeline.py) |

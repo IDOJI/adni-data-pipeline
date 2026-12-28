@@ -1,22 +1,34 @@
 """Assemble QC-approved XCP-D FC and fit a cross-sectional ComBat model."""
+from importlib import import_module
+import sys
+from pathlib import Path
 from collections import Counter, defaultdict
 import json
 import math
 from importlib.metadata import version
-from pathlib import Path
 import re
-import sys
 import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'pipeline'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'support/pipeline'))
 from _shared import finish, new_output, read, snapshot, verify_bundle, write
-from s3b_image_selection.selection_identity import image_id, scan_date
-from s9b_validate_inclusion.run import participant
-from s10_xcpd_integrated_qc import pipeline as s10
-from s14_fc_harmonization.connectome import ATLAS, UPPER, archived_edges, require
-from s14_fc_harmonization.model import design, feature_check, fit
+_selection_identity = import_module('01-selection.code.image_selection.01_05_selection_identity')
+image_id = _selection_identity.image_id
+scan_date = _selection_identity.scan_date
+participant = import_module('07-quality-control.code.06_07_validate_inclusion').participant
+s10 = import_module('05-postprocessing.code.xcpd_integrated_qc.04_02_run_xcpd')
+_connectome = import_module('08-harmonization.code.fc_harmonization.07_02_connectome')
+ATLAS = _connectome.ATLAS
+UPPER = _connectome.UPPER
+archived_edges = _connectome.archived_edges
+require = _connectome.require
+_combat_model = import_module('08-harmonization.code.fc_harmonization.07_03_combat_model')
+design = _combat_model.design
+feature_check = _combat_model.feature_check
+fit = _combat_model.fit
 
 CLINICAL = ('PTID', 'IMAGE_ID', 'MRI_STUDY_DATE', 'SOURCE_MODALITY', 'INCLUSION_STATUS',
             'SOURCE_QC_STATUS', 'CLINICAL_STATUS')

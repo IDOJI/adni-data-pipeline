@@ -3,7 +3,7 @@
 # Create a list of subject from the unzipped DICOM directories. 
 # This is the list of subjects that will be used for clinica conversions.
 # The root DICOM directory is read from config/config_adni.yaml
-# (paths.raw_dicom_dir) via the utils.config_tools helper.
+# (paths.raw_dicom_dir) via the utils.00_02_config_tools helper.
 # or provided as an argument with the --path2dicom option
 #
 # Optional arguments:
@@ -53,10 +53,10 @@ if [[ -n "${CONFIG_PATH}" ]]; then
     exit 1
   fi
   echo "sourcing config from: ${CONFIG_PATH}"
-  cd "${SCRIPT_DIR}/../../support/pipeline"   # don't like to CD inside scripts but utils.config_tools needs to be run from the project root
-                        # not sure why, but it won't work if provide path: $CONFIG_PATH.utils.config_tools paths.raw_dicom_dir
-  DICOM_ROOT=$(python -m utils.config_tools paths.raw_dicom_dir --config "${CONFIG_PATH}")
-  DICOM_SUBJECT_LIST=$(python -m utils.config_tools paths.raw_subject_list --config "${CONFIG_PATH}")
+  cd "${SCRIPT_DIR}/../../support/pipeline"   # don't like to CD inside scripts but utils.00_02_config_tools needs to be run from the project root
+                        # not sure why, but it won't work if provide path: $CONFIG_PATH.utils.00_02_config_tools paths.raw_dicom_dir
+  DICOM_ROOT=$(python -m utils.00_02_config_tools paths.raw_dicom_dir --config "${CONFIG_PATH}")
+  DICOM_SUBJECT_LIST=$(python -m utils.00_02_config_tools paths.raw_subject_list --config "${CONFIG_PATH}")
 fi
 
 if [[ -z "${DICOM_ROOT:-}" ]]; then
