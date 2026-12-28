@@ -2,7 +2,7 @@
 
 ## 🟩 Purpose
 
-Convert the DICOM series selected in [Step 1](../01-selection/README.md) into participant folders. If you already have NIfTI and JSON files from `Original.zip`, skip to [Step 3](../03-bids/README.md#run).
+Convert the DICOM series selected in [Step 1](../01-selection/README.md) into participant folders.
 
 <a id="input"></a>
 
