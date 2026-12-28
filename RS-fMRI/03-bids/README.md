@@ -66,18 +66,28 @@ Review `bids/sourcedata/conversion/conversion-audit.tsv` before binding the conv
 
 Each approved pair becomes one BIDS session named with both Image IDs. `convert` automatically generates the metadata files at the BIDS root.
 
+In the example below, the identifiers are:
+
+- **🔵 Subject ID:** the source ADNI Subject ID (PTID) is `123_S_4567`. Its BIDS subject label is `123S4567`, with the underscores removed, so the participant directory is `sub-123S4567/`.
+- **🟠 EPI Image ID:** `801`, encoded in the session label as `EPII801`.
+- **🟣 T1w Image ID:** `902`, encoded in the session label as `T1I902`.
+
+The `sub-` and `ses-` prefixes mark BIDS subject and session labels. The session label `ses-EPII801T1I902` therefore identifies one EPI/T1w pair for subject `123S4567`; the filenames repeat those subject and session labels.
+
+GitHub does not support arbitrary text colors inside a fenced code block, so distinct colored circle markers call out the identifier roles in the tree. The markers are annotations, not part of the BIDS paths or filenames.
+
 ```text
 bids/
 ├── dataset_description.json
 ├── participants.tsv
-└── sub-999S9999/
-    └── ses-EPII901T1I902/
+└── sub-123S4567/                     🔵 Subject ID: 123S4567
+    └── ses-EPII801T1I902/            🟠 EPI ID: 801 · 🟣 T1w ID: 902
         ├── func/
-        │   ├── sub-999S9999_ses-EPII901T1I902_task-rest_bold.nii.gz
-        │   └── sub-999S9999_ses-EPII901T1I902_task-rest_bold.json
+        │   ├── sub-123S4567_ses-EPII801T1I902_task-rest_bold.nii.gz
+        │   └── sub-123S4567_ses-EPII801T1I902_task-rest_bold.json
         └── anat/
-            ├── sub-999S9999_ses-EPII901T1I902_T1w.nii.gz
-            └── sub-999S9999_ses-EPII901T1I902_T1w.json
+            ├── sub-123S4567_ses-EPII801T1I902_T1w.nii.gz
+            └── sub-123S4567_ses-EPII801T1I902_T1w.json
 ```
 
 The default `bind` writes the execution manifest and `02-bids/binding/07.binding-receipt.json`.
