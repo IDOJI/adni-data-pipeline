@@ -91,6 +91,8 @@ Document the final study cohort. For cross-sectional scanner harmonization, prep
 
 <a id="code-and-guides"></a>
 
+# 🟥 References
+
 [Code](code/) · [Stage guide](docs/06_00_review_cohort.md) · [All guides](docs/)
 
 Scripts 06.03, 06.05 and 06.10 are unchanged and 06.02, 06.04 and 06.08–06.09 are adapted from the [statMIND ADNI fMRI protocol](https://github.com/statMINDlab/ADNI_fMRI_protocol/tree/e8ed72ce1bd4e471a422ec4886ea536f5bb6f5c3).

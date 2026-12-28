@@ -52,4 +52,6 @@ Download the selected Image IDs from ADNI IDA and follow [Step 2](../02-dicom-to
 
 <a id="code-and-guides"></a>
 
+# 🟥 References
+
 [Code](code/) · [Stage guide](docs/01_00_select_scans.md) · [All guides](docs/)
