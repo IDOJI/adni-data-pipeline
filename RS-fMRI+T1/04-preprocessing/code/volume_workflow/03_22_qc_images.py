@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Stream voxel checks and render review mosaics; never declare scientific QC passed.
+"""Stream voxel checks and render mosaics for manual review.
 
-Run inside the pinned fMRIPrep image, with the dataset mounted read-only:
-  python /code/qc_images.py --data-root /data --output-dir /qc \
+In the pinned fMRIPrep image, mount RS-fMRI+T1 at /code and the dataset
+at /data read-only. Write the review images to /qc.
+
+  python /code/04-preprocessing/code/volume_workflow/03_22_qc_images.py --data-root /data --output-dir /qc \\
       --subject 999S9999 --session 20250708 --stage fmriprep
 Only one 3-D time point is loaded at a time. The whole 4-D series is never loaded.
 """

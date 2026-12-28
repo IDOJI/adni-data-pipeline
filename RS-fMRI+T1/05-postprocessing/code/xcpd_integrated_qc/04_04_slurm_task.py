@@ -1,4 +1,5 @@
-"""Explicit Slurm-array entry; exports never submit jobs or send email."""
+"""Run one XCP-D task from an exported Slurm array."""
+import argparse
 from importlib import import_module
 import sys
 from pathlib import Path
@@ -23,9 +24,17 @@ xcp_args = _run_xcpd.xcp_args
 
 
 def main():
-    p = Pipeline(sys.argv[1]); index = int(sys.argv[2])
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('config', help='Configuration used to export the array')
+    parser.add_argument('index', type=int, help='Zero-based SLURM_ARRAY_TASK_ID')
+    args = parser.parse_args()
+    if args.index < 0:
+        parser.error('index must be non-negative')
+    p = Pipeline(args.config)
     mapping = load(p.hub / 'dry_run.json')
-    chosen = mapping[index]['run']
+    if args.index >= len(mapping):
+        parser.error('index is outside the exported array')
+    chosen = mapping[args.index]['run']
     candidates = [r for pair in p.pairs() for r in p.prepare(pair) if r['candidate'] and run_key(r) == chosen]
     if len(candidates) != 1:
         raise ValueError('Array task cannot uniquely select its run')

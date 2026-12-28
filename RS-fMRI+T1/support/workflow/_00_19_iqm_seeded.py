@@ -26,7 +26,7 @@ def command(config, output, seed=1123):
 
 
 def environment():
-    # The upstream R script invokes `python -m utils.config_tools`. Use this
+    # The R script invokes `python -m utils._00_02_config_tools`. Use this
     # launcher's interpreter environment even when its venv was not activated.
     env = os.environ.copy()
     env['PATH'] = str(Path(sys.executable).parent) + os.pathsep + env.get('PATH', '')

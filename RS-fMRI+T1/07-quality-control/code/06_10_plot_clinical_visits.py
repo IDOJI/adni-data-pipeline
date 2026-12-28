@@ -20,13 +20,13 @@ nearest dated scan using the ADNI month offset (~30.44 days/month) and are
 flagged as "date imputed" in the hover text.
 
 Usage:
-    python adni_swimlane_clinical.py \\
+    python 07-quality-control/code/06_10_plot_clinical_visits.py \\
         --imaging  included_sessions_merged.csv \\
-        --adas     ADAS_18Jul2026.csv \\
-        --mmse     MMSE_18Jul2026.csv \\
-        --cdr      CDR_18Jul2026.csv \\
-        --dxsum    DXSUM_18Jul2026.csv \\
-        --moca     MOCA_18Jul2026.csv \\
+        --adas     ADAS.csv \\
+        --mmse     MMSE.csv \\
+        --cdr      CDR.csv \\
+        --dxsum    DXSUM.csv \\
+        --moca     MOCA.csv \\
         --output   adni_swimlane_clinical.html
 
 Requirements:

@@ -1,9 +1,4 @@
-"""Tests for fMRIPrep Slurm helper scripts.
-
-These mirror the MRIQC script tests but target:
-- s7_fmriprep/run_fmriprep_bids_filter_array_all.sh
-- s7_fmriprep/rerun_fmriprep_bold_create_job_array.sh
-"""
+"""Test the fMRIPrep Slurm helpers and failure report."""
 
 from __future__ import annotations
 
@@ -12,6 +7,7 @@ import importlib.util
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -331,3 +327,38 @@ def test_rerun_fmriprep_creates_rerun_list(tmp_path: Path, monkeypatch: pytest.M
 
     contents = rerun_list.read_text(encoding="utf-8").strip().splitlines()
     assert "sub-ADNI1234" in contents
+
+
+def test_failure_report_from_logs_and_crash_file(tmp_path):
+    script = FMRIPREP_DIR.parent / "diagnostics/03_12_fmriprep_error_report.py"
+    logs = tmp_path / "job logs"
+    logs.mkdir()
+    (logs / "ants.err").write_text(
+        "sub-999S9999_ses-EPII200T1I100_task-rest_bold.nii.gz\nANTs) Exception: registration\n"
+    )
+    (logs / "run.out").write_text("sub-999S9999 M006\nTraceback (most recent call last):\n")
+    (logs / "mem.log").write_text("Killed   process because of memory use\n")
+    (logs / "fs.log").write_text("No such file or directory: '/opt/freesurfer/license.txt'\n")
+    (logs / "pe.log").write_text("PhaseEncodingDirection not found\n")
+    crash = tmp_path / "crash.txt"
+    crash.write_text("Node: registration_node\nWorking directory: /work\n")
+    output = tmp_path / "summary.csv"
+
+    subprocess.run(
+        [sys.executable, "-I", script, "--logs", logs, "--crashes", crash, "--out", output],
+        cwd=tmp_path, check=True,
+    )
+    with output.open(newline="") as stream:
+        rows = {Path(row["file"]).name: row for row in csv.DictReader(stream)}
+    assert {name: row["category"] for name, row in rows.items()} == {
+        "ants.err": "ANTs: registration failed",
+        "run.out": "Nipype node crash",
+        "mem.log": "Resources: Out of memory",
+        "fs.log": "FreeSurfer: license path not bound",
+        "pe.log": "BIDS: missing PEdir/fieldmaps",
+        "crash.txt": "Nipype node crash",
+    }
+    assert rows["ants.err"]["subject"] == "sub-999S9999"
+    assert rows["ants.err"]["session"] == "ses-EPII200T1I100"
+    assert rows["run.out"]["session"] == "ses-M006"
+    assert rows["crash.txt"]["detail"] == "Node: registration_node"

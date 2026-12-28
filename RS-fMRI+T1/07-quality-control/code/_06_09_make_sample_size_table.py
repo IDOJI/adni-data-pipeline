@@ -1,7 +1,7 @@
 """Render the pipeline sample-size table (subjects/sessions kept & dropped per stage).
 
-The counts live in an editable manifest TSV (``qc.sample_size_manifest``,
-default ``s8_final_qc/sample_size_stages.tsv``) with one row per pipeline stage:
+Each row in the manifest TSV describes one stage. Pass ``--manifest``
+or set ``sample_size.manifest`` in the YAML configuration.
 
     stage   folder   description   count_from   subjects   sessions
 
@@ -14,11 +14,9 @@ For each stage the remaining subject/session counts come from either:
 The "Dropped (Sub/Ses)" column is *derived* as the drop from the previous stage,
 so the table is always internally consistent (remaining_prev - remaining_now).
 
-Usage
------
-    python s8_final_qc/make_sample_size_table.py                 # Markdown to stdout
-    python s8_final_qc/make_sample_size_table.py --format html --output table.html
-    python s8_final_qc/make_sample_size_table.py --format csv --output sample_sizes.csv
+From the RS-fMRI+T1 directory, render an HTML table.
+
+    python 07-quality-control/code/_06_09_make_sample_size_table.py --manifest stages.tsv --format html --output table.html
 """
 
 from __future__ import annotations
@@ -234,7 +232,7 @@ def _default_manifest() -> Path:
 def _parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--manifest", default=None,
-                   help="Path to the stage manifest TSV (default: qc.sample_size_manifest).")
+                   help="Path to the stage manifest TSV. Defaults to sample_size.manifest in the YAML configuration.")
     p.add_argument("--format", choices=["md", "markdown", "csv", "html"], default="md")
     p.add_argument("--output", default=None, help="Write to this file instead of stdout.")
     p.add_argument("--title", default="Sample size by pipeline stage",

@@ -1,26 +1,10 @@
 #!/usr/bin/env python
-"""Build the enriched imaging input for the Step-9 swimlane from Step-8 output.
+"""Match visit-labelled imaging sessions to scan dates and clinical diagnoses.
 
-`adni_swimlane_clinical.py --imaging` expects an `included_sessions_merged.csv`
-that is the Step-8 `included_sessions.tsv` plus three columns it needs but that
-the final-QC table does not carry: `Subject_ID`, `Scan_Date`, and `DIAGNOSIS`
-(the diagnosis at the imaging visit). This script adds them:
-
-  * `Subject_ID` / `VISCODE` are derived from the BIDS `sub` / `ses` labels
-    (`sub-ADNI002S0413` -> `002_S_0413`, `ses-M060` -> `m60`, `ses-M000` -> `bl`).
-  * `Scan_Date` is taken from the Step-5 mastersheet on `(Subject_ID, VISCODE)`.
-  * `DIAGNOSIS` is the ADNI DXSUM diagnosis at the visit nearest the scan date
-    (nearest `EXAMDATE` per subject), which fills sessions an exact visit-code
-    join would miss.
-
-Usage:
-    python s9_clinical_imaging_merge/build_imaging_input.py \\
-        --included    s8_final_qc/included_sessions.tsv \\
-        --mastersheet /path/to/anchor_plus_dicom_nifti_struct.csv \\
-        --dxsum       /path/to/DXSUM.csv \\
-        --output      s9_clinical_imaging_merge/included_sessions_merged.csv
-
-Requirements: pandas, numpy.
+Use ``sub`` and ``ses`` (for example ``ses-M060``) from the included sessions
+table to find each scan by Subject_ID and VISCODE in the mastersheet.
+The output CSV includes the diagnosis from the nearest DXSUM exam for
+``06_10_plot_clinical_visits.py``.
 """
 
 from __future__ import annotations
@@ -108,13 +92,13 @@ def build(included_tsv: str, mastersheet_csv: str, dxsum_csv: str,
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    p.add_argument("--included", required=True, help="Step-8 included_sessions.tsv")
+    p.add_argument("--included", required=True, help="Included sessions table with sub and ses columns")
     p.add_argument("--mastersheet", required=True,
-                   help="Step-5 mastersheet (anchor_plus_dicom_nifti_struct.csv) for Scan_Date")
+                   help="CSV with Subject_ID, VISCODE and Scan_Date")
     p.add_argument("--dxsum", required=True, help="ADNI DXSUM CSV for DIAGNOSIS")
     p.add_argument("--output", required=True, help="Output enriched CSV")
     p.add_argument("--max-dx-days", type=int, default=None,
-                   help="Optional cap (days) on the nearest DXSUM visit; default: no cap.")
+                   help="Maximum days to the nearest DXSUM exam. Unlimited by default.")
     args = p.parse_args(argv)
 
     try:
