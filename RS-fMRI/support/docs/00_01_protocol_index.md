@@ -10,7 +10,7 @@ For new Step 4 and 5 studies, the automatic CPU budget is the full available all
 |---|---|---|
 | [1 · Select scans](../../01-selection/README.md) | 3.A, 3.B | Check both acquisition dates in the mapping and resolve uncertain pairs. |
 | [2 · Convert DICOM](../../02-dicom-to-nifti/README.md) | 4 | Confirm the selected Image IDs have corresponding NIfTI/JSON files. Skip this step if they already exist. |
-| [3 · Build and verify BIDS](../../03-bids/README.md) | 4, 4.B, 5.D | Use the BOLD JSON direction by default. Request optional recovery with `convert --mayo-qc PATH`. Check the execution manifest and `metadata/pipeline_errors.xlsx` for skipped pairs. |
+| [3 · Build and verify BIDS](../../03-bids/README.md) | 4, 4.B, 5.D | Both commands restore missing module links at startup. Use the BOLD JSON direction by default. Request optional recovery with `convert --mayo-qc PATH`. Check the execution manifest and `metadata/pipeline_errors.xlsx` for skipped pairs. |
 | [4 · Preprocess](../../04-preprocessing/README.md) | 6, 7.B | Use the Step 3 binding and verified JSON. Review MRIQC and fMRIPrep reports for each verified session. |
 | [5 · Denoise and compute FC](../../05-postprocessing/README.md) | 8, 10 | Check run status and skipped acquisitions before using derivatives. |
 | [6 · Export](../../06-export/README.md) | 12 | Check the index and ROI order. Exported scans still need cohort review. |

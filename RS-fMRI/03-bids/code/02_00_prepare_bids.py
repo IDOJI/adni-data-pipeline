@@ -1,9 +1,18 @@
 """Convert selected DICOMs to participant NIfTIs, organize BIDS sessions and verify EPI–T1 pairs."""
 from collections import defaultdict
 from pathlib import Path
+from runpy import run_path
 import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "support/start"))
+ROOT = Path(__file__).resolve().parents[2]
+# Updates can add import aliases before the next manual setup.
+try:
+    setup = run_path(str(ROOT / 'support/00_00_setup.py'))['setup']
+    setup(ROOT, bids_only=True)
+except (OSError, ValueError, RuntimeError) as error:
+    sys.exit(f'RS-fMRI BIDS setup: {error}')
+
+sys.path.insert(0, str(ROOT / 'support/start'))
 
 from support.study import existing, parser, run, selection_receipt, settings, stage_folder, study_bids
 from _shared import new_output, read

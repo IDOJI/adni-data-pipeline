@@ -4,6 +4,8 @@
 
 Step 3 groups the selected images into BIDS sessions with `convert`. After reviewing the conversion audit, run `bind` to identify the pairs ready for preprocessing.
 
+Both commands check the local module links at startup. After an update, rerun the usual command to restore missing links such as `dcm2niix/phase_encoding.py`. If a local file occupies a required path, the command stops and reports the path. Move the conflicting file to a safe location before retrying.
+
 <a id="step-2--convert-dicom-scans-to-nifti"></a>
 
 ## Choose the starting point
