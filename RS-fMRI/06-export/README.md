@@ -46,4 +46,6 @@ Match the session to the Step 1 Image IDs and check that the row and column labe
 
 <a id="code-and-guides"></a>
 
+# 🟥 References
+
 [Code](code/) · [Stage guide](docs/05_00_export.md) · [All guides](docs/)

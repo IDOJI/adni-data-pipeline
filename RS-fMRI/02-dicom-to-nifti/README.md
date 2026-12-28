@@ -4,12 +4,6 @@
 
 Convert the DICOM series selected in [Step 1](../01-selection/README.md) into participant folders.
 
-<a id="code-and-guides"></a>
-
-## 🟩 References
-
-[Code](code/) · [Step 2 guide](docs/02_00_convert_dicom.md) · [DICOM evidence](docs/02_04_convert_dicom.md#review-source-and-conversion-evidence)
-
 <a id="input"></a>
 
 ## 🟩 Required inputs
@@ -76,3 +70,9 @@ Compare the converted count with the requested count. Check `sourcedata/conversi
 ## 🟩 Next step
 
 [Step 3](../03-bids/README.md#run)
+
+<a id="code-and-guides"></a>
+
+# 🟥 References
+
+[Code](code/) · [Step 2 guide](docs/02_00_convert_dicom.md) · [DICOM evidence](docs/02_04_convert_dicom.md#review-source-and-conversion-evidence)

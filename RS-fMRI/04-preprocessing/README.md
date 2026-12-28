@@ -76,6 +76,8 @@ Continue to [Step 5 · Denoise and compute connectivity](../05-postprocessing/RE
 
 <a id="code-and-guides"></a>
 
+# 🟥 References
+
 [Code](code/) · [Stage guide](docs/03_00_preprocess.md) · [All guides](docs/) · <a id="processing-order"></a>[Processing diagram](docs/03_00_preprocess.md#processing-order)
 
 <a id="scripts-and-source"></a>[Script table and origins](docs/03_12_script_reference.md)

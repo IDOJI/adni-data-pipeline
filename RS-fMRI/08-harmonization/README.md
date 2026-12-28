@@ -57,4 +57,6 @@ Review [model assumptions and interpretation](docs/07_01_fit_fc_harmonization.md
 
 <a id="code-and-guides"></a>
 
+# 🟥 References
+
 [Code](code/) · [Stage guide](docs/07_00_harmonize.md) · [All guides](docs/)

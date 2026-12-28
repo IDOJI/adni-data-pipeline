@@ -93,6 +93,8 @@ Use [Step 4](../04-preprocessing/README.md) for the default binding. If you chan
 
 <a id="code-and-guides"></a>
 
+# 🟥 References
+
 [Code](code/) · [Stage guide](docs/02_00_prepare_bids.md) · [All guides](docs/)
 
 [Review historical Clinica conversions](docs/02_09_review_historical_clinica.md)

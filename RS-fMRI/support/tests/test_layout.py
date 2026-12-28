@@ -70,9 +70,9 @@ def test_starting_points_and_study_commands():
         page = (ROOT / stage / 'README.md').read_text()
         expected_headings = [
             'Purpose', 'Required inputs', 'Run', 'Expected outputs', 'Verify', 'Next step']
-        if stage == '02-dicom-to-nifti':
-            expected_headings.insert(1, 'References')
         assert re.findall(r'^## 🟩 (.+)', page, re.MULTILINE) == expected_headings, stage
+        _, heading, references = page.partition('\n# 🟥 References\n')
+        assert heading and '[Code](code/)' in references, stage
         for anchor in ('input', 'run', 'results'):
             assert f'<a id="{anchor}"></a>' in page
         # Copying the next command must preserve paths already set in the same terminal.
@@ -144,11 +144,13 @@ def test_reader_guides_have_visible_github_outlines():
         ):
             guides.add(path)
 
+    stage_readmes = {ROOT / stage / 'README.md' for stage in STAGES}
     table_only = {ROOT / stage / 'code/README.md' for stage in STAGES}
     table_only.add(ROOT / '01-selection/code/source_qc/README.md')
     problems = []
     for guide in sorted(guides):
         headings = []
+        last_heading = ''
         fence = ''
         for number, line in enumerate(guide.read_text().splitlines(), 1):
             marker = re.match(r' {0,3}(`{3,}|~{3,})(.*)$', line)
@@ -164,6 +166,10 @@ def test_reader_guides_have_visible_github_outlines():
             heading = re.match(r' {0,3}(#{1,6})[ \t]+\S', line)
             if heading:
                 headings.append(len(heading[1]))
+                last_heading = line
+        if guide in stage_readmes:
+            assert last_heading == '# 🟥 References', guide
+            headings.pop()
         if guide not in table_only and (len(headings) < 2 or headings[0] != 1 or headings.count(1) != 1
                 or any(b > a + 1 for a, b in zip(headings, headings[1:]))):
             problems.append(f'{guide.relative_to(REPO)}: heading levels {headings}')
