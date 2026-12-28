@@ -6,7 +6,9 @@ import os
 from pathlib import Path
 import re
 import runpy
+import shutil
 import subprocess
+import sys
 
 import pytest
 import yaml
@@ -174,6 +176,42 @@ def test_reader_guides_have_visible_github_outlines():
                 or any(b > a + 1 for a, b in zip(headings, headings[1:]))):
             problems.append(f'{guide.relative_to(REPO)}: heading levels {headings}')
     assert not problems, '\n' + '\n'.join(problems)
+
+
+def test_bids_commands_restore_missing_import_links(tmp_path, monkeypatch):
+    # Use only tracked sources so the developer's installed aliases cannot mask a missing link.
+    root = tmp_path / 'checkout/RS-fMRI'
+    for source in tracked_paths(ROOT):
+        relative = source.relative_to(ROOT)
+        if relative.parts[0] not in {'01-selection', '03-bids', 'support'}:
+            continue
+        if source.suffix != '.py' and source.name not in {'legacy-paths.json', 'stage-paths.json'}:
+            continue
+        target = root / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target)
+
+    monkeypatch.delenv('PYTHONPATH', raising=False)
+    monkeypatch.setattr(sys, 'path', sys.path.copy())
+    study = tmp_path / 'study'
+    example = runpy.run_path(str(ROOT / 'support/reproducibility/00_24_run_pairing_example.py'))
+    example['make_inputs'](study)
+    subprocess.run([sys.executable, ROOT / '01-selection/code/01_00_select_scans.py', study], check=True)
+    command = [sys.executable, root / '03-bids/code/02_00_prepare_bids.py', study]
+    subprocess.run([*command, 'convert', study / 'nifti_from_dicom'], check=True)
+    phase = root / '03-bids/dcm2niix/phase_encoding.py'
+    original = root / '03-bids/code/02_27_restore_phase_encoding.py'
+    assert phase.is_symlink() and phase.resolve() == original
+    phase.unlink()
+    subprocess.run([*command, 'bind'], check=True)
+    assert phase.resolve() == original
+    assert (study / '02-bids/binding/07.binding-receipt.json').is_file()
+
+    phase.unlink()
+    phase.write_text('local edit')
+    result = subprocess.run([*command, 'bind'], capture_output=True, text=True)
+    assert result.returncode and str(phase) in result.stderr
+    assert phase.read_text() == 'local edit'
 
 
 def test_setup_migrates_links_from_an_existing_checkout(tmp_path):

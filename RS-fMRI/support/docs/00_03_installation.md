@@ -28,7 +28,7 @@ python support/workflow/00_03_inspect_pipeline.py doctor
 
 To return to an installed environment, run `cd "$REPO/RS-fMRI" && . .venv/bin/activate` in the new terminal after setting `REPO`. You can now run the [offline examples](../reproducibility/00_07_run_examples.md) or [set up your private study](00_04_setup.md).
 
-For an existing study, update the checkout in place and keep the absolute study path used by its execution records. Run `python3 support/00_00_setup.py` once after updating. This creates the local paths used by earlier commands. If setup reports a conflict, move the named file or folder to a safe location before retrying.
+For an existing study, update the checkout in place and keep the absolute study path used by its execution records. The [Step 2](../../02-dicom-to-nifti/README.md#run) and [Step 3](../../03-bids/README.md#run) commands automatically restore their missing module links. For other steps and historical commands, run `python3 support/00_00_setup.py` once from `RS-fMRI/` after updating. If setup reports a conflict, move the named file or folder to a safe location before retrying.
 
 Install updated Python dependencies in the checkout's environment after updating. Run `python -m pip install -r requirements.txt -r 08-harmonization/code/fc_harmonization/requirements.txt` from `RS-fMRI/` with its environment activated.
 

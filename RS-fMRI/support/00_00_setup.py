@@ -1,5 +1,6 @@
 """Create local links for the earlier RS-fMRI command paths."""
 import errno
+import fcntl
 import hashlib
 import json
 import os
@@ -103,12 +104,29 @@ def reuse_atlas_cache(root: Path) -> None:
                 pass
 
 
-def setup(root: Path) -> int:
+def setup(root: Path, *, bids_only=False) -> int:
     config = root / 'support/config'
-    links = json.loads((config / 'legacy-paths.json').read_text())
-    stages = json.loads((config / 'stage-paths.json').read_text())
-    links.update({f'support/pipeline/{old}': new for old, new in stages.items()})
+    # Concurrent study commands share the same checkout and generated links.
+    with (config / 'legacy-paths.json').open() as manifest:
+        fcntl.flock(manifest, fcntl.LOCK_EX)
+        links = json.load(manifest)
+        stages = json.loads((config / 'stage-paths.json').read_text())
+        if bids_only:
+            # The BIDS entry point imports selection, conversion and shared utilities.
+            prefixes = ('01-selection/', '03-bids/', 'support/pipeline/')
+            links = {name: target for name, target in links.items()
+                     if name == 'pipeline' or (name.startswith(prefixes) and name.endswith('.py'))}
+            packages = {str(Path(name).parent) for name in links}
+            stages = {name: target for name, target in stages.items() if target in packages}
+        links.update({f'support/pipeline/{old}': new for old, new in stages.items()})
+        count = install_links(root, links)
+        if not bids_only:
+            retire_package_aliases(root, links)
+            reuse_atlas_cache(root)
+        return count
 
+
+def install_links(root: Path, links: dict) -> int:
     # Historical method directories may contain only generated file links.
     # Create their real directories before validating any directory aliases.
     parents = {parent for name in links for parent in Path(name).parents if parent != Path('.')}
@@ -184,8 +202,6 @@ def setup(root: Path) -> int:
     for link, target in pending:
         link.parent.mkdir(parents=True, exist_ok=True)
         link.symlink_to(os.path.relpath(target, link.parent))
-    retire_package_aliases(root, links)
-    reuse_atlas_cache(root)
     return len(pending) + len(replacements)
 
 
