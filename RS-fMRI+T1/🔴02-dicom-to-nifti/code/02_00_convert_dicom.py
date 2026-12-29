@@ -15,7 +15,7 @@ def participant_folders(args):
     with stage_folder(args.study, '02-bids'):
         output = (args.nifti_dir or args.study / 'nifti_from_dicom').expanduser().resolve()
         selection = args.selection or args.study / '01-selection/images/07.run-manifest.json'
-        convert_images(args, None, output, selection.expanduser().resolve())
+        convert_images(args, output, selection.expanduser().resolve())
 
 
 def main():

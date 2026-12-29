@@ -2,6 +2,6 @@
 
 [Run Step 3](../README.md#run) · [Scripts](../code/)
 
-## Organize the selected images
+## Organize participant NIfTI files
 
-- [Choose inputs, check the session layout and set the BIDS destination](02_00_prepare_bids.md)
+- [Choose the input folder, review pairing rules and set the BIDS destination](02_00_prepare_bids.md)

@@ -4,6 +4,7 @@ from importlib import import_module
 import sys
 from pathlib import Path
 import argparse
+import shutil
 import subprocess
 
 import numpy as np
@@ -13,8 +14,6 @@ if not __package__:
 
 ROOT = Path(__file__).resolve().parents[2]
 from support.pipeline._shared import read, sha, unchanged, verify_bundle
-_convert_dicom = import_module('🔴03-bids.code._02_03_convert_dicom')
-original_stem = _convert_dicom.original_stem
 verify_conversion = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code._02_29_prepare_metadata').verify_conversion
 binding = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_26_bind_pairs')
 _run_synthetic_example = import_module('support.reproducibility._00_21_run_synthetic_example')
@@ -64,7 +63,8 @@ def make_inputs(root):
             nfq.append(dict(LONIImage='I' + iid, RID='9999', StudyDate=day, SeriesInstanceUID=uid,
                             OVERALLQC='2', SLICETIMING=''))
 
-        # Supply even the tied EPI in the archive to check that conversion respects Step 1.
+        if iid == '202':
+            continue
         stem = root / 'nifti_from_dicom' / SUBJECT / modality / f'{SUBJECT}_{modality}_{day}_I{iid}'
         shape = (4, 4, 4, 8) if epi else (4, 4, 4)
         image(stem.with_suffix('.nii.gz'), np.full(shape, int(iid), dtype=np.int16), tr=2.0)
@@ -87,6 +87,9 @@ def run(root):
     select = ROOT / '🔴01-selection/code/01_00_select_scans.py'
     bids = ROOT / '🔴03-bids/code/02_00_prepare_bids.py'
     prepare = ROOT / '🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py'
+    inputs = root / 'nifti_from_dicom'
+    write_json(root / 'synthetic-input-hashes.json',
+               {p.relative_to(root).as_posix(): sha(p) for p in sorted(inputs.rglob('*')) if p.is_file()})
     for command in ([select, root], [bids, root], [prepare, root]):
         subprocess.run([sys.executable, *command], check=True)
 
@@ -112,8 +115,14 @@ def verify(root):
     expect('Held tie', [(r['EPI_IMAGE_ID'], r['T1_PAIRING_STATUS'], r['T1_TOP_CANDIDATE_IDS']) for r in review],
            [('202', 'cross_date_tie_review', '100;101')])
 
-    hashes = verify_conversion(root / 'bids', receipt)
-    expect('Converted images', sorted(r['SOURCE_IMAGE_ID'] for r in read(hashes)), ['100', '101', '200', '201'])
+    evidence = verify_conversion(root / 'bids', receipt)
+    expect('Converted images', sorted(r['SOURCE_IMAGE_ID'] for r in read(evidence)), ['100', '101', '200', '201'])
+    hashes = binding.read_json(root / 'synthetic-input-hashes.json')
+    mapping = binding.read_json(root / 'metadata/bids_path_mapping.json')['files']
+    expect('Mapped originals', sorted(item['original'] for item in mapping), sorted(hashes))
+    for item in mapping:
+        expect('Moved file hash', sha(root / item['bids']), hashes[item['original']])
+        expect('Original moved', (root / item['original']).exists(), False)
     bound = root / '02-bids/binding/07.binding-receipt.json'
     outputs = binding.proof_files(bound)['outputs']
     plans = binding.read_json(outputs['plans']['path'])
@@ -122,8 +131,7 @@ def verify(root):
         plan = binding.verify_plan(bound, entry['epi_key'])
         for role in ('epi', 't1'):
             row = plan[role]
-            original = root / 'nifti_from_dicom' / original_stem(row).with_suffix('.nii.gz')
-            expect('Original NIfTI I' + row['IMAGE_ID'], sha(original), row['NIFTI_SHA256'])
+            expect('Bound NIfTI I' + row['IMAGE_ID'], sha(row['BIDS_NIFTI_PATH']), row['NIFTI_SHA256'])
         sessions.append('ses-' + plan['session'])
     expect('Bound sessions', sorted(sessions), ['ses-EPII200T1I100', 'ses-EPII201T1I101'])
     expect('BIDS sessions', sorted(p.name for p in (root / 'bids').glob('sub-*/ses-*')), sorted(sessions))
@@ -133,13 +141,46 @@ def verify(root):
     return dict(status='PASS', scope=WARNING, sessions=sorted(sessions), **counts)
 
 
+def pilot_inputs(root, pilot):
+    expect('Study marker', (root / 'SYNTHETIC_ONLY.txt').read_text().strip(), WARNING)
+    plan, = read(pilot / 'plan.tsv')
+    expect('Synthetic pilot', (plan['reference'], plan['alternative']), ('100', '101'))
+    mapping = {entry['original']: entry['bids'] for entry in
+               binding.read_json(root / 'metadata/bids_path_mapping.json')['files']}
+    hashes = binding.read_json(root / 'synthetic-input-hashes.json')
+    copies = []
+    for arm, ids in [('reference', {'200', '100'}), ('alternative', {'200', '101'})]:
+        for iid, modality, day in SCANS:
+            if iid not in ids:
+                continue
+            stem = f'{SUBJECT}_{modality}_{day}_I{iid}'
+            for suffix in ('.nii.gz', '.json'):
+                original = (Path('nifti_from_dicom') / SUBJECT / modality / (stem + suffix)).as_posix()
+                source, target = root / mapping[original], pilot / arm / original
+                expect('Synthetic source hash', sha(source), hashes[original])
+                if target.exists():
+                    raise ValueError(f'Pilot input already exists: {target}')
+                copies.append((source, target, hashes[original]))
+    for source, target, digest in copies:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target)
+        expect('Synthetic pilot hash', sha(target), digest)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=external, required=True, help='New study directory outside the repository')
     parser.add_argument('--verify-only', action='store_true', help='Recheck a completed example without writing')
+    parser.add_argument('--pilot-inputs', type=external, help='Prepare synthetic inputs in an existing pilot')
     args = parser.parse_args()
+    if args.verify_only and args.pilot_inputs:
+        parser.error('Choose --verify-only or --pilot-inputs')
     report = args.root / 'verification.json'
     try:
+        if args.pilot_inputs:
+            pilot_inputs(args.root, args.pilot_inputs)
+            print('Prepared synthetic pilot inputs for both arms.')
+            return
         if not args.verify_only:
             run(args.root)
         result = verify(args.root)

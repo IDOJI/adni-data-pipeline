@@ -1,38 +1,35 @@
-"""Arrange selected NIfTI/JSON pairs from a participant directory as BIDS."""
+"""Build Image ID sessions from NIfTI and JSON paths. Keep the source bytes intact."""
+from collections import defaultdict
+from contextlib import suppress
 from importlib import import_module
 from pathlib import Path
-from collections import Counter, defaultdict
+from tempfile import TemporaryDirectory
 import gzip
 import hashlib
 import json
 import math
+import os
 import re
-import shutil
-from tempfile import TemporaryDirectory
-
 import zlib
 
 import nibabel as nib
 from pydicom.uid import RE_VALID_UID
 
-scan_date = import_module('🔴01-selection.code.image_selection._01_05_selection_identity').scan_date
-from support.pipeline._shared import new_output, proof_files, read, read_json, sha
-_convert_dicom = import_module('🔴03-bids.code._02_03_convert_dicom')
-AUDIT_FIELDS = _convert_dicom.AUDIT_FIELDS
-EVIDENCE = _convert_dicom.EVIDENCE
-GENERATOR = _convert_dicom.GENERATOR
-HASH_FIELDS = _convert_dicom.HASH_FIELDS
-ORIGINAL_HASH_FIELDS = _convert_dicom.ORIGINAL_HASH_FIELDS
-HeldSeries = _convert_dicom.HeldSeries
-conversion_stems = _convert_dicom.conversion_stems
-original_stem = _convert_dicom.original_stem
-pair_mapping = _convert_dicom.pair_mapping
-publish_pairs = _convert_dicom.publish_pairs
-save = _convert_dicom.save
-selected_rows = _convert_dicom.selected_rows
-validate_image = _convert_dicom.validate_image
-write_bids_metadata = _convert_dicom.write_bids_metadata
-write_evidence = _convert_dicom.write_evidence
+from support.pipeline._shared import REPO, new_output, read, read_json, sha
+from support.start._study import save_handoff
+
+conversion = import_module('🔴03-bids.code._02_03_convert_dicom')
+AUDIT_FIELDS = conversion.AUDIT_FIELDS
+EVIDENCE = conversion.EVIDENCE
+HeldSeries = conversion.HeldSeries
+original_stem = conversion.original_stem
+validate_image = conversion.validate_image
+SUFFIXES = ('.nii.gz', '.json')
+
+
+def has_participants(root):
+    return root.is_dir() and not root.is_symlink() and any(
+        conversion.PARTICIPANT.fullmatch(path.name) and path.is_dir() for path in root.iterdir())
 
 
 def discover_rows(original):
@@ -40,14 +37,16 @@ def discover_rows(original):
     pattern = re.compile(r'(\d{3}_S_\d{4,})_(EPI|T1)_(\d{4}-\d{2}-\d{2})_I(0|[1-9]\d*)')
     by_id = {}
     for path in original.glob('*/*/*'):
-        if path.parent.name not in ('EPI', 'T1') or not path.name.endswith(('.json', '.nii.gz')):
+        if path.parent.name not in ('EPI', 'T1') or path.name.startswith('.'):
             continue
-        stem = path.name.removesuffix('.json').removesuffix('.nii.gz')
+        if not path.name.endswith(SUFFIXES):
+            continue
+        stem = path.name.removesuffix('.nii.gz') if path.name.endswith('.nii.gz') else path.stem
         match = pattern.fullmatch(stem)
         if not match or path.parent.parts[-2:] != match.groups()[:2]:
             raise ValueError(f'File name disagrees with the expected participant/modality layout: {path}')
         ptid, modality, day, iid = match.groups()
-        row = dict(PTID=ptid, MODALITY=modality, MRI_STUDY_DATE=scan_date(day), IMAGE_ID=iid,
+        row = dict(PTID=ptid, MODALITY=modality, MRI_STUDY_DATE=conversion.scan_date(day), IMAGE_ID=iid,
                    DOWNLOAD_TIER='', SERIES_UID=None)
         if by_id.setdefault(iid, row) != row:
             raise ValueError(f'Multiple NIfTI acquisitions for Image ID I{iid}')
@@ -56,24 +55,23 @@ def discover_rows(original):
     return sorted(by_id.values(), key=lambda r: (r['PTID'], r['MRI_STUDY_DATE'], r['MODALITY'], int(r['IMAGE_ID'])))
 
 
-def managed_records(original, selection_hash):
+def managed_records(original):
     directory = original / EVIDENCE
     if not directory.exists() and not directory.is_symlink():
-        return None
+        return None, None
     manifest = directory / 'conversion.json'
     hashes = directory / 'conversion-hashes.csv'
     audit = directory / 'conversion-audit.tsv'
     if any(p.resolve() != p or not p.is_file() for p in (manifest, hashes, audit)):
         raise ValueError('Incomplete or redirected Original conversion evidence')
     run = read_json(manifest)
-    if (selection_hash != run['selection_sha256'] or sha(hashes) != run['evidence_sha256']
-            or sha(audit) != run['audit_sha256']):
-        raise ValueError('Original conversion evidence or Stage 1 selection changed')
-    records = read(hashes, ORIGINAL_HASH_FIELDS)
+    if sha(hashes) != run['evidence_sha256'] or sha(audit) != run['audit_sha256']:
+        raise ValueError('Step 2 conversion evidence changed')
+    records = read(hashes, conversion.ORIGINAL_HASH_FIELDS)
     indexed = {r['SOURCE_IMAGE_ID']: r for r in records}
     if len(records) != len(indexed):
         raise ValueError('Duplicate Image ID in Original conversion evidence')
-    return indexed
+    return indexed, run
 
 
 def validate_dicom_record(original, row, rec, relative, nifti_hash, json_hash):
@@ -145,98 +143,209 @@ def bids_sidecar(staged, meta, row, external):
         raise HeldSeries(str(exc)) from exc
 
 
-def import_pair(original, dataset, row, bids_stem, managed, work):
-    iid = row['IMAGE_ID']
-    stem = original_stem(row)
-    relative = stem.with_suffix('.nii.gz')
-    image, sidecar = original / relative, original / stem.with_suffix('.json')
-    rec = None if managed is None else managed.get(iid)
-    if any(p.resolve() != p for p in (image, sidecar)):
-        raise ValueError(f'Redirected Original path for I{iid}')
-    if not image.is_file() or not sidecar.is_file():
-        if rec is not None:
-            raise ValueError(f'Recorded Original pair missing for I{iid}')
-        raise HeldSeries(f'Missing Original NIfTI/JSON pair at {stem}')
-    if managed is not None and rec is None:
-        raise ValueError(f'Original pair has no matching conversion evidence for I{iid}')
-
-    staged = work / 'image.nii.gz'
-    shutil.copyfile(image, staged)
-    nifti_hash = sha(staged)
-    data = sidecar.read_bytes()
-    json_hash = hashlib.sha256(data).hexdigest()
-    if sha(image) != nifti_hash:
-        raise ValueError(f'Original image changed during import for I{iid}')
-    dicom_record = None
-    if rec is not None:
-        dicom_record = validate_dicom_record(original, row, rec, relative, nifti_hash, json_hash)
-
-    try:
-        meta = json.loads(data)
-    except ValueError as exc:
-        raise HeldSeries('Invalid Original sidecar JSON') from exc
-    normalized = bids_sidecar(staged, meta, row, external=rec is None)
-    output = dataset / bids_stem.with_suffix('.nii.gz')
-    output.parent.mkdir(parents=True, exist_ok=True)
-    staged.rename(output)
-    output_json = dataset / bids_stem.with_suffix('.json')
-    if normalized == meta:
-        output_json.write_bytes(data)
-    else:
-        save(output_json, normalized)
-    if dicom_record is not None:
-        path, content = dicom_record
-        (dataset / path).write_bytes(content)
-    return dict(SOURCE_PTID=row['PTID'], STUDY_DATE=row['MRI_STUDY_DATE'], MODALITY=row['MODALITY'],
-                SOURCE_IMAGE_ID=iid, SERIES_UID=normalized.get('SeriesInstanceUID', ''),
-                NIFTI_SHA256=nifti_hash, BIDS_NIFTI=str(output.relative_to(dataset)),
-                CONVERTED_JSON_SHA256=sha(output_json), DICOM_MANIFEST_SHA256=rec['DICOM_MANIFEST_SHA256'] if rec else '',
-                ORIGINAL_NIFTI=str(relative), ORIGINAL_JSON_SHA256=json_hash)
+def filename_pairs(rows):
+    """Resolve only pairs determined by participant, date and the files present."""
+    participants = defaultdict(list)
+    for row in rows:
+        participants[row['PTID']].append(row)
+    for ptid, scans in participants.items():
+        bold = [row for row in scans if row['MODALITY'] == 'EPI']
+        t1 = [row for row in scans if row['MODALITY'] == 'T1']
+        if not bold or not t1:
+            raise ValueError(f'Both EPI and T1 are required for {ptid}')
+        if len(t1) == 1:
+            for epi in bold:
+                yield epi, t1[0]
+            continue
+        by_date = {row['MRI_STUDY_DATE']: row for row in t1}
+        if len(by_date) != len(t1):
+            raise ValueError(f'Ambiguous T1 images on the same date for {ptid}')
+        unmatched = []
+        used = set()
+        for epi in bold:
+            day = epi['MRI_STUDY_DATE']
+            if day in by_date:
+                used.add(day)
+                yield epi, by_date[day]
+            else:
+                unmatched.append(epi)
+        remaining = by_date.keys() - used
+        if len(unmatched) == len(remaining) == 1:
+            yield unmatched[0], by_date[remaining.pop()]
+        elif unmatched or remaining:
+            raise ValueError(f'Cannot uniquely pair all EPI and T1 files for {ptid}')
 
 
-def convert_original_to_bids(receipt, original, destination):
-    if not original.is_dir():
-        raise ValueError(f'Missing NIfTI directory: {original}')
-    new_output(destination, [original, receipt.parent] if receipt else [original])
-    selection_hash = sha(receipt) if receipt else None
-    proof = proof_files(receipt) if receipt else None
-    rows = selected_rows(proof) if proof else discover_rows(original)
-    mapping = pair_mapping(proof, rows) if proof else None
-    managed = managed_records(original, selection_hash)
-    uid_counts = Counter(r['SERIES_UID'] for r in rows)
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    records, audits = [], []
+def fingerprint(path):
+    info = path.stat()
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
+
+
+def source_files(original, rows, dataset):
+    """Check all file pairs and carry forward any Step 2 provenance by Image ID."""
+    managed, step2 = managed_records(original)
+    if managed is not None and set(managed) != {row['IMAGE_ID'] for row in rows}:
+        raise ValueError('Participant files differ from the Step 2 conversion evidence')
+    device = dataset.stat().st_dev
+    files, sources = {}, {}
+    for row in rows:
+        iid = row['IMAGE_ID']
+        stem = original_stem(row)
+        image, sidecar = (original / stem.with_suffix(ext) for ext in SUFFIXES)
+        for path in (image, sidecar):
+            if not path.is_file() or path.resolve() != path:
+                raise ValueError(f'Missing or redirected NIfTI/JSON file: {path}')
+            files[path] = fingerprint(path)
+            if files[path][0] != device:
+                raise ValueError('Renaming requires the same filesystem for inputs and BIDS')
+        nifti_hash, json_hash = sha(image), sha(sidecar)
+        meta = read_json(sidecar)
+        if not isinstance(meta, dict):
+            raise ValueError(f'Expected a JSON object: {sidecar}')
+        uid = meta.get('SeriesInstanceUID', '')
+        record = managed[iid] if managed is not None else None
+        relative = image.relative_to(original)
+        if record is not None:
+            path, data = validate_dicom_record(original, dict(row, SERIES_UID=uid), record, relative,
+                                               nifti_hash, json_hash)
+            (dataset / path).parent.mkdir(parents=True, exist_ok=True)
+            (dataset / path).write_bytes(data)
+        sources[iid] = dict(SOURCE_PTID=row['PTID'], STUDY_DATE=row['MRI_STUDY_DATE'], MODALITY=row['MODALITY'],
+                            SOURCE_IMAGE_ID=iid, SERIES_UID=uid, NIFTI_SHA256=nifti_hash,
+                            ORIGINAL_NIFTI=str(relative), ORIGINAL_JSON_SHA256=json_hash,
+                            CONVERTED_JSON_SHA256=json_hash,
+                            DICOM_MANIFEST_SHA256=record['DICOM_MANIFEST_SHA256'] if record else '')
+    return files, sources, step2
+
+
+def prepare_layout(original, dataset, pairs, sources, step2):
+    """Write dataset-level metadata and plan the two paths for every image."""
     scans = defaultdict(list)
+    moves, records, audits = [], [], []
+    for epi, t1 in pairs:
+        sub = 'sub-' + epi['PTID'].replace('_', '')
+        ses = conversion.pair_session_id(epi['IMAGE_ID'], t1['IMAGE_ID'])
+        pair = dict(bids_subject_id=sub, bids_session_id=ses)
+        for row in (epi, t1):
+            stem = conversion.pair_stem(pair, row['MODALITY'])
+            (dataset / stem.parent).mkdir(parents=True)
+            for ext in SUFFIXES:
+                moves.append((original / original_stem(row).with_suffix(ext), stem.with_suffix(ext)))
+            image = stem.with_suffix('.nii.gz')
+            scans[sub, ses].append(dict(filename=str(image.relative_to(Path(sub, ses)))))
+            records.append(dict(sources[row['IMAGE_ID']], BIDS_NIFTI=str(image)))
+            audits.append(dict({key: row[key] for key in AUDIT_FIELDS[:5]}, status='converted', reason='',
+                               bids_nifti=str(image), bids_session_id=ses))
+    conversion.write_bids_metadata(dataset, scans, [{'Name': conversion.GENERATOR}], paired=True)
+    task = dataset / 'task-rest_bold.json'
+    conversion.save(task, {'TaskName': 'rest'})
+    directory = dataset / EVIDENCE
+    directory.mkdir(parents=True, exist_ok=True)
+    conversion.write_evidence(directory, records, audits,
+                              [*conversion.HASH_FIELDS, 'ORIGINAL_NIFTI', 'ORIGINAL_JSON_SHA256'],
+                              [*AUDIT_FIELDS, 'bids_session_id'], None, None,
+                              source_layout='Renamed', session_scheme='image_ids', original=str(original),
+                              step2=step2, task_metadata_sha256=sha(task))
+    return moves
+
+
+def mapping_path(study, destination):
+    folder = study / 'metadata'
+    path = folder / 'bids_path_mapping.json'
+    if path.exists() or path.is_symlink():
+        if (destination == study / 'bids' or not (study / '02-bids/current.json').is_file()
+                or path.is_symlink() or not path.is_file()):
+            raise ValueError(f'Path mapping already exists: {path}')
+        index = 2
+        while path.exists() or path.is_symlink():
+            path = folder / f'bids_path_mapping-{index}.json'
+            index += 1
+    return path
+
+
+def write_mapping(path, study, moves):
+    def name(file):
+        return str(file.relative_to(study) if file.is_relative_to(study) else file)
+
+    entries = [dict(original=name(src), bids=name(dst)) for src, dst in moves]
+    path.parent.mkdir(mode=0o700, exist_ok=True)
+    with path.open('x', encoding='utf-8') as stream:
+        try:
+            json.dump({'files': entries}, stream, indent=2, ensure_ascii=False)
+            stream.write('\n')
+            stream.flush()
+            os.fsync(stream.fileno())
+        except BaseException:
+            path.unlink()
+            raise
+
+
+def move_files(study, destination, moves, files, mapping):
+    """Keep the mapping if any recovery fails. Never overwrite a restored path."""
+    first = {}
+    completed = []
+    try:
+        for src, dst in moves:
+            current = first.get(src, src)
+            if (current.resolve() != current or fingerprint(current) != files[src]
+                    or dst.resolve() != dst or dst.exists()):
+                raise ValueError(f'Input or destination changed before rename: {src}')
+            if src in first:
+                dst.hardlink_to(current)  # One T1 may be shared across several BOLD sessions.
+            else:
+                src.rename(dst)
+                first[src] = dst
+            completed.append((src, dst))
+        save_handoff(study, 'convert', destination, destination / EVIDENCE / 'conversion.json')
+    except BaseException:
+        for src, dst in reversed(completed):
+            if (dst.resolve() != dst or fingerprint(dst) != files[src]
+                    or src.resolve() != src or src.exists()):
+                raise RuntimeError(f'Automatic recovery blocked. Preserve both folders and {mapping}')
+            if dst == first[src]:
+                dst.rename(src)
+            else:
+                dst.unlink()
+        raise
+
+
+def layout_files(root):
+    return {p.relative_to(root): fingerprint(p) for p in root.rglob('*') if p.is_file() or p.is_symlink()}
+
+
+def rename_to_bids(study, original, destination):
+    if not original.is_dir() or original.resolve() != original or original.is_relative_to(REPO):
+        raise ValueError(f'Missing or redirected participant folder: {original}')
+    if destination.resolve() != destination or destination.is_symlink():
+        raise ValueError('Use a new BIDS destination without symbolic links')
+    rows = discover_rows(original)
+    pairs = list(filename_pairs(rows))
+    new_output(destination, {original / row['PTID'] for row in rows} if original == study else [original])
+    mapping = mapping_path(study, destination)
+    destination.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=destination.parent, prefix='.adni-bids-') as tmp:
-        dataset = Path(tmp) / 'rawdata'
-        directory = dataset / EVIDENCE
-        (directory / 'series').mkdir(parents=True)
-        for row, (sub, ses, stem) in zip(rows, conversion_stems(rows, mapping), strict=True):
-            report = {key: row[key] for key in AUDIT_FIELDS[:5]}
-            audits.append(report)
-            try:
-                if receipt and (not row['SERIES_UID'] or uid_counts[row['SERIES_UID']] != 1):
-                    raise HeldSeries('Stage 1 series UID missing or ambiguous')
-                with TemporaryDirectory(dir=tmp) as work:
-                    record = import_pair(original, dataset, row, stem, managed, Path(work))
-            except HeldSeries as exc:
-                report.update(status='held', reason=str(exc), bids_nifti='')
-                continue
-            records.append(record)
-            report.update(status='converted', reason='', bids_nifti=record['BIDS_NIFTI'])
-            if mapping is None:
-                scans[sub, ses].append({'filename': str(Path(record['BIDS_NIFTI']).relative_to(Path(sub, ses)))})
-        audit_fields = list(AUDIT_FIELDS)
-        if mapping is not None:
-            records, audits, scans = publish_pairs(dataset, mapping, records, audits)
-            audit_fields.append('bids_session_id')
-        write_bids_metadata(dataset, scans, [{'Name': GENERATOR}], paired=mapping is not None)
-        write_evidence(directory, records, audits, [*HASH_FIELDS, 'ORIGINAL_NIFTI', 'ORIGINAL_JSON_SHA256'],
-                       audit_fields, receipt, selection_hash, source_layout='Original', original=str(original),
-                       session_scheme='image_ids' if mapping is not None else None)
-        if receipt:
-            proof_files(receipt)
-        if (receipt and sha(receipt) != selection_hash) or destination.exists():
-            raise ValueError('Selection changed or BIDS destination already exists')
-        dataset.rename(destination)
-    return len({r['SOURCE_IMAGE_ID'] for r in records}), len(rows)
+        dataset = Path(tmp) / 'metadata-only'
+        dataset.mkdir(mode=0o700)
+        files, sources, step2 = source_files(original, rows, dataset)
+        plan = prepare_layout(original, dataset, pairs, sources, step2)
+        moves = [(src, destination / relative) for src, relative in plan]
+        generated = layout_files(dataset)
+        write_mapping(mapping, study, moves)
+        try:
+            if destination.exists() or destination.is_symlink():
+                raise ValueError('BIDS destination already exists')
+            dataset.rename(destination)
+            move_files(study, destination, moves, files, mapping)
+        except BaseException:
+            if not dataset.exists():
+                # Only return the generated metadata to temporary cleanup after a complete rollback.
+                if layout_files(destination) != generated:
+                    raise RuntimeError(f'Preserve both folders for recovery using {mapping}')
+                destination.rename(dataset)
+            mapping.unlink()
+            raise
+    folders = {p.parent for p in files} | {p.parent.parent for p in files}
+    for folder in sorted(folders, key=lambda p: len(p.parts), reverse=True):
+        with suppress(OSError):
+            folder.rmdir()
+    return len(rows), mapping

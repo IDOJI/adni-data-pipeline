@@ -8,23 +8,35 @@
 
 ## Choose the input
 
-The default command reads the last successful Step 2 output or `nifti_from_dicom/` in the study folder. For another source, append one of these options to the [Step 3 command](../README.md#run).
+The [Run command](../README.md#run) looks for participant folders directly under `$ADNI_WORK_DIR/`, under `$ADNI_WORK_DIR/nifti_from_dicom/` and in the output folder recorded by Step 2. If several locations contain participants, Step 3 stops before moving files. Append the chosen path as `NIFTI_DIR` to select one.
 
-- `"/path/to/participants"` selects a root of participant NIfTI and JSON folders.
-- `--dicom "/path/to/downloads"` converts extracted DICOMs directly to BIDS. Use [Step 2](../../🔴02-dicom-to-nifti/README.md) to retain separate participant NIfTI folders.
+Step 3 needs no Step 1 files. If Step 2 recorded the chosen folder, its conversion record must still be present and unchanged.
 
-Use `--selection PATH` for a Step 1 receipt stored elsewhere. Check the recorded paths and hashes if an input moved or changed.
+## Pair scans by filename
+
+The folder and filename must agree on participant and modality. Each `.nii.gz` needs a matching `.json`.
+
+- With one T1w per participant, use it for each EPI. Additional sessions share the same T1w files through hard links.
+- With multiple T1w images, pair by date first. Pair across dates only if exactly one EPI and one T1w remain.
+- If the pairing is ambiguous, Step 3 stops before moving any files.
+
+## Restore names
+
+Before moving files, Step 3 records each `original` and `bids` path in the `files` array of `metadata/bids_path_mapping.json`. Paths inside the study are relative to `$ADNI_WORK_DIR`. External paths are absolute.
+
+To restore a file, recreate its parent folders and move it from `bids` to `original`. Restore a shared T1w once. Remove extra names only after confirming they refer to the same file. The mapping contains paths only.
 
 ## Session layout
 
 The BIDS subject label is the ADNI participant ID (PTID) without underscores. For example, `123_S_4567` becomes `123S4567`, so the subject directory is `sub-123S4567/`.
 
-The session label `ses-EPII801T1I902` pairs EPI I801 with T1w I902. The colored markers identify the three IDs in the example below. Omit the markers and their annotations when copying paths.
+The session label `ses-EPII801T1I902` uses the EPI and T1w Image IDs read from the filenames. The colored markers identify the three IDs in the example below. Omit the markers and their annotations when copying paths.
 
 ```text
 bids/
 ├── dataset_description.json
 ├── participants.tsv
+├── task-rest_bold.json
 └── sub-123S4567/                     🔵 Subject ID: 123S4567
     └── ses-EPII801T1I902/            🟠 EPI ID: 801 · 🟣 T1w ID: 902
         ├── func/
@@ -36,11 +48,9 @@ bids/
         └── sub-123S4567_ses-EPII801T1I902_scans.tsv
 ```
 
-The converter records each Image ID and its output in `sourcedata/conversion/`. Keep these records with the dataset. [Step 4A](../../🔴04-preprocessing-fMRIPrep/a-preparation/README.md) handles metadata recovery and pair verification.
-
 ## Choose a revised BIDS destination
 
-Use a fresh folder for a new conversion.
+Use a new destination on the same filesystem. A second conversion requires a fresh set of input files because the first run moved them.
 
 ```sh
 BIDS="$ADNI_WORK_DIR/02-bids/revised-rawdata"
@@ -48,7 +58,7 @@ BIDS="$ADNI_WORK_DIR/02-bids/revised-rawdata"
   "$REPO/RS-fMRI+T1/🔴03-bids/code/02_00_prepare_bids.py" "$ADNI_WORK_DIR" --bids "$BIDS"
 ```
 
-Review `$BIDS/sourcedata/conversion/conversion-audit.tsv`. Step 4A reads the last successful conversion automatically.
+Additional runs with a new destination preserve the first mapping and write `bids_path_mapping-2.json`, `bids_path_mapping-3.json` and so on.
 
 ## Source
 

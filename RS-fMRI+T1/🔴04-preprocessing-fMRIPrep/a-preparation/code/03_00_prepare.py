@@ -95,8 +95,9 @@ def prepare(args):
         generators = binding.read_json(description).get('GeneratedBy', []) if description.is_file() else []
         manifest = bids_root / EVIDENCE / 'conversion.json'
         conversion = binding.read_json(manifest) if manifest.is_file() else {}
-        if not args.selection and not selection_path.is_file() and conversion.get('selection'):
-            selection_path = existing(conversion['selection'])
+        upstream = conversion.get('step2') or conversion
+        if not args.selection and not selection_path.is_file() and upstream.get('selection'):
+            selection_path = existing(upstream['selection'])
         receipt, selection = selection_receipt(args.study, selection_path)
         outputs = selection['outputs']
         if conversion.get('source_layout') == 'Original' and conversion['selection_sha256'] is None:
