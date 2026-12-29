@@ -198,9 +198,10 @@ class XcpdReview:
             # Each acquisition keeps its own stage logs, including repeat visits.
             meta = load(pair / 'pair_metadata.json')
             image_id = str(meta['epi_image_id'])
-            if not image_id.isdecimal() or pair != self.preprocessing_root / 'results' / meta['ptid'] / meta['pair_id']:
+            root = self.preprocessing_root
+            if not image_id.isdecimal() or pair != root / 'results' / meta['ptid'] / meta['pair_id']:
                 raise ValueError('Unexpected study archive identity')
-            case = self.preprocessing_root / 'cases' / ('I' + image_id)
+            case = root / 'cases' / ('I' + image_id)
             target = case / 'results' / pair.parent.name / pair.name
             if not pair.is_symlink() or pair.resolve() != target or case.resolve() != case:
                 raise ValueError('Study archive points outside its verified case')

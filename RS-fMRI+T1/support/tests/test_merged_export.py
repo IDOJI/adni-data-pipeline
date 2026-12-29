@@ -16,7 +16,7 @@ from support.start._step_paths import register_step, step_path
 QC = '🔴07-quality-control/code/06_00_review_cohort.py'
 
 
-def make_batch(tmp, iid):
+def make_batch(tmp, iid, *, separate=False):
     work = tmp / ('source-' + iid)
     work.mkdir()
     study = work / ('Batch_' + iid)
@@ -33,8 +33,13 @@ def make_batch(tmp, iid):
     cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study)
     receipt = study / 'Step04A/binding/07.binding-receipt.json'
     plan, = json.loads((receipt.parent / '05.execution-plans.json').read_text())
-    put(study / '03-imaging/cohort.json', dict(receipt=str(receipt), sha256=sha(receipt), epi_keys=[plan['epi_key']]))
-    _, _, original = study_fixture(work, approved=False, study=study, plan=plan)
+    if separate:
+        imaging = register_step(study, 'Step04B', study / 'Preprocessed scans')
+        register_step(study, 'Step05', study / 'Denoised scans')
+    else:
+        imaging = study / '03-imaging'
+    put(imaging / 'cohort.json', dict(receipt=str(receipt), sha256=sha(receipt), epi_keys=[plan['epi_key']]))
+    _, _, original = study_fixture(work, approved=False, study=study, plan=plan, separate=separate)
     return study, sha(original)
 
 
@@ -76,10 +81,13 @@ def test_merged_export_is_limited_to_eligible_runs(tmp_path, workspace):
     ids = ['200', '201', '202']
     sets, hashes = [], {}
     for iid in ids:
-        study, hashes[iid] = make_batch(tmp_path, iid)
+        study, hashes[iid] = make_batch(tmp_path, iid, separate=workspace)
         target = tmp_path / ('archive-' + iid)
         archive('pack', study, '--output', target)
         archive('verify', target)
+        if workspace:
+            assert not (study / '03-imaging').exists()
+            assert (study / 'Denoised scans/processed-pairs.json').is_file()
         sets.append(target)
         study.rename(study.with_name('offline'))
     dest = tmp_path / 'merged cohort'

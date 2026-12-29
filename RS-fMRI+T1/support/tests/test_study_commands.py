@@ -1509,10 +1509,19 @@ def test_harmonize_existing_finalization_audit_and_fit(tmp_path):
     assert 'one XCP-D configuration' in cli('🔴09-harmonization/code/07_00_harmonize.py', tmp_path, 'audit', *args, success=False).stderr
 
 
-def test_study_routes_visit_to_its_own_execution_records(tmp_path):
+@pytest.mark.parametrize('separate', [False, True])
+def test_study_routes_visit_to_its_own_execution_records(tmp_path, separate):
     from support.pipeline._xcpd_review import XcpdReview
-    root = tmp_path
-    app = SimpleNamespace(root=root, cfg={'verified_case_archives': True})
+    from support.start._step_paths import register_step
+
+    app = XcpdReview()
+    app.cfg = {'verified_case_archives': True}
+    if separate:
+        root = register_step(tmp_path, 'Step04B', tmp_path / 'Preprocessed scans')
+        app.root = register_step(tmp_path, 'Step05', tmp_path / 'Denoised scans')
+        app.cfg['preprocessing_root'] = str(root)
+    else:
+        app.root = root = tmp_path / '03-imaging'
     sub, ptid = 'ADNI999S9999', '999_S_9999'
     for iid, date in [('100', '20200101'), ('200', '20210101')]:
         pairid = f'EPI_{date}_MT1_{date}'
@@ -1532,10 +1541,15 @@ def test_study_routes_visit_to_its_own_execution_records(tmp_path):
         link = root / 'results' / ptid / pairid
         link.parent.mkdir(parents=True, exist_ok=True)
         link.symlink_to(pair)
-        assert XcpdReview.verify_complete_pair(app, link)['epi_image_id'] == iid
+        assert app.verify_complete_pair(link)['epi_image_id'] == iid
+    assert len(app.pairs()) == 2
     (log / 'run.json').write_text('{}')
     with pytest.raises(ValueError, match='Both stages'):
-        XcpdReview.verify_complete_pair(app, link)
+        app.verify_complete_pair(link)
+    if separate:
+        app.cfg['preprocessing_root'] = str(app.root)
+        with pytest.raises(ValueError, match='recorded preprocessing folder'):
+            app.pairs()
 
 
 def test_finalize_requires_explicit_review(tmp_path):

@@ -166,7 +166,7 @@ $ADNI_WORK_DIR/
 
 [Pack and verify](../../🔴06-archive-merge/README.md) each completed batch, then merge all complete archive sets into a fresh cohort before pooled review. A single study may skip this step. Each participant ZIP includes its mapping, originals, BIDS files and batch metadata. Keep the ZIPs with the cohort metadata, index and workbook.
 
-For multiple batches, use a separate study folder per batch through Step 5. From Step 6 onward use the parent of all batches as `ADNI_WORK_DIR`. Step 7 reads the merged cohort from the recorded Step 6 directory. Keep `review/` and `LONI_download/clindata/` at the parent level for cohort review.
+For multiple batches, set `ADNI_WORK_DIR="$BASE_DIR/adni-work/Batch_001"` in Steps 0–5 for the first batch and use `Batch_002` for the next. In Steps 6–9, set `ADNI_WORK_DIR="$BASE_DIR/adni-work"`. Step 7 reads the merged cohort from the recorded Step 6 directory. Keep `review/` and `LONI_download/clindata/` at the parent level for cohort review.
 
 ```text
 $ADNI_WORK_DIR/

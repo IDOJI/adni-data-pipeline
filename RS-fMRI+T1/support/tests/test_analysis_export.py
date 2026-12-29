@@ -10,13 +10,14 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "support/pipeline"))
 
+from support.start._step_paths import step_path
 from support.start._study import PIPELINE, template
 from support.pipeline._shared import finish, sha, snapshot, write
 s10 = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_02_run_xcpd')
 from test_metrics_summary import fixture as metrics_fixture
 
 
-def study_fixture(tmp, *, approved=True, study=None, plan=None):
+def study_fixture(tmp, *, approved=True, study=None, plan=None, separate=False):
     labels = ('sub-' + plan['subject'], 'ses-' + plan['session']) if plan else ()
     pair, attempt = metrics_fixture(tmp, *labels)
     meta = s10.load(pair / "pair_metadata.json")
@@ -25,7 +26,8 @@ def study_fixture(tmp, *, approved=True, study=None, plan=None):
                     epi_image_id=plan['epi_image_id'], mt1_image_id=plan['t1_image_id'],
                     epi_date=plan['date'], mt1_date=plan['t1_date'])
     study = study or tmp / "study with spaces"
-    folder = study / "03-imaging"
+    folder = step_path(study, "Step04B") if separate else study / "03-imaging"
+    post = step_path(study, "Step05") if separate else folder
     case = folder / "cases" / ("I" + meta["epi_image_id"])
     canonical = case / "results" / meta["ptid"] / meta["pair_id"]
     identity = dict(started_at="2000-01-01T00:00:00Z", runner_sha256="0" * 64, image={"resolved": "synthetic"})
@@ -39,15 +41,17 @@ def study_fixture(tmp, *, approved=True, study=None, plan=None):
                   space="MNI", fd_threshold=0.3)
     if plan:
         config = template("xcpd_linc.seeded.example.json")
-        config.update(root=str(folder), verified_case_archives=True, expected_rois={"test": 3},
+        config.update(root=str(post), verified_case_archives=True, expected_rois={"test": 3},
                       atlases=["test"], space="MNI")
-        s10.save(folder / "xcpd.json", config)
+        if separate:
+            config["preprocessing_root"] = str(folder)
+        s10.save(post / "xcpd.json", config)
         config = dict(config, repo=str(PIPELINE))
     cid = config["run_id"] + "-" + s10.digest(config)[:12]
     pre = s10.load(pair / "s10/cfg/pre_qc.json")
     row, = pre["rows"]
     if plan:
-        s10.save(folder / "postprocessing" / cid / "configuration.json", dict(config, _config_id=cid))
+        s10.save(post / "postprocessing" / cid / "configuration.json", dict(config, _config_id=cid))
         pre['config_id'] = cid
         row.update(avg_euler=-20, site='999', fd_over_0p5_proportion=.02,
                    source_pair=str(folder / 'results' / meta['ptid'] / meta['pair_id']))
@@ -110,7 +114,7 @@ def study_fixture(tmp, *, approved=True, study=None, plan=None):
     link = folder / "results" / meta["ptid"] / meta["pair_id"]
     link.parent.mkdir(parents=True)
     link.symlink_to(canonical, target_is_directory=True)
-    s10.save(folder / "processed-pairs.json", {"config_id": cid, "pairs": [str(link)]})
+    s10.save(post / "processed-pairs.json", {"config_id": cid, "pairs": [str(link)]})
     target = study / "Step08/analysis" / cid / "tsv" / meta["ptid"] / meta["pair_id"]
     if approved:
         approve(study)
