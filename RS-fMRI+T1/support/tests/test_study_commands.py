@@ -1,4 +1,5 @@
 """Exercise the beginner terminal entry points using private temporary synthetic studies."""
+from concurrent.futures import ThreadPoolExecutor
 from importlib import import_module
 import json
 import os
@@ -7,6 +8,7 @@ import runpy
 import shutil
 import subprocess
 import sys
+from threading import Barrier
 from types import SimpleNamespace
 
 import pytest
@@ -409,6 +411,195 @@ def test_session_work_cleanup_after_publication(bound_session, tmp_path, imaging
     assert verified['acquisitions'][0]['status'] == 'published'
     assert imaging.pending_preprocessing(folder, [plan]) == []
     assert imaging.verified_handoff(folder) == verified
+
+
+@pytest.mark.parametrize('flag', ['--cleanup', '--cleanup-xcpd'])
+def test_xcpd_cleanup_requires_explicit_option(tmp_path, monkeypatch, capsys, flag):
+    entry = LAB / '🔴05-postprocessing-XCP-D/code/04_00_postprocess.py'
+    monkeypatch.setattr(sys, 'argv', [str(entry), str(tmp_path), '--dry-run', flag])
+    with pytest.raises(SystemExit) as exc:
+        runpy.run_path(str(entry), run_name='__main__')
+    assert exc.value.code == 2 and 'unrecognized arguments' in capsys.readouterr().err
+    assert not (tmp_path / '03-imaging').exists()
+
+
+@pytest.mark.parametrize('scenario', [
+    'keep', 'clean', 'legacy', 'dry-run', 'redirected', 'mount-mismatch', 'linked-output', 'corrupt',
+    'failed', 'partial', 'skipped_insufficient_time', 'existing-work', 'prepared', 'running', 'different-attempt',
+])
+def test_xcpd_work_cleanup_cli(imaging, tmp_path, monkeypatch, capsys, scenario):
+    xcpd = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_01_seeded_xcpd')
+    folder = tmp_path / '03-imaging'
+    folder.mkdir()
+    license_file = tmp_path / 'license.txt'
+    license_file.touch()
+    imaging.settings(folder / 'preprocessing.yaml', dict(freesurfer_license=license_file))
+    pairs = []
+    for epi in (201, 202):
+        pair = folder / 'results/999_S_9999' / f'EPII{epi}T1I101'
+        target = folder / f'cases/I{epi}/results' / pair.parent.name / pair.name
+        target.mkdir(parents=True)
+        pair.parent.mkdir(parents=True, exist_ok=True)
+        pair.symlink_to(target, target_is_directory=True)
+        imaging.settings(pair / 'pair_metadata.json', dict(subject='999S9999', execution_session_label=pair.name))
+        pairs.append(pair)
+    handoff = dict(pairs=list(map(str, pairs)))
+    if scenario != 'legacy':
+        handoff['fmriprep_root'] = str(tmp_path / 'derivatives/fmriprep')
+    keep = [tmp_path / name / 'keep' for name in (
+        'work/fmriprep', 'work/xcp_d/other', 'templateflow', '03-imaging/postprocessing/cache')]
+    for marker in keep:
+        marker.parent.mkdir(parents=True)
+        marker.touch()
+    work = []
+    clean_first = scenario in ('clean', 'legacy', 'failed', 'partial', 'skipped_insufficient_time')
+
+    def prepare(app, pair):
+        row = dict.fromkeys(xcpd.KEYS, '')
+        row.update(candidate=True, pre_xcpd_qc_status='pass', config_id=app.config_id, source_pair=str(pair),
+                   sub='sub-999S9999', ses='ses-' + pair.name, task='task-rest')
+        xcpd.save(app.stage_dir(pair) / 'pre_qc.json', dict(config_id=app.config_id, rows=[row]))
+        if scenario in ('existing-work', 'prepared', 'running'):
+            attempt, _ = app.plan_attempt(row)
+            if scenario == 'existing-work':
+                old = xcpd.attempt_work(app.cfg, row, attempt) / 'old-cache'
+                old.parent.mkdir(parents=True)
+                old.touch()
+                keep.append(old)
+            else:
+                xcpd.save(attempt / 'execution.json', dict(status=scenario, config_id=app.config_id, row=row))
+        return [row]
+
+    def execute(app, row):
+        # Use the seeded Docker command and the actual per-pair report, receipt and publication code.
+        if work:
+            assert work[0].exists() != clean_first
+            assert not (folder / 'processed-pairs.json').exists()
+        attempt, name = app.plan_attempt(row)
+        if scenario in ('prepared', 'running'):
+            attempt, _ = app.latest(row)
+        elif scenario == 'different-attempt':
+            attempt = attempt.with_name('attempt-002')
+        output = attempt / 'derivatives'
+        output.mkdir(parents=True)
+        path = xcpd.attempt_work(app.cfg, row, attempt)
+        path.mkdir(parents=True, exist_ok=True)
+        if scenario == 'redirected':
+            external = path.with_name('external')
+            path.rename(external)
+            path.symlink_to(external, target_is_directory=True)
+        work.append(path)
+        (path / 'scratch').write_text('temporary')
+        command = xcpd.command(app.cfg, row, attempt, name)
+        if len(work) == 2 and scenario in ('failed', 'partial', 'skipped_insufficient_time'):
+            xcpd.save(attempt / 'execution.json', dict(status=scenario, config_id=app.config_id, row=row))
+            xcpd.save(attempt / 'output_validation.json', dict(xcpd_status=scenario, functional_outputs_valid=False))
+            xcpd.save(attempt / 'duration_gate.json', dict(status=scenario))
+            return scenario
+        if scenario == 'mount-mismatch':
+            command[command.index(f'{path}:/job/work')] = '/other:/job/work'
+        xcpd.save(attempt / 'execution.json', dict(status='success', config_id=app.config_id, row=row,
+                  command=command, exit_code=0, input_unchanged=True))
+        xcpd.save(attempt / 'output_validation.json', dict(xcpd_status='success', functional_outputs_valid=True))
+        (output / 'dataset_description.json').write_text('{"Name":"synthetic"}')
+        report = output / (row['sub'] + '.html')
+        if scenario == 'linked-output':
+            report.symlink_to(path / 'scratch')
+        else:
+            report.write_text('report')
+        xcpd.save(attempt / 'output_manifest.json', {p.name: sha(p) for p in output.iterdir()})
+        if scenario == 'corrupt':
+            report.write_text('changed')
+        (app.hub / 'pilot_success.json').touch()
+        return 'success'
+
+    monkeypatch.setattr(imaging, 'verified_handoff', lambda *a, **kw: handoff)
+    monkeypatch.setattr(imaging, 'ensure_docker_ready', lambda: None)
+    monkeypatch.setattr(imaging, 'allocate_stage', lambda *a, **kw: dict(memory_gib_per_job=8, cpus_per_job=2))
+    monkeypatch.setattr(imaging, 'subprocess', SimpleNamespace(run=lambda *a, **kw: None))
+    monkeypatch.setattr(imaging, 'run_jobs', lambda stage, root, items, plan, worker, **kw: list(map(worker, items)))
+    monkeypatch.setattr(xcpd._backend, 'inspect_protocol', lambda root: dict(repository_commit='synthetic'))
+    monkeypatch.setattr(xcpd.Pipeline, 'prepare', prepare)
+    monkeypatch.setattr(xcpd.Pipeline, 'run_one', execute)
+    monkeypatch.setattr(xcpd.Pipeline, 'aggregate', lambda self: None)
+    entry = LAB / '🔴05-postprocessing-XCP-D/code/04_00_postprocess.py'
+    flags = [] if scenario == 'keep' else ['--cleanup-xcpd-work']
+    if scenario == 'dry-run':
+        flags.append('--dry-run')
+    monkeypatch.setattr(sys, 'argv', [str(entry), str(tmp_path), *flags])
+    if scenario in ('failed', 'partial'):
+        with pytest.raises(SystemExit) as exc:
+            runpy.run_path(str(entry), run_name='__main__')
+        assert exc.value.code == 1 and 'XCP-D or QC is incomplete' in capsys.readouterr().err
+        assert not work[0].exists() and (work[1] / 'scratch').exists()
+        assert not (folder / 'processed-pairs.json').exists()
+        return
+    if scenario == 'corrupt':
+        with pytest.raises(SystemExit) as exc:
+            runpy.run_path(str(entry), run_name='__main__')
+        assert exc.value.code == 1 and 'Final output missing or changed' in capsys.readouterr().err
+        assert (work[0] / 'scratch').is_file() and not (folder / 'processed-pairs.json').exists()
+        return
+    runpy.run_path(str(entry), run_name='__main__')
+    assert all(marker.is_file() for marker in keep)
+    if scenario == 'dry-run':
+        assert not work and not (folder / 'xcpd.json').exists()
+        return
+    assert len(work) == 2
+    expected_work = [not clean_first, scenario not in ('clean', 'legacy')]
+    assert [path.exists() for path in work] == expected_work
+    if scenario in ('redirected', 'mount-mismatch', 'linked-output', 'different-attempt'):
+        assert 'XCP-D work cleanup incomplete' in capsys.readouterr().err
+    assert 'cleanup_xcpd_work' not in xcpd.load(folder / 'xcpd.json')
+    assert xcpd.load(folder / 'processed-pairs.json')['pairs'] == handoff['pairs']
+    assert all((pair / 'qc_report.html').is_file() for pair in pairs)
+    if scenario != 'legacy':
+        assert (tmp_path / 'derivatives/xcp_d/sub-999S9999.html').is_file()
+    # Resuming with the flag verifies the completed cohort without retroactive cleanup.
+    monkeypatch.setattr(sys, 'argv', [str(entry), str(tmp_path), '--cleanup-xcpd-work'])
+    runpy.run_path(str(entry), run_name='__main__')
+    assert [path.exists() for path in work] == expected_work
+
+
+@pytest.mark.parametrize('last_status', ['success', 'skipped_insufficient_time', 'partial'])
+def test_xcpd_cleanup_waits_for_all_session_workers(imaging, monkeypatch, tmp_path, last_status):
+    pair = tmp_path / 'pair'
+    rows = [dict(source_pair=str(pair), run=n) for n in range(4)]
+    pending = rows[1:]  # Run zero succeeded on a previous invocation.
+    events = []
+    barrier = Barrier(2)
+
+    def run(row):
+        if row['run'] > 1:
+            barrier.wait(timeout=10)
+        return last_status if row['run'] == 3 else 'success'
+
+    def mark_ready(target, session):
+        assert target == pair and session == rows
+        events.append('ready')
+        return True
+
+    def verify(app, target):
+        assert target == pair
+        events.append('verified')
+        return rows
+
+    def cleanup(app, target, completed, verified):
+        assert target == pair and verified == rows
+        events.append(sorted(row['run'] for row, attempt, work in completed))
+
+    monkeypatch.setattr(imaging, 'verified_xcpd_rows', verify)
+    monkeypatch.setattr(imaging, 'cleanup_xcpd_work', cleanup)
+    app = SimpleNamespace(mark_ready=mark_ready, cfg={}, latest=lambda row: (None, None),
+                          plan_attempt=lambda row: (pair / str(row['run']) / 'attempt-001', 'job'))
+    worker = imaging.xcpd_cleanup_worker(app, [(pair, rows)], pending, run)
+    assert worker(pending.pop(0)) == 'success' and not events
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert list(pool.map(worker, pending)) == ['success', last_status]
+    if last_status == 'partial':
+        assert not events
+    else:
+        assert events == ['ready', 'verified', [1, 2, 3] if last_status == 'success' else [1, 2]]
 
 
 def test_completed_postprocessing_uses_frozen_id_across_checkouts(imaging, tmp_path):

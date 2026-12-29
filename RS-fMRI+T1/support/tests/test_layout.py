@@ -129,13 +129,16 @@ def test_stage_readme_is_a_complete_default_route(stage):
 
     # Copying the sequence must retain both paths even in the next stage.
     blocks = re.findall(r'```sh\n(.*?)\n```', run, re.S)
-    alternatives = stage == '🔴04-preprocessing-fMRIPrep/b-preprocessing'
-    assert len(blocks) == {'🔴04-preprocessing-fMRIPrep/b-preprocessing': 2, '🔴07-quality-control': 3,
-                           '🔴08-harmonization': 2}.get(stage, 1)
+    cleanup = {
+        '🔴04-preprocessing-fMRIPrep/b-preprocessing': ('--cleanup-fmriprep-work', '03_00_preprocess.md'),
+        '🔴05-postprocessing-XCP-D': ('--cleanup-xcpd-work', '04_00_postprocess.md'),
+    }
+    expected_blocks = 2 if stage in cleanup else {'🔴07-quality-control': 3, '🔴08-harmonization': 2}.get(stage, 1)
+    assert len(blocks) == expected_blocks
     assert page.count('```sh') == len(blocks)
     paths = re.findall(r'^(?:REPO|ADNI_WORK_DIR)=.*$', run, re.MULTILINE)
     defaults = ['REPO="${REPO:-$HOME/adni-data-pipeline}"', 'ADNI_WORK_DIR="${ADNI_WORK_DIR:-$HOME/adni-work}"']
-    assert paths == defaults * (2 if alternatives else 1)
+    assert paths == defaults * (2 if stage in cleanup else 1)
     for command in blocks:
         subprocess.run(['sh', '-n'], input=command, text=True, check=True)
 
@@ -151,7 +154,7 @@ def test_stage_readme_is_a_complete_default_route(stage):
         assert 'LONI_download/sourcedata/' in inputs and '07.run-manifest.json' in inputs
         assert all(value in output for value in ('nifti_from_dicom/<PTID>/', '`EPI/`', '`T1/`', 'matching JSON'))
         assert 'check the conversion audit' in output
-    elif stage in ('🔴03-bids', '🔴04-preprocessing-fMRIPrep/a-preparation', '🔴04-preprocessing-fMRIPrep/b-preprocessing'):
+    elif stage in ('🔴03-bids', '🔴04-preprocessing-fMRIPrep/a-preparation') or stage in cleanup:
         assert blocks[0].count('/.venv/bin/python') == 1
         assert blocks[0].endswith(f'/{stage}/code/{STAGES[stage]}" "$ADNI_WORK_DIR"')
         if stage == '🔴03-bids':
@@ -160,11 +163,13 @@ def test_stage_readme_is_a_complete_default_route(stage):
             assert 'PREPROCESSING_READY=True' in output and '07.binding-receipt.json' in output
             assert '### 🟨 ' in output
         else:
-            assert 'MRIQC' in purpose and 'fMRIPrep' in purpose and 'Step 4A' in inputs
+            if stage == '🔴04-preprocessing-fMRIPrep/b-preprocessing':
+                assert 'MRIQC' in purpose and 'fMRIPrep' in purpose and 'Step 4A' in inputs
+            option, guide = cleanup[stage]
             assert run.count('### 🟨 ') == 2
-            assert '--cleanup' not in blocks[0] and blocks[1] == blocks[0] + ' --cleanup-fmriprep-work'
+            assert '--cleanup' not in blocks[0] and blocks[1] == f'{blocks[0]} {option}'
             assert run.index('permanently deletes') < run.index(blocks[1])
-            assert 'docs/03_00_preprocess.md#cleanup-work' in run
+            assert f'docs/{guide}#cleanup-work' in run
     elif stage == '🔴07-quality-control':
         assert '### 🟨 ' in run
         assert ' iqms &&' in blocks[0] and blocks[0].endswith(' preview')
