@@ -165,7 +165,7 @@ def commands(root):
         '9a': cmd(custom / '🔴07-quality-control/code/_06_06_validate_clinical.py', '--included', i/'included.tsv', '--scan-links', i/'scan_links.csv', '--dxsum', i/'DXSUM.csv', '--ptdemog', i/'PTDEMOG.csv', '--output-dir', o/'9a'),
         '9b': cmd(custom / '🔴07-quality-control/code/_06_07_validate_inclusion.py', '--source-qc', o/'3a', '--clinical', o/'9a', '--confirmed-st-absence', i/'confirmed_st_absence.csv', '--output-dir', o/'9b'),
         '11': cmd(custom / '🔴05-postprocessing-XCP-D/code/atlas_bold/_04_11_extract_atlas_signals.py', 'extract', '--bold', i/'atlas'/(BOLD+'_space-'+SPACE+'_desc-denoised_bold.nii.gz'), '--mask', i/'atlas/mask.nii.gz', '--atlas', 'toy', '--catalog', i/'atlas/catalog.json', '--space', SPACE, '--input-kind', 'denoised', '--bold-json', i/'atlas/bold.json', '--output-dir', o/'11'),
-        '12': cmd(custom / '🔴06-export/code/_05_03_summarize_scans.py', '--archive-root', root/'fixture_archive', '--status', o/'12/status.json'),
+        '12': cmd(custom / '🔴08-export/code/_05_03_summarize_scans.py', '--archive-root', root/'fixture_archive', '--status', o/'12/status.json'),
     }
 
 

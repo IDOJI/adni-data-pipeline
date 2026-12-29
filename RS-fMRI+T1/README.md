@@ -14,11 +14,12 @@ Use the same private study folder (`ADNI_WORK_DIR`) throughout. Follow **Run** a
   - [4A · Prepare inputs and check pair readiness](🔴04-preprocessing-fMRIPrep/a-preparation/README.md)
   - [4B · Run MRIQC and fMRIPrep](🔴04-preprocessing-fMRIPrep/b-preprocessing/README.md)
 - [5 · Denoise and compute connectivity with XCP-D](🔴05-postprocessing-XCP-D/README.md)
-- [6 · Export tables and matrices](🔴06-export/README.md)
+- [6 · Archive and merge batches](🔴06-archive-merge/README.md)
 - [7 · Review imaging and clinical eligibility](🔴07-quality-control/README.md)
-- [8 · Harmonize connectivity with ComBat](🔴08-harmonization/README.md)
+- [8 · Export eligible scans and results](🔴08-export/README.md)
+- [9 · Harmonize connectivity with ComBat](🔴09-harmonization/README.md)
 
-For preprocessed images and confounds, stop after Step 4B. Step 6 is optional. Step 7 requires human review. Step 8 applies to eligible cross-sectional cohorts.
+For preprocessed images and confounds, stop after Step 4B. Step 6 can be skipped for a single study. Step 7 requires human review. Step 8 exports eligible runs. Step 9 applies to eligible cross-sectional cohorts.
 
 <a id="archive-commands"></a>
 
@@ -26,7 +27,7 @@ For preprocessed images and confounds, stop after Step 4B. Step 6 is optional. S
 
 - [Try three synthetic scans](support/reproducibility/00_07_run_examples.md#offline-image-id-pairing-example) or [process public images](support/reproducibility/00_07_run_examples.md#real-public-image-example).
 - [Find your files](support/docs/00_18_study_folder_by_stage.md) or [review a hold or error](support/docs/00_18_study_folder_by_stage.md#error-workbook).
-- [Pack, verify and merge participant archives](support/docs/00_20_archive.md) after processing a batch.
+- [Pack, verify and merge participant archives](🔴06-archive-merge/docs/06_00_archive.md) after processing a batch.
 
 [Methods and validation](support/docs/) · [Shared tools](support/) · [All workflows](../README.md)
 

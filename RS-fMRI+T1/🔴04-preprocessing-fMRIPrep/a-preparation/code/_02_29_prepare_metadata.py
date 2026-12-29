@@ -5,6 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from support.pipeline import _scan_contract as conversion
+from support.pipeline._participant_metadata import paired_metadata, participant_records
 from support.pipeline._shared import proof_files, read, read_json, sha, unchanged
 
 EVIDENCE = conversion.EVIDENCE
@@ -30,7 +31,8 @@ def _selected_paths(dataset, proof, evidence):
         for modality in ('EPI', 'T1'):
             iid = pair[modality.lower() + '_image_id'][1:]
             path = conversion.pair_stem(pair, modality).with_suffix('.nii.gz')
-            expected[str(path)] = by_id[iid]
+            other = 't1_image_id' if modality == 'EPI' else 'epi_image_id'
+            expected[str(path)] = dict(by_id[iid], matched_id=pair[other][1:])
     if len(evidence) != len(expected) or {row['BIDS_NIFTI'] for row in evidence} != expected.keys():
         raise ValueError('BIDS paths differ from the Step 1 selected pairs.')
     files = set(expected)
@@ -42,7 +44,21 @@ def _selected_paths(dataset, proof, evidence):
     return expected
 
 
-def _verify_enrichment(directory, row, source, meta):
+def _verify_participants(dataset, run, evidence):
+    """Cross-check the per-subject mapping against the verified acquisition inventory."""
+    participants = participant_records(evidence, run.get('batch_id'))
+    hashes = run.get('participant_hashes')
+    actual = {p.stem for p in (dataset / 'sourcedata').glob('sub-*.json')}
+    if not isinstance(hashes, dict) or hashes.keys() != participants.keys() or actual != participants.keys():
+        raise ValueError('Missing or unexpected participant metadata.')
+    for sub, expected in participants.items():
+        path = dataset / 'sourcedata' / f'{sub}.json'
+        if (path.resolve() != path or not path.is_file() or sha(path) != hashes[sub]
+                or read_json(path) != expected):
+            raise ValueError(f'Participant metadata changed or conflicts with the conversion evidence for {sub}.')
+
+
+def _verify_enrichment(directory, row, source, meta, version):
     """Replay the exact Step 3 additions from the archived converter output."""
     iid = row['SOURCE_IMAGE_ID']
     path = directory / 'original-json' / f'I{iid}.json'
@@ -51,7 +67,8 @@ def _verify_enrichment(directory, row, source, meta):
     raw = read_json(path)
     if not isinstance(raw, dict):
         raise ValueError('Expected an original JSON object for I' + iid)
-    expected = conversion.bids_metadata(raw, source)
+    expected = (paired_metadata(raw, source, source['matched_id']) if version == 2
+                else conversion.bids_metadata(raw, source))
     if json.dumps(expected, sort_keys=True, allow_nan=False) != json.dumps(meta, sort_keys=True, allow_nan=False):
         raise ValueError('BIDS sidecar differs from the verified Step 3 fields for I' + iid)
 
@@ -75,8 +92,10 @@ def verify_conversion(dataset, receipt):
                          'BIDS directory with the selection receipt before binding.')
     participant_input = run.get('source_layout') in ('Copied', 'Renamed')
     version = run.get('sidecar_fields_version', 0)
-    if (type(version) is not int or version not in (0, 1) or (version and not participant_input)
-            or (run.get('source_layout') == 'Copied' and version != 1)):
+    if (type(version) is not int or version not in (0, 1, 2) or (version and not participant_input)
+            or (run.get('source_layout') == 'Copied' and not version)
+            or (version == 2 and run.get('source_layout') != 'Copied')
+            or (version != 2 and 'participant_hashes' in run)):
         raise ValueError('Unsupported Step 3 sidecar fields version.')
     provenance = run['step2'] if participant_input else run
     if participant_input and receipt is None:
@@ -91,6 +110,8 @@ def verify_conversion(dataset, receipt):
             raise ValueError('Unexpected selection or repair records for Step 3 images.')
         evidence = read(hashes, [*HASH_FIELDS, 'ORIGINAL_NIFTI', 'ORIGINAL_JSON_SHA256'])
         selected = _selected_paths(dataset, proof_files(receipt), evidence)
+        if version == 2:
+            _verify_participants(dataset, run, evidence)
         signatures = {}
     else:
         evidence = read(hashes, HASH_FIELDS)
@@ -117,15 +138,17 @@ def verify_conversion(dataset, receipt):
                     or row['ORIGINAL_NIFTI'] != str(conversion.original_stem(source).with_suffix('.nii.gz'))
                     or (not version and row['ORIGINAL_JSON_SHA256'] != row['CONVERTED_JSON_SHA256'])):
                 raise ValueError('Original acquisition or sidecar differs from the selected pair for I' + iid)
-            can_restore = version == 1 and provenance is not None and row['DICOM_MANIFEST_SHA256']
+            can_restore = version and provenance is not None and row['DICOM_MANIFEST_SHA256']
             if (not isinstance(meta, dict) or ('SeriesInstanceUID' not in meta and not can_restore)
                     or meta.get('SeriesInstanceUID', source['SERIES_UID']) != source['SERIES_UID']
                     or row['SERIES_UID'] != source['SERIES_UID']):
                 raise ValueError('Missing or conflicting SeriesInstanceUID for I' + iid)
             if version:
-                _verify_enrichment(directory, row, source, meta)
-            signature = (row['NIFTI_SHA256'], row['ORIGINAL_JSON_SHA256'],
-                         row['CONVERTED_JSON_SHA256'], row['DICOM_MANIFEST_SHA256'])
+                _verify_enrichment(directory, row, source, meta, version)
+            # A reused T1w gets a distinct BIDS JSON for each matched BOLD.
+            signature = (row['NIFTI_SHA256'], row['ORIGINAL_JSON_SHA256'], row['DICOM_MANIFEST_SHA256'])
+            if version != 2:
+                signature += (row['CONVERTED_JSON_SHA256'],)
             if signatures.setdefault(iid, signature) != signature:
                 raise ValueError('Conflicting copies of the same acquisition for I' + iid)
             conversion.bids_sidecar(output, meta, source, external=provenance is None)
@@ -178,7 +201,7 @@ def prepare_metadata(dataset, proof, hashes, out, *, philips_nfq=None):
     records = [r for r in evidence if r['MODALITY'] == 'EPI']
     run = read_json(dataset / EVIDENCE / 'conversion.json')
     participant_input = run.get('source_layout') in ('Copied', 'Renamed')
-    enriched = participant_input and run.get('sidecar_fields_version') == 1
+    enriched = participant_input and run.get('sidecar_fields_version') in (1, 2)
     staged = evidence if enriched else records
     if enriched:
         selected = _selected_paths(dataset, proof, evidence)

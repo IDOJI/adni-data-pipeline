@@ -70,19 +70,21 @@ $ADNI_WORK_DIR/Step02/
     └── series/
 ```
 
+<a id="stage-03"></a>
+
 ## 🟩 Step 3 · Convert NIfTI to BIDS
 
-Step 3 [pairs scans by filename](../../🔴03-bids/docs/02_00_prepare_bids.md#pair-scans-by-filename), copies NIfTI images independently and preserves the Step 2 originals and original JSON backups. New sidecars include `ADNISubjectID`, `ImageID` and `StudyDate`, with `TaskName: rest` for BOLD only.
+Step 3 [pairs scans by filename](../../🔴03-bids/docs/02_00_prepare_bids.md#pair-scans-by-filename), copies NIfTI images independently and preserves the Step 2 originals and original JSON backups. New sidecars include `ADNISubjectID`, `ImageID` and `StudyDate`, with `TaskName: rest` for BOLD only. BOLD and T1w sidecars record their matching Image IDs. Per-participant mappings include `BatchID`, defaulting to the study name or supplied with `--batch-id`.
 
 ```text
 study/
 ├── metadata/
 │   ├── nifti.json                       # Written after Step 2
-│   ├── current.json                     # Active dataset, receipt path and hash
-│   └── bids_path_mapping.json           # Original, BIDS and JSON backup paths
-├── Step02/                             # Original inputs remain here
+│   └── current.json                     # Active dataset, receipt path and hash
+├── Step02/                              # Original inputs remain here
 └── Step03/
     ├── dataset_description.json
+    ├── sourcedata/sub-999S9999.json       # Sessions, paths, hashes and batch ID
     ├── sourcedata/conversion/
     │   ├── conversion.json
     │   ├── conversion-audit.tsv
@@ -99,6 +101,8 @@ study/
         │   └── sub-999S9999_ses-EPII901T1I902_T1w.json
         └── sub-999S9999_ses-EPII901T1I902_scans.tsv
 ```
+
+<a id="stage-04a"></a>
 
 ## 🟩 Step 4A · Prepare and verify each pair
 
@@ -117,7 +121,7 @@ $ADNI_WORK_DIR/metadata/binding/
     └── preparation.json                 # Evidence for prepared sidecars
 ```
 
-<a id="stage-03"></a>
+<a id="stage-04b"></a>
 
 ## 🟩 Step 4B · Preprocess each ready pair
 
@@ -133,7 +137,7 @@ $ADNI_WORK_DIR/
 └── 03-imaging/preprocessed-pairs.json
 ```
 
-<a id="stage-04"></a>
+<a id="stage-05"></a>
 
 ## 🟩 Step 5 · Denoise eligible runs with XCP-D
 
@@ -149,21 +153,13 @@ $ADNI_WORK_DIR/
 └── 03-imaging/processed-pairs.json
 ```
 
-<a id="stage-05"></a>
-
-## 🟩 Step 6 · Export analysis tables
-
-The default TSV export checks each pair against the Step 1 session mapping and writes its scan index. Each successful run has a labelled Pearson connectivity matrix for each exported atlas. Use `<run_dir>` from the scan index to find the matching matrix.
-
-```text
-$ADNI_WORK_DIR/03-imaging/analysis/<config-id>/tsv/999_S_9999/EPII901T1I902/
-├── scans.tsv
-└── <run_dir>/atlas-<atlas>/
-    ├── roi_timeseries.tsv
-    └── fc.tsv
-```
-
 <a id="stage-06"></a>
+
+## 🟩 Step 6 · Archive and merge batches
+
+[Pack and verify](../../🔴06-archive-merge/README.md) each completed batch, then merge all complete archive sets into a fresh cohort before pooled review. A single study may skip this step. Each participant ZIP includes its mapping, originals, BIDS files and batch metadata. Keep the ZIPs with the cohort metadata, index and workbook.
+
+<a id="stage-07"></a>
 
 ## 🟩 Step 7 · Review cohort quality and clinical eligibility
 
@@ -181,9 +177,23 @@ $ADNI_WORK_DIR/03-imaging/
 └── inclusion/inclusion_audit.tsv
 ```
 
-<a id="stage-07"></a>
+<a id="stage-08"></a>
 
-## 🟩 Step 8 · Harmonize connectivity across scanner groups
+## 🟩 Step 8 · Export eligible scans and analysis results
+
+[Step 8](../../🔴08-export/README.md) exports only runs with `final_qc_status=include` and `INCLUSION_STATUS=eligible`. By default, follow the scan index to the labelled Pearson connectivity matrix for each atlas. [`--format bids`](../../🔴08-export/docs/05_01_load_analysis_outputs.md#eligible-bids-images) copies only eligible Step 3 image pairs to `03-imaging/analysis/<config-id>/bids/`.
+
+```text
+$ADNI_WORK_DIR/03-imaging/analysis/<config-id>/tsv/999_S_9999/EPII901T1I902/
+├── scans.tsv
+└── <run_dir>/atlas-<atlas>/
+    ├── roi_timeseries.tsv
+    └── fc.tsv
+```
+
+<a id="stage-09"></a>
+
+## 🟩 Step 9 · Harmonize connectivity across scanner groups
 
 The audit uses the reviewed cohort and scanner labels. After the scanner groups pass review, the ComBat fit writes the original and adjusted connectivity values for the cohort.
 

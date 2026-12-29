@@ -1,6 +1,6 @@
 # Add or update a stage
 
-Keep one [index of Steps 0–8](../../README.md#steps-and-commands). Put installation and shared prerequisites in Step 0.
+Keep one [index of Steps 0–9](../../README.md#steps-and-commands). Put installation and shared prerequisites in Step 0.
 
 ## Stage README
 
@@ -14,7 +14,7 @@ Start with the stage title followed immediately by these five level-two headings
 2. **Input** — List the required paths or prerequisites.
 3. **Run** — Give one copyable default sequence. Separate commands that require human review and place irreversible warnings before the command.
 4. **Output** — Identify the result, its location and a concrete success check.
-5. **Next** — Link only the next step number. Return to the overview after Step 8.
+5. **Next** — Link only the next step number. Return to the overview after Step 9.
 
 After **Next**, finish with the level-one heading `# 🟥 References`. On one line, link **Guides** to `docs/` and **Code** to `code/`, separated by ` · `. In Step 1, append the Mermaid source link to the same line.
 

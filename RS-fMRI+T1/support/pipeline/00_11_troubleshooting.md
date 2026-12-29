@@ -22,10 +22,11 @@ Use the current [stage READMEs](../../README.md#steps-and-commands) for commands
 - **MRIQC cohort flags fail due to R packages.** Step 7 cohort flags require R with tidyverse, ggrain, shadowtext, patchwork and `rrobot` exposing `SHASH_out(..., iso_seed=...)`. See [fixed-seed settings](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_01_fixed_seed_settings.md).
 - **A session fails in fMRIPrep or XCP-D.** Inspect its execution receipt, crash report and container log. Check the FreeSurfer license, available resources and BIDS inputs before creating a fresh attempt. If TemplateFlow reports missing files, check network access for fMRIPrep or the writable cache path for XCP-D. Do not reuse a working directory after changing scientific settings.
 
-## Steps 6–8 · Export, review and harmonization
+## Steps 6–9 · Merge, review, export and harmonization
 
-- **Exported scans do not match the reviewed cohort.** Check the Step 6 manifest and Step 7 finalized imaging decisions. A successful export alone does not establish inclusion.
+- **The merged cohort is marked `storage_only`.** Use all participant ZIPs and the shared metadata, index and workbook from each [complete archive set](../../🔴06-archive-merge/README.md).
+- **Step 8 cannot export a scan.** Check its imaging decision in `final_qc_master.tsv` and clinical eligibility in `inclusion_audit.tsv`. A changed source or previous export stops a rerun.
 - **The final sample-size cascade increases or counts disagree.** Review the cohort preview and finalization receipts, then check the [Step 7 guide](../../🔴07-quality-control/README.md). Pending or held evidence must remain visible and cannot be silently counted as eligible.
-- **Harmonization drops a scanner group or participant.** Inspect the Step 8 input audit, site/scanner groups and model-design diagnostics before fitting. Follow the [Step 8 guide](../../🔴08-harmonization/README.md).
+- **Harmonization drops a scanner group or participant.** Inspect the Step 9 input audit, site/scanner groups and model-design diagnostics before fitting. Follow the [Step 9 guide](../../🔴09-harmonization/README.md).
 
 For archived Clinica utilities, use the materials explicitly kept under [`legacy/clinica`](../../legacy/clinica/). They are not current stage commands.

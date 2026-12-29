@@ -47,6 +47,8 @@ STEP_NAME="Step03"
   "$ADNI_WORK_DIR" --bids "$ADNI_WORK_DIR/$STEP_NAME"
 ```
 
+Each session records the study folder name as `BatchID`. To use a specific batch name, append `--batch-id Batch_001` to the command.
+
 <a id="output"></a>
 
 ## 🟩 Output
@@ -55,16 +57,18 @@ STEP_NAME="Step03"
 study/
 ├── metadata/
 │   ├── nifti.json                   # When Step 2 ran in this study
-│   ├── current.json                 # Active dataset and conversion record
-│   └── bids_path_mapping.json
+│   └── current.json                 # Active dataset and conversion record
 ├── Step02/                          # Original inputs remain here
 └── Step03/
     ├── dataset_description.json
-    ├── sourcedata/conversion/original-json/
-    │   ├── I801449.json
-    │   ├── I902.json
-    │   ├── I803.json
-    │   └── I904.json
+    ├── sourcedata/
+    │   ├── sub-999S0001.json        # First participant's session mapping
+    │   ├── sub-999S0002.json        # Second participant's session mapping
+    │   └── conversion/original-json/
+    │       ├── I801449.json
+    │       ├── I902.json
+    │       ├── I803.json
+    │       └── I904.json
     ├── sub-999S0001/
     │   └── ses-EPII801449T1I902/
     │       ├── sub-999S0001_ses-EPII801449T1I902_scans.tsv
@@ -95,7 +99,7 @@ study/
 | T1-weighted MRI | `T1/` | `anat/…_T1w` |
 | Scan date | `2020-01-01` | Recorded as `StudyDate` in each sidecar |
 
-`bids_path_mapping.json` records original and BIDS paths, plus the original JSON backup path. Both BIDS JSON files include `ADNISubjectID`, `ImageID` and `StudyDate`. Only resting-state BOLD files receive `TaskName: rest`.
+Each `sourcedata/sub-<id>.json` records the participant's sessions, batch names, original and BIDS file stems and hashes. Both BIDS sidecars include `ADNISubjectID`, `ImageID` and `StudyDate`. The resting BOLD sidecar also records `TaskName` as `rest` and `MatchedT1ImageID` as `902` in the first session. The corresponding T1w sidecar records `MatchedFMRIImageID` as `801449`.
 
 ## 🟩 Next
 

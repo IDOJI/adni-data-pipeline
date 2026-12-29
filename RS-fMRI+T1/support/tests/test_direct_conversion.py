@@ -384,7 +384,7 @@ def test_v4_pair_layout_preserves_cross_date_and_reused_t1(tmp_path, direct_dico
     assert len(evidence) == 4 and {r['SOURCE_IMAGE_ID'] for r in evidence} == {'100', '200', '201'}
     if not direct_dicom:
         run = json.loads((dataset / direct.EVIDENCE / 'conversion.json').read_text())
-        assert (run['source_layout'], run['sidecar_fields_version']) == ('Copied', 1)
+        assert (run['source_layout'], run['sidecar_fields_version']) == ('Copied', 2)
         for row in evidence:
             iid = row['SOURCE_IMAGE_ID']
             backup = dataset / direct.EVIDENCE / 'original-json' / f'I{iid}.json'
@@ -395,8 +395,19 @@ def test_v4_pair_layout_preserves_cross_date_and_reused_t1(tmp_path, direct_dico
             expected = dict(json.loads(original_json[iid]), ADNISubjectID='999_S_9999', ImageID=iid,
                             StudyDate='2019-12-30' if iid == '100' else '2020-01-01')
             if iid != '100':
-                expected['TaskName'] = 'rest'
+                expected.update(TaskName='rest', MatchedT1ImageID='100')
+            else:
+                expected['MatchedFMRIImageID'] = sidecar.parent.parent.name.split('EPII')[1].split('T1I')[0]
             assert json.loads(sidecar.read_text()) == expected
+        participant = dataset / 'sourcedata/sub-999S9999.json'
+        saved = participant.read_bytes()
+        data = json.loads(saved)
+        assert len(data['Sessions']) == 2
+        data['Sessions'][0]['FMRI']['ImageID'] = '201'
+        participant.write_text(json.dumps(data))
+        with pytest.raises(ValueError, match='Participant metadata changed'):
+            metadata.verify_conversion(dataset, receipt)
+        participant.write_bytes(saved)
         backup = dataset / direct.EVIDENCE / 'original-json/I100.json'
         saved = backup.read_bytes()
         backup.write_bytes(saved + b' ')
@@ -522,6 +533,8 @@ def test_philips_repair_is_pinned_to_mapped_epi_and_stage_one_nfq(tmp_path, use_
     plan, = json.loads((out / binding.NAMES['plans']).read_text())
     verified = binding.verify_plan(out / binding.NAMES['receipt'], plan['epi_key'])
     assert verified['epi_image_id'] == '200' and verified['t1_image_id'] == '100'
+    assert verified['t1']['JSON_SHA256'] == sha(verified['t1']['BIDS_JSON_PATH'])
+    assert json.loads(Path(verified['t1']['BIDS_JSON_PATH']).read_text())['MatchedFMRIImageID'] == '200'
     assert Path(verified['epi']['BIDS_JSON_PATH']) == target
     assert Path(verified['epi']['BIDS_NIFTI_PATH']) == raw.with_suffix('.nii.gz')
     assert {row['EPI_IMAGE_ID']: row['PREPROCESSING_READY'] for row in read(out / binding.NAMES['epi'])} == {

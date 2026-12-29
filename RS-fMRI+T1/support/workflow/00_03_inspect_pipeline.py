@@ -31,9 +31,9 @@ def git(*args, cwd=ROOT):
 def doctor():
     from support.workflow._protocol_source import inspect_protocol
     result = inspect_protocol(ROOT)
-    stages = sorted(ROOT.glob('🔴0[0-8]-*'))
-    if [p.name.partition('-')[0] for p in stages] != [f'🔴{i:02}' for i in range(9)]:
-        raise ValueError('Expected Steps 0–8 in order.')
+    stages = sorted(ROOT.glob('🔴0[0-9]-*'))
+    if [p.name.partition('-')[0] for p in stages] != [f'🔴{i:02}' for i in range(10)]:
+        raise ValueError('Expected Steps 0–9 in order.')
     parts = [ROOT / '🔴04-preprocessing-fMRIPrep' / name for name in ('a-preparation', 'b-preprocessing')]
     for stage in stages + parts:
         if not (stage / 'README.md').is_file():
@@ -179,7 +179,7 @@ def metrics_summary_command(archive_root, status=None, watch=False):
     archive = external(archive_root)
     if not archive.is_dir():
         raise ValueError('Use an existing external archive root')
-    argv = [sys.executable, str(ROOT / '🔴06-export/code/_05_03_summarize_scans.py'),
+    argv = [sys.executable, str(ROOT / '🔴08-export/code/_05_03_summarize_scans.py'),
             '--archive-root', str(archive)]
     if status:
         state = external(status)
@@ -217,7 +217,7 @@ def commands(config, session_handoff=None, archive_root=None, metrics_status=Non
     if archive_root:
         plans['12'] = shlex.join(metrics_summary_command(archive_root, metrics_status))
     return {'mode': 'print_only', 'commands': plans,
-            'caveats': ['Step 6 is subject-scoped and may process other BIDS sessions; subset group IQMs before outlier fitting.',
+            'caveats': ['MRIQC is subject-scoped and may process other BIDS sessions; subset group IQMs before outlier fitting.',
                         'Upstream --dry-run can write job files; it is not a read-only command.',
                         'HPC settings are not fully honored by all upstream scripts. Inspect generated Slurm jobs.',
                         'Use 🔴02-dicom-to-nifti/code/02_00_convert_dicom.py for the selected DICOMs, '
@@ -253,7 +253,7 @@ def main():
         elif a.action == 'prepare-config':
             result = render_config(a.lab_config, a.output_dir, a.handoff)
         elif a.action == 'harmonize-fc':
-            run = import_module('🔴08-harmonization.code.fc_harmonization._07_01_harmonize_cohort').run
+            run = import_module('🔴09-harmonization.code.fc_harmonization._07_01_harmonize_cohort').run
             result = run(a.config, a.audit_only)
             if result['status'] == 'blocked' and not a.audit_only:
                 print(json.dumps(result, indent=2, ensure_ascii=False))

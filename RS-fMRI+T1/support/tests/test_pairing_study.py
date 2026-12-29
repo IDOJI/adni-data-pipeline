@@ -127,19 +127,27 @@ def test_two_real_bindings_and_incomplete_report(study, tmp_path):
                   if p.is_file()}
         assert len(copied) == 4
         subprocess.run([sys.executable, bids, root, input_root, '--bids', bids_root], check=True)
-        arm_mapping = json.loads((root / 'metadata/bids_path_mapping.json').read_text())['files']
-        assert {entry['original'] for entry in arm_mapping} == set(copied)
-        output_inodes = set()
-        for entry in arm_mapping:
-            source, target = root / entry['original'], root / entry['bids']
-            assert source.is_file() and sha(source) == copied[entry['original']]
-            assert target.is_file() and source.stat().st_ino != target.stat().st_ino
-            if entry['original'].endswith('.json'):
-                assert sha(root / entry['backup']) == copied[entry['original']]
-            else:
-                assert sha(target) == copied[entry['original']]
-                output_inodes.add(target.stat().st_ino)
-        assert len(output_inodes) == 2
+        data = json.loads((bids_root / 'sourcedata/sub-999S9999.json').read_text())
+        session, = data['Sessions']
+        assert session['BatchID'] == arm
+        assert session['FMRI']['ImageID'] == '200' and session['T1']['ImageID'] == plan[arm]
+        mapped, output_inodes = set(), set()
+        for role in ('FMRI', 'T1'):
+            scan = session[role]
+            for ext in ('.nii.gz', '.json'):
+                source = (input_root / scan['OriginalStem']).with_suffix(ext)
+                target = (bids_root / scan['BIDSStem']).with_suffix(ext)
+                name = source.relative_to(root).as_posix()
+                mapped.add(name)
+                assert source.is_file() and sha(source) == copied[name]
+                assert target.is_file() and not source.samefile(target)
+                if ext == '.json':
+                    backup = bids_root / f"sourcedata/conversion/original-json/I{scan['ImageID']}.json"
+                    assert sha(backup) == copied[name]
+                else:
+                    assert sha(target) == copied[name]
+                    output_inodes.add(target.stat().st_ino)
+        assert mapped == set(copied) and len(output_inodes) == 2
         for record in read(bids_root / 'sourcedata/conversion/conversion-hashes.csv'):
             iid = record['SOURCE_IMAGE_ID']
             backup = bids_root / f'sourcedata/conversion/original-json/I{iid}.json'
@@ -149,14 +157,17 @@ def test_two_real_bindings_and_incomplete_report(study, tmp_path):
             expected = dict(json.loads(backup.read_text()), ADNISubjectID=PERSON, ImageID=iid,
                             StudyDate=record['STUDY_DATE'])
             if record['MODALITY'] == 'EPI':
-                expected['TaskName'] = 'rest'
+                expected.update(TaskName='rest', MatchedT1ImageID=plan[arm])
+            else:
+                expected['MatchedFMRIImageID'] = '200'
             assert json.loads(sidecar.read_text()) == expected
         subprocess.run([sys.executable, prepare, root], check=True)
         receipt = root / 'metadata/binding/07.binding-receipt.json'
         bound = fc.binding.verify_plan(receipt, PERSON + ':2020-01-01:I200')
         assert bound['t1_image_id'] == plan[arm]
         hashes.add((bound['epi']['NIFTI_SHA256'], bound['epi']['JSON_SHA256']))
-    assert len(hashes) == 1 and sha(study / cohort.RECEIPT) == base
+    assert len(hashes) == 2 and len({nifti for nifti, _ in hashes}) == 1
+    assert sha(study / cohort.RECEIPT) == base
     check = tmp_path / 'inputs'
     assert run('verify-paired-inputs', pilot, check)['matched'] == 1
     assert (check / 'matched_keys.txt').read_text().splitlines() == [PERSON + ':2020-01-01:I200']

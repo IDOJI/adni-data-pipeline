@@ -4,13 +4,13 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import hashlib
 import json
-import os
 import re
 import shutil
 
 from support.pipeline import _scan_contract as conversion
+from support.pipeline._participant_metadata import paired_metadata, participant_records
 from support.pipeline._shared import REPO, new_output, read, read_json, sha, write
-from support.start._study import STEP3_DIR, handoff_path, read_handoff, save_handoff
+from support.start._study import read_handoff, save_handoff
 
 AUDIT_FIELDS = conversion.AUDIT_FIELDS
 EVIDENCE = conversion.EVIDENCE
@@ -166,7 +166,7 @@ def write_bids_metadata(dataset, scans):
          DatasetType='raw', GeneratedBy=[{'Name': conversion.GENERATOR}]))
     (dataset / 'README').write_text(
         'Each session contains resting BOLD and T1w scans identified by their ADNI Image IDs. '
-        'See sourcedata/conversion/conversion-audit.tsv for the acquisition dates.\n')
+        'See sourcedata/sub-<id>.json for the session mapping and acquisition dates.\n')
 
 
 def copy_verified(source, target, digest):
@@ -176,15 +176,15 @@ def copy_verified(source, target, digest):
         raise ValueError(f'Copy differs from the original file: {source}')
 
 
-def prepare_layout(original, dataset, pairs, sources, step2):
+def prepare_layout(original, dataset, pairs, sources, step2, batch_id):
     """Stage independent session files and keep one original JSON per Image ID."""
     scans = defaultdict(list)
-    paths, records, audits = [], [], []
+    records, audits = [], []
     for epi, t1 in pairs:
         sub = 'sub-' + epi['PTID'].replace('_', '')
         ses = conversion.pair_session_id(epi['IMAGE_ID'], t1['IMAGE_ID'])
         pair = dict(bids_subject_id=sub, bids_session_id=ses)
-        for row in (epi, t1):
+        for row, counterpart in ((epi, t1), (t1, epi)):
             stem = conversion.pair_stem(pair, row['MODALITY'])
             (dataset / stem.parent).mkdir(parents=True)
             iid = row['IMAGE_ID']
@@ -197,69 +197,36 @@ def prepare_layout(original, dataset, pairs, sources, step2):
             if not (dataset / backup).exists():
                 copy_verified(sidecar, dataset / backup, sources[iid]['ORIGINAL_JSON_SHA256'])
             copy_verified(source.with_suffix('.nii.gz'), dataset / image, sources[iid]['NIFTI_SHA256'])
-            conversion.save(dataset / published, conversion.bids_metadata(read_json(dataset / backup), row))
-            paths.append((source.with_suffix('.nii.gz'), image, None))
-            paths.append((sidecar, published, backup))
+            meta = paired_metadata(read_json(dataset / backup), row, counterpart['IMAGE_ID'])
+            conversion.save(dataset / published, meta)
             scans[sub, ses].append(dict(filename=str(image.relative_to(Path(sub, ses)))))
             records.append(dict(sources[iid], BIDS_NIFTI=str(image),
                                 CONVERTED_JSON_SHA256=sha(dataset / published)))
             audits.append(dict({key: row[key] for key in AUDIT_FIELDS[:5]}, status='converted', reason='',
                                bids_nifti=str(image), bids_session_id=ses))
     write_bids_metadata(dataset, scans)
+    participant_hashes = {}
+    for sub, data in participant_records(records, batch_id).items():
+        path = dataset / 'sourcedata' / f'{sub}.json'
+        conversion.save(path, data)
+        participant_hashes[sub] = sha(path)
     directory = dataset / EVIDENCE
     directory.mkdir(parents=True, exist_ok=True)
     conversion.write_evidence(directory, records, audits,
                               [*conversion.HASH_FIELDS, 'ORIGINAL_NIFTI', 'ORIGINAL_JSON_SHA256'],
                               [*AUDIT_FIELDS, 'bids_session_id'], None, None,
                               source_layout='Copied', session_scheme='image_ids', original=str(original),
-                              step2=step2, sidecar_fields_version=1)
-    return paths
+                              step2=step2, sidecar_fields_version=2, batch_id=batch_id,
+                              participant_hashes=participant_hashes)
 
 
-def mapping_path(study, destination):
-    folder = study / 'metadata'
-    path = folder / 'bids_path_mapping.json'
-    if path.exists() or path.is_symlink():
-        if (path.is_symlink() or not path.is_file() or destination == study / 'bids'
-                or (destination != study / STEP3_DIR and not handoff_path(study, False).is_file())):
-            raise ValueError(f'Path mapping already exists: {path}')
-        index = 2
-        while path.exists() or path.is_symlink():
-            path = folder / f'bids_path_mapping-{index}.json'
-            index += 1
-    return path
-
-
-def write_mapping(path, study, paths):
-    def name(file):
-        return str(file.relative_to(study) if file.is_relative_to(study) else file)
-
-    entries = []
-    for src, dst, backup in paths:
-        entry = dict(original=name(src), bids=name(dst))
-        if backup:
-            entry['backup'] = name(backup)
-        entries.append(entry)
-    path.parent.mkdir(mode=0o700, exist_ok=True)
-    with path.open('x', encoding='utf-8') as stream:
-        try:
-            json.dump({'files': entries}, stream, indent=2, ensure_ascii=False)
-            stream.write('\n')
-            stream.flush()
-            os.fsync(stream.fileno())
-        except BaseException:
-            path.unlink()
-            raise
-
-
-def publish_layout(study, dataset, destination, paths, files, mapping, *, empty_folder):
+def publish_layout(study, dataset, destination, files, *, empty_folder):
     """Publish only a complete dataset. Never move or remove the input files."""
     for source, expected in files.items():
         if source.resolve() != source or fingerprint(source) != expected:
             raise ValueError(f'Input changed during BIDS conversion: {source}')
     generated = layout_files(dataset)
     receipt = destination / EVIDENCE / 'conversion.json'
-    write_mapping(mapping, study, paths)
     try:
         if destination.is_symlink() or (destination.exists() and (not empty_folder or any(destination.iterdir()))):
             raise ValueError('BIDS destination already exists')
@@ -271,11 +238,10 @@ def publish_layout(study, dataset, destination, paths, files, mapping, *, empty_
             if read_handoff(study, pinned=str(receipt)) is not None:
                 raise
             if layout_files(destination) != generated:
-                raise RuntimeError(f'BIDS output changed during publication. Preserve {mapping}')
+                raise RuntimeError(f'BIDS output changed during publication. Preserve {destination}')
             destination.rename(dataset)
             if empty_folder:
                 destination.mkdir(mode=0o700)
-        mapping.unlink()
         raise
 
 
@@ -283,7 +249,7 @@ def layout_files(root):
     return {p.relative_to(root): fingerprint(p) for p in root.rglob('*') if p.is_file() or p.is_symlink()}
 
 
-def copy_to_bids(study, original, destination):
+def copy_to_bids(study, original, destination, *, batch_id=None):
     if not original.is_dir() or original.resolve() != original or original.is_relative_to(REPO):
         raise ValueError(f'Missing or redirected participant folder: {original}')
     if destination.resolve() != destination or destination.is_symlink():
@@ -293,14 +259,13 @@ def copy_to_bids(study, original, destination):
     empty_folder = destination.parent == study and destination.name != 'bids' and destination.is_dir()
     new_output(destination, {original / row['PTID'] for row in rows} if original == study else [original],
                allow_empty=empty_folder)
-    mapping = mapping_path(study, destination)
+    if batch_id is None:
+        batch_id = study.name
     destination.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=destination.parent, prefix='.adni-bids-') as tmp:
         dataset = Path(tmp) / 'dataset'
         dataset.mkdir(mode=0o700)
         files, sources, step2 = source_files(original, rows, dataset)
-        plan = prepare_layout(original, dataset, pairs, sources, step2)
-        paths = [(src, destination / relative, destination / backup if backup else None)
-                 for src, relative, backup in plan]
-        publish_layout(study, dataset, destination, paths, files, mapping, empty_folder=empty_folder)
-    return len(rows), mapping
+        prepare_layout(original, dataset, pairs, sources, step2, batch_id)
+        publish_layout(study, dataset, destination, files, empty_folder=empty_folder)
+    return len(rows), destination / 'sourcedata'

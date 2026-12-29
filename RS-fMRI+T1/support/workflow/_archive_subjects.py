@@ -1,0 +1,68 @@
+"""Check portable participant mappings against the actual archive inventory."""
+from datetime import date
+from pathlib import Path
+
+from support.pipeline._participant_metadata import validate_participant
+from support.workflow._archive_files import require
+
+
+def validate_archive_participant(data, participant, batch, hashes):
+    """Use the same identity and file checks at pack time and after ZIP verification."""
+    validate_participant(participant)
+    subject, sub = data['subject'], data['bids_subject']
+    require((participant['SubjectID'], participant['BIDSSubjectID']) == (subject, sub),
+            'Participant mapping differs from the archive identity.')
+    require(isinstance(batch, dict) and batch.get('BatchID'), 'Missing archive BatchID.')
+    sessions = {s['SessionID']: s for s in participant['Sessions']}
+    pairs = {r['bids_session_id']: r for r in data['pairs']}
+    require(len(pairs) == len(data['pairs']) and pairs.keys() == sessions.keys(),
+            'Participant mapping and archived sessions disagree.')
+    expected_bids = set()
+    for ses, session in sessions.items():
+        row = pairs[ses]
+        require(session['BatchID'] == batch['BatchID'], f'BatchID mismatch: {ses}')
+        require((row['subject_id'], row['bids_subject_id']) == (subject, sub), 'Mapping participant conflict.')
+        for role, field in [('FMRI', 'epi'), ('T1', 't1')]:
+            scan = session[role]
+            require(row[field + '_image_id'] == 'I' + scan['ImageID']
+                    and row[field + '_date'] == scan['StudyDate'], f'Image ID or acquisition date conflict: {ses}')
+            original = 'original/' + scan['OriginalStem']
+            bids = 'bids/' + scan['BIDSStem']
+            for stem, sidecar in [(original, 'OriginalJSONSHA256'), (bids, 'BIDSJSONSHA256')]:
+                for ext, field_name in [('.nii.gz', 'NiftiSHA256'), ('.json', sidecar)]:
+                    name = stem + ext
+                    require(hashes.get(name) == scan[field_name], f'Missing or conflicting image hash: {name}')
+            expected_bids.update((bids + '.nii.gz', bids + '.json'))
+        interval = date.fromisoformat(row['t1_date']) - date.fromisoformat(row['epi_date'])
+        require(row.get('interval_days', '') in ('', str(interval.days)), f'Acquisition interval conflict: {ses}')
+    actual_bids = {name for name in hashes if name.startswith(f'bids/{sub}/')
+                   and name.endswith(('.nii.gz', '.nii', '.json'))}
+    require(actual_bids == expected_bids, 'Unexpected BIDS images or sidecars in participant ZIP.')
+    for name in hashes:
+        parts = Path(name).parts
+        if parts[:3] == ('03-imaging', 'results', subject):
+            require(len(parts) >= 5 and 'ses-' + parts[3] in sessions, 'Unmapped imaging result.')
+    reviews = set()
+    for record in data.get('review', []):
+        ses = 'ses-' + record['pair']
+        require(ses in sessions and ses not in reviews, 'Unmapped or duplicate review session.')
+        reviews.add(ses)
+        session = sessions[ses]
+        require((record['epi'], record['t1']) == (session['FMRI']['ImageID'], session['T1']['ImageID']),
+                'Review Image ID conflict.')
+        names = {f"bids/{session[role]['BIDSStem']}{ext}" for role in ('FMRI', 'T1') for ext in ('.nii.gz', '.json')}
+        require(record['raw'] == {name: hashes[name] for name in names}, 'Review input hash conflict.')
+
+
+def validate_sidecars(participant, metadata):
+    """A valid checksum alone cannot establish the identity stated by a sidecar."""
+    for session in participant['Sessions']:
+        for role, other in [('FMRI', 'T1'), ('T1', 'FMRI')]:
+            scan = session[role]
+            name = 'bids/' + scan['BIDSStem'] + '.json'
+            sidecar = metadata[name]
+            require(isinstance(sidecar, dict) and sidecar.get('ADNISubjectID') == participant['SubjectID']
+                    and sidecar.get('ImageID') == scan['ImageID'] and sidecar.get('StudyDate') == scan['StudyDate']
+                    and sidecar.get(f'Matched{other}ImageID') == session[other]['ImageID']
+                    and f'Matched{role}ImageID' not in sidecar
+                    and (role != 'FMRI' or sidecar.get('TaskName') == 'rest'), f'BIDS sidecar identity conflict: {name}')

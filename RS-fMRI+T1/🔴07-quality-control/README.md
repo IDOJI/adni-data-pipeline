@@ -2,12 +2,12 @@
 
 ## 🟩 Purpose
 
-Review imaging quality across the cohort and assess clinical eligibility for included scans.
+Review imaging quality across the pooled cohort and assess clinical eligibility for included scans.
 
 ## 🟩 Input
 
 - Imaging — MRIQC measures, XCP-D results, the pair mapping, [phase-encoding evidence](docs/06_00_review_cohort.md#phase-encoding-review) and [R packages](../🔴00-installation/docs/00_01_software.md#r-packages).
-- Clinical review — `01-selection/source-qc/`, `DXSUM.csv` and `PTDEMOG.csv` in `LONI_download/clindata/` and [`review/confirmed-st-absence.csv`](docs/06_00_review_cohort.md#slice-timing-evidence).
+- Clinical review — merged age and source QC evidence for new archive sets, `DXSUM.csv` and `PTDEMOG.csv` in `LONI_download/clindata/`, and [`review/confirmed-st-absence.csv`](docs/06_00_review_cohort.md#slice-timing-evidence). For older archives, supply reviewed `--scan-links` and `--source-qc` as needed.
 
 <a id="run"></a>
 
@@ -56,7 +56,7 @@ Match EPI Image IDs to [`03-imaging/inclusion/inclusion_audit.tsv`](docs/06_05_a
 
 ## 🟩 Next
 
-[Step 8](../🔴08-harmonization/README.md)
+[Step 8](../🔴08-export/README.md)
 
 # 🟥 References
 

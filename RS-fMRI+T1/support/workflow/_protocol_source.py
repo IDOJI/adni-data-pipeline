@@ -17,7 +17,7 @@ def _git(repository, *args):
 
 def stage_code_directories(root, *, include_installation=True):
     """Find executable folders for source checks, including both parts of Step 4."""
-    pattern = '🔴0[0-8]-*/code' if include_installation else '🔴0[1-8]-*/code'
+    pattern = '🔴0[0-9]-*/code' if include_installation else '🔴0[1-9]-*/code'
     return sorted([*root.glob(pattern), *root.glob('🔴04-preprocessing-fMRIPrep/*/code')])
 
 

@@ -27,7 +27,7 @@ def test_integrated_protocol_identity_and_origin():
     result = lab.doctor()
     assert result['protocol_clean']
     assert [name.partition('-')[0] for name in result['documented_stages']] == [
-        f'🔴{i:02}' for i in range(9)]
+        f'🔴{i:02}' for i in range(10)]
     assert result['preprocessing_parts'] == ['a-preparation', 'b-preprocessing']
     assert result['distribution'] == 'integrated-source'
     assert result['scientific_validation'] != 'passed'

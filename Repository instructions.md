@@ -3,7 +3,7 @@
 - This public source repository organizes ADNI pipelines by modality under `RS-fMRI+T1/` and `SNP/`. Read each module's implementation status before describing it as validated.
 - Read the relevant modality's `Repository instructions.md` and README before working. The RS-fMRI protocol is ordinary owned source; review its changes in this repository. SNP/atlas submodules remain separately pinned.
 - Do not commit original images, clinical tables, genetic data, real participant IDs, private configuration, execution results, license keys or credentials. Use synthetic examples only.
-- Do not introduce a Selection Table-centered workflow. Maintain RS-fMRI implementation and guides in `RS-fMRI+T1/`, with installation in Step 0 and the study workflow in Steps 1–8. Each stage exposes `code/`, `docs/` and a short `README.md`. Preserve stage contracts and source attribution. Use numbered commands and import `_`-prefixed internal modules directly. Keep retired material in `legacy/`. Do not generate old directories or links.
+- Do not introduce a Selection Table-centered workflow. Maintain RS-fMRI implementation and guides in `RS-fMRI+T1/`, with installation in Step 0 and the study workflow in Steps 1–9. Each stage exposes `code/`, `docs/` and a short `README.md`. Preserve stage contracts and source attribution. Use numbered commands and import `_`-prefixed internal modules directly. Keep retired material in `legacy/`. Do not generate old directories or links.
 - Review owned RS-fMRI source changes with provenance and compatibility tests. SNP/atlas pins still require explicit review; core installation requires no protocol submodule update.
 
 ## Local verification

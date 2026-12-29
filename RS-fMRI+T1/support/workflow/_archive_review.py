@@ -19,6 +19,19 @@ def capture(folder, people, shared, datasets, prepared):
     checks = imaging.phase_checks(folder, identities)
     if not checks:
         return
+    published = {}
+    handoff_path = folder / 'preprocessed-pairs.json'
+    if app.cfg.get('fmriprep_root') or handoff_path.is_file():
+        from support.pipeline._preprocessed_pairs import verified_handoff
+
+        handoff = verified_handoff(folder)
+        require(handoff.get('fmriprep_root') == app.cfg.get('fmriprep_root'),
+                'XCP-D input root differs from the verified preprocessing handoff.')
+        published = {Path(case['pair']): case for case in handoff['acquisitions'] if case['status'] == 'published'}
+        require(published.keys() == identities.keys(), 'Preprocessing and XCP-D pair inventories disagree.')
+        shared.expected['evidence/03-imaging/preprocessed-pairs.json'] = digest(handoff_path)
+        shared.expected['evidence/03-imaging/preprocessing.yaml'] = handoff['preprocessing_sha256']
+        shared.expected['evidence/03-imaging/cohort.json'] = handoff['cohort_sha256']
     _, plans = imaging.cohort_inputs(folder)
     bound = {p['epi_image_id']: p for p in plans}
     excluded = {'root', 'work_root', 'repo', 'fmriprep_root', 'templateflow', 'license', 'resources',
@@ -30,6 +43,14 @@ def capture(folder, people, shared, datasets, prepared):
         data = people[subject].meta
         epi, t1, phase = checks[sub, ses]
         require(sub == data['bids_subject'] and ses == 'ses-' + pair.name, 'Unexpected processed identity.')
+        prefix = Path('03-imaging') / pair.relative_to(folder)
+        expected = people[subject].expected
+        if pair in published:
+            # Keep the frozen Step 4B hashes through ZIP writing, including FreeSurfer statistics.
+            case = published[pair]
+            expected[str(prefix / 'pair_metadata.json')] = case['metadata_sha256']
+            for name, value in case['artifacts_sha256'].items():
+                expected[str(prefix / checked(name))] = value
         plan = bound[epi]
         raw_hashes = {}
         for role in ('epi', 't1'):
@@ -41,14 +62,16 @@ def capture(folder, people, shared, datasets, prepared):
             effective, before, after = prepared.get(raw, (raw, scan['JSON_SHA256'], scan['JSON_SHA256']))
             require(effective == Path(scan['BIDS_JSON_PATH']) and after == scan['JSON_SHA256'],
                     'BOLD or T1w sidecar differs from the verified preparation.')
-            for path, expected in ((image, scan['NIFTI_SHA256']), (raw, before)):
-                raw_hashes['bids/' + str(path.relative_to(scan['BIDS_ROOT']))] = expected
-        people[subject].expected.update(raw_hashes)
+            for path, value in ((image, scan['NIFTI_SHA256']), (raw, before)):
+                raw_hashes['bids/' + str(path.relative_to(scan['BIDS_ROOT']))] = value
+        expected.update(raw_hashes)
         stage = app.stage_dir(pair)
         ready = xcpd.load(stage / 'archive_ready.json')
         require(ready['config_id'] == app.config_id and ready['status'] == 'postprocessing_complete_final_QC_pending'
                 and ready['subject'] == sub[4:] and ready['evidence'], 'Invalid completion receipt.')
         check_evidence(pair, ready)
+        for name, value in ready['evidence'].items():
+            expected[str(prefix / checked(name))] = value
         source = xcpd.load(stage / 'pre_qc.json')
         require(source['config_id'] == app.config_id and source['rows'], 'Unexpected pre-QC configuration.')
         rows = app.merge(source['rows'])
@@ -58,12 +81,21 @@ def capture(folder, people, shared, datasets, prepared):
             require((row['sub'], row['ses'], str(row['epi_image_id']), str(row['mt1_image_id'])) ==
                     (sub, ses, epi, t1), 'Processed run does not match phase evidence.')
             app.verify_final_output_files(row)
+            if row.get('xcpd_status') == 'success':
+                attempt = Path(row['xcpd_attempt'])
+                manifest = xcpd.load(attempt / 'output_manifest.json')
+                derivatives = prefix / attempt.relative_to(pair) / 'derivatives'
+                for name, value in manifest.items():
+                    expected[str(derivatives / checked(name))] = value
         record = next(r for r in data['pairs'] if r['bids_session_id'] == ses)
         record.update(phase, status='QC pending')
         data['status'] = 'QC pending'
         data['seed'] = app.cfg['random_seed']
+        receipt = stage / 'archive_ready.json'
+        receipt_sha256 = digest(receipt)
+        expected[str(prefix / receipt.relative_to(pair))] = receipt_sha256
         data['review'].append(dict(pair=pair.name, source_config_id=app.config_id, phase=phase, raw=raw_hashes,
-                                   epi=epi, t1=t1, receipt_sha256=digest(stage / 'archive_ready.json')))
+                                   epi=epi, t1=t1, receipt_sha256=receipt_sha256))
 
 
 def check_evidence(pair, ready):
@@ -73,12 +105,18 @@ def check_evidence(pair, ready):
                 f'Changed completion evidence: {relative}')
 
 
-def publish(root, groups, subjects):
-    """Keep historical or incomplete archives available without inventing processing receipts."""
+def check_policies(groups):
+    """Verify compatibility even when the caller only checks the ZIPs."""
     policies = [shared.get('policy') if shared else None for shared, _ in groups]
     known = [p for p in policies if p]
     require(all(p == known[0] for p in known), 'Cannot pool different processing or QC policies.')
-    if not all(policies):
+    return policies[0] if policies and all(policies) else None
+
+
+def publish(root, groups, subjects):
+    """Keep historical or incomplete archives available without inventing processing receipts."""
+    policy = check_policies(groups)
+    if not policy:
         return 'storage_only'
     records = {}
     for subject, data in subjects.items():
@@ -91,10 +129,23 @@ def publish(root, groups, subjects):
             records[rel] = item
     require(records and set(records) == {p.parent.relative_to(root / '03-imaging').as_posix()
             for p in (root / '03-imaging/results').glob('*/*/pair_metadata.json')}, 'Incomplete review inventory.')
-    review = dict(policy=policies[0], pairs=records, mapping=digest(root / 'metadata/bids_session_mapping.tsv'))
+    review = dict(policy=policy, pairs=records, mapping=digest(root / 'metadata/bids_session_mapping.tsv'))
     path = root / '03-imaging/merged-review.json'
     path.write_bytes(encoded(review))
     return 'pending_review'
+
+
+def relocated_fmriprep_report(pair, source):
+    """A shared derivative report mirror points to the native report in the archived pair."""
+    name = source['fmriprep_report']
+    sub, ses = source['sub'], source['ses']
+    report = sub + '.html'
+    tail = name.rsplit('/fmriprep/', 1)[-1]
+    require(tail in (report, f'logs/reports/{sub}/{ses}/{report}'), 'Unexpected fMRIPrep report identity.')
+    path = pair / 'fmriprep' / report
+    require(path.resolve() == path and path.is_file() and digest(path) == source['input_files'][name],
+            'Archived fMRIPrep report missing or changed.')
+    return str(path)
 
 
 def open_review(folder, xcpd):
@@ -166,13 +217,16 @@ def open_review(folder, xcpd):
 
         def merge(self, rows):
             merged = super().merge(rows)
+            originals = {xcpd.key(row): row for row in rows}
             for row in merged:
                 pair = Path(row['source_pair'])
                 stage = stages[pair]
                 source_id = stage.name
                 require(row['config_id'] in (source_id, self.config_id), 'Different execution configuration.')
                 row.update(config_id=self.config_id, source_config_id=source_id)
-                for k in ('fmriprep_report', 'xcpd_report', 'executive_summary', 'source_confounds_file', 'source_bold_file'):
+                if row.get('fmriprep_report'):
+                    row['fmriprep_report'] = relocated_fmriprep_report(pair, originals[xcpd.key(row)])
+                for k in ('xcpd_report', 'executive_summary', 'source_confounds_file', 'source_bold_file'):
                     if not row.get(k):
                         continue
                     name = str(row[k])

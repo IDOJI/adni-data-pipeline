@@ -57,7 +57,7 @@ Follow the [study steps](../../README.md#steps-and-commands) for execution. The 
 | <a id="s9b"></a>9.B | [Combine source and clinical eligibility](../../🔴07-quality-control/docs/06_05_audit_eligibility.md) |
 | <a id="s10"></a>10 | [Denoise BOLD and review imaging QC](../../🔴05-postprocessing-XCP-D/docs/04_01_denoise_and_check_results.md) |
 | <a id="s11"></a>11 | [Extract BOLD means with a selected atlas](../../🔴05-postprocessing-XCP-D/docs/04_06_extract_regional_timeseries.md) |
-| <a id="s12"></a>12 | [Export analysis tables, FC matrices and archive summaries](../../🔴06-export/docs/05_01_load_analysis_outputs.md) |
+| <a id="s12"></a>12 | [Export analysis tables, FC matrices and archive summaries](../../🔴08-export/docs/05_01_load_analysis_outputs.md) |
 
 ## Cross-host comparison
 

@@ -6,7 +6,6 @@
 
 - [Check platform requirements](00_02_platform_execution.md)
 - [Find inputs and outputs by step](00_18_study_folder_by_stage.md)
-- [Pack, verify and merge batches](00_20_archive.md)
 - [Compare T1w pairing windows](00_19_pairing_study.md)
 
 ## Review methods and results

@@ -59,7 +59,7 @@ The intake code uses the execution label in its internal `VISCODE` column. Its `
 
 ## Remove intermediate files
 
-By default, Step 4B keeps both work directories for reuse or [archiving with `--include-work`](../../../support/docs/00_20_archive.md). To free space for the next job, choose one option when [starting Step 4B](../README.md#run). **Deletion is permanent.**
+By default, Step 4B keeps both work directories for reuse or [archiving with `--include-work`](../../../🔴06-archive-merge/docs/06_00_archive.md). To free space for the next job, choose one option when [starting Step 4B](../README.md#run). **Deletion is permanent.**
 
 | Option | Work removed after each verified session |
 | --- | --- |

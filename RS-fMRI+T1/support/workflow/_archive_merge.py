@@ -1,16 +1,23 @@
 """Verify participant identity, restore logical paths, and publish a new BIDS cohort."""
-from importlib import import_module
-from pathlib import Path
 from contextlib import nullcontext
+from hashlib import sha256
+from io import BytesIO
 import json
 import os
+from pathlib import Path
 
 from support.pipeline._shared import write
-from support.pipeline import _scan_contract as _selection_identity
-MAPPING_FIELDS = _selection_identity.MAPPING_FIELDS
-image_id = _selection_identity.image_id
-from support.workflow._archive_files import SHARED, archives, checked, destination, digest, encoded, key, require, stream, unpack
+from support.pipeline._participant_metadata import validate_participant
+from support.pipeline._scan_contract import MAPPING_FIELDS, image_id
+from support.start._derivatives import report_index
+from support.workflow._archive_batch import check_preprocessing
+from support.workflow._archive_files import (INDEX, SHARED, archives, checked, destination, digest, encoded,
+                                             key, require, stream, unpack)
+from support.workflow._archive_subjects import validate_archive_participant, validate_sidecars
 from support.workflow._study_archive import OPTIONAL_BIDS_FILES, check_pair, master, owner, ptid
+
+PARTICIPANT_BATCH = 'metadata/batch_metadata.json'
+SHARED_BATCH = 'evidence/batch_metadata.json'
 
 
 def target(batch, data, name):
@@ -20,7 +27,14 @@ def target(batch, data, name):
     records = Path('archive-records') / batch / subject
     if first == 'evidence':
         return records / path
+    if name == PARTICIPANT_BATCH:
+        require(subject != SHARED, 'Unexpected participant batch metadata in shared ZIP.')
+        return records / path
     if first == 'bids':
+        if path.parts[1:2] == ('sourcedata',):
+            require(subject != SHARED and name == f"bids/sourcedata/{data['bids_subject']}.json",
+                    'Mismatched BIDS participant mapping path.')
+            return records / path
         if name == 'bids/dataset_description.json':
             return records / path
         if len(path.parts) == 2 and path.name in OPTIONAL_BIDS_FILES:
@@ -52,15 +66,67 @@ class Cohort:
         self.output = output
         self.subjects = {}
         self.images = {}
+        self.epis = {}
+        self.participants = {}
+        self.batches = {}
+        self.metadata = {}
         self.paths = {}
         self.descriptions = {}
         self.groups = []
         self.links = {}
+        self.report_indexes = {}
+
+    def report_files(self, data):
+        """Recognize only generated reports with a complete, session-specific mirror."""
+        files = data['files']
+        sub = data.get('bids_subject')
+        if not sub:
+            return set()
+        sessions = {row['bids_session_id'] for row in data.get('pairs', [])}
+        records = set()
+        for tool in ('fmriprep', 'xcp_d'):
+            base = f'derivatives/{tool}'
+            index = f'{base}/{sub}.html'
+            if index not in files:
+                continue
+            prefix = f'{base}/logs/reports/{sub}/'
+            mirrors = {name.removeprefix(prefix): f['sha256'] for name, f in files.items() if name.startswith(prefix)}
+            visits = {ses for ses in sessions if f'{ses}/{sub}.html' in mirrors}
+            if not visits:
+                continue
+            require(files[index]['sha256'] == sha256(report_index(sub, visits)).hexdigest(),
+                    f'Conflicting or incomplete report index: {index}')
+            self.report_indexes.setdefault(index, set()).update(visits)
+            records.add(index)
+            for name, expected in mirrors.items():
+                ses, _, rel = name.partition('/')
+                if ses not in visits or not rel:
+                    continue
+                path = Path(rel)
+                if (path.parts[0] == 'logs' or 'figures' in path.parts or path.suffix == '.html') and (
+                        path.parts[:2] != (sub, ses) and path.parts[:2] != ('logs', 'reports')):
+                    # These copies can differ between sessions. Preserve the original and its mirror.
+                    self.report_copies.add((f'{base}/{rel}', expected))
+        return records
 
     def install(self, batch, data, names, expected, src):
         new = []
+        if self.report_records is None:
+            self.report_records = self.report_files(data)
+        # Verify the same JSON identities in verify mode without extracting scan payloads.
+        json_names = [name for name in names if name in (PARTICIPANT_BATCH, SHARED_BATCH)
+                      or (name.startswith(('bids/sourcedata/', 'bids/sub-')) and name.endswith('.json'))]
+        if json_names:
+            require(data['files'][json_names[0]]['size'] <= 256 * 1024 * 1024, 'Archive metadata exceeds size limit.')
+            raw = src.read()
+            value = json.loads(raw)
+            for name in json_names:
+                self.metadata[name] = value
+            src = BytesIO(raw)
         for name in names:
             rel = target(batch, data, name)
+            if name in self.report_records or (name, expected) in self.report_copies:
+                rel = Path('archive-records') / batch / data['subject'] / rel
             identity = key(rel.as_posix())
             if identity in self.paths:
                 require(self.paths[identity] == (rel, expected), f'Conflicting shared file: {rel}')
@@ -89,8 +155,8 @@ class Cohort:
             source = Path(checked(link))
             require(rel.parts[:2] == source.parts[:2] and rel.parts[:1] == ('derivatives',)
                     and rel.parts[2:4] == ('logs', 'reports') and source.parts[2:3] != ('logs',)
-                    and len(source.parts) >= 3 and rel not in self.links, 'Invalid report mirror link.')
-            self.links[rel] = source
+                    and len(source.parts) >= 3 and self.links.setdefault(rel, source) == source,
+                    'Invalid report mirror link.')
         if self.output:
             path = self.output / 'archive-records' / batch / subject / 'manifest.json'
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -107,12 +173,35 @@ class Cohort:
                                 [(g['Name'], g.get('Version')) for g in info.get('GeneratedBy', [])])
                     require(identity(desc) == identity(previous), f'Incompatible BIDS versions or generators: {rel}')
         if subject == SHARED:
+            if SHARED_BATCH in self.metadata:
+                info = self.metadata[SHARED_BATCH]
+                require(isinstance(info, dict) and info.get('BatchID'), 'Missing shared BatchID.')
             return
-        require(subject not in self.subjects, f'Duplicate participant: {subject}. Pack all visits together.')
         sub = data['bids_subject']
         if sub:
             require(sub.startswith('sub-') and ptid(sub) == subject and 'bids/dataset_description.json' in data['files']
                     and any(p.startswith('bids/' + sub + '/') for p in data['files']), 'Incomplete BIDS subject.')
+        mapping_name = f'bids/sourcedata/{sub}.json'
+        mapped = mapping_name in self.metadata
+        if PARTICIPANT_BATCH in self.metadata:
+            info = self.metadata[PARTICIPANT_BATCH]
+            require(isinstance(info, dict) and isinstance(info.get('BatchID'), str) and info['BatchID'].strip(),
+                    'Missing participant BatchID.')
+            require(self.batches.setdefault(info['BatchID'], info) == info, 'Conflicting batch metadata.')
+        if mapped:
+            require(PARTICIPANT_BATCH in self.metadata, 'Incomplete participant and batch metadata.')
+            participant = self.metadata[mapping_name]
+            hashes = {name: entry['sha256'] for name, entry in data['files'].items()}
+            validate_archive_participant(data, participant, info, hashes)
+            validate_sidecars(participant, self.metadata)
+        previous = self.subjects.get(subject)
+        if previous:
+            require(mapped and subject in self.participants, f'Duplicate participant: {subject}. Missing mapping.')
+            require(sub == previous['bids_subject'], 'Conflicting participant labels.')
+        for image in data.get('images', []):
+            iid = image_id(image['image_id'])
+            identity = (subject, image['modality'].lower(), image['date'])
+            require(self.images.setdefault(iid, identity) == identity, f'Conflicting Image ID: I{iid}')
         sessions = set()
         for row in data['pairs']:
             check_pair(row, subject, sub or row['bids_subject_id'])
@@ -121,35 +210,93 @@ class Cohort:
             sessions.add(ses)
             for field in ('epi_image_id', 't1_image_id'):
                 iid = image_id(row[field])
-                identity = (subject, field, row[field.replace('image_id', 'date')])
-                old = self.images.setdefault(iid, identity)
-                require(old == identity and (field != 'epi_image_id' or iid not in self.epis),
-                        f'Conflicting or duplicate Image ID: I{iid}')
+                identity = (subject, field.split('_')[0], row[field.replace('image_id', 'date')])
+                require(self.images.setdefault(iid, identity) == identity, f'Conflicting Image ID: I{iid}')
                 if field == 'epi_image_id':
-                    self.epis.add(iid)
-        self.subjects[subject] = data
+                    require(self.epis.setdefault(iid, ses) == ses, f'Conflicting pair for EPI Image ID: I{iid}')
+        # Keep each input manifest intact. The cohort inventory aggregates sessions only.
+        if not previous:
+            self.subjects[subject] = dict(data, pairs=self.pairs(data), review=list(data.get('review', [])))
+            if mapped:
+                self.participants[subject] = participant
+        else:
+            self.combine(subject, data, participant)
+
+    @staticmethod
+    def pairs(data):
+        # The workbook must not inherit the first batch's participant status for subsequent visits.
+        return [dict(row, status=row.get('status', data.get('status', 'unknown'))) for row in data['pairs']]
+
+    def combine(self, subject, data, participant):
+        combined = self.subjects[subject]
+        mapping = self.participants[subject]
+        sessions = {s['SessionID']: s for s in mapping['Sessions']}
+        pairs = {row['bids_session_id']: row for row in combined['pairs']}
+        reviews = {r['pair']: r for r in combined['review']}
+        incoming = {r['pair']: r for r in data.get('review', [])}
+        for row in self.pairs(data):
+            ses = row['bids_session_id']
+            pair = ses.removeprefix('ses-')
+            if ses in pairs:
+                require(row == pairs[ses] and incoming.get(pair) == reviews.get(pair),
+                        f'Conflicting session records: {ses}')
+            else:
+                combined['pairs'].append(row)
+                if pair in incoming:
+                    combined['review'].append(incoming[pair])
+        for session in participant['Sessions']:
+            ses = session['SessionID']
+            if ses in sessions:
+                # The first batch supplies the canonical visit. All source mappings remain in archive-records.
+                require(dict(session, BatchID=sessions[ses]['BatchID']) == sessions[ses],
+                        f'Conflicting session metadata: {ses}')
+            else:
+                mapping['Sessions'].append(session)
+        validate_participant(mapping)
 
     def consume(self, inputs):
-        self.epis = set()
         for number, source in enumerate(inputs, 1):
             batch = f'batch-{number:04d}'
             participants = []
             shared = None
+            batch_info = {}
+            self.report_copies = set()
             for path in archives(source):
+                self.metadata = {}
+                self.report_records = None
                 data = unpack(path, lambda m, names, h, src: self.install(batch, m, names, h, src))
                 self.register(batch, data)
                 if data['subject'] == SHARED:
                     shared = data
+                    shared_info = data['files'].get(SHARED_BATCH, {}).get('sha256')
                 else:
                     participants.append(data['subject'])
+                    batch_info[data['subject']] = data['files'].get(PARTICIPANT_BATCH, {}).get('sha256')
                 print(f'Verified {path.name} ({len(data["files"])} paths)', flush=True)
             if shared:
                 require(sorted(participants) == shared['subjects'], 'Shared and participant inventories disagree.')
+                if source.is_dir():
+                    index = json.loads((source / INDEX).read_text())
+                    require(index.get('batch_sha256') == shared_info, 'Indexed and shared batch metadata disagree.')
+                require(all(value == shared_info for value in batch_info.values()),
+                        'Shared and participant batch metadata disagree.')
             self.groups.append((shared, participants))
         require(self.subjects, 'No participants to process.')
+        check_preprocessing(self.batches.values())
+        require(all(key(name) not in self.paths for name in self.report_indexes),
+                'Conflicting derivative participant report index.')
+        if not self.output:
+            from support.workflow._archive_review import check_policies
+            check_policies(self.groups)
 
     def publish(self):
         root = self.output
+        for name, sessions in self.report_indexes.items():
+            path = root / name
+            content = report_index(path.stem, sessions)
+            with path.open('xb') as report:
+                report.write(content)
+            self.paths[key(name)] = Path(name), sha256(content).hexdigest()
         for path, source in self.links.items():
             require((root / source).is_dir() and not (root / source).is_symlink(), 'Missing report link target.')
             dest = root / path
@@ -171,6 +318,12 @@ class Cohort:
             path.write_bytes(encoded(info))
         metadata = root / 'metadata'
         metadata.mkdir()
+        for participant in self.participants.values():
+            rel = Path('bids/sourcedata') / (participant['BIDSSubjectID'] + '.json')
+            path = root / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(encoded(participant))
+            self.paths[key(rel.as_posix())] = rel, digest(path)
         rows = [{k: row.get(k, '') for k in MAPPING_FIELDS} for data in subjects for row in data['pairs']]
         write(metadata / 'bids_session_mapping.tsv', rows, MAPPING_FIELDS)
         master(root, subjects)

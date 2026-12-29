@@ -16,7 +16,7 @@ Find the participant folders and choose an absent or empty BIDS destination. Ste
 
 ## [_02_25_original_to_bids.py](_02_25_original_to_bids.py)
 
-Pair scans by filename, copy the images, preserve the original JSON and add metadata to each BIDS sidecar.
+Pair scans by filename, copy the images and preserve the original JSON. Use the [participant record rules](../../support/pipeline/_participant_metadata.py) to add reciprocal Image IDs to BIDS sidecars and record each session under `sourcedata/`.
 
 <a id="script-02-01"></a>
 

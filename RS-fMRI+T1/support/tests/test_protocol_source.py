@@ -25,7 +25,7 @@ def checkout(tmp_path):
     root = repo / 'RS-fMRI+T1'
     # A new checkout contains today's owned source. The historical import manifest
     # also lists files that were subsequently archived or replaced.
-    stage_roots = sorted(path.name for path in ROOT.glob('🔴0[0-8]-*') if path.is_dir())
+    stage_roots = sorted(path.name for path in ROOT.glob('🔴0[0-9]-*') if path.is_dir())
     pins = {}
     for entry in git(ROOT, 'ls-files', '--stage', '-z', '--', 'support/pipeline/', 'support/reproducibility/thread_trials/',
                      'support/docs/00_21_compare_thread_settings.md', *stage_roots).split(b'\0'):

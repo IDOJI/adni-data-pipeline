@@ -180,4 +180,8 @@ def archives(source):
         require(not path.is_symlink() and path.is_file() and digest(path) == row['sha256'],
                 f'Archive checksum mismatch: {name}')
     require(digest(source / 'processing_master.xlsx') == index['workbook_sha256'], 'Workbook checksum mismatch.')
+    if 'batch_sha256' in index:
+        batch = source / 'batch_metadata.json'
+        require(batch.is_file() and not batch.is_symlink() and digest(batch) == index['batch_sha256'],
+                'Batch metadata checksum mismatch.')
     return [source / name for name in sorted(files)]

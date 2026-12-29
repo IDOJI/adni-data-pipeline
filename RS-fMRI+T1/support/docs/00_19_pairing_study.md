@@ -64,7 +64,7 @@ Omit `--observations` for a metadata-only replay. A current `01-selection/images
 
 ### 🟨 How to record existing results
 
-Prepare one tab-separated row per reviewed combination. Reconcile acquisition dates and **both** Image IDs against the session mapping, [Step 6 exports](../../🔴06-export/README.md) and [Step 7 review](../../🔴07-quality-control/README.md). Retain the supporting evidence privately. The importer checks keys and consistency. It cannot independently verify the reviewer's classification.
+Prepare one tab-separated row per reviewed combination. Reconcile acquisition dates and **both** Image IDs against the session mapping, [Step 7 review](../../🔴07-quality-control/README.md) and [Step 8 exports](../../🔴08-export/README.md). Retain the supporting evidence privately. The importer checks keys and consistency. It cannot independently verify the reviewer's classification.
 
 ```tsv
 ptid	epi_image_id	epi_date	t1_image_id	status	age	diagnosis
@@ -124,7 +124,7 @@ do
 done
 ```
 
-**For either route**, inspect both [conversion audits](../../🔴03-bids/README.md) before [Step 4A](../../🔴04-preprocessing-fMRIPrep/a-preparation/README.md). Then verify the BOLD series UID, NIfTI and JSON hashes and check that the two T1w payloads differ before committing compute time.
+**For either route**, inspect both [conversion audits](../../🔴03-bids/README.md) before [Step 4A](../../🔴04-preprocessing-fMRIPrep/a-preparation/README.md). Then verify the BOLD series UID, NIfTI hash and acquisition metadata and check that the two T1w payloads differ before committing compute time. The pilot checks each BOLD JSON against its recorded hash and compares the metadata across arms after removing the verified `MatchedT1ImageID` field.
 
 ```sh
 for arm in reference alternative
@@ -146,7 +146,7 @@ do
 done
 ```
 
-For an approved imaging run, repeat the [Step 4B](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/README.md) command for each arm without `--dry-run`. Continue with [Step 5](../../🔴05-postprocessing-XCP-D/README.md) on each published cohort and [Step 6](../../🔴06-export/README.md) in the default TSV format. Use the same checkout, fixed seed 1123, pinned images and resource settings across arms. Step 4B uses the image defaults. Step 5 creates a separate XCP-D cache in each study. Check Step 5 allocation with `--max-jobs 1 --dry-run` and match the CPU and memory limits for both arms. Different effective profiles invalidate a pair. Preserve every failure and hold.
+For an approved imaging run, repeat the [Step 4B](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/README.md) command for each arm without `--dry-run`. Continue with [Step 5](../../🔴05-postprocessing-XCP-D/README.md) on each published cohort. Keep the arms separate. For each arm, [merge its batches](../../🔴06-archive-merge/README.md) if needed, [review eligibility](../../🔴07-quality-control/README.md) and [export eligible runs](../../🔴08-export/README.md) in the default TSV format. Use the same checkout, fixed seed 1123, pinned images and resource settings across arms. Step 4B uses the image defaults. Step 5 creates a separate XCP-D cache in each study. Check Step 5 allocation with `--max-jobs 1 --dry-run` and match the CPU and memory limits for both arms. Different effective profiles invalidate a pair. Preserve every failure and hold.
 
 ```sh
 python "$CLI" prepare-paired-review "$EXP/pilot" --out "$EXP/review"

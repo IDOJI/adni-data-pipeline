@@ -2,9 +2,9 @@
 
 ## Study steps and method IDs
 
-Use [Steps 0–8](../../README.md#steps-and-commands) for a study. The method IDs below refer to the underlying protocol.
+Use [Steps 0–9](../../README.md#steps-and-commands) for a study. The method IDs below refer to the underlying protocol.
 
-For new Step 4B and 5 studies, the automatic CPU budget is the full available allocation. After Step 5 or the optional Step 6 export, [pack, verify and merge](../../README.md#archive-commands) complete studies to run joint Step 7 imaging QC. Storage-only transfers preserve available files and carry no new processing authorization.
+For new Step 4B and 5 studies, the automatic CPU budget is the full available allocation. After Step 5, [pack, verify and merge](../../README.md#archive-commands) complete studies to run joint Step 7 imaging QC. Storage-only transfers preserve available files and carry no new processing authorization.
 
 | Study step | Method IDs | Check before continuing |
 |---|---|---|
@@ -14,9 +14,10 @@ For new Step 4B and 5 studies, the automatic CPU budget is the full available al
 | [4A · Prepare inputs](../../🔴04-preprocessing-fMRIPrep/a-preparation/README.md) | 4.B, 5.D | Check evidence for any metadata repairs and review `PREPROCESSING_READY` in the execution manifest. |
 | [4B · Preprocess](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/README.md) | 6, 7.B | Use the Step 4A binding and verified JSON. [Optional work cleanup](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_00_preprocess.md#cleanup-work) runs after each session’s published outputs pass verification. Review MRIQC and fMRIPrep reports. |
 | [5 · Denoise and compute FC](../../🔴05-postprocessing-XCP-D/README.md) | 8, 10 | [Optional XCP-D work cleanup](../../🔴05-postprocessing-XCP-D/docs/04_00_postprocess.md#cleanup-work) frees space after each session passes verification. Check run status and skipped acquisitions before using derivatives. |
-| [6 · Export](../../🔴06-export/README.md) | 12 | Check the index and ROI order. Exported scans still need cohort review. |
+| [6 · Archive and merge](../../🔴06-archive-merge/README.md) | — | Verify complete archive sets and merge batches before pooled review. A single study may skip this stage. |
 | [7 · Review the cohort](../../🔴07-quality-control/README.md) | 8, 9.A, 9.B, 10 | Preview cohort flags and JSON–Mayo comparisons. Resolve direction mismatches and visual reviews before inclusion. Retained rows can include pending cases. |
-| [8 · Harmonize FC](../../🔴08-harmonization/README.md) | 14 | Inspect scanner groups and the cross-sectional model design before fitting ComBat. |
+| [8 · Export](../../🔴08-export/README.md) | 12 | Export only imaging-included, clinically eligible runs; check the index and ROI order. |
+| [9 · Harmonize FC](../../🔴09-harmonization/README.md) | 14 | Inspect scanner groups and the cross-sectional model design before fitting ComBat. |
 
 The [pairing study](00_19_pairing_study.md) is a separate experiment. Use it to compare candidate windows and evaluate registration and connectivity with alternative T1w references. The [offline example](../reproducibility/00_07_run_examples.md#offline-image-id-pairing-example) demonstrates selection and binding without running preprocessing.
 
@@ -61,9 +62,9 @@ This reference includes manual portal tasks, optional analyses and historical me
 | 9.B | Combine source and clinical eligibility | Eligible, pending, held and excluded records | [Eligibility](../../🔴07-quality-control/docs/06_05_audit_eligibility.md) |
 | 10 | Denoise BOLD and review imaging QC | `derivatives/xcp_d/` with denoised BOLD, ROI/FC, ReHo/ALFF and QC | [XCP-D and integrated QC](../../🔴05-postprocessing-XCP-D/docs/04_01_denoise_and_check_results.md) |
 | 11 | Extract BOLD means with a selected atlas | timeseries.tsv and ROI coverage | [Atlas extraction](../../🔴05-postprocessing-XCP-D/docs/04_06_extract_regional_timeseries.md) |
-| 12 | Export analysis tables, FC matrices and archive summaries | Volume and ROI data frames, labelled FC matrix, manifest and archive metrics | [Analysis export](../../🔴06-export/docs/05_01_load_analysis_outputs.md) |
+| 12 | Export analysis tables, FC matrices and archive summaries | Volume and ROI data frames, labelled FC matrix, manifest and archive metrics | [Analysis export](../../🔴08-export/docs/05_01_load_analysis_outputs.md) |
 | 13 | Compare isolated OMP/ITK thread trials against frozen repeat-run tolerances | Actual execution evidence, stage timings, comparison policies and HTML/JSON reports | [Thread reproducibility](00_21_compare_thread_settings.md) |
-| 14 | Audit the cross-sectional cohort and fit scanner ComBat on verified XCP-D FC | Original and adjusted edges, design, attrition, estimates and diagnostics | [FC harmonization](../../🔴08-harmonization/docs/07_01_fit_fc_harmonization.md) |
+| 14 | Audit the cross-sectional cohort and fit scanner ComBat on verified XCP-D FC | Original and adjusted edges, design, attrition, estimates and diagnostics | [FC harmonization](../../🔴09-harmonization/docs/07_01_fit_fc_harmonization.md) |
 
 The protocol method IDs above preserve historical numbering and do not name current command files. For current execution, use the [Step 0 installation guide](../../🔴00-installation/README.md), then the numbered stage READMEs. Historical Clinica conversion material remains under [`legacy/clinica`](../../legacy/clinica/).
 
@@ -97,7 +98,7 @@ Keep data, private configuration and results outside this repository, for exampl
 | New local batch: preprocessing + XCP-D | [local_batch.seeded.example.json](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json) · [commands](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_09_run_local_batch.md) |
 | XCP-D for completed pairs | [xcpd_linc.seeded.example.json](../../🔴05-postprocessing-XCP-D/code/xcpd_linc.seeded.example.json) |
 | Alternative volume profile | [config.seeded.example.json](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/code/volume_workflow/config.seeded.example.json) |
-| Post-XCP-D FC harmonization | [fc_harmonization.example.json](../../🔴08-harmonization/code/fc_harmonization.example.json) · [methods and sources](../../🔴08-harmonization/docs/07_02_fc_harmonization_evidence.md) |
+| Post-XCP-D FC harmonization | [fc_harmonization.example.json](../../🔴09-harmonization/code/fc_harmonization.example.json) · [methods and sources](../../🔴09-harmonization/docs/07_02_fc_harmonization_evidence.md) |
 | Optional thread/tolerance experiment | [thread_reproducibility.example.json](../reproducibility/thread_trials/thread_reproducibility.example.json) |
 | Shared paths for optional utilities | [lab_config.example.yaml](../config/lab_config.example.yaml) · [generate YAML](../../🔴00-installation/docs/00_02_manual_setup.md#configuration) |
 
