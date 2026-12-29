@@ -17,14 +17,16 @@ Use `--selection PATH` for a Step 1 receipt stored elsewhere. Check the recorded
 
 ## Session layout
 
-A session label records the EPI and T1w Image IDs. For example, `ses-EPII801T1I902` pairs EPI I801 with T1w I902.
+The BIDS subject label is the ADNI participant ID (PTID) without underscores. For example, `123_S_4567` becomes `123S4567`, so the subject directory is `sub-123S4567/`.
+
+The session label `ses-EPII801T1I902` pairs EPI I801 with T1w I902. The colored markers identify the three IDs in the example below. Omit the markers and their annotations when copying paths.
 
 ```text
 bids/
 ├── dataset_description.json
 ├── participants.tsv
-└── sub-123S4567/
-    └── ses-EPII801T1I902/
+└── sub-123S4567/                     🔵 Subject ID: 123S4567
+    └── ses-EPII801T1I902/            🟠 EPI ID: 801 · 🟣 T1w ID: 902
         ├── func/
         │   ├── sub-123S4567_ses-EPII801T1I902_task-rest_bold.nii.gz
         │   └── sub-123S4567_ses-EPII801T1I902_task-rest_bold.json
