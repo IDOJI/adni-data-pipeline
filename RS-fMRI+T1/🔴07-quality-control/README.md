@@ -7,7 +7,7 @@ Review imaging quality across the cohort and assess clinical eligibility for inc
 ## 🟩 Input
 
 - Imaging — MRIQC measures, XCP-D results, the pair mapping, [phase-encoding evidence](docs/06_00_review_cohort.md#phase-encoding-review) and [R packages](../🔴00-installation/docs/00_01_software.md#r-packages).
-- Clinical review — `DXSUM.csv` and `PTDEMOG.csv` in `LONI_download/clindata/` plus [`review/confirmed-st-absence.csv`](docs/06_00_review_cohort.md#slice-timing-evidence).
+- Clinical review — `01-selection/source-qc/`, `DXSUM.csv` and `PTDEMOG.csv` in `LONI_download/clindata/` and [`review/confirmed-st-absence.csv`](docs/06_00_review_cohort.md#slice-timing-evidence).
 
 <a id="run"></a>
 

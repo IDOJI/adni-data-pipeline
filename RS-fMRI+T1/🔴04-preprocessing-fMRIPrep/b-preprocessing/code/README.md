@@ -3,12 +3,21 @@
 | Origin<br>🟢 statMIND<br>🟡 Project | Script | Use | Role |
 |:---:|---|---|---|
 | 🟡 | [03_00_preprocess.py](03_00_preprocess.py) | **Default** · entry point | [Run MRIQC and fMRIPrep on verified BOLD–T1w pairs.](#script-03-00) |
-| 🟡 | [_03_01_imaging.py](sessionwise_preprocessing/_03_01_imaging.py) | **Default** | [Dispatch stage commands and schedule eligible pairs.](#script-03-01) |
+| 🟡 | [_03_01_imaging.py](sessionwise_preprocessing/_03_01_imaging.py) | **Default** | [Schedule verified pairs and publish Step 4B outputs.](#script-03-01) |
+| 🟡 | [_02_21_prepare_pair.py](bids_identity/_02_21_prepare_pair.py) | **Default** · Pair preparation | [Prepare one isolated pair.](#script-02-21) |
+| 🟡 | [_02_22_prepare_seeded_pair.py](bids_identity/_02_22_prepare_seeded_pair.py) | **Default** · Pair preparation | [Apply fixed-seed settings.](#script-02-22) |
+| 🟡 | [_02_23_verify_continuation.py](bids_identity/_02_23_verify_continuation.py) | **Default** · Pair preparation | [Verify an interrupted run.](#script-02-23) |
+| 🟢 | [_02_12_nifti_parser.py](session_qc/_02_12_nifti_parser.py) | **Default** · Session intake | [Read BOLD headers and sidecars.](#script-02-12) |
+| 🟢 | [_02_14_run_session_heuristics.py](session_qc/create_report/_02_14_run_session_heuristics.py) | **Default** · Session intake | [Run session QC.](#script-02-14) |
+| 🟢 | [_02_15_report_config.py](session_qc/create_report/scripts/_02_15_report_config.py) | **Default** · Session intake | [Define QC column names.](#script-02-15) |
+| 🟢 | [_02_16_heuristics.py](session_qc/create_report/scripts/_02_16_heuristics.py) | **Default** · Session intake | [Check file availability and acquisition settings.](#script-02-16) |
+| 🟢 | [_02_17_plots.py](session_qc/create_report/scripts/_02_17_plots.py) | **Default** · Session intake | [Plot acquisition measures.](#script-02-17) |
+| 🟢 | [_02_18_session_pipeline.py](session_qc/create_report/scripts/_02_18_session_pipeline.py) | **Default** · Session intake | [Apply the session filters.](#script-02-18) |
 | 🟡 | [_03_02_make_source_manifest.py](sessionwise_preprocessing/_03_02_make_source_manifest.py) | **Default** | [Check the session’s T1w and BOLD inputs and record their hashes.](#script-03-02) |
 | 🟡 | [_03_03_run_seeded_session.py](sessionwise_preprocessing/_03_03_run_seeded_session.py) | **Default** | [Run sessionwise preprocessing with fixed random seeds.](#script-03-03) |
 | 🟡 | [_03_04_run_session.py](sessionwise_preprocessing/_03_04_run_session.py) | **Default** | [Build and execute MRIQC and fMRIPrep container commands.](#script-03-04) |
 | 🟡 | [_03_06_publish_pairs.py](sessionwise_preprocessing/_03_06_publish_pairs.py) | **Default** | [Publish verified derivatives by participant and acquisition-date pair.](#script-03-06) |
-| 🟢 | [03_09_mriqc_outliers.R](diagnostics/03_09_mriqc_outliers.R) | **Default** · Step 7 IQMs | [Flag session-level outliers in cohort MRIQC metrics.](#script-03-09) |
+| 🟡 | [_02_24_review_continuation.py](bids_identity/_02_24_review_continuation.py) | As needed · Reviewed retry | [Review a technical retry.](#script-02-24) |
 | 🟡 | [_03_05_observe_session.py](sessionwise_preprocessing/_03_05_observe_session.py) | As needed · Session recovery | [Recover logs and exit status when the host runner loses a container.](#script-03-05) |
 | 🟢 | [03_07_mriqc_participant.slurm](slurm/03_07_mriqc_participant.slurm) | As needed · Slurm | [Generate participant-level MRIQC job arrays for Slurm.](#script-03-07) |
 | 🟢 | [03_08_mriqc_group.slurm](slurm/03_08_mriqc_group.slurm) | As needed · Slurm | [Build the MRIQC group report from participant results.](#script-03-08) |
@@ -44,7 +53,61 @@ Binding and BIDS → Native derivatives and handoff.
 
 ## [_03_01_imaging.py](sessionwise_preprocessing/_03_01_imaging.py)
 
-Study and action → Stage execution.
+Run intake, MRIQC and fMRIPrep for each eligible pair. Verify the outputs and write `preprocessed-pairs.json`.
+
+<a id="script-02-21"></a>
+
+## [_02_21_prepare_pair.py](bids_identity/_02_21_prepare_pair.py)
+
+Recheck the binding plan and stage the verified BOLD and T1w files with their prepared sidecars in a private BIDS folder.
+
+<a id="script-02-22"></a>
+
+## [_02_22_prepare_seeded_pair.py](bids_identity/_02_22_prepare_seeded_pair.py)
+
+Check the runtime settings before preparing or running an isolated pair.
+
+<a id="script-02-23"></a>
+
+## [_02_23_verify_continuation.py](bids_identity/_02_23_verify_continuation.py)
+
+Compare the saved runtime and its inputs with the binding before resuming or reusing outputs.
+
+<a id="script-02-12"></a>
+
+## [_02_12_nifti_parser.py](session_qc/_02_12_nifti_parser.py)
+
+Extract the NIfTI dimensions, voxel sizes and JSON acquisition fields for the intake record.
+
+<a id="script-02-14"></a>
+
+## [_02_14_run_session_heuristics.py](session_qc/create_report/_02_14_run_session_heuristics.py)
+
+Read the intake metadata CSV and export the session checks and retained subject list.
+
+<a id="script-02-15"></a>
+
+## [_02_15_report_config.py](session_qc/create_report/scripts/_02_15_report_config.py)
+
+Map each acquisition measure to its column in the intake CSV.
+
+<a id="script-02-16"></a>
+
+## [_02_16_heuristics.py](session_qc/create_report/scripts/_02_16_heuristics.py)
+
+Test file presence, scan depth, repetition time, duration, phase field of view and coil.
+
+<a id="script-02-17"></a>
+
+## [_02_17_plots.py](session_qc/create_report/scripts/_02_17_plots.py)
+
+Plot scan depth, repetition time and duration for the session report.
+
+<a id="script-02-18"></a>
+
+## [_02_18_session_pipeline.py](session_qc/create_report/scripts/_02_18_session_pipeline.py)
+
+Run the checks in groups and report which sessions passed or failed each group.
 
 <a id="script-03-02"></a>
 
@@ -70,12 +133,11 @@ Isolated BIDS and filters → Images, confounds and IQMs.
 
 Verified stage outputs → Published pair.
 
-<a id="script-03-09"></a>
+<a id="script-02-24"></a>
 
-## [03_09_mriqc_outliers.R](diagnostics/03_09_mriqc_outliers.R)
+## [_02_24_review_continuation.py](bids_identity/_02_24_review_continuation.py)
 
-Cohort IQMs → Outlier flags.
-
+Check the documented decision and the original pair identity before allowing a retry.
 <a id="script-03-05"></a>
 
 ## [_03_05_observe_session.py](sessionwise_preprocessing/_03_05_observe_session.py)

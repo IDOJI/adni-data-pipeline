@@ -97,8 +97,6 @@ def pipeline(config_path, deployment):
     p = module('live_integrated_xcpd', LAB / '🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/_04_02_run_xcpd.py')
     if dep.get('xcpd_execution_override'):
         p.command = execution_command_builder(p.command, dep['xcpd_execution_override'], dep['xcpd_config_id'])
-    original_upstream = p.upstream
-    p.upstream = lambda unused_repo, name: original_upstream(p.DEFAULT_UPSTREAM, name)
     compute_slots.configure(dep['root'])
 
     class LivePipeline(p.Pipeline):
@@ -123,7 +121,6 @@ def pipeline(config_path, deployment):
             if dep.get('repository_binding'):
                 self.cfg['repo'] = dep['repository_binding']['effective_repo']
                 self.protocol_source = inspect_protocol(LAB)
-            self.motion = p.upstream(self.cfg['repo'], 'summarize_motion_from_confounds')
             self.legacy = None
             if dep['active_xcpd']:
                 legacy = module('frozen_xcpd_completion', Path(dep['legacy_xcpd']) / 'pipeline.py')

@@ -2,7 +2,7 @@
 
 ## Review source and conversion evidence
 
-Open `sourcedata/conversion/conversion-audit.tsv` in the NIfTI output folder. The [converter](../../🔴03-bids/code/_02_03_convert_dicom.py) checks the participant, acquisition date and series UID of every instance against the selection.
+Open `sourcedata/conversion/conversion-audit.tsv` in the NIfTI output folder. The [converter](../code/_02_03_convert_dicom.py) checks the participant, acquisition date and series UID of every instance against the selection.
 
 - `converted` — Check `original_nifti` and the matching JSON file.
 - `missing_dicom` — Locate the selected ID under the [download root](02_02_download_images.md) and verify the `--dicom` path.

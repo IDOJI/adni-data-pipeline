@@ -1,4 +1,4 @@
-"""Synthetic Philips timing checks against the Step 1 raw NFQ audit."""
+"""Synthetic sidecar and Philips timing checks against Step 1 and conversion evidence."""
 from importlib import import_module
 import json
 
@@ -6,11 +6,12 @@ import nibabel as nib
 import numpy as np
 import pytest
 
-from support.pipeline._shared import sha, write
+from support.pipeline import _scan_contract as direct
+from support.pipeline._shared import proof_files, read, sha, write
 from test_direct_conversion import mapped_selection
 from test_source_qc import spine, step
 
-direct = import_module('🔴03-bids.code._02_03_convert_dicom')
+metadata = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code._02_29_prepare_metadata')
 philips_repairs = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code._02_28_recover_timing').philips_repairs
 
 
@@ -212,3 +213,98 @@ def test_independent_timing_evidence_never_supplies_missing_phase_direction(tmp_
     binder = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_26_bind_pairs')
     with pytest.raises(ValueError, match='Phase encoding direction unverified'):
         binder.inspect_header(tmp_path / 'bids' / record['BIDS_NIFTI'], meta, 'EPI')
+
+
+def renamed_dataset(root, *, managed=True, uid=None):
+    proof = source_tables(root, {'raw': [nfq_row(), nfq_row(SERIESNUMBER='201')]})
+    receipt = root / '01-selection/images/07.run-manifest.json'
+    direct.save(receipt, proof)
+    dataset = root / 'bids'
+    directory = dataset / direct.EVIDENCE
+    for folder in ('original-json', 'series'):
+        (directory / folder).mkdir(parents=True)
+    rows = direct.selected_rows(proof)
+    selected = {row['IMAGE_ID']: row for row in rows}
+    records = []
+    for pair in direct.pair_mapping(proof, rows):
+        eid = pair['epi_image_id'][1:]
+        epi(root, eid)
+        for modality, iid in [('EPI', eid), ('T1', '100')]:
+            row = selected[iid]
+            stem = direct.pair_stem(pair, modality)
+            image = dataset / stem.with_suffix('.nii.gz')
+            sidecar = dataset / stem.with_suffix('.json')
+            if modality == 'T1':
+                image.parent.mkdir(parents=True)
+                nib.save(nib.Nifti1Image(np.zeros((3, 2, 4), dtype=np.int16), np.eye(4)), image)
+                raw = {'Manufacturer': 'Philips'}
+            else:
+                raw = json.loads(sidecar.read_text())
+                del raw['ImageID'], raw['SeriesInstanceUID']
+            if uid and iid == '200':
+                raw['SeriesInstanceUID'] = uid
+            archive = directory / 'original-json' / f'I{iid}.json'
+            direct.save(archive, raw)
+            direct.save(sidecar, direct.bids_metadata(raw, row))
+            manifest = directory / 'series' / f'I{iid}.json'
+            if managed:
+                direct.save(manifest, dict(image_id=iid, series_uid=row['SERIES_UID'], instances=[{'file': '1.dcm'}]))
+            records.append(dict(SOURCE_PTID=row['PTID'], STUDY_DATE=row['MRI_STUDY_DATE'], MODALITY=modality,
+                                SOURCE_IMAGE_ID=iid, SERIES_UID=row['SERIES_UID'], NIFTI_SHA256=sha(image),
+                                BIDS_NIFTI=str(image.relative_to(dataset)), CONVERTED_JSON_SHA256=sha(sidecar),
+                                ORIGINAL_NIFTI=str(direct.original_stem(row).with_suffix('.nii.gz')),
+                                ORIGINAL_JSON_SHA256=sha(archive), DICOM_MANIFEST_SHA256=sha(manifest) if managed else ''))
+    task = dataset / 'task-rest_bold.json'
+    direct.save(task, {'TaskName': 'rest'})
+    direct.write_evidence(directory, records, [], list(records[0]), direct.AUDIT_FIELDS, None, None,
+                          source_layout='Renamed', session_scheme='image_ids', sidecar_fields_version=1,
+                          step2={'selection_sha256': sha(receipt)} if managed else None, task_metadata_sha256=sha(task))
+    return dataset, receipt
+
+
+def test_verified_uid_recovery_precedes_timing_and_preserves_shared_t1(tmp_path):
+    dataset, receipt = renamed_dataset(tmp_path)
+    baseline = {p: sha(p) for p in dataset.rglob('*') if p.is_file()}
+    hashes = metadata.verify_conversion(dataset, receipt)
+    prepared, sources = metadata.prepare_metadata(dataset, proof_files(receipt), hashes, tmp_path / 'binding')
+    assert len(prepared) == 4
+    assert sources['archived_json_100'] == dataset / direct.EVIDENCE / 'original-json/I100.json'
+    for row in read(hashes):
+        original = (dataset / row['BIDS_NIFTI']).with_suffix('').with_suffix('.json')
+        raw = json.loads(original.read_text())
+        assert 'SeriesInstanceUID' not in raw
+        expected = {**raw, 'SeriesInstanceUID': row['SERIES_UID']}
+        if row['MODALITY'] == 'EPI':
+            expected['SliceTiming'] = [0, 1, .5, 1.5]
+        assert json.loads(prepared[original].read_text()) == expected
+    assert {p: sha(p) for p in dataset.rglob('*') if p.is_file()} == baseline
+
+
+@pytest.mark.parametrize('problem', ['external', 'conflict', 'manifest', 'archive', 'published', 'extra_field'])
+def test_unverified_uid_or_sidecar_changes_block_preparation(tmp_path, problem):
+    dataset, receipt = renamed_dataset(tmp_path, managed=problem != 'external',
+                                       uid='1.2.999' if problem == 'conflict' else None)
+    directory = dataset / direct.EVIDENCE
+    hashes = directory / 'conversion-hashes.csv'
+    rows = read(hashes)
+    row = next(r for r in rows if r['SOURCE_IMAGE_ID'] == '200')
+    if problem == 'manifest':
+        path = directory / 'series/I200.json'
+        direct.save(path, {**json.loads(path.read_text()), 'series_uid': '1.2.999'})
+        row['DICOM_MANIFEST_SHA256'] = sha(path)
+    elif problem == 'archive':
+        path = directory / 'original-json/I200.json'
+        path.write_bytes(path.read_bytes() + b' ')
+    elif problem in ('published', 'extra_field'):
+        path = (dataset / row['BIDS_NIFTI']).with_suffix('').with_suffix('.json')
+        if problem == 'published':
+            path.write_bytes(path.read_bytes() + b' ')
+        else:
+            direct.save(path, {**json.loads(path.read_text()), 'UnexpectedField': True})
+            row['CONVERTED_JSON_SHA256'] = sha(path)
+    if problem in ('manifest', 'extra_field'):
+        write(hashes, rows)
+        manifest = directory / 'conversion.json'
+        direct.save(manifest, {**json.loads(manifest.read_text()), 'evidence_sha256': sha(hashes)})
+    with pytest.raises(ValueError, match='SeriesInstanceUID|DICOM source identity|Original JSON|sidecar'):
+        metadata.verify_conversion(dataset, receipt)

@@ -6,7 +6,7 @@
 
 ## Study folder
 
-Pass the study folder or its BIDS path. Step 5 reads the verified Step 4B pairs and mounts the complete fMRIPrep dataset read-only at `/input`. Each job selects one recorded subject, session and resting BOLD run. Earlier studies use the derivative paths recorded with their pairs.
+Pass the study folder or its BIDS path. Complete Step 4B first. Step 5 verifies `03-imaging/preprocessed-pairs.json` against the binding, case records and published files, then mounts the complete fMRIPrep dataset read-only at `/input`. Each job selects one recorded subject, session and resting BOLD run. Earlier studies use the derivative paths recorded with their pairs.
 
 ```text
 $ADNI_WORK_DIR/
@@ -68,20 +68,14 @@ Yellow nodes mark project scripts. Gray nodes mark data and external tools. Soli
 
 ### XCP-D
 
-The Docker runner and the optional Slurm task share the XCP-D backend. It verifies pair checksums through `04_06` and reads motion and Euler measures from adapted [statMIND protocol](https://github.com/statMINDlab/ADNI_fMRI_protocol/tree/e8ed72ce1bd4e471a422ec4886ea536f5bb6f5c3) scripts.
+The study command checks the Step 4B receipt and published files before scheduling XCP-D. Docker and Slurm share the run backend. The motion and Euler calculations adapt the [statMIND protocol](https://github.com/statMINDlab/ADNI_fMRI_protocol/tree/e8ed72ce1bd4e471a422ec4886ea536f5bb6f5c3).
 
-[![The postprocessing entry reaches the XCP-D backend through the imaging dispatcher and seeded runner. The backend checks pairs, launches the container and writes QC reports.](../../../.github/diagrams/04_00_code_xcpd.png)](../../../.github/diagrams/04_00_code_xcpd.png)
+[![The Step 5 coordinator verifies the preprocessing receipt and starts the seeded XCP-D runner. The backend launches the container and writes QC reports.](../../../.github/diagrams/04_00_code_xcpd.png)](../../../.github/diagrams/04_00_code_xcpd.png)
 
-[Mermaid source](../../../.github/diagrams/04_00_code_xcpd.mmd) · [Dispatcher](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py) · [Shared coordinator](../../support/start/_imaging.py)
+[Mermaid source](../../../.github/diagrams/04_00_code_xcpd.mmd) · [Postprocessing coordinator](../code/xcpd_integrated_qc/_04_17_postprocessing.py) · [Receipt verification](../../support/pipeline/_preprocessed_pairs.py)
 
 ### Optional atlas analysis
 
 [![Atlas extraction uses the catalog, optional frame and run mappings, and shared spatial checks. The coverage diagnostic reads the extraction results.](../../../.github/diagrams/04_00_code_atlas.png)](../../../.github/diagrams/04_00_code_atlas.png)
 
 [Mermaid source](../../../.github/diagrams/04_00_code_atlas.mmd) · [Atlas code](../code/atlas_bold/)
-
-### Optional thread trials
-
-[![The trial runner executes and compares thread settings. A priority wrapper can launch a frozen copy of the runner.](../../../.github/diagrams/04_00_code_threads.png)](../../../.github/diagrams/04_00_code_threads.png)
-
-[Mermaid source](../../../.github/diagrams/04_00_code_threads.mmd) · [Thread trial code](../code/reproducibility/)

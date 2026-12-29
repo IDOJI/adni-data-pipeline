@@ -11,18 +11,13 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 
 legacy = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_20_bind_images')
-_selection_identity = import_module('🔴01-selection.code.image_selection._01_05_selection_identity')
-SELECTION_VERSION = _selection_identity.VERSION
-pair_session_id = _selection_identity.pair_session_id
+from support.pipeline import _bound_plans
+from support.pipeline._bound_plans import (VERSION, NAMES, SELECTION_VERSION, _check_pair, bind,
+                                           identity_fields, iid, inspect_file, inspect_header, load_expected,
+                                           pair_session_id, path_within, proof_files, read_csv, read_json,
+                                           resident, scanner, sha, true, verified_plans, verify_plan)
 
-VERSION = 'bids-image-pair-v4'
-NAMES = legacy.NAMES
-sha, read_json, read_csv, true = legacy.sha, legacy.read_json, legacy.read_csv, legacy.true
-proof_files, load_expected, bind = legacy.proof_files, legacy.load_expected, legacy.bind
-scanner = legacy.scanner
-resident, iid, path_within = legacy.resident, legacy.iid, legacy.path_within
-identity_fields, inspect_header = legacy.identity_fields, legacy.inspect_header
-inspect_file, write_csv = legacy.inspect_file, legacy.write_csv
+write_csv = legacy.write_csv
 
 
 def pair_source(row, observation):
@@ -33,7 +28,7 @@ def pair_source(row, observation):
 
 
 def bind_pairs(proof, images, epis, roots, expected, *, prepared=None):
-    _convert_dicom = import_module('🔴03-bids.code._02_03_convert_dicom')
+    from support.pipeline import _scan_contract as _convert_dicom
     EVIDENCE = _convert_dicom.EVIDENCE
     pair_mapping = _convert_dicom.pair_mapping
     pair_stem = _convert_dicom.pair_stem
@@ -135,7 +130,7 @@ def run(config):
     inputs = {k: Path(cfg[k]).resolve() for k in ('images', 'epi_manifest', 'pairing_receipt')}
     inputs['config'] = Path(config).resolve()
     inputs.update({f'hash_evidence_{i}': Path(p).resolve() for i, p in enumerate(cfg['hash_evidence'])})
-    _convert_dicom = import_module('🔴03-bids.code._02_03_convert_dicom')
+    from support.pipeline import _scan_contract as _convert_dicom
     EVIDENCE = _convert_dicom.EVIDENCE
     metadata = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code._02_29_prepare_metadata')
     prior = proof_files(inputs['pairing_receipt'])
@@ -202,9 +197,7 @@ def run(config):
         receipt = {'version': VERSION, 'created_utc': datetime.now(timezone.utc).isoformat(),
                    'inputs': {k: {'path': str(p), 'sha256': before[k]} for k, p in inputs.items()},
                    'outputs': {k: {'path': str(p.resolve()), 'sha256': sha(p)} for k, p in targets.items() if k != 'receipt'},
-                   'legacy_code': {'path': str(Path(legacy.__file__).resolve()), 'sha256': sha(legacy.__file__)},
-                   'scanner_code': {'path': str(Path(scanner.__file__).resolve()), 'sha256': sha(scanner.__file__)},
-                   'code': {'path': str(Path(__file__).resolve()), 'sha256': sha(__file__)}}
+                   **_bound_plans.validation_sources(__file__, legacy.__file__)}
         with targets['receipt'].open('x') as f:
             json.dump(receipt, f, ensure_ascii=False, indent=2)
         published.append(targets['receipt'])
@@ -213,57 +206,6 @@ def run(config):
             p.unlink()
         raise
     return summary
-
-
-def _check_pair(plan, paired):
-    if plan.get('preprocessing_ready') is not True:
-        raise ValueError('EPI is pending or not authorized by the verified pairing artifact')
-    if paired and (plan.get('session_scheme') != 'image_ids'
-                   or plan['subject'] != plan['ptid'].replace('_', '')
-                   or 'ses-' + plan['session'] != pair_session_id(plan['epi_image_id'], plan['t1_image_id'])):
-        raise ValueError('Execution plan identifier conflicts with its pair')
-    for name in ('epi', 't1'):
-        r = plan[name]
-        if (r['PTID'], r['MRI_STUDY_DATE']) != (plan['ptid'], plan['t1_date' if paired and name == 't1' else 'date']):
-            raise ValueError('Execution plan participant/date conflict')
-        if r['IMAGE_ID'] != plan[name + '_image_id']:
-            raise ValueError('Execution plan Image ID conflict')
-        if sha(r['BIDS_NIFTI_PATH']) != r['NIFTI_SHA256'] or sha(r['BIDS_JSON_PATH']) != r['JSON_SHA256']:
-            raise ValueError('Verified source BIDS changed after binding')
-        if read_json(r['BIDS_JSON_PATH']).get('SeriesInstanceUID') != r['SERIES_UID']:
-            raise ValueError('Verified source Series UID changed')
-
-
-def verified_plans(receipt, keys=None):
-    """Recheck shared evidence once, then verify the files for each requested acquisition."""
-    proof = proof_files(receipt)
-    if proof.get('version') not in (VERSION, legacy.VERSION):
-        raise ValueError('Unsupported binding artifact version')
-    paired = proof['version'] == VERSION
-    for name, entry in proof['inputs'].items():
-        if name.startswith(('preparation_', 'original_json_', 'prepared_json_')):
-            path = Path(entry['path'])
-            if path.resolve() != path:
-                raise ValueError('Redirected Step 4A metadata.')
-    validators = ('code', 'legacy_code', 'scanner_code') if paired else ('code', 'scanner_code')
-    if any(not resident(proof[k]['path']) or sha(proof[k]['path']) != proof[k]['sha256'] for k in validators):
-        raise ValueError('Binding validation code changed after artifact creation. Run Step 4A in a fresh binding folder.')
-    proof_files(proof['inputs']['pairing_receipt']['path'])
-    plans = read_json(proof['outputs']['plans']['path'])
-    if keys is not None:
-        plans = [p for p in plans if p['epi_key'] in keys]
-        if {p['epi_key'] for p in plans} != keys:
-            raise ValueError('Unverified EPI key. EPI is pending or not authorized by the verified pairing artifact.')
-    if len({p['epi_key'] for p in plans}) != len(plans):
-        raise ValueError('Duplicate EPI key in execution plans.')
-    for plan in plans:
-        _check_pair(plan, paired)
-    return proof, plans
-
-
-def verify_plan(receipt, epi_key):
-    _, plans = verified_plans(receipt, {epi_key})
-    return plans[0]
 
 
 def main():

@@ -12,11 +12,9 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-STEP = ROOT / '🔴04-preprocessing-fMRIPrep/a-preparation/code/bids_identity'
-sys.path.insert(0, str(STEP))
 b = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_26_bind_pairs')
-g = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_21_prepare_pair')
-seeded = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_22_prepare_seeded_pair')
+g = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.bids_identity._02_21_prepare_pair')
+seeded = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.bids_identity._02_22_prepare_seeded_pair')
 
 
 def csvwrite(p, rows):
@@ -61,6 +59,15 @@ def test_positive_binding_and_plan(tmp_path):
     assert s['preprocessing_ready']==1 and s['analysis_ready']==0
     p=b.verify_plan(Path(cfg['output_dir'])/b.NAMES['receipt'],epi['EPI_KEY'])
     assert p['t1_image_id']=='100' and p['epi_image_id']=='200'
+    receipt = Path(cfg['output_dir']) / b.NAMES['receipt']
+    proof = json.loads(receipt.read_text())
+    assert '_02_20_bind_images.py' in proof['producer_sources']
+    for key in ('code', 'scanner_code', 'scan_contract_code'):
+        assert Path(proof[key]['path']).parent == ROOT / 'support/pipeline'
+    proof['scan_contract_code']['sha256'] = '0' * 64
+    receipt.write_text(json.dumps(proof))
+    with pytest.raises(ValueError, match='validation code changed'):
+        b.verify_plan(receipt, epi['EPI_KEY'])
 
 
 @pytest.mark.parametrize('modality', ['T1', 'EPI'])

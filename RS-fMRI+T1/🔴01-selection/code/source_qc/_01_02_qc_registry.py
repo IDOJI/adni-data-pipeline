@@ -10,132 +10,20 @@ import argparse
 import csv
 import hashlib
 import json
-import re
+import sys
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
+
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
+from support.pipeline._qc_tables import date_key, integer_id, modality, normalize, read_source, selected, text
 
 QUALITY_SOURCES = {'ADNI3_QC', 'GO2_QC'}
 BLOCKED_STATUSES = {'fail', 'nonpass', 'conflict', 'hold'}
 IDENTITY_FIELDS = ('PTID', 'RID', 'MRI_STUDY_DATE', 'SERIES_UID',
                    'STUDY_UID', 'LONI_STUDY', 'LONI_SERIES', 'SERIES_NUMBER')
-
-
-def text(value):
-    return str(value or '').strip()
-
-
-def integer_id(value, prefix=''):
-    raw = text(value)
-    if not raw:
-        return ''
-    if prefix and raw.upper().startswith(prefix):
-        raw = raw[1:]
-    if not re.fullmatch(r'\d+', raw):
-        raise ValueError(f'Invalid integer identifier {value!r}')
-    return str(int(raw))
-
-
-def date_key(value):
-    raw = text(value)
-    if not raw:
-        return ''
-    for fmt, candidate in (('%Y-%m-%d', raw[:10]), ('%Y%m%d', raw),
-                           ('%m/%d/%Y', raw)):
-        try:
-            return datetime.strptime(candidate, fmt).strftime('%Y-%m-%d')
-        except ValueError:
-            pass
-    raise ValueError(f'Invalid scan date {value!r}')
-
-
-def modality(value):
-    value = text(value).upper()
-    if value in {'T1W', 'MT1', 'T1'}:
-        return 'T1'
-    if value in {'BOLD', 'EPB', 'FMRI'}:
-        return 'EPI'
-    return ''
-
-
-def selected(value):
-    value = text(value).upper()
-    if value in {'TRUE', '1'}:
-        return 'TRUE'
-    if value in {'FALSE', '0'}:
-        return 'FALSE'
-    if not value:
-        return ''
-    raise ValueError(f'Unexpected SERIES_SELECTED: {value!r}')
-
-
-def read_source(path):
-    with Path(path).open(newline='', encoding='utf-8-sig') as stream:
-        reader = csv.DictReader(stream)
-        fields = reader.fieldnames
-        rows, seen, duplicates = [], set(), 0
-        for row_number, row in enumerate(reader, 1):
-            signature = tuple(row[k] for k in fields)
-            if signature in seen:
-                duplicates += 1
-                continue
-            seen.add(signature)
-            rows.append((row_number, row))
-    return rows, duplicates
-
-
-def normalize(source, row, row_number):
-    if source == 'MRIQC':
-        ptid = text(row['ParticipantID'])
-        return dict(
-            IMAGE_ID=integer_id(row['image_id'], 'I'), PTID=ptid,
-            RID=integer_id(ptid.split('_')[-1]),
-            MRI_STUDY_DATE=date_key(row['StudyDate']),
-            MODALITY=modality(row['SeriesType']), SERIES_UID=text(row['SeriesInstanceUID']),
-            STUDY_UID=text(row['StudyInstanceUID']),
-            LONI_STUDY=integer_id(row['LONIStudy'], 'S'),
-            LONI_SERIES=integer_id(row['LONISeries'], 'S'),
-            SERIES_NUMBER=integer_id(row['SeriesNumber']),
-            MRI_PROTOCOL_PHASE=text(row['MRIProtocolPhase']),
-            SPINE_SERIES_TYPE=text(row['SeriesType']), SPINE_DESCRIPTION=text(row.get('SeriesDescription')),
-            SPINE_MANUFACTURER=text(row.get('ScannerManufacturer')), SPINE_SCANNER_MODEL=text(row.get('ScannerModel')),
-            SPINE_FIELD_STRENGTH=text(row.get('MagneticFieldStrength')),
-            QUALITY='', SERIES_SELECTED='', STUDY_OVERALLPASS='',
-            PROTOCOL_STATUS='', STUDY_PROTOCOL_STATUS='', COMMENTS='',
-            SOURCE=source, SOURCE_ROW=row_number)
-    if source == 'ADNI3_QC':
-        return dict(
-            IMAGE_ID=integer_id(row['LONI_IMAGE'], 'I'), PTID=text(row['PTID']),
-            RID=integer_id(row['RID']), MRI_STUDY_DATE=date_key(row['SERIES_DATE']),
-            MODALITY=modality(row['SERIES_TYPE']), SERIES_UID=text(row['SERIESINSTANCEUID']),
-            STUDY_UID=text(row['STUDYINSTANCEUID']),
-            LONI_STUDY=integer_id(row['LONI_STUDY'], 'S'),
-            LONI_SERIES=integer_id(row['LONI_SERIES'], 'S'), SERIES_NUMBER='',
-            MRI_PROTOCOL_PHASE='', QUALITY=text(row['SERIES_QUALITY']),
-            SERIES_SELECTED=selected(row['SERIES_SELECTED']),
-            STUDY_OVERALLPASS=text(row['STUDY_OVERALLPASS']),
-            PROTOCOL_STATUS=text(row['PROTOCOL_STATUS']),
-            STUDY_PROTOCOL_STATUS=text(row['STUDY_PROTOCOL_STATUS']),
-            COMMENTS='; '.join(text(row[k]) for k in ('SERIES_COMMENTS', 'PROTOCOL_COMMENTS',
-                                                     'STUDY_COMMENTS', 'STUDY_PROTOCOL_COMMENT') if text(row[k])),
-            SOURCE=source, SOURCE_ROW=row_number)
-    if source == 'GO2_QC':
-        return dict(
-            IMAGE_ID=integer_id(row['loni_image'], 'I'), PTID='', RID=integer_id(row['RID']),
-            MRI_STUDY_DATE=date_key(row['series_date']), MODALITY=modality(row['series_type']),
-            SERIES_UID='', STUDY_UID='',
-            LONI_STUDY=integer_id(row['loni_study'], 'S'),
-            LONI_SERIES=integer_id(row['loni_series'], 'S'),
-            SERIES_NUMBER=integer_id(row['series_number']), MRI_PROTOCOL_PHASE='',
-            QUALITY=text(row['series_quality']), SERIES_SELECTED=selected(row['series_selected']),
-            STUDY_OVERALLPASS=text(row['study_overallpass']),
-            PROTOCOL_STATUS='', STUDY_PROTOCOL_STATUS='',
-            COMMENTS='; '.join(text(row[k]) for k in ('series_comments', 'study_comments') if text(row[k])),
-            SOURCE=source, SOURCE_ROW=row_number)
-    ptid = text(row['SUBJECTID'])
-    return dict(IMAGE_ID=integer_id(row['IMAGEID'], 'I'), PTID=ptid,
-                RID=integer_id(ptid.split('_')[-1]), MRI_STUDY_DATE=date_key(row['SCANDATE']),
-                SOURCE=source, SOURCE_ROW=row_number, DELETION_DATE=date_key(row['DELETEDATE']))
 
 
 def build_registry(paths):

@@ -8,7 +8,7 @@ if not __package__:
 
 from support.start._study import parser, run, stage_folder
 
-convert_images = import_module('🔴03-bids.code._02_03_convert_dicom').convert_images
+convert_images = import_module('🔴02-dicom-to-nifti.code._02_03_convert_dicom').convert_images
 
 
 def participant_folders(args):

@@ -1,5 +1,4 @@
 """Discover private studies and split their portable files by participant."""
-from importlib import import_module
 from pathlib import Path
 from contextlib import ExitStack
 import fcntl
@@ -9,7 +8,7 @@ import re
 
 from support.workflow._archive_files import Bundle, FORMAT, INDEX, PTID, SHARED, checked, destination, digest, encoded, require
 from support.pipeline._shared import read
-_selection_identity = import_module('🔴01-selection.code.image_selection._01_05_selection_identity')
+from support.pipeline import _scan_contract as _selection_identity
 MAPPING_FIELDS = _selection_identity.MAPPING_FIELDS
 image_id = _selection_identity.image_id
 pair_session_id = _selection_identity.pair_session_id
@@ -217,6 +216,7 @@ def tool_versions(root):
 
 def archive_binding(root, people, shared, datasets):
     """Keep the pinned revision only. External binding directories may contain unrelated files."""
+    from support.pipeline._bound_plans import NAMES
     from support.start._study import read_handoff
 
     cohort = load(root / '03-imaging/cohort.json')
@@ -245,9 +245,8 @@ def archive_binding(root, people, shared, datasets):
         return path
 
     keep(shared, receipt.name, dict(path=receipt, sha256=expected))
-    names = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_26_bind_pairs').NAMES
     for key, record in proof['outputs'].items():
-        keep(shared, names[key], record)
+        keep(shared, NAMES[key], record)
     if inputs.get('config', {}).get('path') == str(receipt.parent / 'settings.json'):
         keep(shared, 'settings.json', inputs['config'])
     if 'preparation_0' not in inputs:
@@ -258,8 +257,11 @@ def archive_binding(root, people, shared, datasets):
                if key.startswith(('prepared_json_', 'original_json_'))}
     for name, hashes in report['sidecars'].items():
         rel = Path(checked(name))
-        require(len(rel.parts) == 4 and rel.parts[2] == 'func' and rel.name.endswith('_bold.json'),
-                'Unexpected prepared BOLD path.')
+        require(len(rel.parts) == 4, 'Unexpected prepared sidecar path.')
+        sub, session, folder, filename = rel.parts
+        suffix = {'func': 'task-rest_bold', 'anat': 'T1w'}.get(folder)
+        require(suffix and re.fullmatch(r'ses-EPII\d+T1I\d+', session)
+                and filename == f'{sub}_{session}_{suffix}.json', 'Unexpected prepared sidecar path.')
         subject = ptid(rel.parts[0])
         dataset = datasets[subject].resolve()
         bundle = people[subject]

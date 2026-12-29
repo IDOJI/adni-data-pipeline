@@ -17,8 +17,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'support/pipeline'))
 from support.pipeline._shared import proof_files, read, sha, write
-direct = import_module('🔴03-bids.code._02_03_convert_dicom')
-bids_sidecar = import_module('🔴03-bids.code._02_25_original_to_bids').bids_sidecar
+from legacy.migration.code import _02_03_convert_dicom as direct
+from support.pipeline._scan_contract import bids_sidecar
 metadata = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code._02_29_prepare_metadata')
 phase_axis = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code._02_27_restore_phase_encoding').phase_axis
 
@@ -145,6 +145,8 @@ def test_nifti_step_from_downloaded_dicom(tmp_path, participant_root):
 
     original = tmp_path / 'chosen NIfTI folder' if participant_root else study / 'nifti_from_dicom'
     expected_images = {}
+    step2_records = {row['SOURCE_IMAGE_ID']: row for row in read(original / direct.EVIDENCE / 'conversion-hashes.csv')}
+    assert set(step2_records) == {'100', '200', '201'}
     for iid, modality in [('100', 'T1'), ('200', 'EPI'), ('201', 'EPI')]:
         participant = '999_S_9999'
         stem = original / participant / modality / f'{participant}_{modality}_2020-01-01_I{iid}'
@@ -154,8 +156,23 @@ def test_nifti_step_from_downloaded_dicom(tmp_path, participant_root):
         shape = (16, 16, 4) if modality == 'T1' else (16, 16, 4, 3)
         assert values.shape == shape
         assert sorted(set(values.ravel())) == list(range(1, 5 if modality == 'T1' else 13))
-        meta = json.loads(stem.with_suffix('.json').read_text())
-        assert meta['ImageID'] == iid and meta['SeriesInstanceUID'] == '1.2.' + iid
+        sidecar = stem.with_suffix('.json')
+        meta = json.loads(sidecar.read_text())
+        record = step2_records[iid]
+        assert record['SERIES_UID'] == '1.2.' + iid
+        assert record['ORIGINAL_NIFTI'] == str(nii.relative_to(original))
+        assert record['NIFTI_SHA256'] == sha(nii) and record['CONVERTED_JSON_SHA256'] == sha(sidecar)
+        # Compare with dcm2niix itself, including any metadata emitted by this version.
+        manifest = original / direct.EVIDENCE / 'series' / f'I{iid}.json'
+        assert record['DICOM_MANIFEST_SHA256'] == sha(manifest)
+        converter = json.loads(manifest.read_text())
+        reference = tmp_path / ('reference-' + iid)
+        reference.mkdir()
+        subprocess.run(['dcm2niix', *converter['options'], '-o', reference, converter['source_dir']],
+                       capture_output=True, check=True)
+        raw, = reference.glob('*.json')
+        assert sidecar.read_bytes() == raw.read_bytes()
+        assert meta.get('SeriesInstanceUID', record['SERIES_UID']) == record['SERIES_UID']
         assert 'PatientName' not in meta and 'PatientID' not in meta
     assert set(original.rglob('*.nii.gz')) == set(expected_images.values())
     assert {path: sha(path) for path in dicom.rglob('*.dcm')} == source_hashes
@@ -176,7 +193,14 @@ def test_nifti_step_from_downloaded_dicom(tmp_path, participant_root):
         assert sha(bids_image) == sha(original_image)
         bids_sidecar = bids_image.with_suffix('').with_suffix('.json')
         original_sidecar = original_image.with_suffix('').with_suffix('.json')
-        assert json.loads(bids_sidecar.read_text()) == json.loads(original_sidecar.read_text())
+        # Historical date-based conversion still adds its own identity and task fields.
+        expected = dict(json.loads(original_sidecar.read_text()), ImageID=row['SOURCE_IMAGE_ID'],
+                        SeriesInstanceUID=row['SERIES_UID'])
+        if row['MODALITY'] == 'EPI':
+            expected['TaskName'] = 'rest'
+        assert json.loads(bids_sidecar.read_text()) == expected
+        assert row['ORIGINAL_JSON_SHA256'] == sha(original_sidecar)
+        assert row['CONVERTED_JSON_SHA256'] == sha(bids_sidecar)
 
     # A second invocation must preserve an existing file at an output path.
     dicom.with_name('archived-download').rename(dicom)
@@ -282,7 +306,7 @@ def test_partial_and_split_conversion_keeps_only_verified_outputs(tmp_path, monk
 
 
 def mapped_selection(base):
-    pair_session_id = import_module('🔴01-selection.code.image_selection._01_05_selection_identity').pair_session_id
+    from support.pipeline._scan_contract import pair_session_id
     receipt = setup_selection(base)
     proof = json.loads(receipt.read_text())
     outputs = proof['outputs']
@@ -329,6 +353,7 @@ def test_v4_pair_layout_preserves_cross_date_and_reused_t1(tmp_path, direct_dico
             '999_S_9999_T1_2019-12-30_I100.json', '999_S_9999_T1_2019-12-30_I100.nii.gz']
         assert len(list(prepared.glob('EPI/*.nii.gz'))) == 2
         manifest = prepared.parent / direct.EVIDENCE / 'conversion.json'
+        original_json = {p.stem.rsplit('_I', 1)[1]: p.read_bytes() for p in prepared.glob('*/*.json')}
         saved = manifest.read_bytes()
         manifest.write_bytes(saved + b' ')
         failure = subprocess.run(args, text=True, capture_output=True)
@@ -342,6 +367,27 @@ def test_v4_pair_layout_preserves_cross_date_and_reused_t1(tmp_path, direct_dico
     dataset = tmp_path / 'bids'
     evidence = read(metadata.verify_conversion(dataset, receipt))
     assert len(evidence) == 4 and {r['SOURCE_IMAGE_ID'] for r in evidence} == {'100', '200', '201'}
+    if not direct_dicom:
+        run = json.loads((dataset / direct.EVIDENCE / 'conversion.json').read_text())
+        assert (run['source_layout'], run['sidecar_fields_version']) == ('Renamed', 1)
+        for row in evidence:
+            iid = row['SOURCE_IMAGE_ID']
+            backup = dataset / direct.EVIDENCE / 'original-json' / f'I{iid}.json'
+            sidecar = (dataset / row['BIDS_NIFTI']).with_suffix('').with_suffix('.json')
+            assert backup.read_bytes() == original_json[iid]
+            assert row['ORIGINAL_JSON_SHA256'] == sha(backup)
+            assert row['CONVERTED_JSON_SHA256'] == sha(sidecar)
+            expected = dict(json.loads(original_json[iid]), ADNISubjectID='999_S_9999', ImageID=iid,
+                            StudyDate='2019-12-30' if iid == '100' else '2020-01-01')
+            if iid != '100':
+                expected['TaskName'] = 'rest'
+            assert json.loads(sidecar.read_text()) == expected
+        backup = dataset / direct.EVIDENCE / 'original-json/I100.json'
+        saved = backup.read_bytes()
+        backup.write_bytes(saved + b' ')
+        with pytest.raises(ValueError, match='Original JSON changed'):
+            metadata.verify_conversion(dataset, receipt)
+        backup.write_bytes(saved)
     assert read(dataset / 'participants.tsv') == [{'participant_id': 'sub-999S9999'}]
     t1_hashes = set()
     for iid in ('200', '201'):
@@ -386,7 +432,7 @@ def test_philips_repair_is_pinned_to_mapped_epi_and_stage_one_nfq(tmp_path, use_
         name = root / f'999_S_9999_{mod}_{day}_I{iid}'
         shutil.copyfile(src, name.with_suffix('.nii.gz'))
         meta = json.loads(src.with_suffix('').with_suffix('.json').read_text())
-        meta.update(Manufacturer='Philips', ImageID=iid, SeriesInstanceUID='1.2.' + iid, AcquisitionDateTime=day + 'T12:00:00')
+        meta.update(Manufacturer='Philips', SeriesInstanceUID='1.2.' + iid, AcquisitionDateTime=day + 'T12:00:00')
         if mod == 'EPI':
             meta.pop('SliceTiming')
         if iid == '201':
@@ -446,11 +492,12 @@ def test_philips_repair_is_pinned_to_mapped_epi_and_stage_one_nfq(tmp_path, use_
     target = prepared / raw.relative_to(dataset)
     held = json.loads((prepared / unsigned.relative_to(dataset)).read_text())
     assert 'PhaseEncodingDirection' not in held and held['SliceTiming'] == [0, .5, 1, 1.5]
-    staged = {**json.loads(raw.read_text()), 'TaskName': 'rest'}
-    direct.save(tmp_path / 'before-timing.json', staged)
+    staged = json.loads(raw.read_text())
+    assert staged['TaskName'] == 'rest' and staged['ImageID'] == '200'
+    assert staged['ADNISubjectID'] == '999_S_9999' and staged['StudyDate'] == '2020-01-01'
     sidecar = report['sidecars'][str(raw.relative_to(dataset))]
     assert sidecar == dict(original_json_sha256=sha(raw), repaired_json_sha256=sha(target))
-    assert audit['nfq_row'] == 2 and audit['original_json_sha256'] == sha(tmp_path / 'before-timing.json')
+    assert audit['nfq_row'] == 2 and audit['original_json_sha256'] == sha(raw)
     assert audit['repaired_json_sha256'] == sha(target)
     content = target.read_bytes()
     assert json.loads(content) == {**staged, 'SliceTiming': [0, .5, 1, 1.5]}

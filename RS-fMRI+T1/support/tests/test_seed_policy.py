@@ -310,7 +310,7 @@ def test_volume_refuses_historical_log_root_before_initializing_policy(tmp_path)
 
 
 def test_guarded_entry_preserves_gates_and_selects_seeded_backend(tmp_path):
-    gate = load('🔴04-preprocessing-fMRIPrep/a-preparation/code/bids_identity/_02_22_prepare_seeded_pair.py', 'seed_guard')
+    gate = load('🔴04-preprocessing-fMRIPrep/b-preprocessing/code/bids_identity/_02_22_prepare_seeded_pair.py', 'seed_guard')
     assert Path(gate.backend().__file__).name == '_03_03_run_seeded_session.py'
     template = tmp_path/'template.yaml'
     template.write_text('random_seed: 357\nresources:\n  omp_nthreads: 1\n')

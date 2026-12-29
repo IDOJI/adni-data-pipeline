@@ -12,8 +12,8 @@ import numpy as np
 
 from support.pipeline._shared import read, sha, unchanged
 
-qc = import_module('🔴01-selection.code.source_qc._01_02_qc_registry')
-nfq = import_module('🔴01-selection.code.source_qc._01_03_nfq_quality')
+from support.pipeline import _qc_tables as qc
+from support.pipeline import _qc_tables as nfq
 timing = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code._02_04_insert_philips_slicetiming')
 binding = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_26_bind_pairs')
 
@@ -196,7 +196,7 @@ def _slice_times(nifti, meta, row, *, legacy):
 
 def philips_repairs(dataset, proof, records, nfq_path, *, recorded=None, images_root=None):
     """Repair a staged BIDS tree, or replay a recorded repair without writing."""
-    direct = import_module('🔴03-bids.code._02_03_convert_dicom')
+    from support.pipeline import _scan_contract as direct
     dataset = Path(dataset).resolve()
     images_root = Path(images_root or dataset).resolve()
     if proof.get('kind') != binding.SELECTION_VERSION:

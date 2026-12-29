@@ -1,0 +1,124 @@
+"""Exercise the Step 2 command with only its own code and the shared utilities."""
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+import nibabel as nib
+import numpy as np
+from pydicom.dataset import FileDataset, FileMetaDataset
+from pydicom.uid import ExplicitVRLittleEndian
+import pytest
+
+from support.pipeline._shared import read, sha, write
+
+
+def step2_command(tmp_path):
+    root = Path(__file__).resolve().parents[2]
+    workspace = tmp_path / 'repo' / root.name
+    stage = Path('🔴02-dicom-to-nifti/code')
+    files = [stage / '02_00_convert_dicom.py', stage / '_02_03_convert_dicom.py',
+             Path('support/start/_study.py'), Path('support/start/_error_log.py'),
+             Path('support/pipeline/_scan_contract.py'), Path('support/pipeline/_shared.py')]
+    for path in files:
+        target = workspace / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(root / path, target)
+    return workspace / files[0]
+
+
+def synthetic_selection(study, modality, folder_date):
+    source = study / 'LONI_download/sourcedata/999_S_9999/series' / f'{folder_date}_09_25_11.0/I100'
+    source.mkdir(parents=True)
+    # The file timestamp is the following day, independent of the scan folder date.
+    dicom = source / 'ADNI_999_S_9999_MR_series_20200102120000_I100.dcm'
+    meta = FileMetaDataset()
+    meta.TransferSyntaxUID = ExplicitVRLittleEndian
+    header = FileDataset(str(dicom), {}, file_meta=meta, preamble=bytes(128))
+    header.Modality = 'MR'
+    header.PatientID = '999_S_9999'
+    header.StudyDate = '20200101'
+    header.SeriesInstanceUID = '1.2.100'
+    header.SOPInstanceUID = '1.2.100.1'
+    header.save_as(dicom)
+
+    folder = study / '01-selection/images'
+    folder.mkdir(parents=True)
+    registry, download = folder / 'registry.csv', folder / 'ids.txt'
+    write(registry, [dict(PTID='999_S_9999', MRI_STUDY_DATE='2020-01-01', MODALITY=modality,
+                          IMAGE_ID='100', SERIES_UID='1.2.100', PAIR_SELECTED='True',
+                          DOWNLOAD_TIER='source_qc_pass')])
+    download.write_text('I100\n')
+    outputs = {key: dict(path=str(path), sha256=sha(path))
+               for key, path in [('candidates', registry), ('download', download)]}
+    (folder / '07.run-manifest.json').write_text(json.dumps(dict(
+        kind='image_pair_selection_v4', inputs={}, outputs=outputs)))
+    return dicom
+
+
+def run_conversion(tmp_path, modality, payload, folder_date='2020-01-01'):
+    study = tmp_path / 'study'
+    dicom = synthetic_selection(study, modality, folder_date)
+    converter = tmp_path / 'dcm2niix'
+    converter.write_text(f'#!{sys.executable}\n' + """import shutil
+import sys
+from pathlib import Path
+
+if sys.argv[1:] == ['--version']:
+    print('v1.0.20240101')
+else:
+    target = Path(sys.argv[sys.argv.index('-o') + 1])
+    for ext in ['.nii.gz', '.json']:
+        name = '1.2.100' + ext
+        shutil.copyfile(Path(__file__).parent / name, target / name)
+""")
+    converter.chmod(0o700)
+    shape = (2, 2, 2, 3) if modality == 'EPI' else (2, 2, 2)
+    nib.save(nib.Nifti1Image(np.zeros(shape, dtype=np.int16), np.eye(4)), tmp_path / '1.2.100.nii.gz')
+    (tmp_path / '1.2.100.json').write_bytes(payload)
+    command = step2_command(tmp_path)
+    result = subprocess.run([sys.executable, '-I', '-B', command, study], cwd=tmp_path,
+                            env={'PATH': str(tmp_path)}, capture_output=True, text=True)
+    return result, dicom, study / 'nifti_from_dicom'
+
+
+@pytest.mark.parametrize('modality,payload', [
+    ('EPI', b'{\r\n\t"RepetitionTime": 2.00, "Manufacturer": "Test"\r\n}\r\n'),
+    ('T1', b' { "Manufacturer" : "Test" } '),
+])
+def test_step2_preserves_sidecar_and_provenance(tmp_path, modality, payload):
+    result, dicom, output = run_conversion(tmp_path, modality, payload)
+    assert result.returncode == 0, result.stderr
+    evidence = output / 'sourcedata/conversion'
+    row, = read(evidence / 'conversion-hashes.csv')
+    stem = f'999_S_9999/{modality}/999_S_9999_{modality}_2020-01-01_I100'
+    assert row['ORIGINAL_NIFTI'] == stem + '.nii.gz'
+    assert row['STUDY_DATE'] == '2020-01-01'
+    assert (output / (stem + '.json')).read_bytes() == payload
+    assert row['CONVERTED_JSON_SHA256'] == sha(tmp_path / '1.2.100.json')
+    assert row['NIFTI_SHA256'] == sha(output / row['ORIGINAL_NIFTI'])
+    manifest = evidence / 'series/I100.json'
+    assert row['DICOM_MANIFEST_SHA256'] == sha(manifest)
+    assert json.loads(manifest.read_text())['instances'] == [
+        dict(file=dicom.name, sop_instance_uid='1.2.100.1', sha256=sha(dicom))]
+    handoff = json.loads((output.parent / '02-bids/nifti.json').read_text())
+    assert handoff['sha256'] == sha(evidence / 'conversion.json')
+
+
+@pytest.mark.parametrize('payload,folder_date,reason', [
+    (b'{"RepetitionTime": 0}', '2020-01-01', 'repetition time'),
+    (b'{"RepetitionTime": 2, "ImageID": "101"}', '2020-01-01', 'Image ID'),
+    (b'{"RepetitionTime": 2}', '2020-01-02', 'acquisition date'),
+    (b'{', '2020-01-01', 'Invalid converter sidecar JSON'),
+    (b'{"RepetitionTime": 2, "EchoTime": NaN}', '2020-01-01', 'Invalid converter sidecar JSON'),
+])
+def test_step2_holds_invalid_sources_without_handoff(tmp_path, payload, folder_date, reason):
+    result, _, output = run_conversion(tmp_path, 'EPI', payload, folder_date)
+    assert result.returncode == 1, result.stderr
+    evidence = output / 'sourcedata/conversion'
+    row, = read(evidence / 'conversion-audit.tsv')
+    assert row['status'] == 'held'
+    assert reason in row['reason']
+    assert not read(evidence / 'conversion-hashes.csv')
+    assert not (output.parent / '02-bids/nifti.json').exists()

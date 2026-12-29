@@ -16,7 +16,7 @@ import uuid
 
 import nibabel as nib
 
-_compare_thread_trials = import_module('🔴05-postprocessing-XCP-D.code.reproducibility._04_16_compare_thread_trials')
+_compare_thread_trials = import_module('support.reproducibility.thread_trials._00_30_compare_thread_trials')
 check_write = _compare_thread_trials.check_write
 inventory = _compare_thread_trials.inventory
 read = _compare_thread_trials.read

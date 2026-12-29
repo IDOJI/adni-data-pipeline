@@ -6,24 +6,23 @@ config:
     fontSize: "18px"
   flowchart:
     diagramPadding: 8
-    nodeSpacing: 10
-    rankSpacing: 26
+    nodeSpacing: 20
+    rankSpacing: 34
     padding: 7
-    wrappingWidth: 105
+    wrappingWidth: 235
 ---
 flowchart TB
-    A["04_00<br/>Postprocess"] --> B["03_01<br/>Dispatch"]
-    B --> C["imaging.py<br/>postprocess"]
-    C --> S["04_01<br/>Seeded XCP-D"]
-    S -->|loads| P["04_02<br/>Run XCP-D"]
-    P -->|checks| V["04_06<br/>Pair checks"]
-    P -->|Docker| X["04_03<br/>Container<br/>entry"]
-    P -->|reports| Q["04_05<br/>Pair QC"]
+    A["04_00 · Postprocess"] --> C["04_17 · Schedule pairs"]
+    C --> S["04_01 · Apply seeds"]
+    S --> P["04_02 · Run XCP-D"]
+    H["04_04 · Slurm task"] --> P
+    P --> V["Check completed pairs"]
+    P --> X["04_03 · Container entry"]
+    P --> Q["04_05 · Pair QC"]
     X --> D["XCP-D"]
-    H["04_04<br/>Manual<br/>Slurm task"] -->|uses helpers| P
-    H -->|Apptainer| X
+    O["04_06 · Archive pairs"] --> V
 
     classDef project fill:#FFEB91,stroke:#846914,color:#3E3106,stroke-width:2px
-    class A,B,C,S,P,V,X,Q,H project
+    class A,C,S,P,X,Q,H,O,V project
     classDef neutral fill:#E6E9ED,stroke:#66717C,color:#26313A,stroke-width:2px
     class D neutral

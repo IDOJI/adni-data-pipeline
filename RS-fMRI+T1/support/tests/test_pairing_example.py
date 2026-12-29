@@ -25,7 +25,11 @@ def test_pairing_guide_checks_a_tie_and_two_distinct_sessions(tmp_path):
         candidates = list(csv.DictReader(stream))
     assert sorted((r['T1_IMAGE_ID'], r['SIGNED_T1_MINUS_EPI_DAYS']) for r in candidates
                   if r['EPI_IMAGE_ID'] == '200' and r['REFERENCE_ELIGIBLE'] == 'True') == [('100', '0'), ('101', '10')]
-    assert len(list((root / 'nifti_from_dicom').glob('*/EPI/*.nii.gz'))) == 3
+    assert not list((root / 'nifti_from_dicom').glob('*/*/*.nii.gz'))
+    mapping = json.loads((root / 'metadata/bids_path_mapping.json').read_text())['files']
+    assert len(mapping) == 8 and all(not (root / item['original']).exists() for item in mapping)
+    assert {Path(item['backup']).stem for item in mapping if 'backup' in item} == {'I100', 'I101', 'I200', 'I201'}
+    assert all((root / item['bids']).is_file() for item in mapping)
     assert len(list((root / 'bids').glob('sub-*/ses-*/func/*.nii.gz'))) == 2
 
     before = {p: p.stat().st_mtime_ns for p in root.rglob('*') if p.is_file()}
@@ -35,10 +39,11 @@ def test_pairing_guide_checks_a_tie_and_two_distinct_sessions(tmp_path):
     assert before == {p: p.stat().st_mtime_ns for p in root.rglob('*') if p.is_file()}
 
     sidecar = next((root / 'bids').glob('sub-*/ses-*/func/*.json'))
-    sidecar.write_text('{}')
+    altered = sidecar.read_bytes() + b'\n'
+    sidecar.write_bytes(altered)
     changed = run(root, '--verify-only')
     assert changed.returncode != 0 and 'changed' in changed.stderr
-    assert sidecar.read_text() == '{}'
+    assert sidecar.read_bytes() == altered
 
 
 def test_pairing_guide_rejects_repository_output():

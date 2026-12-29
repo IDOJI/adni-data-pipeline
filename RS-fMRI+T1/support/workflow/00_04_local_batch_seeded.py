@@ -24,8 +24,8 @@ def config(path):
 
 
 def module(name, relative):
-    if relative == '🔴04-preprocessing-fMRIPrep/a-preparation/code/bids_identity/_02_21_prepare_pair.py':
-        relative = '🔴04-preprocessing-fMRIPrep/a-preparation/code/bids_identity/_02_22_prepare_seeded_pair.py'
+    if relative == '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/bids_identity/_02_21_prepare_pair.py':
+        relative = '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/bids_identity/_02_22_prepare_seeded_pair.py'
     if relative == '🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/_04_02_run_xcpd.py':
         relative = '🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/_04_01_seeded_xcpd.py'
     return original_module(name, relative)

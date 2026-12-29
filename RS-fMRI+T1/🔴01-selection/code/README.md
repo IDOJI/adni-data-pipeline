@@ -7,7 +7,6 @@
 | [🟡](https://github.com/IDOJI/adni-data-pipeline/blob/827d826374dd1004761a796ba88b11d8f1259601/RS-fMRI/02_custom/s3a_source_qc/qc_registry.py) | [_01_02_qc_registry.py](source_qc/_01_02_qc_registry.py) | **Default** | [Match source quality and deletion records to individual scans.](#script-01-02) |
 | [🟡](https://github.com/IDOJI/adni-data-pipeline/blob/827d826374dd1004761a796ba88b11d8f1259601/RS-fMRI/02_custom/s3a_source_qc/nfq_quality.py) | [_01_03_nfq_quality.py](source_qc/_01_03_nfq_quality.py) | **Default** | [Match NFQ quality grades to BOLD scans and flag ambiguous matches.](#script-01-03) |
 | [🟡](https://github.com/IDOJI/adni-data-pipeline/blob/ecf87a0a8e091ba670ec923e557d04287d197144/RS-fMRI/pipeline/s3b_image_selection/run.py) | [_01_04_select_images.py](image_selection/_01_04_select_images.py) | **Default** | [Apply QC and pairing rules to classify IDA images for download or review.](#script-01-04) |
-| [🟡](https://github.com/IDOJI/adni-data-pipeline/blob/45a10ea11365f8c44b3d17fe10cc6cf9c4352925/RS-fMRI/pipeline/s3b_image_selection/selection_identity.py) | [_01_05_selection_identity.py](image_selection/_01_05_selection_identity.py) | **Default** | [Normalize image IDs and acquisition dates across source tables.](#script-01-05) |
 | [🟡](https://github.com/IDOJI/adni-data-pipeline/blob/4c32963857c989b95eb7ffce44ba60bcd5161efe/RS-fMRI/pipeline/s3b_image_selection/series_evidence.py) | [_01_06_series_evidence.py](image_selection/_01_06_series_evidence.py) | **Default** | [Identify resting BOLD and T1w series and flag conflicting scanner metadata.](#script-01-06) |
 | [🟡](https://github.com/IDOJI/adni-data-pipeline/blob/ecf87a0a8e091ba670ec923e557d04287d197144/RS-fMRI/pipeline/s3b_image_selection/pairing.py) | [_01_07_pair_scans.py](image_selection/_01_07_pair_scans.py) | **Default** | [Propose T1w references for each EPI scan using acquisition dates and source QC.](#script-01-07) |
 
@@ -39,13 +38,7 @@ Match `OVERALLQC` to a BOLD scan by Image ID or series UID. Without either ident
 
 ## [_01_04_select_images.py](image_selection/_01_04_select_images.py)
 
-Join the collections to the QC records. Write selected pairs, review files and unique download IDs. The receipt records the hashes of these outputs.
-
-<a id="script-01-05"></a>
-
-## [_01_05_selection_identity.py](image_selection/_01_05_selection_identity.py)
-
-Normalize the Image IDs and acquisition dates. Use both IDs to name each BIDS session, such as `ses-EPII801T1I902`.
+Join the collections to the QC records using [normalized Image IDs and dates](../../support/pipeline/_scan_contract.py). Write selected pairs, review files and unique download IDs. The receipt records the hashes of these outputs.
 
 <a id="script-01-06"></a>
 

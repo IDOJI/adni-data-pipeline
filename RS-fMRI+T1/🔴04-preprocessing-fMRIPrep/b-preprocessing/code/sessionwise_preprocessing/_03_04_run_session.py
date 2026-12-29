@@ -28,6 +28,7 @@ if not __package__:
 
 VERSION = "1.0.0"
 REPO = Path(__file__).resolve().parents[4] / "support/pipeline"
+from support.pipeline._completed_pair import paths_for
 from support.workflow._protocol_source import inspect_protocol
 _processing_time = import_module('support.workflow._00_12_processing_time')
 add_timing = _processing_time.add_timing
@@ -143,18 +144,9 @@ def import_file(name, path):
     return module
 
 
-def paths_for(cfg, case):
-    folder = runtime(cfg) / "bids" / f"sub-{case['subject']}" / f"ses-{case['session']}"
-    prefix = f"sub-{case['subject']}_ses-{case['session']}"
-    return {"bold": folder / "func" / f"{prefix}_task-rest_bold.nii.gz",
-            "bold_json": folder / "func" / f"{prefix}_task-rest_bold.json",
-            "t1w": folder / "anat" / f"{prefix}_T1w.nii.gz",
-            "t1w_json": folder / "anat" / f"{prefix}_T1w.json"}
-
-
 def intake(cfg):
     root = runtime(cfg)
-    parser = import_file("upstream_nifti_parser", REPO.parents[1] / "🔴04-preprocessing-fMRIPrep/a-preparation/code/session_qc/_02_12_nifti_parser.py")
+    parser = import_file("upstream_nifti_parser", REPO.parents[1] / "🔴04-preprocessing-fMRIPrep/b-preprocessing/code/session_qc/_02_12_nifti_parser.py")
     rows, identity = [], []
     for case in cfg["runs"]:
         paths = paths_for(cfg, case)
@@ -177,11 +169,11 @@ def intake(cfg):
     anchor = target / "bids_anchor_metadata.csv"
     frame.to_csv(anchor, index=False)
     pd.DataFrame(identity).to_csv(target / "identity_map.tsv", sep="\t", index=False)
-    run_logged([sys.executable, REPO.parents[1] / "🔴04-preprocessing-fMRIPrep/a-preparation/code/session_qc/create_report/_02_14_run_session_heuristics.py",
+    run_logged([sys.executable, REPO.parents[1] / "🔴04-preprocessing-fMRIPrep/b-preprocessing/code/session_qc/create_report/_02_14_run_session_heuristics.py",
                 "--input-csv", anchor, "--output-dir", target / "strict_upstream",
                 "--fmriprep-subjects-csv", target / "strict_subjects.csv"],
                root / "logs/step5_heuristics.log")
-    scripts = REPO.parents[1] / "🔴04-preprocessing-fMRIPrep/a-preparation/code/session_qc/create_report/scripts"
+    scripts = REPO.parents[1] / "🔴04-preprocessing-fMRIPrep/b-preprocessing/code/session_qc/create_report/scripts"
     heuristic = import_file("upstream_heuristics", scripts / "_02_16_heuristics.py")
     columns = import_file("upstream_columns", scripts / "_02_15_report_config.py").CONFIG
     checks = ("filter_missing_data_adnidap", "filter_missing_data", "filter_missing_t1w",

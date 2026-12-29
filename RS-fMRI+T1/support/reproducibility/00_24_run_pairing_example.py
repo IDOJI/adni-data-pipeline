@@ -13,6 +13,7 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 ROOT = Path(__file__).resolve().parents[2]
+from support.pipeline._scan_contract import bids_metadata
 from support.pipeline._shared import read, sha, unchanged, verify_bundle
 verify_conversion = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code._02_29_prepare_metadata').verify_conversion
 binding = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_26_bind_pairs')
@@ -68,7 +69,7 @@ def make_inputs(root):
         stem = root / 'nifti_from_dicom' / SUBJECT / modality / f'{SUBJECT}_{modality}_{day}_I{iid}'
         shape = (4, 4, 4, 8) if epi else (4, 4, 4)
         image(stem.with_suffix('.nii.gz'), np.full(shape, int(iid), dtype=np.int16), tr=2.0)
-        metadata = dict(**scanner, SeriesInstanceUID=uid, ImageID=iid, AcquisitionDateTime=day + 'T12:00:00')
+        metadata = dict(**scanner, SeriesInstanceUID=uid, AcquisitionDateTime=day + 'T12:00:00')
         if epi:
             metadata.update(RepetitionTime=2.0, SliceTiming=[0.0, .5, 1.0, 1.5], PhaseEncodingDirection='j')
         write_json(stem.with_suffix('.json'), metadata)
@@ -116,13 +117,29 @@ def verify(root):
            [('202', 'cross_date_tie_review', '100;101')])
 
     evidence = verify_conversion(root / 'bids', receipt)
-    expect('Converted images', sorted(r['SOURCE_IMAGE_ID'] for r in read(evidence)), ['100', '101', '200', '201'])
+    records = read(evidence)
+    expect('Converted images', sorted(r['SOURCE_IMAGE_ID'] for r in records), ['100', '101', '200', '201'])
+    run = binding.read_json(evidence.with_name('conversion.json'))
+    expect('Step 3 metadata format', (run['source_layout'], run['sidecar_fields_version']), ('Renamed', 1))
     hashes = binding.read_json(root / 'synthetic-input-hashes.json')
     mapping = binding.read_json(root / 'metadata/bids_path_mapping.json')['files']
     expect('Mapped originals', sorted(item['original'] for item in mapping), sorted(hashes))
     for item in mapping:
-        expect('Moved file hash', sha(root / item['bids']), hashes[item['original']])
         expect('Original moved', (root / item['original']).exists(), False)
+        original = root / item.get('backup', item['bids'])
+        expect('Moved file hash', sha(original), hashes[item['original']])
+    mapped = {item['bids']: item for item in mapping}
+    for record in records:
+        iid = record['SOURCE_IMAGE_ID']
+        relative = Path('bids') / record['BIDS_NIFTI']
+        sidecar = relative.with_suffix('').with_suffix('.json')
+        backup = mapped[sidecar.as_posix()]['backup']
+        expect('Original JSON path', backup, f'bids/sourcedata/conversion/original-json/I{iid}.json')
+        expect('Original JSON hash', sha(root / backup), record['ORIGINAL_JSON_SHA256'])
+        expect('BIDS JSON hash', sha(root / sidecar), record['CONVERTED_JSON_SHA256'])
+        row = dict(PTID=SUBJECT, IMAGE_ID=iid, MRI_STUDY_DATE=record['STUDY_DATE'], MODALITY=record['MODALITY'])
+        expect('BIDS metadata', binding.read_json(root / sidecar),
+               bids_metadata(binding.read_json(root / backup), row))
     bound = root / '02-bids/binding/07.binding-receipt.json'
     outputs = binding.proof_files(bound)['outputs']
     plans = binding.read_json(outputs['plans']['path'])
@@ -145,7 +162,7 @@ def pilot_inputs(root, pilot):
     expect('Study marker', (root / 'SYNTHETIC_ONLY.txt').read_text().strip(), WARNING)
     plan, = read(pilot / 'plan.tsv')
     expect('Synthetic pilot', (plan['reference'], plan['alternative']), ('100', '101'))
-    mapping = {entry['original']: entry['bids'] for entry in
+    mapping = {entry['original']: entry.get('backup', entry['bids']) for entry in
                binding.read_json(root / 'metadata/bids_path_mapping.json')['files']}
     hashes = binding.read_json(root / 'synthetic-input-hashes.json')
     copies = []

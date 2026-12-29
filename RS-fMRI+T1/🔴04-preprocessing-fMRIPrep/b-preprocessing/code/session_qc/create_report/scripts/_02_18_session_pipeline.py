@@ -2,7 +2,7 @@ from importlib import import_module
 from pathlib import Path
 
 import pandas as pd
-H = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.session_qc.create_report.scripts._02_16_heuristics')  # Import all heuristics from separate file
+H = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.session_qc.create_report.scripts._02_16_heuristics')  # Import all heuristics from separate file
 import os
 
 # Optional notebook-friendly display utilities. In non-notebook contexts (e.g.,
@@ -21,7 +21,7 @@ except Exception:  # noqa: BLE001 - broad to handle absence of IPython cleanly
 
         pass
 
-_plots = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.session_qc.create_report.scripts._02_17_plots')
+_plots = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.session_qc.create_report.scripts._02_17_plots')
 render_scan_depth_plot = _plots.render_scan_depth_plot
 render_repetition_time_plot = _plots.render_repetition_time_plot
 render_coil_string_plot = _plots.render_coil_string_plot
@@ -30,7 +30,7 @@ render_remaining_parameters_plot = _plots.render_remaining_parameters_plot
 render_subject_session_histogram = _plots.render_subject_session_histogram
 render_multiband_vs_singleband_plot = _plots.render_multiband_vs_singleband_plot
 render_total_duration_plot = _plots.render_total_duration_plot
-CONFIG = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.session_qc.create_report.scripts._02_15_report_config').CONFIG
+CONFIG = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.session_qc.create_report.scripts._02_15_report_config').CONFIG
 import plotly.express as px
 
 
@@ -422,7 +422,7 @@ The bullet points below summarize missing values by manufacturer, while the tabl
         if df is None:
             print("Phase 0 data not available. Run the pipeline first.")
             return
-        render_repetition_time_plot = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.session_qc.create_report.scripts._02_17_plots').render_repetition_time_plot
+        render_repetition_time_plot = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.session_qc.create_report.scripts._02_17_plots').render_repetition_time_plot
         render_repetition_time_plot(df, produce_html=produce_html, html_path=html_path)
 
     def render_phase1_duration_plot(self, produce_html=False, html_path="total_duration_plot_phase1.html"):

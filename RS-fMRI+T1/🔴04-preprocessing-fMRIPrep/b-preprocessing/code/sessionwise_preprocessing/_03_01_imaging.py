@@ -1,200 +1,332 @@
-"""Preprocess verified pairs, run XCP-D, export analysis data and complete QC."""
+"""Run and publish an isolated MRIQC/fMRIPrep case or a cohort of bound pairs."""
+import argparse
+import fcntl
 from importlib import import_module
-import sys
+import json
+import os
 from pathlib import Path
-from collections import defaultdict
-from contextlib import nullcontext
-import csv
-from io import StringIO
+import re
+import shutil
+import subprocess
+import sys
 
-if not __package__:
-    sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
+import yaml
 
-if sys.platform == 'win32':
-    sys.exit('On Windows, open a WSL 2 terminal and use the Linux setup for RS-fMRI. See support/docs/00_02_platform_execution.md.')
+from support.pipeline import _bound_plans as binding
+from support.pipeline._preprocessed_pairs import PINNED_IMAGES, case_evidence, handoff_evidence, pair_link
+from support.pipeline._shared import read, sha
+from support.start._study import LAB, existing, fixed_text, read_handoff, settings, template
+from support.start._imaging import (
+    case_path, check_bids_root, ensure_docker_ready, intake_status, limits, preview, writable_paths,
+)
+from support.workflow import _imaging_resources as imaging_resources
+from support.workflow._imaging_scheduler import allocate_stage, run_jobs
 
-
-from support.start._study import existing, finalized_master, fixed_text, parser, run, selection_receipt, settings, stage_folder
-from support.pipeline._shared import read, unchanged, verify_bundle
-_selection_identity = import_module('🔴01-selection.code.image_selection._01_05_selection_identity')
-image_id = _selection_identity.image_id
-scan_date = _selection_identity.scan_date
-clinical = import_module('🔴07-quality-control.code._06_06_validate_clinical')
-inclusion = import_module('🔴07-quality-control.code._06_07_validate_inclusion')
-from support.pipeline._session_mapping import mapped_scan, session_index, study_selection
-
-
-def add_scan_age(study, links, folder):
-    """Carry original scan-age evidence across the S10 to S9.A handoff."""
-    _, proof = selection_receipt(study, study_selection(study))
-    sources = {m['path']: read(m['path']) for k, m in proof['inputs'].items() if k.startswith('collection_')}
-    series = {(r['PTID'], r['IMAGE_ID'], r['MRI_STUDY_DATE']): r['SERIES_UID']
-              for r in read(proof['outputs']['candidates']['path']) if r['MODALITY'] == 'EPI'}
-    epi = defaultdict(list)
-    for row in read(proof['outputs']['rows']['path']):
-        if row['MODALITY'] == 'EPI':
-            key = (row['PTID'], row['IMAGE_ID'], row['MRI_STUDY_DATE'])
-            raw = sources[row['SOURCE_FILE']][int(row['SOURCE_ROW']) - 1]
-            epi[key].append(dict(Age=raw.get('Age', raw.get('SEARCH_AGE', '')), Phase=row['SEARCH_PHASE'], SERIES_UID=series[key],
-                                 collection_file=row['SOURCE_FILE'], collection_row=row['SOURCE_ROW']))
-    scans = read(links, ('sub', 'ses', 'Image_ID', 'Scan_Date'))
-    if not scans:
-        raise ValueError('The finalization has no clinical scan links.')
-    stream = StringIO()
-    fields = ['Age', 'Phase', 'SERIES_UID', 'collection_file', 'collection_row']
-    writer = csv.DictWriter(stream, fieldnames=list(dict.fromkeys([*scans[0], *fields])), delimiter='\t')
-    writer.writeheader()
-    mapping = session_index(study, (scan['ses'] for scan in scans))
-    for scan in scans:
-        approved = mapped_scan(mapping, scan['sub'], scan['ses'], scan['Image_ID'], scan['Scan_Date'])
-        key = (clinical.link_subject(scan), image_id(scan['Image_ID']), scan_date(scan['Scan_Date']))
-        if approved:
-            key = (approved['subject_id'], image_id(approved['epi_image_id']), approved['epi_date'])
-        if key not in epi:
-            raise ValueError(f'Finalized EPI does not match the selected participant, image and date: {key}')
-        for source in epi[key]:
-            writer.writerow({**scan, **source})
-    return fixed_text(folder / 'scan-links-with-age.tsv', stream.getvalue().replace('\r\n', '\n'))
+_publish_pairs = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.sessionwise_preprocessing._03_06_publish_pairs')
+archive_id = _publish_pairs.archive_id
+publish_verified_pair = _publish_pairs.publish_verified_pair
+gate = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.bids_identity._02_22_prepare_seeded_pair')
+continuation = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.bids_identity._02_23_verify_continuation')
 
 
-def clinical_qc(args, folder):
-    master = finalized_master(args.study, args.final_qc)
-    included = existing(master.with_name('final_included_runs.tsv'))
-    tables = (args.tables or args.study / 'LONI_download/clindata').expanduser().resolve()
-    merged = (folder / 'merged-review.json').is_file()
-    if merged and not args.scan_links:
-        raise ValueError('For merged cohorts supply reviewed --scan-links with age and --source-qc for the full cohort.')
-    links = (existing(args.scan_links) if args.scan_links else
-             add_scan_age(args.study, master.with_name('clinical_scan_links.tsv'), folder))
-    if args.scan_links:
-        scans = read(links)
-        if merged:
-            from support.workflow._archive_review import merged_mapping
-            mapping = merged_mapping(args.study)
-        else:
-            mapping = session_index(args.study, (clinical.link_session(scan) for scan in scans))
-        for scan in scans:
-            if mapping is not None or clinical.link_session(scan).startswith('ses-EPII'):
-                mapped_scan(mapping, 'sub-' + clinical.link_subject(scan).replace('_', ''),
-                            clinical.link_session(scan), clinical.image_id(scan), scan['Scan_Date'])
-    source = (args.source_qc or args.study / '01-selection/source-qc').expanduser().resolve()
-    dxsum, demog = existing(tables / 'DXSUM.csv'), existing(tables / 'PTDEMOG.csv')
-    absence = existing(args.st_absence or args.study / 'review/confirmed-st-absence.csv')
-    failures = existing(args.conversion_failures) if args.conversion_failures else None
-    optional = {k: existing(tables / filename) for k, filename in [('dm', 'DM.csv'), ('adsl', 'ADSL.csv'),
-                ('apoe', 'APOERES.csv')] if (tables / filename).is_file()}
-    settings(folder / 'clinical-inputs.json', dict(final_qc=master, scan_links=links, source_qc=source,
-             dxsum=dxsum, ptdemog=demog, confirmed_st_absence=absence, conversion_failures=failures, **optional))
-    for dest, kind, compute in [
-        ('clinical', 'clinical_validation_v2',
-         lambda out: clinical.process(included, links, dxsum, demog, out, **optional)),
-        ('inclusion', 'final_inclusion_validation_v1',
-         lambda out: inclusion.process(source, folder / 'clinical', absence, out, failures))]:
-        out = folder / dest
-        if out.exists():
-            unchanged(verify_bundle(out, kind)['inputs_sha256'])
-        else:
-            compute(out)
-    print(f'Eligibility by image: {folder / "inclusion/inclusion_audit.tsv"}')
+def cohort_plans(receipt, pairs, bids=None, *, selected_keys=None):
+    keys = set(existing(pairs).read_text().splitlines()) if pairs else None
+    if keys is None and selected_keys is not None:
+        keys = set(selected_keys)
+    _, plans = binding.verified_plans(receipt, keys)
+    if not plans:
+        raise ValueError('No verified pairs for imaging.')
+    if bids is None and 'BIDS_ROOT' in plans[0]['epi']:
+        bids = Path(plans[0]['epi']['BIDS_ROOT'])
+    if bids is not None:
+        check_bids_root(plans, bids)
+    schemes = {p.get('session_scheme') for p in plans}
+    if len(schemes) != 1:
+        raise ValueError('Bound cohort mixes different BIDS session schemes.')
+    paired = schemes == {'image_ids'}
+    prefix = '' if paired else 'ADNI'
+    if any(p['subject'] != prefix + p['ptid'].replace('_', '') for p in plans):
+        raise ValueError('The BIDS subject label must match the verified ADNI participant.')
+    if paired:
+        for plan in plans:
+            archive_id(plan, gate.verified_pair_dates(plan))
+    pair_key = ('epi_image_id',) if paired else ('ptid', 'date')
+    for fields in (pair_key, ('subject', 'session')):
+        identities = {tuple(p[f] for f in fields) for p in plans}
+        if len(identities) != len(plans):
+            raise ValueError('Multiple scans share a pair or BIDS visit. Review and supply --pairs.')
+    return plans
 
 
-def process(args):
-    args.errors.stage = {
-        'run': '04b-preprocessing', 'preprocess': '04b-preprocessing', 'postprocess': '05-postprocessing',
-        'export': '06-export', 'iqms': '07-quality-control', 'finalize': '07-quality-control',
-        'preview': '07-quality-control', 'clinical': '07-quality-control',
-    }[args.action]
-    if args.action not in ('run', 'preprocess') and any((args.bids, args.pairs, args.binding)):
-        raise ValueError('--bids, --binding and --pairs apply to preprocessing.')
-    if args.action not in ('run', 'preprocess', 'postprocess') and any(
-            value is not None for value in (args.max_cpus, args.max_memory_gib, args.max_jobs)):
-        raise ValueError('Resource limits apply to preprocessing and postprocessing.')
-    if args.jobs is not None and args.action not in ('run', 'preprocess'):
-        raise ValueError('--jobs applies to preprocessing.')
-    if args.cleanup_work and args.action not in ('run', 'preprocess'):
-        raise ValueError('Work cleanup applies to preprocessing.')
-    if args.cleanup_xcpd_work and args.action not in ('run', 'postprocess'):
-        raise ValueError('--cleanup-xcpd-work applies to postprocessing.')
-    if args.dry_run and args.action not in ('run', 'preprocess', 'postprocess'):
-        raise ValueError('--dry-run previews the imaging resource allocation.')
-    if args.action != 'export' and args.format is not None:
-        raise ValueError('--format is used with the export action.')
-    context = nullcontext(args.study / '03-imaging') if args.dry_run else stage_folder(args.study, '03-imaging')
-    with context as folder:
-        if args.action == 'clinical':
-            clinical_qc(args, folder)
-        elif args.action == 'export':
-            export_study = import_module('🔴06-export.code._05_01_analysis_tables').export_study
-            export_study(folder, args.format or 'tsv')
-        else:
-            from support.start._imaging import run_images, preprocess, postprocess, cohort_iqms, finalize
-            if args.action == 'run':
-                run_images(args, folder)
-            elif args.action == 'preprocess':
-                preprocess(args, folder)
-            elif args.action == 'postprocess':
-                postprocess(args, folder)
-            elif args.action == 'iqms':
-                cohort_iqms(args, folder)
-            else:
-                finalize(args, folder)
+def process_pair(receipt, plan, case, prep):
+    config = case / 'pair/verified-config.yaml'
+    if not config.exists():
+        gate.prepare(receipt, plan['epi_key'], case / 'pair', prep)
+    cfg = yaml.safe_load(config.read_text())
+    if (cfg['epi_key'] != plan['epi_key'] or Path(cfg['binding_receipt']) != receipt
+            or Path(cfg['runtime']) != case / 'pair/processing'
+            or any(cfg.get(k) != v for k, v in yaml.safe_load(prep.read_text()).items())):
+        raise ValueError(f'Existing case has different inputs or settings: {case}')
+    gate.dispatch(config, 'intake')
+    runtime = Path(cfg['runtime'])
+    if not intake_status(case, plan, gate.execution_session(plan, cfg))[0]:
+        print(f"Held by intake: {plan['epi_key']} (see {runtime / 'results/step5'})", flush=True)
+        return None
+    paths = gate.backend().paths_for(cfg, cfg['runs'][0])
+    for stage in continuation.STAGES:
+        _, record = continuation.latest(runtime, plan['subject'], stage)
+        if not continuation.completed(record):
+            if record and record.get('status') != 'failed':
+                raise ValueError(f'Inspect the existing {stage} execution in {runtime}')
+            gate.dispatch(config, 'run', stage)
+            _, record = continuation.latest(runtime, plan['subject'], stage)
+        if not continuation.completed(record):
+            raise ValueError(f'{stage} did not complete successfully in {runtime}')
+        continuation.check_record(record, paths, plan, runtime / 'bids', config=cfg)
+        continuation.output_evidence(runtime, plan['subject'], stage)
+    return publish_verified_pair(case)
 
 
-def main(actions=('run', 'preprocess', 'postprocess', 'export', 'iqms', 'preview', 'finalize', 'clinical'), *, description=__doc__):
-    cli = parser(description, actions if len(actions) > 1 else ())
-    if len(actions) == 1:
-        cli.set_defaults(action=actions[0])
-    imaging = {'run', 'preprocess', 'postprocess'}
-    controls = [
-        ({'run', 'preprocess'}, [('binding', 'Select a Step 4A receipt instead of the active or sole binding'),
-                                 ('bids', 'Check that the selected binding uses this BIDS directory'),
-                                 ('pairs', 'One verified EPI key per line')]),
-        (imaging, [('license', 'FreeSurfer license file')]),
-        ({'run', 'postprocess'}, [('templateflow', 'Writable TemplateFlow cache for XCP-D only')]),
-        ({'preview', 'finalize'}, [('mriqc-flags', 'Reviewed cohort MRIQC flags')]),
-        ({'clinical'}, [('final-qc', 'Final QC master'), ('tables', 'Clinical study files directory'),
-                        ('st-absence', 'Reviewed slice-timing exclusion CSV'), ('source-qc', 'Source QC directory'),
-                        ('scan-links', 'Audited scan links with age'), ('conversion-failures', 'Conversion exclusion CSV')]),
-    ]
-    cli.set_defaults(binding=None, pairs=None, bids=None, format=None, dry_run=False,
-                     max_cpus=None, max_memory_gib=None, max_jobs=None)
-    for applies_to, flags in controls:
-        if applies_to.intersection(actions):
-            for flag, help_text in flags:
-                cli.add_argument('--' + flag, type=Path, help=help_text)
-    if 'finalize' in actions:
-        cli.add_argument('--cohort-complete', action='store_true', help='Confirm the cohort is ready for final QC')
-        cli.add_argument('--allow-pending', action='store_true',
-                         help='Finalize while keeping pending reviews out of included runs')
-    if imaging.intersection(actions):
-        cli.add_argument('--max-cpus', type=int, help='CPU budget ceiling')
-        cli.add_argument('--max-memory-gib', type=int, help='Memory budget ceiling in GiB')
-        concurrency = cli.add_mutually_exclusive_group()
-        concurrency.add_argument('--max-jobs', type=int, help='Cap automatic concurrency')
-        if {'run', 'preprocess'}.intersection(actions):
-            concurrency.add_argument('--jobs', type=int, metavar='N',
-                                     help='Run N preprocessing pairs concurrently from the start')
-            cleanup = cli.add_mutually_exclusive_group()
-            cleanup.add_argument('--cleanup-fmriprep-work', dest='cleanup_work', action='store_const', const='fmriprep',
-                                 help='Delete only fMRIPrep work for each session verified and published in this run')
-            cleanup.add_argument('--cleanup-work', action='store_const', const='all',
-                                 help='Delete MRIQC and fMRIPrep work for each session verified and published in this run')
-        if {'run', 'postprocess'}.intersection(actions):
-            # Never interpret a shortened flag such as --cleanup as permission to delete files.
-            cli.allow_abbrev = False
-            cli.add_argument('--cleanup-xcpd-work', action='store_true',
-                             help='Delete only new XCP-D work after verifying each session')
-        cli.add_argument('--dry-run', action='store_true', help='Preview resources without starting jobs')
-    if 'export' in actions:
-        cli.add_argument('--format', choices=('tsv', 'parquet', 'rds'), help='Analysis export format (default: tsv)')
-    cli.set_defaults(jobs=None, cleanup_work=None, cleanup_xcpd_work=False)
-    args = cli.parse_args()
-    if args.jobs is not None and args.jobs < 1:
-        cli.error('--jobs must be a positive integer.')
-    if args.action != 'finalize' and (getattr(args, 'cohort_complete', False) or getattr(args, 'allow_pending', False)):
-        cli.error('--cohort-complete and --allow-pending apply only to finalize.')
-    run(cli, process, args=args)
+def case_session(case, plan):
+    config = case / 'pair/verified-config.yaml'
+    cfg = yaml.safe_load(config.read_text()) if config.exists() else None
+    return gate.execution_session(plan, cfg)
+
+
+def session_work(folder, plan, revision, session):
+    runtime = case_path(folder, plan) / 'pair/processing'
+    root = folder.parent / 'work' if plan.get('session_scheme') == 'image_ids' else runtime / 'work'
+    return {stage: root / stage / revision / ('sub-' + plan['subject']) / ('ses-' + session)
+            for stage in continuation.STAGES}
+
+
+def preprocess_storage(folder, plan, revision):
+    case = case_path(folder, plan)
+    if case.resolve() != case:
+        raise ValueError(f'Redirected acquisition directory: {case}')
+    runtime = case / 'pair/processing'
+    outputs = runtime / 'derivatives'
+    work = session_work(folder, plan, revision, case_session(case, plan))
+    publish = [folder.parent / 'derivatives/fmriprep'] if plan.get('session_scheme') == 'image_ids' else []
+    return writable_paths([*publish, case, case / 'results' / plan['ptid'],
+                           outputs / 'fmriprep/sourcedata/freesurfer',
+                           *(outputs / stage for stage in continuation.STAGES), *work.values()])
+
+
+def verified_handoff(folder, *, persist=True):
+    result = handoff_evidence(folder, persist=persist)
+    if persist:
+        settings(folder / 'preprocessed-pairs.json', result)
+    return result
+
+
+def pending_preprocessing(folder, plans):
+    pending = []
+    for plan in plans:
+        case = case_path(folder, plan)
+        if not pair_link(folder, plan).is_symlink():
+            intake = case / 'pair/processing/results/step5/intake_decisions.tsv'
+            if not intake.is_file() or intake_status(case, plan, case_session(case, plan))[0]:
+                pending.append(plan)
+    return pending
+
+
+def run_case(plan, folder, receipt, prep, errors=None, *, cleanup_work=None):
+    # A fresh interpreter isolates the seeded backend and the per-case environment.
+    link = pair_link(folder, plan)
+    ident = dict(subject=plan['ptid'], epi=plan['epi_image_id'], t1=plan['t1_image_id'],
+                 session=plan['session'])
+    case = case_path(folder, plan)
+    command = [sys.executable, '-m', '🔴04-preprocessing-fMRIPrep.b-preprocessing.code.sessionwise_preprocessing._03_01_imaging', str(folder), str(receipt), str(prep)]
+    if cleanup_work:
+        command.extend(['--cleanup-work', cleanup_work])
+    try:
+        subprocess.run(command, input=json.dumps(plan), text=True, cwd=LAB, check=True)
+    except (OSError, subprocess.CalledProcessError) as exc:
+        if errors is not None:
+            errors.add(f'Preprocessing worker failed: {exc}', evidence=case, **ident)
+        raise
+    if link.is_symlink():
+        return link
+    if errors is not None:
+        intake = case / 'pair/processing/results/step5/intake_decisions.tsv'
+        rows = read(intake) if intake.is_file() else []
+        reason = rows[0].get('failed_checks') if rows else ''
+        errors.add(reason or 'Held by preprocessing intake', status='Held', evidence=intake, **ident)
+
+
+def cleanup_session_work(folder, plan, prep, evidence, scope):
+    """Remove only the selected work mounts belonging to this verified execution."""
+    revision = prep.get('work_revision', 'v1')
+    if not re.fullmatch(r'[A-Za-z0-9_-]+', revision) or not re.fullmatch(r'[A-Za-z0-9]+', plan['subject']):
+        raise ValueError('Invalid work revision or subject')
+    runtime = case_path(folder, plan) / 'pair/processing'
+    if (runtime / 'pipeline.lock').exists():
+        raise ValueError(f'Runtime is locked: {runtime}')
+    work = session_work(folder, plan, revision, evidence['session'])
+    if scope == 'fmriprep':
+        work = {'fmriprep': work['fmriprep']}
+    elif scope != 'all':
+        raise ValueError(f'Invalid cleanup scope: {scope}')
+    # Check every selected cache before deleting any. The worker still holds preprocessing.lock.
+    for stage, path in work.items():
+        if path.resolve() != path or path.is_mount():
+            raise ValueError(f'Redirected work directory: {path}')
+        signature = path / '.cache-signature.json'
+        if signature.is_symlink() or not signature.is_file():
+            raise ValueError(f'Missing or redirected cache signature: {signature}')
+        record = json.loads(Path(evidence['executions'][stage]['record']).read_text())
+        command = record.get('command', [])
+        if f'type=bind,src={path},dst=/work' not in command:
+            raise ValueError(f'Work directory differs from the recorded mount: {path}')
+        filters = runtime / 'filters' / f"sub-{plan['subject']}_ses-{evidence['session']}_{stage}.json"
+        expected = dict(command=command, input_sha256=record['input_before'],
+                        runner_sha256=record['runner_sha256'], filter_sha256=sha(filters))
+        if json.loads(signature.read_text()) != expected:
+            raise ValueError(f'Work cache differs from the completed execution: {path}')
+    for root in (runtime / 'derivatives', Path(evidence['pair'])):
+        for link in root.rglob('*'):
+            if link.is_symlink() and any(link.resolve().is_relative_to(path) for path in work.values()):
+                raise ValueError(f'Derivative depends on work: {link}')
+    for path in work.values():
+        shutil.rmtree(path)
+        print(f'Removed preprocessing work: {path}', flush=True)
+
+
+def publish_case(plan, folder, receipt, prep, *, cleanup_work=None):
+    case = case_path(folder, plan)
+    case.mkdir(parents=True, exist_ok=True)
+    with (case / 'preprocessing.lock').open('a') as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise ValueError(f'Another preprocessing worker owns {case}') from exc
+        target = process_pair(receipt, plan, case, prep)
+        if target is None:
+            return
+        link = pair_link(folder, plan)
+        if target != case_path(folder, plan) / 'results' / link.parent.name / link.name:
+            raise ValueError(f'Unexpected published archive: {target}')
+        link.parent.mkdir(parents=True, exist_ok=True)
+        if not link.is_symlink():
+            link.symlink_to(target, target_is_directory=True)
+        if link.resolve() != target:
+            raise ValueError(f'Unexpected existing archive at {link}')
+        if not cleanup_work:
+            return
+        config = yaml.safe_load(prep.read_text())
+        evidence = case_evidence(folder, receipt, plan, config, compare_runtime=True)
+        if evidence['status'] == 'published':
+            try:
+                cleanup_session_work(folder, plan, config, evidence, cleanup_work)
+            except (OSError, ValueError, RuntimeError) as exc:
+                print(f'Warning: work cleanup incomplete for {link.name}: {exc}', file=sys.stderr, flush=True)
+
+
+def preprocessing_inputs(args, prior):
+    bids = None if getattr(args, 'inferred_bids', False) else args.bids
+    if args.binding:
+        return existing(args.binding), bids
+
+    recorded = read_handoff(args.study, pinned=prior.get('receipt'))
+    if prior:
+        return existing(prior['receipt']), bids
+    if recorded:
+        action, root, receipt = recorded
+        if action != 'bind':
+            raise ValueError(f'Run Step 4A for {root} before preprocessing.')
+        if bids and bids.expanduser().resolve() != root:
+            raise ValueError('The requested BIDS directory does not match the active Step 4A binding.')
+        return receipt, root
+
+    # Studies prepared before the handoff record can have several reviewed revisions.
+    folder = args.study / '02-bids'
+    default = folder / 'binding/07.binding-receipt.json'
+    candidates = list(folder.glob('*/07.binding-receipt.json'))
+    if len(candidates) > 1:
+        raise ValueError('Multiple Step 4A bindings including a non-default receipt. Choose one with --binding.')
+    candidate = candidates[0] if candidates else default
+    receipt = existing(candidate)
+    record = binding.read_json(receipt)
+    if (receipt != candidate or not isinstance(record, dict)
+            or not record.get('inputs') or not record.get('outputs')
+            or Path(record['outputs']['plans']['path']).parent != receipt.parent):
+        kind = 'default' if candidate == default else 'non-default'
+        raise ValueError(f'Invalid {kind} Step 4A receipt. Check the evidence or choose another --binding.')
+    selection = args.study / '01-selection/images/07.run-manifest.json'
+    if selection.exists() and Path(record['inputs']['pairing_receipt']['path']) != selection.resolve():
+        raise ValueError('Step 4A binding belongs to another selection. Review and choose the intended --binding.')
+    return receipt, args.bids if receipt == default else bids
+
+
+def preprocess(args, folder):
+    dry_run = getattr(args, 'dry_run', False)
+    prior = json.loads((folder / 'cohort.json').read_text()) if (folder / 'cohort.json').is_file() else {}
+    receipt, bids = preprocessing_inputs(args, prior)
+    if prior and not args.pairs:
+        plans = cohort_plans(receipt, None, bids, selected_keys=prior['epi_keys'])
+    else:
+        plans = cohort_plans(receipt, args.pairs, bids)
+    cohort = dict(receipt=str(receipt), sha256=sha(receipt), epi_keys=[p['epi_key'] for p in plans])
+    if prior and prior != cohort:
+        raise ValueError('Bound cohort differs from the existing preprocessing study.')
+    pending = pending_preprocessing(folder, plans)
+    if (folder / 'preprocessed-pairs.json').is_file() or (not pending and prior):
+        verified_handoff(folder, persist=not dry_run)
+        print('Preprocessing complete. No acquisitions are pending.')
+        return
+    config = folder / 'preprocessing.yaml'
+    previous = yaml.safe_load(config.read_text()) if config.exists() else {}
+    license_file = existing(args.license or previous.get('freesurfer_license') or args.study / 'license.txt')
+    if not dry_run:
+        ensure_docker_ready()
+    batch = template('local_batch.seeded.example.json')
+    if batch['pinned_images'] != PINNED_IMAGES:
+        raise ValueError('Preprocessing template and shared image digests disagree.')
+    fixed = previous.get('resources')
+    if fixed is None and (folder / 'resources.json').exists():
+        fixed = json.loads((folder / 'resources.json').read_text())
+    revision = previous.get('work_revision') or batch['preprocessing_template'].get('work_revision', 'v1')
+    def storage(plan):
+        return preprocess_storage(folder, plan, revision)
+    mounts = [path for plan in pending for path in storage(plan)]
+    allocation = allocate_stage('preprocess', folder, len(pending), fixed_resources=fixed, scratch=mounts,
+                                jobs=getattr(args, 'jobs', None), **limits(args))
+    if dry_run:
+        preview('preprocess', allocation)
+        return
+    prep = batch['preprocessing_template']
+    prep['freesurfer_license'] = str(license_file)
+    if plans[0].get('session_scheme') == 'image_ids':
+        prep['work_root'] = str(args.study / 'work')
+    if config.exists():
+        prep['resources'] = fixed
+    else:
+        prep['resources'].update(imaging_resources.tool_resources(allocation, 'workflow_memory_mb'))
+    for stage, expected in batch['pinned_images'].items():
+        if gate.backend().image_record(prep['images'][stage])['resolved'] != expected:
+            raise ValueError(f'Load the pinned {stage} image from the installation guide.')
+    fixed_text(config, yaml.safe_dump(prep))
+    settings(folder / 'cohort.json', cohort)
+    errors = getattr(args, 'errors', None)
+
+    def worker(plan):
+        return run_case(plan, folder, receipt, config, errors, cleanup_work=getattr(args, 'cleanup_work', None))
+
+    run_jobs('preprocess', folder, pending, allocation, worker,
+             job_path=lambda plan: case_path(folder, plan), job_storage=storage,
+             profile_ok=lambda result: result is not None,
+             **limits(args))
+    handoff = verified_handoff(folder)
+    print(f"Preprocessing complete. Published {len(handoff['pairs'])} of {len(plans)} acquisitions. "
+          f"Receipt: {folder / 'preprocessed-pairs.json'}")
 
 
 if __name__ == '__main__':
-    main()
+    parser = argparse.ArgumentParser()
+    parser.add_argument('folder', type=Path)
+    parser.add_argument('receipt', type=Path)
+    parser.add_argument('config', type=Path)
+    parser.add_argument('--cleanup-work', nargs='?', const='all', choices=('fmriprep', 'all'))
+    args = parser.parse_args()
+    publish_case(json.load(sys.stdin), args.folder, args.receipt, args.config, cleanup_work=args.cleanup_work)

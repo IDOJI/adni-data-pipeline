@@ -2,7 +2,7 @@
 
 ## Choose the input and output folders
 
-The [DICOM converter](../../🔴03-bids/code/_02_03_convert_dicom.py) reads the [extracted DICOMs](02_02_download_images.md) recursively. In the [Step 2 command](../README.md#run), pass the new output folder after the study path and the input folder after `--dicom`.
+The [DICOM converter](../code/_02_03_convert_dicom.py) reads the [extracted DICOMs](02_02_download_images.md) recursively. In the [Step 2 command](../README.md#run), pass the new output folder after the study path and the input folder after `--dicom`.
 
 ```sh
 NIFTI_DIR="$ADNI_WORK_DIR/revised NIfTI"

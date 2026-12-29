@@ -24,19 +24,21 @@ Fixed-seed jobs use `--nprocs` for parallel tasks and one OpenMP thread per proc
 
 ## Read the diagrams
 
-Green nodes identify scripts 03.07–03.15 from the [statMIND ADNI fMRI protocol](https://github.com/statMINDlab/ADNI_fMRI_protocol/tree/e8ed72ce1bd4e471a422ec4886ea536f5bb6f5c3), including [project adaptations](../../../support/NOTICE.md). Yellow nodes identify project code. Gray nodes show data and external tools. Solid arrows show code dependencies and dotted arrows carry data or settings. See [script inputs and outputs](../code/README.md).
+Green nodes identify scripts from the [statMIND ADNI fMRI protocol](https://github.com/statMINDlab/ADNI_fMRI_protocol/tree/e8ed72ce1bd4e471a422ec4886ea536f5bb6f5c3), including [project adaptations](../../../support/NOTICE.md). Yellow nodes identify project code. Gray nodes show data and external tools. Solid arrows show code dependencies and dotted arrows carry data or settings. See [script inputs and outputs](../code/README.md).
 
 ## Session workers
 
-[Sessionwise preprocessing](../code/sessionwise_preprocessing/) is the default. The coordinator dispatches one verified pair at a time to each worker.
+[Sessionwise preprocessing](../code/sessionwise_preprocessing/) is the default. The [Step 4B runner](../code/README.md#script-03-01) schedules verified pairs, checks each worker’s outputs and publishes the cohort handoff.
 
-[![03_00 starts the dispatcher. The shared coordinator schedules verified pairs, runs MRIQC and fMRIPrep through the seeded session runner, and calls the publisher.](../../../../.github/diagrams/03_00_code_session.png)](../../../../.github/diagrams/03_00_code_session.png)
+[Pair preparation](../code/bids_identity/) checks the binding and isolates each pair. The [session QC tools](../code/session_qc/) check acquisition settings at intake. These tools include code from the [statMIND ADNI fMRI protocol](https://github.com/statMINDlab/ADNI_fMRI_protocol/tree/e8ed72ce1bd4e471a422ec4886ea536f5bb6f5c3).
 
-[Mermaid source](../../../../.github/diagrams/03_00_code_session.mmd) · [Shared coordinator](../../../support/start/_imaging.py) · [Pair preparation](../../a-preparation/code/README.md#script-02-21)
+[![Step 4B checks and isolates each pair, runs MRIQC and fMRIPrep, then publishes verified outputs.](../../../../.github/diagrams/03_00_code_session.png)](../../../../.github/diagrams/03_00_code_session.png)
+
+[Mermaid source](../../../../.github/diagrams/03_00_code_session.mmd) · [Shared imaging utilities](../../../support/start/_imaging.py) · [Pair preparation](../code/README.md#script-02-21)
 
 ## Slurm jobs
 
-Submit the [Slurm job arrays](../code/slurm/) separately and split retry candidates by SyN eligibility. Step 7 also uses 03_09 to flag cohort MRIQC outliers.
+Submit the [Slurm job arrays](../code/slurm/) separately and split retry candidates by SyN eligibility. [Step 7](../../../🔴07-quality-control/README.md#run) flags cohort MRIQC outliers.
 
 [![MRIQC group reports consume participant results. fMRIPrep jobs use BIDS filters, and their failure reports guide retries.](../../../../.github/diagrams/03_00_code_slurm.png)](../../../../.github/diagrams/03_00_code_slurm.png)
 

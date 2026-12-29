@@ -15,7 +15,6 @@
 - [Link runs to Image IDs and retained frames to acquisition times](04_05_map_frames_and_runs.md)
 - [Extract regional time series and check coverage](04_06_extract_regional_timeseries.md)
 
-## Evaluate reproducibility and methods
+## Evaluate methods
 
-- [Compare thread settings](04_07_compare_thread_settings.md)
 - [Compare published fMRIPrep and XCP-D workflows](04_08_preprocessing_postprocessing_evidence.md)

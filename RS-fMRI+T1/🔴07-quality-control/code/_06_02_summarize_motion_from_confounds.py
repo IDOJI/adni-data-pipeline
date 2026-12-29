@@ -4,110 +4,15 @@ import argparse
 import os
 import glob
 import pandas as pd
-import numpy as np
+import sys
+from pathlib import Path
 
-def parse_bids_from_confounds(path):
-    """
-    Extract sub, ses, task, run from a confounds TSV filename.
-    Assumes filenames like:
-      sub-XXX_ses-YYY_task-rest_run-01_desc-confounds_timeseries.tsv
-    """
-    fname = os.path.basename(path)
-    tokens = fname.split("_")
-    info = {"sub": None, "ses": None, "task": None, "run": None}
-    for t in tokens:
-        if t.startswith("sub-"):
-            info["sub"] = t
-        elif t.startswith("ses-"):
-            info["ses"] = t
-        elif t.startswith("task-"):
-            info["task"] = t
-        elif t.startswith("run-"):
-            info["run"] = t
-    return info
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-def compute_fd_power_from_params(df, trans_cols, rot_cols, radius=50.0):
-    """
-    Compute Power FD (FD_P) from motion parameters:
-    FD_i = sum(|Δtrans|) + R * sum(|Δrot|),
-    where rotations are in radians and R is in mm.
-    """
-    # Ensure all needed columns exist
-    for c in trans_cols + rot_cols:
-        if c not in df.columns:
-            raise ValueError(f"Missing motion column '{c}' in confounds file.")
-
-    trans = df[trans_cols].values
-    rots = df[rot_cols].values  # radians
-
-    # differences across time (prepend zeros for first frame)
-    d_trans = np.vstack([np.zeros((1, 3)), np.diff(trans, axis=0)])
-    d_rots = np.vstack([np.zeros((1, 3)), np.diff(rots, axis=0)])
-
-    fd = np.abs(d_trans).sum(axis=1) + radius * np.abs(d_rots).sum(axis=1)
-    return fd
-
-def process_confounds(confounds_path, fd_thresh):
-    info = parse_bids_from_confounds(confounds_path)
-
-    df = pd.read_csv(confounds_path, sep="\t")
-
-    # FD_P: prefer the fMRIPrep column, otherwise compute it
-    if "framewise_displacement" in df.columns:
-        fd_p = pd.to_numeric(df['framewise_displacement'], errors='raise').to_numpy(dtype=float).copy()
-        if len(fd_p) and np.isnan(fd_p[0]):
-            fd_p[0] = 0.0
-    else:
-        fd_p = compute_fd_power_from_params(
-            df,
-            trans_cols=["trans_x", "trans_y", "trans_z"],
-            rot_cols=["rot_x", "rot_y", "rot_z"],
-        )
-    if not len(fd_p) or not np.isfinite(fd_p).all() or (fd_p < 0).any():
-        raise ValueError('FD must be finite/nonnegative; only the first undefined frame may become zero')
-
-    # DVARS: prefer std_dvars, fall back to dvars, else NaN
-    if "std_dvars" in df.columns:
-        dvars = df["std_dvars"].values
-    elif "dvars" in df.columns:
-        dvars = df["dvars"].values
-    else:
-        dvars = np.full_like(fd_p, np.nan, dtype=float)
-
-    n_tp = len(fd_p)
-    over_thresh = fd_p > fd_thresh
-    prop_over = over_thresh.mean()
-
-    # Basic summary metrics
-    motion_summary = {
-        "sub": info["sub"],
-        "ses": info["ses"],
-        "task": info["task"],
-        "run": info["run"],
-        "n_volumes": n_tp,
-        "mean_fd_p": float(np.nanmean(fd_p)),
-        "median_fd_p": float(np.nanmedian(fd_p)),
-        "max_fd_p": float(np.nanmax(fd_p)),
-        "prop_fd_p_over_thresh": float(prop_over),
-        "n_fd_p_over_thresh": int(over_thresh.sum()),
-        "mean_dvars": float(np.nanmean(dvars)),
-    }
-
-    # Per-timepoint table
-    idx = np.arange(n_tp)
-    ts_df = pd.DataFrame({
-        "sub": info["sub"],
-        "ses": info["ses"],
-        "task": info["task"],
-        "run": info["run"],
-        "t": idx,
-        "FD_P": fd_p,
-        "DVARS": dvars,
-        "FD_P_over_thresh": over_thresh.astype(int),
-    })
-
-    return motion_summary, ts_df
-
+from support.pipeline._imaging_metrics import (
+    compute_fd_power_from_params, parse_bids_from_confounds, process_confounds,
+)
 
 def main():
     parser = argparse.ArgumentParser(

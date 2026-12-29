@@ -62,7 +62,7 @@ This reference includes manual portal tasks, optional analyses and historical me
 | 10 | Denoise BOLD and review imaging QC | `derivatives/xcp_d/` with denoised BOLD, ROI/FC, ReHo/ALFF and QC | [XCP-D and integrated QC](../../🔴05-postprocessing-XCP-D/docs/04_01_denoise_and_check_results.md) |
 | 11 | Extract BOLD means with a selected atlas | timeseries.tsv and ROI coverage | [Atlas extraction](../../🔴05-postprocessing-XCP-D/docs/04_06_extract_regional_timeseries.md) |
 | 12 | Export analysis tables, FC matrices and archive summaries | Volume and ROI data frames, labelled FC matrix, manifest and archive metrics | [Analysis export](../../🔴06-export/docs/05_01_load_analysis_outputs.md) |
-| 13 | Compare isolated OMP/ITK thread trials against frozen repeat-run tolerances | Actual execution evidence, stage timings, comparison policies and HTML/JSON reports | [Thread reproducibility](../../🔴05-postprocessing-XCP-D/docs/04_07_compare_thread_settings.md) |
+| 13 | Compare isolated OMP/ITK thread trials against frozen repeat-run tolerances | Actual execution evidence, stage timings, comparison policies and HTML/JSON reports | [Thread reproducibility](00_21_compare_thread_settings.md) |
 | 14 | Audit the cross-sectional cohort and fit scanner ComBat on verified XCP-D FC | Original and adjusted edges, design, attrition, estimates and diagnostics | [FC harmonization](../../🔴08-harmonization/docs/07_01_fit_fc_harmonization.md) |
 
 The protocol method IDs above preserve historical numbering and do not name current command files. For current execution, use the [Step 0 installation guide](../../🔴00-installation/README.md), then the numbered stage READMEs. Historical Clinica conversion material remains under [`legacy/clinica`](../../legacy/clinica/).
@@ -81,7 +81,7 @@ Use this route for surface-enabled preprocessing and 36P denoising with global s
 
 Follow [7.A · volume-only fMRIPrep and aCompCor XCP-D](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_06_run_volume_profile.md) for a BIDS session with T1w and resting BOLD. The preview guides cover [fMRIPrep volume preprocessing](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_06_run_volume_profile.md#what-the-volume-fmriprep-options-do) and [XCP-D aCompCor denoising](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_06_run_volume_profile.md#what-the-volume-xcp-d-options-do).
 
-Use the optional [thread reproducibility experiment](../../🔴05-postprocessing-XCP-D/docs/04_07_compare_thread_settings.md)
+Use the optional [thread reproducibility experiment](00_21_compare_thread_settings.md)
 to measure other OMP/ITK limits in isolated runs before changing production.
 Its optional priority launcher uses the next eligible shared slot without waiting
 for the whole production queue to finish; the shared five-subject cap remains.
@@ -98,7 +98,7 @@ Keep data, private configuration and results outside this repository, for exampl
 | XCP-D for completed pairs | [xcpd_linc.seeded.example.json](../../🔴05-postprocessing-XCP-D/code/xcpd_linc.seeded.example.json) |
 | Alternative volume profile | [config.seeded.example.json](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/code/volume_workflow/config.seeded.example.json) |
 | Post-XCP-D FC harmonization | [fc_harmonization.example.json](../../🔴08-harmonization/code/fc_harmonization.example.json) · [methods and sources](../../🔴08-harmonization/docs/07_02_fc_harmonization_evidence.md) |
-| Optional thread/tolerance experiment | [thread_reproducibility.example.json](../../🔴05-postprocessing-XCP-D/code/thread_reproducibility.example.json) |
+| Optional thread/tolerance experiment | [thread_reproducibility.example.json](../reproducibility/thread_trials/thread_reproducibility.example.json) |
 | Shared paths for optional utilities | [lab_config.example.yaml](../config/lab_config.example.yaml) · [generate YAML](../../🔴00-installation/docs/00_02_manual_setup.md#configuration) |
 
 Check quantitative QC and native HTML reports before final inclusion. Code tests and successful processing alone do not approve research inclusion.

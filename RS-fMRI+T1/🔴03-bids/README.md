@@ -2,7 +2,7 @@
 
 ## 🟩 Purpose
 
-Move each EPI and T1w pair into a BIDS session without changing the NIfTI or JSON contents.
+Move each EPI and T1w pair into a BIDS session, preserving NIfTI contents and the original JSON bytes.
 
 ## 🟩 Input
 
@@ -49,8 +49,14 @@ $ADNI_WORK_DIR/
     ├── dataset_description.json
     ├── participants.tsv
     ├── task-rest_bold.json
+    ├── sourcedata/conversion/original-json/
+    │   ├── I801.json
+    │   ├── I902.json
+    │   ├── I803.json
+    │   └── I904.json
     ├── sub-999S0001/
     │   └── ses-EPII801T1I902/
+    │       ├── sub-999S0001_ses-EPII801T1I902_scans.tsv
     │       ├── func/
     │       │   ├── sub-999S0001_ses-EPII801T1I902_task-rest_bold.json
     │       │   └── sub-999S0001_ses-EPII801T1I902_task-rest_bold.nii.gz
@@ -59,6 +65,7 @@ $ADNI_WORK_DIR/
     │           └── sub-999S0001_ses-EPII801T1I902_T1w.nii.gz
     └── sub-999S0002/
         └── ses-EPII803T1I904/
+            ├── sub-999S0002_ses-EPII803T1I904_scans.tsv
             ├── func/
             │   ├── sub-999S0002_ses-EPII803T1I904_task-rest_bold.json
             │   └── sub-999S0002_ses-EPII803T1I904_task-rest_bold.nii.gz
@@ -75,9 +82,9 @@ $ADNI_WORK_DIR/
 | Session | EPI `I801` + T1w `I902` | `ses-EPII801T1I902` |
 | Resting-state fMRI | `EPI/` | `func/…_task-rest_bold` |
 | T1-weighted MRI | `T1/` | `anat/…_T1w` |
-| Scan date | `2020-01-01` | Recorded in `conversion-audit.tsv` |
+| Scan date | `2020-01-01` | Recorded as `StudyDate` in each sidecar |
 
-`bids_path_mapping.json` records each original path and its BIDS destination before the move so you can restore the original names and folders.
+`bids_path_mapping.json` records original and BIDS paths, plus the original JSON backup path. Both BIDS JSON files include `ADNISubjectID`, `ImageID` and `StudyDate`. Only resting-state BOLD files receive `TaskName: rest`.
 
 ## 🟩 Next
 

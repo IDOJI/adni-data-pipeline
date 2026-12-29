@@ -13,7 +13,7 @@ original_prepare, original_dispatch = base.prepare, base.dispatch
 
 
 def backend():
-    return seed_policy.load_backend(Path(__file__).resolve().parents[4] / '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_03_run_seeded_session.py',
+    return seed_policy.load_backend(Path(__file__).resolve().parents[1] / 'sessionwise_preprocessing/_03_03_run_seeded_session.py',
                                     'guarded_seeded_session')
 
 

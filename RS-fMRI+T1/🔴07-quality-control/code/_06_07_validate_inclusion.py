@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """Combine source QC, nearest/28-day clinical validation and confirmed exclusions."""
-from importlib import import_module
 import sys
 from pathlib import Path
 import argparse
@@ -9,22 +8,14 @@ import csv
 from datetime import date
 import json
 import math
-import re
 
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-identifier = import_module('🔴01-selection.code.image_selection._01_05_selection_identity').image_id
+from support.pipeline._scan_contract import image_id as identifier, participant
 from support.pipeline._shared import finish, new_output, read, sha, snapshot, unchanged, verify_bundle, write
 
 ENTITIES = ('sub', 'ses', 'task', 'acq', 'run', 'echo', 'dir', 'rec')
-
-
-def participant(value):
-    match = re.fullmatch(r'(?:sub-)?(?:ADNI)?(\d{3})_?S_?(\d{4,})', str(value or ''), re.IGNORECASE)
-    if not match:
-        raise ValueError('Missing or invalid participant identifier')
-    return match[1] + '_S_' + match[2]
 
 
 def scan_date(value):

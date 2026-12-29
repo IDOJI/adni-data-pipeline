@@ -16,9 +16,9 @@ config:
     diagramPadding: 8
 ---
 flowchart TB
-    Input("<b>Participant folders</b><br/>NIfTI images and JSON metadata")
-    Convert("<b>convert</b><br/>Convert selected images to BIDS")
-    Output("<b>BIDS dataset</b><br/>Images and conversion evidence")
+    Input("<b>Participant folders</b><br/>NIfTI images and original dcm2niix JSON")
+    Convert("<b>convert</b><br/>Rename NIfTI, preserve JSON bytes<br/>and write enriched BIDS sidecars")
+    Output("<b>BIDS dataset</b><br/>Images, original JSON backups<br/>and path mapping")
 
     Input --> Convert --> Output
 

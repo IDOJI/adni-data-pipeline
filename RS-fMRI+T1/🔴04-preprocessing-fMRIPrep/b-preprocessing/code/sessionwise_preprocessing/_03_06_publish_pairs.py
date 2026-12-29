@@ -9,20 +9,7 @@ from zoneinfo import ZoneInfo
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 
-def pair_id_for_dates(epi_date, mt1_date):
-    epi = datetime.date.fromisoformat(epi_date)
-    mt1 = datetime.date.fromisoformat(mt1_date)
-    return f'EPI_{epi:%Y%m%d}_MT1_{mt1:%Y%m%d}'
-
-
-def archive_id(plan, dates):
-    if plan.get('session_scheme') == 'image_ids':
-        pair_session_id = import_module('🔴01-selection.code.image_selection._01_05_selection_identity').pair_session_id
-        label = pair_session_id(plan['epi_image_id'], plan['t1_image_id']).removeprefix('ses-')
-        if label != plan['session']:
-            raise ValueError('Session label disagrees with verified EPI/T1 Image IDs')
-        return label
-    return pair_id_for_dates(*dates)
+from support.pipeline._session_mapping import archive_id, pair_id_for_dates
 
 
 def make_plan(root):
@@ -98,9 +85,8 @@ def publish_verified_pair(root):
     import sys
     import yaml
 
-    sys.path.insert(0, str(Path(__file__).resolve().parents[4] / '🔴04-preprocessing-fMRIPrep/a-preparation/code/bids_identity'))
-    gate = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_22_prepare_seeded_pair')
-    continuation = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_23_verify_continuation')
+    gate = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.bids_identity._02_22_prepare_seeded_pair')
+    continuation = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.bids_identity._02_23_verify_continuation')
 
     root = Path(root).resolve()
     config = root / 'pair/verified-config.yaml'

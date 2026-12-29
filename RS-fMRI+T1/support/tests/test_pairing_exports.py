@@ -31,7 +31,7 @@ def export_fixture(study, monkeypatch, hashed):
     xcpd.save(bound, dict(inputs=dict(pairing_receipt=dict(path=str(selection), sha256=sha(selection))), outputs={}))
     handoff = dict(binding_receipt=str(bound), pairs=[str(pair)], acquisitions=[
         dict(status='published', pair=str(pair), epi_key='synthetic')])
-    monkeypatch.setattr(paired, 'verified_handoff', lambda root, persist: handoff)
+    monkeypatch.setattr(paired, 'verified_handoff', lambda root: handoff)
     monkeypatch.setattr(paired.binding, 'verify_plan', lambda receipt, key: plan)
     xcpd.save(folder / 'cohort.json', dict(receipt=str(bound)))
     xcpd.save(folder / 'preprocessed-pairs.json', handoff)
@@ -46,7 +46,7 @@ def export_fixture(study, monkeypatch, hashed):
     frozen = dict(identity, _config_id=cid)
     xcpd.save(hub / 'configuration.json', frozen)
     app = SimpleNamespace(config_id=cid, hub=hub, cfg=frozen)
-    monkeypatch.setattr(xcpd.Pipeline, 'completed_study', lambda config: app)
+    monkeypatch.setattr(paired.XcpdReview, 'completed_study', lambda config: app)
     xcpd.save(folder / 'processed-pairs.json', dict(config_id=cid, pairs=handoff['pairs']))
     meta = dict(ptid=ptid, pair_id=pair.name, epi_image_id='200', mt1_image_id='100',
                 epi_date=plan['date'], mt1_date=plan['t1_date'])

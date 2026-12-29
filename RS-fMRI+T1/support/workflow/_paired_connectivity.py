@@ -11,12 +11,13 @@ import yaml
 
 from support.pipeline._shared import read, sha, snapshot, write
 from support.workflow._pairing_cohort import ARMS, RECEIPT
-_selection_identity = import_module('🔴01-selection.code.image_selection._01_05_selection_identity')
+from support.pipeline import _scan_contract as _selection_identity
 image_id = _selection_identity.image_id
 pair_session_id = _selection_identity.pair_session_id
 scan_date = _selection_identity.scan_date
-binding = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_26_bind_pairs')
-xcpd = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_01_seeded_xcpd')
+from support.pipeline import _bound_plans as binding
+from support.pipeline._xcpd_contract import read_xcp_tsv
+from support.pipeline._xcpd_review import XcpdReview
 _analysis_tables = import_module('🔴06-export.code._05_01_analysis_tables')
 canonical_roi = _analysis_tables.canonical_roi
 read_tsv = _analysis_tables.read_tsv
@@ -26,7 +27,7 @@ ATLAS = _connectome.ATLAS
 N_ROI = _connectome.N_ROI
 UPPER = _connectome.UPPER
 require = _connectome.require
-from support.start._imaging import verified_handoff
+from support.pipeline._preprocessed_pairs import verified_handoff
 from support.start._study import template
 processing_time = import_module('support.workflow._00_12_processing_time')
 
@@ -71,7 +72,7 @@ def verified_exports(study, inputs, planned=None):
         return {}
     prep_path = folder / 'preprocessing.yaml'
     inputs.update(snapshot([folder / 'cohort.json', prep_path, handoff_path]))
-    handoff = verified_handoff(folder, persist=False)
+    handoff = verified_handoff(folder)
     bound = Path(handoff['binding_receipt'])
     inputs.update(snapshot([bound]))
     proof = binding.proof_files(bound)
@@ -99,7 +100,7 @@ def verified_exports(study, inputs, planned=None):
     inputs.update(snapshot([processed, config_path]))
     completed = json.loads(processed.read_text())
     require(handoff['pairs'] == completed['pairs'], 'processed_pairs_changed')
-    app = xcpd.Pipeline.completed_study(config_path)
+    app = XcpdReview.completed_study(config_path)
     inputs.update(snapshot([app.hub / 'configuration.json']))
     prep = yaml.safe_load(prep_path.read_text())
     config = json.loads(config_path.read_text())
@@ -186,7 +187,7 @@ def scan_result(run, scan, profile, bold):
             math.isclose(duration, float(scan['remaining_duration_sec']), abs_tol=1e-4), 'inconsistent_duration')
     if duration < profile['min_time']:
         return dict(status='insufficient_duration')
-    qc, = xcpd.read_xcp_tsv(run / 'run_qc.tsv').to_dict('records')
+    qc, = read_xcp_tsv(run / 'run_qc.tsv').to_dict('records')
     dice, fd, dvars = [float(qc[name]) for name in ('coreg_dice', 'mean_fd', 'mean_dvars_final')]
     require(np.isfinite([dice, fd, dvars]).all() and 0 <= dice <= 1 and fd >= 0 and dvars >= 0, 'invalid_qc')
     return dict(status='computed', labels=labels, edges=fc[UPPER], frames=(n, tr, kept),

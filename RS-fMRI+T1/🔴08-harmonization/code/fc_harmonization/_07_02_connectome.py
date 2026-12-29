@@ -1,5 +1,4 @@
 """Read a single archive-verified XCP-D 4S256 Pearson connectome."""
-from importlib import import_module
 from pathlib import Path
 import json
 import re
@@ -7,11 +6,8 @@ import re
 import numpy as np
 
 from support.pipeline._shared import sha
-_selection_identity = import_module('🔴01-selection.code.image_selection._01_05_selection_identity')
-image_id = _selection_identity.image_id
-scan_date = _selection_identity.scan_date
-participant = import_module('🔴07-quality-control.code._06_07_validate_inclusion').participant
-s10 = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_02_run_xcpd')
+from support.pipeline._scan_contract import image_id, participant, scan_date
+from support.pipeline import _xcpd_contract as s10
 
 ATLAS = '4S256Parcels'
 N_ROI = 256

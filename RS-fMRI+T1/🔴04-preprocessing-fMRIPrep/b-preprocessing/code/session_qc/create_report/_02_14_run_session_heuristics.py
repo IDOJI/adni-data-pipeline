@@ -22,7 +22,7 @@ import os
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
 
-SessionFilterPipeline = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.session_qc.create_report.scripts._02_18_session_pipeline').SessionFilterPipeline
+SessionFilterPipeline = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.session_qc.create_report.scripts._02_18_session_pipeline').SessionFilterPipeline
 
 
 # Keep this in sync with `SessionFilterPipeline.display_phase_summary`

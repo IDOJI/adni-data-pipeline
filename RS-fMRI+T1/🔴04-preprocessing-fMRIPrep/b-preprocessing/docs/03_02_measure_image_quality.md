@@ -22,13 +22,13 @@ with (out / "preprocessing.yaml").open("x") as stream:
 PY
 ```
 
-The [pair runner](../../a-preparation/code/bids_identity/_02_22_prepare_seeded_pair.py) verifies the source hashes, isolates the pair and writes `$RESULTS/pair/verified-config.yaml`. Confirm `CFG` points to that file and `CASE` to `$RESULTS/pair/processing`.
+The [pair runner](../code/bids_identity/_02_22_prepare_seeded_pair.py) verifies the source hashes, isolates the pair and writes `$RESULTS/pair/verified-config.yaml`. Confirm `CFG` points to that file and `CASE` to `$RESULTS/pair/processing`.
 
 ```sh
-python 🔴04-preprocessing-fMRIPrep/a-preparation/code/bids_identity/_02_22_prepare_seeded_pair.py prepare \
+python 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/bids_identity/_02_22_prepare_seeded_pair.py prepare \
   --receipt "$RECEIPT" --epi-key "$EPI_KEY" --runtime "$RESULTS/pair" \
   --template "$RESULTS/preprocessing.yaml" &&
-python 🔴04-preprocessing-fMRIPrep/a-preparation/code/bids_identity/_02_22_prepare_seeded_pair.py intake --config "$CFG"
+python 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/bids_identity/_02_22_prepare_seeded_pair.py intake --config "$CFG"
 ```
 
 Proceed only if `strict_upstream_eligible` is true for the intended session in `$CASE/results/step5/intake_decisions.tsv`. Otherwise inspect `phase_supported_upstream` and `failed_checks`.
@@ -38,11 +38,11 @@ Proceed only if `strict_upstream_eligible` is true for the intended session in `
 Preview the Docker command. Confirm the participant, session and both modalities before running it.
 
 ```sh
-python 🔴04-preprocessing-fMRIPrep/a-preparation/code/bids_identity/_02_22_prepare_seeded_pair.py dry-run --stage mriqc --config "$CFG"
+python 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/bids_identity/_02_22_prepare_seeded_pair.py dry-run --stage mriqc --config "$CFG"
 ```
 
 ```sh
-python 🔴04-preprocessing-fMRIPrep/a-preparation/code/bids_identity/_02_22_prepare_seeded_pair.py run --stage mriqc --config "$CFG"
+python 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/bids_identity/_02_22_prepare_seeded_pair.py run --stage mriqc --config "$CFG"
 ```
 
 Open the reports under `$CASE/derivatives/mriqc/`. Before [running fMRIPrep](03_04_process_sessionwise.md), check the latest MRIQC `run.json` under `$CASE/logs/` for `execution_completed_QC_required`, `exit_code: 0` and `input_unchanged: true`. A separately maintained YAML uses the [standalone runner](03_04_process_sessionwise.md#standalone-configuration).

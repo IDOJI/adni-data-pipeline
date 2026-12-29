@@ -1,66 +1,24 @@
-"""Convert selected ADNI DICOM series to participant NIfTI folders or a BIDS dataset."""
-from importlib import import_module
-from pathlib import Path
+"""Historical direct DICOM and date-based BIDS conversions for migration only."""
 from collections import Counter, defaultdict
-from datetime import date
-import hashlib
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import json
-import math
 import os
 import re
 import shutil
 import subprocess
-from tempfile import TemporaryDirectory
 
-import nibabel as nib
 import pydicom
 
-from support.pipeline._shared import new_output, proof_files, read, sha, true, write
-_selection_identity = import_module('🔴01-selection.code.image_selection._01_05_selection_identity')
-SELECTION_VERSION = _selection_identity.VERSION
-MAPPING_FIELDS = _selection_identity.MAPPING_FIELDS
-image_id = _selection_identity.image_id
-pair_session_id = _selection_identity.pair_session_id
-scan_date = _selection_identity.scan_date
-EVIDENCE = Path('sourcedata/conversion')
-GENERATOR = 'ADNI Image ID conversion'
-TIERS = {'source_qc_pass', 'for_qc_review'}
-PARTICIPANT = re.compile(r'\d{3}_S_\d{4,}')
-HASH_FIELDS = ['SOURCE_PTID', 'STUDY_DATE', 'MODALITY', 'SOURCE_IMAGE_ID', 'SERIES_UID',
-               'NIFTI_SHA256', 'BIDS_NIFTI', 'CONVERTED_JSON_SHA256', 'DICOM_MANIFEST_SHA256']
-ORIGINAL_HASH_FIELDS = ['ORIGINAL_NIFTI' if field == 'BIDS_NIFTI' else field for field in HASH_FIELDS]
-AUDIT_FIELDS = ['IMAGE_ID', 'PTID', 'MRI_STUDY_DATE', 'MODALITY', 'DOWNLOAD_TIER', 'status', 'reason', 'bids_nifti']
+from support.pipeline._shared import new_output, proof_files, read, sha, write
+from support.pipeline._scan_contract import (
+    AUDIT_FIELDS, EVIDENCE, GENERATOR, HASH_FIELDS, ORIGINAL_HASH_FIELDS, PARTICIPANT, HeldSeries,
+    image_id, original_stem, pair_mapping, pair_stem, save, scan_date, selected_rows,
+    validate_image, write_evidence,
+)
+
 HEADER_TAGS = ['SeriesInstanceUID', 'SOPInstanceUID', 'Modality', 'PatientID', 'StudyDate',
                'AcquisitionDate', 'AcquisitionDateTime']
-
-
-class HeldSeries(ValueError):
-    """An individual acquisition needs review before it can be published."""
-
-
-def save(path, value):
-    path.write_text(json.dumps(value, indent=2, allow_nan=False) + '\n')
-
-
-def selected_rows(proof):
-    registry = read(proof['outputs']['candidates']['path'])
-    if proof.get('kind') == SELECTION_VERSION:
-        rows = [r for r in registry if true(r['PAIR_SELECTED'])]
-        if any(r['DOWNLOAD_TIER'] != 'source_qc_pass' for r in rows):
-            raise ValueError('Selected pair contains a source-QC hold.')
-    else:
-        rows = [r for r in registry if r['DOWNLOAD_TIER'] in TIERS]
-    ids = [r['IMAGE_ID'] for r in rows]
-    download = Path(proof['outputs']['download']['path']).read_text().splitlines()
-    if not ids and proof.get('kind') == SELECTION_VERSION:
-        raise ValueError('Stage 1 selected no complete pairs. Check its pairing review before conversion.')
-    if not ids or len(set(ids)) != len(ids) or sorted('I' + i for i in ids) != sorted(download):
-        raise ValueError('Download list and selected Image IDs are empty, duplicated or inconsistent.')
-    for r in rows:
-        if (not PARTICIPANT.fullmatch(r['PTID']) or r['MODALITY'] not in ('T1', 'EPI')
-                or r['IMAGE_ID'] != image_id(r['IMAGE_ID']) or r['MRI_STUDY_DATE'] != scan_date(r['MRI_STUDY_DATE'])):
-            raise ValueError('Invalid identifier in the Stage 1 selection.')
-    return sorted(rows, key=lambda r: (r['PTID'], r['MRI_STUDY_DATE'], r['MODALITY'], int(r['IMAGE_ID'])))
 
 
 def source_index(root, ids):
@@ -143,36 +101,6 @@ def snapshot_series(src, inputs, row):
     return evidence
 
 
-def validate_image(nii, meta, row):
-    """Check the converted image and acquisition metadata against the selected series."""
-    try:
-        shape = nib.load(nii).shape
-        if not isinstance(meta, dict) or len(shape) != (3 if row['MODALITY'] == 'T1' else 4) or min(shape) < 1:
-            raise HeldSeries('Converted dimensions or sidecar disagree with the selected modality')
-        image_type = meta.get('ImageType', [])
-        if isinstance(image_type, str):
-            image_type = image_type.split('\\')
-        if (set(image_type) & {'P', 'PHASE', 'REAL', 'IMAGINARY'}
-                or meta.get('ComplexImageComponent') in {'PHASE', 'REAL', 'IMAGINARY'}):
-            raise HeldSeries('Phase, real or imaginary component cannot be published as a magnitude image')
-        if meta.get('SeriesInstanceUID', row['SERIES_UID']) != row['SERIES_UID']:
-            raise HeldSeries('Converter sidecar series UID differs from DICOM')
-        if any(image_id(meta[k]) != row['IMAGE_ID'] for k in ('ImageID', 'ImageUID', 'LONIImage') if k in meta):
-            raise HeldSeries('Converter sidecar Image ID differs from the source folder')
-        if any(scan_date(str(meta[k]).split('T')[0]) != row['MRI_STUDY_DATE']
-               for k in ('StudyDate', 'AcquisitionDate', 'AcquisitionDateTime') if meta.get(k)):
-            raise HeldSeries('Converter sidecar date differs from Stage 1')
-        meta.update(SeriesInstanceUID=row['SERIES_UID'], ImageID=row['IMAGE_ID'])
-        if row['MODALITY'] == 'EPI':
-            tr = float(meta.get('RepetitionTime', 0))
-            if shape[3] < 2 or not math.isfinite(tr) or tr <= 0:
-                raise HeldSeries('Resting BOLD needs multiple volumes and a positive repetition time')
-            meta['TaskName'] = 'rest'
-        return meta
-    except (nib.filebasedimages.ImageFileError, ValueError, TypeError) as exc:
-        raise HeldSeries(str(exc)) from exc
-
-
 def convert_one(exe, src, row, work, logs, dataset, stem):
     inputs, products = work / 'inputs', work / 'outputs'
     files = snapshot_series(src, inputs, row)
@@ -195,7 +123,11 @@ def convert_one(exe, src, row, work, logs, dataset, stem):
         meta = json.loads(sidecar.read_text())
     except ValueError as exc:
         raise HeldSeries('Invalid converter sidecar JSON') from exc
-    save(sidecar, validate_image(nii, meta, row))
+    validate_image(nii, meta, row)
+    meta.update(SeriesInstanceUID=row['SERIES_UID'], ImageID=row['IMAGE_ID'])
+    if row['MODALITY'] == 'EPI':
+        meta['TaskName'] = 'rest'
+    save(sidecar, meta)
     source_record = logs / ('I' + row['IMAGE_ID'] + '.json')
     save(source_record, dict(image_id=row['IMAGE_ID'], source_dir=str(src), series_uid=row['SERIES_UID'],
                              options=options, instances=files))
@@ -208,12 +140,6 @@ def convert_one(exe, src, row, work, logs, dataset, stem):
                 NIFTI_SHA256=sha(output), CONVERTED_JSON_SHA256=sha(json_output), DICOM_MANIFEST_SHA256=sha(source_record))
 
 
-def original_stem(row):
-    ptid, modality = row['PTID'], row['MODALITY']
-    filename = f"{ptid}_{modality}_{row['MRI_STUDY_DATE']}_I{row['IMAGE_ID']}"
-    return Path(ptid, modality, filename)
-
-
 def bids_stems(rows):
     counts = Counter()
     for row in rows:
@@ -224,41 +150,6 @@ def bids_stems(rows):
         run = f'run-{counts[sub, ses, modality]:02d}'
         leaf = f'{sub}_{ses}_task-rest_{run}_bold' if modality == 'EPI' else f'{sub}_{ses}_{run}_T1w'
         yield sub, ses, Path(sub, ses, 'func' if modality == 'EPI' else 'anat', leaf)
-
-
-def pair_mapping(proof, rows):
-    """Validate the receipt-bound Stage 1 mapping against the actual acquisitions."""
-    if proof.get('kind') != SELECTION_VERSION:
-        return None
-    mapping = read(proof['outputs']['mapping']['path'], MAPPING_FIELDS)
-    sources = {r['IMAGE_ID']: r for r in rows}
-    used, epis = set(), set()
-    for pair in mapping:
-        ptid = pair['subject_id']
-        epi, t1 = pair['epi_image_id'], pair['t1_image_id']
-        if (not PARTICIPANT.fullmatch(ptid) or pair['bids_subject_id'] != 'sub-' + ptid.replace('_', '')
-                or pair['bids_session_id'] != pair_session_id(epi, t1) or epi in epis):
-            raise ValueError('Invalid or duplicated subject/session in the Stage 1 mapping.')
-        epis.add(epi)
-        for modality, token in [('EPI', epi), ('T1', t1)]:
-            iid = image_id(token)
-            source = sources.get(iid)
-            if (token != 'I' + iid or not source or source['PTID'] != ptid or source['MODALITY'] != modality
-                    or source['MRI_STUDY_DATE'] != pair[modality.lower() + '_date']):
-                raise ValueError('Mapping and selected acquisition identity disagree.')
-            used.add(iid)
-        gap = (date.fromisoformat(pair['t1_date']) - date.fromisoformat(pair['epi_date'])).days
-        if str(gap) != pair['interval_days']:
-            raise ValueError('Mapping interval differs from the two acquisition dates.')
-    if used != set(sources):
-        raise ValueError('Selected Image IDs differ from the mapped pairs.')
-    return mapping
-
-
-def pair_stem(pair, modality):
-    sub, ses = pair['bids_subject_id'], pair['bids_session_id']
-    folder, suffix = ('func', 'task-rest_bold') if modality == 'EPI' else ('anat', 'T1w')
-    return Path(sub, ses, folder, f'{sub}_{ses}_{suffix}')
 
 
 def conversion_stems(rows, mapping):
@@ -324,14 +215,6 @@ def write_bids_metadata(dataset, scans, generators, *, paired=False):
         'Private ADNI structural T1w and resting-state BOLD acquisitions. Sessions use the original scan date. '
         'Repeat acquisitions within a modality and session are ordered by Image ID. The table '
         'sourcedata/conversion/conversion-audit.tsv links each selected ID to its conversion outcome.\n')
-
-
-def write_evidence(out, rows_evidence, audits, hash_fields, audit_fields, receipt, selection_hash, **provenance):
-    write(out / 'conversion-hashes.csv', rows_evidence, hash_fields)
-    write(out / 'conversion-audit.tsv', audits, audit_fields)
-    save(out / 'conversion.json', dict(selection=str(receipt) if receipt else None, selection_sha256=selection_hash,
-         evidence_sha256=sha(out / 'conversion-hashes.csv'), audit_sha256=sha(out / 'conversion-audit.tsv'),
-         **provenance))
 
 
 def convert(receipt, dicom, destination, *, original=False):
@@ -404,21 +287,3 @@ def convert(receipt, dicom, destination, *, original=False):
             raise ValueError('Selection changed or output already exists. Use a fresh conversion directory.')
         dataset.rename(destination)
     return len({r['SOURCE_IMAGE_ID'] for r in evidence}), len(rows)
-
-
-def convert_images(args, destination, selection):
-    from support.start._study import save_handoff, selection_receipt
-
-    receipt, _ = selection_receipt(args.study, selection)
-    dicom = (args.dicom or args.study / 'LONI_download/sourcedata').expanduser().resolve()
-    done, total = convert(receipt, dicom, destination, original=True)
-    audit = destination / EVIDENCE / 'conversion-audit.tsv'
-    for row in read(audit):
-        if row['status'] != 'converted':
-            image = {'epi' if row['MODALITY'] == 'EPI' else 't1': row['IMAGE_ID']}
-            args.errors.add(row['reason'], status='Held', subject=row['PTID'],
-                            session=row.get('bids_session_id', ''), evidence=audit, **image)
-    print(f'Converted {done}/{total} Image IDs. See {audit}')
-    if done != total:
-        raise ValueError('Some images are held or missing. Review the conversion audit.')
-    save_handoff(args.study, args.action, destination, destination / EVIDENCE / 'conversion.json')

@@ -6,7 +6,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 AnchorTable = import_module('legacy.clinica.code.create_mastersheet.parsers._02_07_anchors').AnchorTable
 DICOMMetadata = import_module('legacy.clinica.code.create_mastersheet.parsers._02_11_dicom_parser').DICOMMetadata
-NiftiParser = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.session_qc._02_12_nifti_parser').NiftiParser
+NiftiParser = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.session_qc._02_12_nifti_parser').NiftiParser
 StructuralProbe = import_module('legacy.clinica.code.create_mastersheet.parsers._02_13_structural_probe').StructuralProbe
 dcm_keep_fields = import_module('legacy.clinica.code.create_mastersheet.config._02_06_dicom_fields').dcm_keep_fields
 DefaultFlatStrategy = import_module('legacy.clinica.code.create_mastersheet.parsers.path_strategies._02_09_default_flat').DefaultFlatStrategy

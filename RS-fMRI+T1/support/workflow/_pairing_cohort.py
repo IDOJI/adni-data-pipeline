@@ -9,13 +9,11 @@ import re
 
 from support.pipeline._shared import read, sha, snapshot, write
 selection = import_module('🔴01-selection.code.image_selection._01_04_select_images')
-_selection_identity = import_module('🔴01-selection.code.image_selection._01_05_selection_identity')
+from support.pipeline import _scan_contract as _selection_identity
 VERSION = _selection_identity.VERSION
 image_id = _selection_identity.image_id
 scan_date = _selection_identity.scan_date
-_bind_pairs = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_26_bind_pairs')
-proof_files = _bind_pairs.proof_files
-verify_plan = _bind_pairs.verify_plan
+from support.pipeline._bound_plans import proof_files, verify_plan
 
 POLICIES = {'same_day': 0, 'days_90': 90, 'days_180': 180, 'days_365': 365,
             'unrestricted': None, 'past_only': None}

@@ -4,8 +4,8 @@
 
 ## Export a pair
 
-The dispatcher starts the exporter, which reuses two XCP-D helpers and calls R for RDS files. [Check the exported files and load a matrix](05_01_load_analysis_outputs.md)
+The exporter checks each completed pair against the study receipt and verifies the connectivity matrix against the regional time series. [Check the exported files and load a matrix](05_01_load_analysis_outputs.md)
 
-[![05_00 calls the shared dispatcher, which invokes 05_01. The exporter uses helpers from 05_03 and calls 05_02 for RDS.](../../../.github/diagrams/05_00_code_export.png)](../../../.github/diagrams/05_00_code_export.png)
+[![The export command calls the analysis tables module, which reads scan metadata and calls R for RDS output.](../../../.github/diagrams/05_00_code_export.png)](../../../.github/diagrams/05_00_code_export.png)
 
-[Mermaid source](../../../.github/diagrams/05_00_code_export.mmd) · [Shared dispatcher](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py)
+[Mermaid source](../../../.github/diagrams/05_00_code_export.mmd) · [Export command](../code/05_00_export.py) · [Analysis tables](../code/_05_01_analysis_tables.py)

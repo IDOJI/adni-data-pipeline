@@ -3,10 +3,16 @@
 import argparse
 import os
 import glob
-import re
 import subprocess
 import numpy as np
 import pandas as pd
+import sys
+from pathlib import Path
+
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from support.pipeline._imaging_metrics import parse_euler_from_log
 
 
 def parse_sub_ses(fs_subject_name):
@@ -28,33 +34,6 @@ def parse_sub_ses(fs_subject_name):
     if sub is None:
         sub = fs_subject_name
     return sub, ses
-
-
-def parse_euler_from_log(log_file):
-    """
-    Parse Euler numbers from a recon-all.log file using the pattern:
-
-      ... orig.nofix lheno <lh_value>, rheno <rh_value> ...
-
-    Returns (lh_en, rh_en) as floats, or (None, None) if not found.
-    """
-    eno_line = None
-    with open(log_file, "r") as f:
-        for line in f:
-            if re.search(r"orig\.nofix lheno", line):
-                eno_line = line
-
-    if eno_line is None:
-        return None, None
-
-    parts = eno_line.split()
-    try:
-        lh = float(parts[3].rstrip(","))  # remove trailing comma
-        rh = float(parts[6])
-    except (IndexError, ValueError):
-        return None, None
-
-    return lh, rh
 
 
 def compute_euler_with_mris(fs_subject_dir):

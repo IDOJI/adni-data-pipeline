@@ -151,7 +151,7 @@ def inspect_protocol(root=None, *, require_clean=True):
 
 
 def qc_script(protocol, name):
-    """Locate the numbered QC scripts used by the integrated XCP-D runner."""
+    """Locate the historical QC sources for archived migration hash checks."""
     scripts = {
         'summarize_motion_from_confounds': '_06_02_summarize_motion_from_confounds.py',
         'extract_euler_from_freesurfer': '_06_03_extract_euler_from_freesurfer.py',

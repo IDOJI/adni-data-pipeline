@@ -13,8 +13,8 @@ import pandas as pd
 
 from support.pipeline._shared import sha
 from support.pipeline._session_mapping import mapped_pair, session_index
-offload_completed = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_06_offload_completed')
-s10 = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_02_run_xcpd')
+from support.pipeline._completed_pair import verify_completed_pair
+from support.pipeline import _xcpd_contract as s10
 _summarize_scans = import_module('🔴06-export.code._05_03_summarize_scans')
 Row = _summarize_scans.Row
 freesurfer = _summarize_scans.freesurfer
@@ -321,7 +321,7 @@ def export_study(folder, file_format):
         pair = case / "results" / link.parent.name / link.name
         require(epi.isdecimal() and link.is_symlink() and link.resolve() == pair and case.resolve() == case,
                 "Published study pair points outside its verified case")
-        offload_completed.verify_completed_pair(case, pair)
+        verify_completed_pair(case, pair)
         destination = out / link.parent.name / link.name
         require(destination.parent.resolve() == destination.parent, f"Unexpected export symlink: {destination.parent}")
         status = pair_export(pair, config_id, destination, file_format)

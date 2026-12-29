@@ -51,15 +51,15 @@ The motion, Euler, inclusion, visit and table utilities include work from the [s
 
 ### Cohort review commands
 
-The entry point dispatches one action. Preview and finalization use cohort IQM flags, visual review and phase-encoding checks. Clinical assessment reads the finalized cohort.
+The `iqms` action computes MRIQC flags for the whole cohort. Preview and finalization combine these flags with visual review and phase-encoding checks. Clinical assessment reads the finalized cohort.
 
-[![The cohort review entry dispatches iqms, finalize or clinical. The clinical validators exchange the matched visit table.](../../../.github/diagrams/06_00_code_commands.png)](../../../.github/diagrams/06_00_code_commands.png)
+[![The cohort review command prepares IQM flags, previews or finalizes imaging decisions, and checks clinical eligibility against matched visits.](../../../.github/diagrams/06_00_code_commands.png)](../../../.github/diagrams/06_00_code_commands.png)
 
-[Mermaid source](../../../.github/diagrams/06_00_code_commands.mmd) · [Dispatcher](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py) · [Shared coordinator](../../support/start/_imaging.py)
+[Mermaid source](../../../.github/diagrams/06_00_code_commands.mmd) · [Cohort review](../code/_06_11_cohort_review.py) · [MRIQC flags](../code/06_08_mriqc_outliers.R) · [Imaging decisions](../../support/pipeline/_xcpd_review.py)
 
 ### Standalone QC and reporting tools
 
-The XCP-D backend also uses functions from 06_02 and 06_03 to measure motion and Euler numbers.
+The standalone tools and XCP-D use the same [motion and Euler calculations](../../support/pipeline/_imaging_metrics.py).
 
 [![Motion and Euler summaries feed standalone inclusion decisions. Included sessions feed clinical timelines. A separate counts table summarizes attrition. A separate utility checks usable duration.](../../../.github/diagrams/06_00_code_utilities.png)](../../../.github/diagrams/06_00_code_utilities.png)
 

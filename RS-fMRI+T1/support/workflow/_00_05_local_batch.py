@@ -207,7 +207,7 @@ def prepare(path, *, configure_resources=None):
     # Prepare only after both the existing scientific policy and exact-pair gate agree.
     template = {**cfg['preprocessing_template'], 'runtime': '/unused', 'runs': []}
     (root / 'config/preprocessing-template.yaml').write_text(yaml.safe_dump(template, sort_keys=False))
-    guarded = module('guarded', '🔴04-preprocessing-fMRIPrep/a-preparation/code/bids_identity/_02_21_prepare_pair.py')
+    guarded = module('guarded', '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/bids_identity/_02_21_prepare_pair.py')
     routes = {}
     for case in cases:
         sub = case['subject']
@@ -340,7 +340,7 @@ class Batch:
         self.slot.configure(self.cfg['shared_compute_root'])
         self.post_lock = threading.Lock()
         self.event_lock = threading.Lock()
-        self.continuation = module('continuation', '🔴04-preprocessing-fMRIPrep/a-preparation/code/bids_identity/_02_23_verify_continuation.py')
+        self.continuation = module('continuation', '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/bids_identity/_02_23_verify_continuation.py')
         self.source_review = module('source_review', 'support/workflow/_source_review.py')
 
     def state(self, sub):

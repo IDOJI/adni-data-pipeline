@@ -46,7 +46,7 @@ def test_manual_publication_requires_completed_pair(tmp_path):
     template['freesurfer_license'] = str(tmp_path / 'license.txt')
     config = tmp_path / 'template.yaml'
     config.write_text(yaml.safe_dump(template))
-    guard = toy.load_module('🔴04-preprocessing-fMRIPrep/a-preparation/code/bids_identity/_02_22_prepare_seeded_pair.py')
+    guard = toy.load_module('🔴04-preprocessing-fMRIPrep/b-preprocessing/code/bids_identity/_02_22_prepare_seeded_pair.py')
     guard.prepare(binding / '07.binding-receipt.json', plan['epi_key'], tmp_path / 'pair', config)
     publisher = ROOT / '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_06_publish_pairs.py'
     result = subprocess.run([sys.executable, str(publisher), '--root', str(tmp_path)], capture_output=True, text=True)

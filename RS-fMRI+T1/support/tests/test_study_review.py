@@ -7,34 +7,40 @@ import sys
 
 import pytest
 
-from test_study_commands import cli, imaging, make_existing_original, mayo_phase_row, study_inputs
+from test_study_commands import cli, make_existing_original, mayo_phase_row, study_inputs
 from test_source_qc import write
 from test_xcpd_integrated import cfg, finalrow
+from support.pipeline import _xcpd_review as xcpd
 from support.pipeline._shared import read, sha
+from support.start._study import LAB, PIPELINE, settings
 
 
 @pytest.fixture
-def cohort(tmp_path, monkeypatch, imaging, cfg):
+def review_module():
+    return import_module('🔴07-quality-control.code._06_11_cohort_review')
+
+
+@pytest.fixture
+def cohort(tmp_path, monkeypatch, review_module, cfg):
     """Run real cohort aggregation against one synthetic, already processed run."""
-    xcpd = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_01_seeded_xcpd')
     folder = tmp_path / '03-imaging'
-    app = xcpd.Pipeline.__new__(xcpd.Pipeline)
+    app = xcpd.XcpdReview.__new__(xcpd.XcpdReview)
     app.root, app.config_id = folder, 'test'
     app.hub = folder / 'postprocessing/test'
     app.hub.mkdir(parents=True)
-    app.cfg = dict(cfg, repo=str(imaging.PIPELINE))
+    app.cfg = dict(cfg, repo=str(PIPELINE))
     pair = folder / 'results/synthetic/pair'
     row = dict(finalrow(), source_pair=str(pair), site='999')
     xcpd.save(app.stage_dir(pair) / 'pre_qc.json', dict(config_id='test', rows=[row]))
     app.pairs = lambda: [pair]
     app.merge = lambda rows: rows
     app.verify_final_output_files = lambda row: None
-    monkeypatch.setattr(xcpd.Pipeline, 'completed_study', lambda path: app)
-    monkeypatch.setattr(imaging, 'qc_pairs', lambda folder, app: None)
+    monkeypatch.setattr(xcpd.XcpdReview, 'completed_study', lambda path: app)
+    monkeypatch.setattr(review_module, 'qc_pairs', lambda folder, app: None)
     (folder / 'xcpd.json').write_text('{}')
     flags = folder / 'cohort-iqms/all_IQMs_with_QC_flags_clean.tsv'
     xcpd.tsv(flags, [dict(sub=row['sub'], ses=row['ses'], exclude_mriqc=0)])
-    entry = imaging.LAB / '🔴07-quality-control/code/06_00_review_cohort.py'
+    entry = LAB / '🔴07-quality-control/code/06_00_review_cohort.py'
 
     def run(*args):
         monkeypatch.setattr(sys, 'argv', [str(entry), str(tmp_path), *args])
@@ -44,7 +50,6 @@ def cohort(tmp_path, monkeypatch, imaging, cfg):
 
 
 def test_preview_then_review_small_site_and_finalize(cohort, capsys):
-    xcpd = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_01_seeded_xcpd')
     app, pointer, run = cohort
     visual = app.hub / 'visual_review.tsv'
     report = app.hub / 'review-preview.tsv'
@@ -95,9 +100,8 @@ def test_intentional_deferral_keeps_pending_runs_out_of_inclusion(cohort):
     ('PA', '', 'include'), ('Indeterminate', '', 'include'), (None, '', 'include'),
     ('AP', 'pass', 'include'), ('AP', 'fail', 'exclude'), ('AP', 'pending', 'pending_review'),
 ])
-def test_phase_review_from_bound_json_to_final_inclusion(cohort, imaging, monkeypatch, direction, decision, expected):
+def test_phase_review_from_bound_json_to_final_inclusion(cohort, review_module, monkeypatch, direction, decision, expected):
     from openpyxl import load_workbook
-    xcpd = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_01_seeded_xcpd')
 
     app, pointer, run = cohort
     folder, study = pointer.parent, pointer.parent.parent
@@ -115,10 +119,10 @@ def test_phase_review_from_bound_json_to_final_inclusion(cohort, imaging, monkey
     cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study, *options)
     receipt = study / '02-bids/binding/07.binding-receipt.json'
     plan, = json.loads((receipt.parent / '05.execution-plans.json').read_text())
-    imaging.settings(folder / 'cohort.json', dict(receipt=receipt, sha256=sha(receipt), epi_keys=[plan['epi_key']]))
+    settings(folder / 'cohort.json', dict(receipt=receipt, sha256=sha(receipt), epi_keys=[plan['epi_key']]))
     pair, = app.pairs()
     sub, ses = 'sub-' + plan['subject'], 'ses-' + plan['session']
-    monkeypatch.setattr(imaging, 'qc_pairs', lambda folder, app: {pair: (sub, ses)})
+    monkeypatch.setattr(review_module, 'qc_pairs', lambda folder, app: {pair: (sub, ses)})
     pre = app.stage_dir(pair) / 'pre_qc.json'
     data = xcpd.load(pre)
     data['rows'][0].update(sub=sub, ses=ses, ptid=plan['ptid'], epi_image_id='200', mt1_image_id='100')
@@ -189,6 +193,6 @@ def test_nondefault_binding_requires_selection_before_preprocessing(tmp_path):
         receipt = bindings / name / '07.binding-receipt.json'
         receipt.parent.mkdir(parents=True)
         receipt.write_text('{}')
-        result = cli('🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py', tmp_path, 'preprocess', '--dry-run', success=False)
+        result = cli('🔴04-preprocessing-fMRIPrep/b-preprocessing/code/03_00_preprocess.py', tmp_path, '--dry-run', success=False)
         assert '--binding' in result.stderr and 'non-default' in result.stderr
         assert not (tmp_path / '03-imaging').exists()

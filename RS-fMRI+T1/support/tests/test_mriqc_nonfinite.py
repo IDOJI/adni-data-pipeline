@@ -12,7 +12,7 @@ import subprocess
 import pytest
 
 LAB = Path(__file__).resolve().parents[2]
-R_SOURCE = LAB / "🔴04-preprocessing-fMRIPrep/b-preprocessing/code/diagnostics/03_09_mriqc_outliers.R"
+R_SOURCE = LAB / "🔴07-quality-control/code/06_08_mriqc_outliers.R"
 
 
 @pytest.fixture(scope="module")

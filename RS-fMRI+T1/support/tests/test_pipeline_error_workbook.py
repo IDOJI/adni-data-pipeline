@@ -5,12 +5,12 @@ from openpyxl import load_workbook
 from openpyxl.workbook.workbook import Workbook
 import pytest
 
-from test_study_commands import cli, imaging
+from test_study_commands import cli, postprocessing
 
 
 def test_cli_appends_failures_from_two_stages_to_one_workbook(tmp_path):
     cli('🔴01-selection/code/01_00_select_scans.py', tmp_path, success=False)
-    cli('🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py', tmp_path, 'preprocess', success=False)
+    cli('🔴04-preprocessing-fMRIPrep/b-preprocessing/code/03_00_preprocess.py', tmp_path, success=False)
     sheet = load_workbook(tmp_path / 'metadata/pipeline_errors.xlsx')['Errors']
     headers, *rows = sheet.values
     errors = [dict(zip(headers, row)) for row in rows]
@@ -48,7 +48,7 @@ def test_concurrent_appends_and_failed_write_preserve_workbook(tmp_path, monkeyp
     assert list(path.parent.glob('*.xlsx')) == [path]
 
 
-def test_xcpd_failure_and_skip_include_image_ids_and_evidence(tmp_path, imaging):
+def test_xcpd_failure_and_skip_include_image_ids_and_evidence(tmp_path, postprocessing):
     from support.start._error_log import StudyErrors
 
     errors = StudyErrors(tmp_path, '05-postprocessing', 'postprocess')
@@ -58,7 +58,7 @@ def test_xcpd_failure_and_skip_include_image_ids_and_evidence(tmp_path, imaging)
         (attempt / 'output_validation.json').write_text('{"xcpd_errors": ["validation detail"]}')
         app = SimpleNamespace(run_one=lambda row: outcome, latest=lambda row: (attempt, {'status': outcome}))
         row = dict(ptid='999_S_9999', epi_image_id=epi, mt1_image_id='100', ses=f'ses-EPII{epi}T1I100')
-        assert imaging.run_xcpd_case(app, row, errors) == outcome
+        assert postprocessing.run_xcpd_case(app, row, errors) == outcome
     errors.save()
     sheet = load_workbook(errors.path)['Errors']
     assert [(sheet[f'D{i}'].value, sheet[f'F{i}'].value) for i in (2, 3)] == [

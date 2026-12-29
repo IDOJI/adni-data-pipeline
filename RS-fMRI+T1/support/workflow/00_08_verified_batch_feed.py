@@ -13,7 +13,7 @@ R=H=D=OUT=GATE=None
 PY=sys.executable
 qmod = import_module('support.workflow._00_07_queue_service')
 binding = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_26_bind_pairs')
-continuation = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_23_verify_continuation')
+continuation = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.bids_identity._02_23_verify_continuation')
 rolling = import_module('support.workflow._00_06_rolling')
 from support.workflow import _source_review as source_review
 

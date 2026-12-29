@@ -1,4 +1,5 @@
 """Guard a unified owned pipeline with preserved provenance and optional pins."""
+import ast
 import configparser
 import hashlib
 import json
@@ -153,12 +154,17 @@ def test_stage_readme_is_a_complete_default_route(stage):
     elif stage == '🔴02-dicom-to-nifti':
         assert 'LONI_download/sourcedata/' in inputs and '07.run-manifest.json' in inputs
         assert all(value in output for value in ('nifti_from_dicom/<PTID>/', '`EPI/`', '`T1/`', 'matching JSON'))
-        assert 'check the conversion audit' in output
+        assert all(label in inputs for label in ('ADNI_raw_dcm/', 'Subject ID', 'Scan name', 'Acquisition date and time',
+                                                  'Image ID', 'DICOM file'))
+        assert 'dcm2niix' in output and 'unchanged' in output
     elif stage in ('🔴03-bids', '🔴04-preprocessing-fMRIPrep/a-preparation') or stage in cleanup:
         assert blocks[0].count('/.venv/bin/python') == 1
         assert blocks[0].endswith(f'/{stage}/code/{STAGES[stage]}" "$ADNI_WORK_DIR"')
         if stage == '🔴03-bids':
-            assert 'conversion-audit.tsv' in output and 'binding' not in page.lower()
+            assert 'Step 2 Results' in inputs and 'Step 1' not in inputs
+            assert 'bids_path_mapping.json' in output and 'original-json/' in output
+            assert all(key in output for key in ('ADNISubjectID', 'ImageID', 'StudyDate', 'TaskName'))
+            assert 'binding' not in page.lower() and 'conversion-audit.tsv' not in output
         elif stage == '🔴04-preprocessing-fMRIPrep/a-preparation':
             assert 'PREPROCESSING_READY=True' in output and '07.binding-receipt.json' in output
             assert '### 🟨 ' in output
@@ -288,12 +294,56 @@ def test_slurm_task_parses_arguments_before_opening_a_study(tmp_path):
     assert not list(tmp_path.iterdir())
 
 
+def test_stage_commands_never_load_another_stage():
+    """Trace imports and literal script paths through support without importing study commands."""
+    extensions = {'.py', '.R', '.sh', '.slurm'}
+    owners = {ROOT / stage / 'code': stage for stage in ALL_STAGES}
+    sources = {p for p in tracked_paths(ROOT) if p.suffix in extensions and p.is_file()
+               and not p.is_relative_to(ROOT / 'legacy') and 'tests' not in p.parts}
+    modules = {'.'.join(p.relative_to(ROOT).with_suffix('').parts): p for p in sources if p.suffix == '.py'}
+    script_paths = {p.relative_to(ROOT).as_posix(): p for p in sources}
+    graph = {}
+    for path in sources:
+        text = path.read_text()
+        edges = {p for key, p in script_paths.items() if key in text}
+        if path.suffix == '.py':
+            for node in ast.walk(ast.parse(text)):
+                if isinstance(node, ast.ImportFrom):
+                    base = node.module or ''
+                    if node.level:
+                        parent = path.parents[node.level - 1].relative_to(ROOT)
+                        base = '.'.join((*parent.parts, base)).rstrip('.')
+                    names = [base, *(f'{base}.{alias.name}' for alias in node.names)]
+                elif isinstance(node, ast.Import):
+                    names = [alias.name for alias in node.names]
+                elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+                    names = [node.value]  # import_module, runpy and python -m
+                else:
+                    continue
+                edges.update(modules[key] for key in names if key in modules)
+        graph[path] = edges
+
+    for root, stage in owners.items():
+        pending = [p for p in sources if p.is_relative_to(root)]
+        visited = set()
+        while pending:
+            path = pending.pop()
+            if path in visited:
+                continue
+            visited.add(path)
+            for target in graph[path]:
+                if target.relative_to(ROOT).parts[0].startswith('🔴'):
+                    assert target.is_relative_to(root), (stage, path, target)
+                pending.append(target)
+
+
+
 def test_bids_commands_use_only_numbered_sources(tmp_path, monkeypatch):
     # Exercise source files with no installed aliases or inherited search paths.
     root = tmp_path / 'checkout with spaces/RS-fMRI+T1'
     for source in tracked_paths(ROOT):
         relative = source.relative_to(ROOT)
-        if relative.parts[0] not in {'🔴01-selection', '🔴03-bids', '🔴04-preprocessing-fMRIPrep', 'support'}:
+        if relative.parts[0] not in {'🔴01-selection', '🔴02-dicom-to-nifti', '🔴03-bids', '🔴04-preprocessing-fMRIPrep', 'support'}:
             continue
         if source.suffix != '.py':
             continue
@@ -317,7 +367,7 @@ sys.path.insert(0, str(root))
 module = import_module(sys.argv[2])
 assert Path(module.__file__).resolve() == root.joinpath(*sys.argv[2].split('.')).with_suffix('.py')
 '''
-    for module in ('🔴04-preprocessing-fMRIPrep.a-preparation.code._02_27_restore_phase_encoding', '🔴03-bids.code._02_03_convert_dicom',
+    for module in ('🔴04-preprocessing-fMRIPrep.a-preparation.code._02_27_restore_phase_encoding', '🔴02-dicom-to-nifti.code._02_03_convert_dicom',
                    '🔴03-bids.code._02_25_original_to_bids', '🔴01-selection.code.image_selection._01_06_series_evidence'):
         subprocess.run([sys.executable, '-I', '-B', '-c', probe, root, module], cwd=tmp_path, check=True)
     # Neither selection nor BIDS conversion may import the preparation stage.
@@ -342,6 +392,7 @@ def test_installation_loads_only_pinned_images(monkeypatch):
     batch = json.loads((ROOT / '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json').read_text())
     tags = batch['preprocessing_template']['images']
     pins = batch['pinned_images']
+    assert pins == json.loads((ROOT / 'support/config/preprocessing_images.json').read_text())
     xcpd = json.loads((ROOT / '🔴05-postprocessing-XCP-D/code/xcpd_linc.seeded.example.json').read_text())['image']
     images = {tags['mriqc']: pins['mriqc']}
     pulled = []
@@ -406,9 +457,10 @@ def test_numbered_layout_and_current_paths():
     method_directories = {
         '🔴01-selection': {'image_selection', 'source_qc'},
         '🔴02-dicom-to-nifti': set(), '🔴03-bids': set(),
-        '🔴04-preprocessing-fMRIPrep/a-preparation': {'bids_identity', 'session_qc'},
-        '🔴04-preprocessing-fMRIPrep/b-preprocessing': {'sessionwise_preprocessing', 'slurm', 'diagnostics', 'volume_workflow'},
-        '🔴05-postprocessing-XCP-D': {'atlas_bold', 'reproducibility', 'xcpd_integrated_qc'},
+        '🔴04-preprocessing-fMRIPrep/a-preparation': {'bids_identity'},
+        '🔴04-preprocessing-fMRIPrep/b-preprocessing': {
+            'bids_identity', 'session_qc', 'sessionwise_preprocessing', 'slurm', 'diagnostics', 'volume_workflow'},
+        '🔴05-postprocessing-XCP-D': {'atlas_bold', 'xcpd_integrated_qc'},
         '🔴06-export': set(), '🔴07-quality-control': set(),
         '🔴08-harmonization': {'fc_harmonization'},
     }
@@ -447,7 +499,7 @@ def test_numbered_layout_and_current_paths():
                 assert not re.search(r'xcp[\W_]*d', text, re.IGNORECASE), document
         for source in members:
             if source.suffix in {'.py', '.R', '.sh', '.slurm'} or source.name.endswith('_ants_registration'):
-                prefixes = ('02', '03') if name == '🔴04-preprocessing-fMRIPrep/a-preparation' else (script[:2],)
+                prefixes = ('02', '03') if name.startswith('🔴04-preprocessing-fMRIPrep/') else (script[:2],)
                 assert re.match(rf'_?(?:{"|".join(prefixes)})_\d{{2}}_', source.name), source
                 assert source in inventory, (source, guide)
     assert not (ROOT / '01_upstream').exists()
@@ -567,7 +619,7 @@ def test_code_relationship_diagrams_cover_the_script_index(script_origins):
             assert '.mmd' not in guide.read_text() and 'statmind' not in guide.read_text().lower()
             continue
         if stage == '🔴02-dicom-to-nifti':
-            assert ROOT / '🔴03-bids/code/_02_03_convert_dicom.py' in set(local_links(guide))
+            assert ROOT / '🔴02-dicom-to-nifti/code/_02_03_convert_dicom.py' in set(local_links(guide))
             continue
         links = set(local_links(guide))
         diagrams = {p for p in links if p.suffix == '.mmd' and '_code_' in p.name}

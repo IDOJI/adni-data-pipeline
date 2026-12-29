@@ -16,15 +16,19 @@ Step 3 needs no Step 1 files. If Step 2 recorded the chosen folder, its conversi
 
 The folder and filename must agree on participant and modality. Each `.nii.gz` needs a matching `.json`.
 
-- With one T1w per participant, use it for each EPI. Additional sessions share the same T1w files through hard links.
+- With one T1w per participant, use it for each EPI. Additional sessions share the T1w NIfTI through hard links and use identical JSON sidecars backed by one original JSON.
 - With multiple T1w images, pair by date first. Pair across dates only if exactly one EPI and one T1w remain.
 - If the pairing is ambiguous, Step 3 stops before moving any files.
+
+## BIDS metadata
+
+Step 3 copies the dcm2niix fields and adds `ADNISubjectID`, `ImageID` and `StudyDate` from each Step 2 filename. For example, `999_S_0001_EPI_2020-01-01_I801` gives `999_S_0001`, `801` and `2020-01-01`. Only a resting BOLD sidecar receives `TaskName: rest`. A conflicting identity, date or task stops conversion before any files move.
 
 ## Restore names
 
 Before moving files, Step 3 records each `original` and `bids` path in the `files` array of `metadata/bids_path_mapping.json`. Paths inside the study are relative to `$ADNI_WORK_DIR`. External paths are absolute.
 
-To restore a file, recreate its parent folders and move it from `bids` to `original`. Restore a shared T1w once. Remove extra names only after confirming they refer to the same file. The mapping contains paths only.
+JSON entries also record a `backup` path under `bids/sourcedata/conversion/original-json/`. The backup preserves the original JSON bytes. Recreate parent folders, then move each NIfTI from `bids` to `original` and each JSON from `backup` to `original`. Restore each shared T1w once. It has one JSON backup and additional NIfTI hard links.
 
 ## Session layout
 

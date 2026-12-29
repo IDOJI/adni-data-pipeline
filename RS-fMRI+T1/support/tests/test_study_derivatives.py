@@ -1,4 +1,5 @@
 """Image-ID session publication, scoped downstream mounts and shared output integrity."""
+from importlib import import_module
 import json
 from pathlib import Path
 
@@ -92,8 +93,7 @@ def test_two_distinct_t1_reconstructions_keep_their_anatomy_and_freesurfer_outpu
 
 
 def test_different_pairs_with_same_dates_have_distinct_archives(tmp_path, monkeypatch):
-    lab = Path(__file__).resolve().parents[2]
-    from support.start import _imaging as imaging
+    imaging = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.sessionwise_preprocessing._03_01_imaging')
     plans = [dict(session_scheme='image_ids', epi_image_id=str(epi), t1_image_id='101',
                   subject='999S9999', ptid='999_S_9999', session=f'EPII{epi}T1I101',
                   date='2001-01-01', epi={'MRI_STUDY_DATE':'2001-01-01'},
@@ -208,8 +208,7 @@ def test_raw_provenance_resolves_across_imported_legacy_names(tmp_path, monkeypa
 @pytest.mark.parametrize('status', ['skipped_insufficient_time','skipped_pre_qc_fail','partial'])
 def test_no_empty_publication_or_partial_success(tmp_path, monkeypatch, status):
     from types import SimpleNamespace
-    lab = Path(__file__).resolve().parents[2]
-    from support.start._imaging import verify_processed
+    postprocessing = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_17_postprocessing')
     stage = tmp_path / '03-imaging'
     pair = stage / 'results/pair'
     runs = pair / 's10/config'
@@ -228,10 +227,10 @@ def test_no_empty_publication_or_partial_success(tmp_path, monkeypatch, status):
                           cfg={'fmriprep_root':str(tmp_path / 'derivatives/fmriprep')})
     if status == 'partial':
         with pytest.raises(ValueError, match='Incomplete XCP-D'):
-            verify_processed(out,[pair],app)
+            postprocessing.verify_processed(out, [pair], app)
         assert not out.exists()
     else:
-        verify_processed(out,[pair],app)
+        postprocessing.verify_processed(out, [pair], app)
         assert out.is_file()
     assert not (tmp_path / 'derivatives/xcp_d').exists()
     assert not (stage / 'xcp_d-publication.json').exists()
