@@ -1,7 +1,5 @@
 # Step 1 · Select resting-state fMRI and T1w scans
 
-[Guides](docs/) · [Code](code/) · [Mermaid source](../../.github/diagrams/01_selection.mmd)
-
 ## Purpose
 
 Match each eligible resting-state fMRI scan (EPI) to one T1w scan and list the Image IDs to download.
@@ -41,3 +39,7 @@ sourcedata/
 ## Next
 
 [Step 2](../02-dicom-to-nifti/README.md)
+
+# 🟥 References
+
+[Guides](docs/) · [Code](code/) · [Mermaid source](../../.github/diagrams/01_selection.mmd)

@@ -76,8 +76,14 @@ def test_stage_readme_is_a_complete_default_route(stage):
     number = ALL_STAGES.index(stage)
     page = (ROOT / stage / 'README.md').read_text()
     assert page.startswith(f'# Step {number} · ')
-    intro, *sections = page.split('\n## ')
-    assert '[Guides](docs/)' in intro and '[Code](code/)' in intro
+    body, heading, references = page.partition('\n\n# 🟥 References\n\n')
+    links = ['[Guides](docs/)', '[Code](code/)']
+    if number == 1:
+        links.append('[Mermaid source](../../.github/diagrams/01_selection.mmd)')
+    assert heading and references.strip() == ' · '.join(links)
+    assert all(link not in body for link in links)
+    intro, *sections = body.split('\n## ')
+    assert intro.strip() == page.splitlines()[0]
     assert re.findall(r'^##+ (.+)', page, re.MULTILINE) == ['Purpose', 'Input', 'Run', 'Output', 'Next']
     purpose, inputs, run, output, next_step = [s.partition('\n')[2].strip() for s in sections]
     assert purpose.endswith('.') and '\n' not in purpose and '. ' not in purpose
@@ -176,6 +182,7 @@ def test_reader_guides_have_visible_github_outlines():
         ):
             guides.add(path)
 
+    stage_readmes = {ROOT / stage / 'README.md' for stage in ALL_STAGES}
     problems = []
     for guide in sorted(guides):
         headings = []
@@ -196,7 +203,7 @@ def test_reader_guides_have_visible_github_outlines():
             if heading:
                 headings.append(len(heading[1]))
                 last_heading = line
-        if guide == ROOT / 'README.md':
+        if guide == ROOT / 'README.md' or guide in stage_readmes:
             assert last_heading == '# 🟥 References', guide
             headings.pop()
         if (len(headings) < 2 or headings[0] != 1 or headings.count(1) != 1

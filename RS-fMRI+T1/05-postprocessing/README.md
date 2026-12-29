@@ -1,7 +1,5 @@
 # Step 5 · Denoise fMRI and compute connectivity
 
-[Guides](docs/) · [Code](code/)
-
 ## Purpose
 
 Use XCP-D to denoise eligible BOLD runs and compute regional measures and functional connectivity.
@@ -26,3 +24,7 @@ Follow `03-imaging/processed-pairs.json` to each [run report](docs/04_01_denoise
 ## Next
 
 [Step 6](../06-export/README.md)
+
+# 🟥 References
+
+[Guides](docs/) · [Code](code/)

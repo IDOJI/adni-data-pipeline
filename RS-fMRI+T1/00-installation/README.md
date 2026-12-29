@@ -1,7 +1,5 @@
 # Step 0 · Install the pipeline
 
-[Guides](docs/) · [Code](code/)
-
 ## Purpose
 
 Set up the Python environment and a private study folder.
@@ -39,3 +37,7 @@ Install [dcm2niix](docs/00_01_software.md#dcm2niix) for Step 2, [Docker images, 
 ## Next
 
 [Step 1](../01-selection/README.md)
+
+# 🟥 References
+
+[Guides](docs/) · [Code](code/)

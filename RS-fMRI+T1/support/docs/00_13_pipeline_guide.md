@@ -4,13 +4,15 @@ Keep one [index of Steps 0–8](../../README.md#steps-and-commands). Put install
 
 ## Stage README
 
-Use one title, short links to `docs/` and `code/`, and these five headings in order.
+Start with the stage title followed immediately by these five level-two headings in order.
 
 1. **Purpose** — Describe the operation and result in one sentence.
 2. **Input** — List the required paths or prerequisites.
 3. **Run** — Give one copyable default sequence. Separate commands that require human review and place irreversible warnings before the command.
 4. **Output** — Identify the result, its location and a concrete success check.
 5. **Next** — Link only the next step number. Return to the overview after Step 8.
+
+After **Next**, finish with the level-one heading `# 🟥 References`. On one line, link **Guides** to `docs/` and **Code** to `code/`, separated by ` · `. In Step 1, append the Mermaid source link to the same line.
 
 Keep the CSV selection diagram and an example DICOM tree in Step 1. Update both the Mermaid source and the white-background PNG when changing a diagram.
 
