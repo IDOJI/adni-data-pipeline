@@ -6,6 +6,8 @@ Keep one [index of Steps 0–8](../../README.md#steps-and-commands). Put install
 
 Step 4 links to two parts. Use the stage format for each part and link Step 4A to Step 4B.
 
+Use `# 🟥 ` for the page title and References, `## 🟩 ` for sections and `### 🟨 ` for subsections. Separate each square from its heading with a thin space (U+2009). Keep the `run` and `output` anchors so links from other guides stay valid.
+
 Start with the stage title followed immediately by these five level-two headings in order.
 
 1. **Purpose** — Describe the operation and result in one sentence.

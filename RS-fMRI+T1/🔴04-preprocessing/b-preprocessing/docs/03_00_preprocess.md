@@ -59,13 +59,15 @@ The intake code uses the execution label in its internal `VISCODE` column. Its `
 
 ## Remove intermediate files
 
-**`--cleanup-work` permanently deletes each newly published session’s MRIQC and fMRIPrep work directories.** The default keeps them. Repeat the option on resume to clean up newly completed sessions. Omit it to reuse caches or [archive them with `--include-work`](../../../support/docs/00_20_archive.md).
+By default, Step 4B keeps both work directories for reuse or [archiving with `--include-work`](../../../support/docs/00_20_archive.md). To free space for the next job, choose one option when [starting Step 4B](../README.md#run). **Deletion is permanent.**
 
-Before the cohort finishes, each worker holds its session lock, checks both execution records and compares published files with runtime outputs. It verifies the recorded commands, inputs and cache signatures before deleting only the following directories.
+| Option | Work removed after each verified session |
+| --- | --- |
+| `--cleanup-fmriprep-work` | Only `work/fmriprep/<revision>/sub-<subject>/ses-<pair>/`. MRIQC work stays in place. |
+| `--cleanup-work` | Both the fMRIPrep directory above and `work/mriqc/<revision>/sub-<subject>/ses-<pair>/`. |
 
-```text
-work/mriqc/<revision>/sub-<subject>/ses-<pair>/
-work/fmriprep/<revision>/sub-<subject>/ses-<pair>/
-```
+Cleanup applies only to sessions published during this run. Repeat the option when resuming. Dry runs, failed jobs, held pairs and previously published sessions keep their work directories.
+
+Each worker holds its session lock, verifies both execution records and compares published files with runtime outputs. Before removing any selected directory, it checks the recorded mount, inputs and cache signature.
 
 Older bindings keep these caches under the case’s `pair/processing/work/`. A redirected path, an unverified cache or a derivative linked to the work directory blocks cleanup. Check the terminal for removed paths or warnings. Keep `03-imaging/` and `derivatives/fmriprep/` for Step 5, which has its own work directory. Cohort verification and image review remain separate.

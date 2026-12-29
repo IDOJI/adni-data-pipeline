@@ -86,7 +86,9 @@ def test_starting_points_and_study_commands():
 
 def test_step4_hub_links_to_both_parts():
     hub = ROOT / '🔴04-preprocessing/README.md'
-    assert re.findall(r'^## \[(4[AB]) · ', hub.read_text(), re.M) == ['4A', '4B']
+    page = hub.read_text()
+    assert page.startswith('# 🟥 Step 4 · ')
+    assert re.findall(r'^## 🟩 \[(4[AB]) · ', page, re.M) == ['4A', '4B']
     assert list(local_links(hub)) == [
         ROOT / '🔴04-preprocessing/a-preparation/README.md',
         ROOT / '🔴04-preprocessing/b-preprocessing/README.md']
@@ -97,7 +99,7 @@ def test_stage_readme_is_a_complete_default_route(stage):
     number = ALL_STAGES.index(stage)
     step = STEP_LABELS[stage]
     page = (ROOT / stage / 'README.md').read_text()
-    assert page.startswith(f'# Step {step} · ')
+    assert page.startswith(f'# 🟥 Step {step} · ')
     body, heading, references = page.partition('\n\n# 🟥 References\n\n')
     links = ['[Guides](docs/)', '[Code](code/)']
     if number == 1:
@@ -106,7 +108,11 @@ def test_stage_readme_is_a_complete_default_route(stage):
     assert all(link not in body for link in links)
     intro, *sections = body.split('\n## ')
     assert intro.strip() == page.splitlines()[0]
-    assert re.findall(r'^##+ (.+)', page, re.MULTILINE) == ['Purpose', 'Input', 'Run', 'Output', 'Next']
+    labels = ['Purpose', 'Input', 'Run', 'Output', 'Next']
+    assert re.findall(r'^## (.+)', page, re.MULTILINE) == [f'🟩 {label}' for label in labels]
+    assert all(line.startswith('### 🟨 ') for line in re.findall(r'^###.*', page, re.MULTILINE))
+    for label in ('Run', 'Output'):
+        assert f'<a id="{label.lower()}"></a>\n\n## 🟩 {label}\n' in page
     purpose, inputs, run, output, next_step = [s.partition('\n')[2].strip() for s in sections]
     assert purpose.endswith('.') and '\n' not in purpose and '. ' not in purpose
     assert inputs and output and '`' in output
@@ -121,10 +127,13 @@ def test_stage_readme_is_a_complete_default_route(stage):
 
     # Copying the sequence must retain both paths even in the next stage.
     blocks = re.findall(r'```sh\n(.*?)\n```', run, re.S)
-    assert len(blocks) == {'🔴07-quality-control': 3, '🔴08-harmonization': 2}.get(stage, 1)
+    alternatives = stage == '🔴04-preprocessing/b-preprocessing'
+    assert len(blocks) == {'🔴04-preprocessing/b-preprocessing': 2, '🔴07-quality-control': 3,
+                           '🔴08-harmonization': 2}.get(stage, 1)
     assert page.count('```sh') == len(blocks)
     paths = re.findall(r'^(?:REPO|ADNI_WORK_DIR)=.*$', run, re.MULTILINE)
-    assert paths == ['REPO="${REPO:-$HOME/adni-data-pipeline}"', 'ADNI_WORK_DIR="${ADNI_WORK_DIR:-$HOME/adni-work}"']
+    defaults = ['REPO="${REPO:-$HOME/adni-data-pipeline}"', 'ADNI_WORK_DIR="${ADNI_WORK_DIR:-$HOME/adni-work}"']
+    assert paths == defaults * (2 if alternatives else 1)
     for command in blocks:
         subprocess.run(['sh', '-n'], input=command, text=True, check=True)
 
@@ -147,14 +156,21 @@ def test_stage_readme_is_a_complete_default_route(stage):
             assert 'conversion-audit.tsv' in output and 'binding' not in page.lower()
         elif stage == '🔴04-preprocessing/a-preparation':
             assert 'PREPROCESSING_READY=True' in output and '07.binding-receipt.json' in output
+            assert '### 🟨 ' in output
         else:
             assert 'MRIQC' in purpose and 'fMRIPrep' in purpose and 'Step 4A' in inputs
+            assert run.count('### 🟨 ') == 2
+            assert '--cleanup' not in blocks[0] and blocks[1] == blocks[0] + ' --cleanup-fmriprep-work'
+            assert run.index('permanently deletes') < run.index(blocks[1])
+            assert 'docs/03_00_preprocess.md#cleanup-work' in run
     elif stage == '🔴07-quality-control':
+        assert '### 🟨 ' in run
         assert ' iqms &&' in blocks[0] and blocks[0].endswith(' preview')
         assert blocks[1].endswith(' finalize --cohort-complete') and blocks[2].endswith(' clinical')
         assert run.index('visual_review.tsv') < run.index('cannot be undone') < run.index(blocks[1])
         assert run.index(blocks[1]) < run.index('final_qc_status=include') < run.index(blocks[2])
     elif stage == '🔴08-harmonization':
+        assert '### 🟨 ' in run
         assert blocks[0].endswith(' audit') and blocks[1].endswith(' fit')
         assert run.index(blocks[0]) < run.index('audit_passed') < run.index(blocks[1])
 

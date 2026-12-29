@@ -1,16 +1,18 @@
-# Step 0 · Install the pipeline
+# 🟥 Step 0 · Install the pipeline
 
-## Purpose
+## 🟩 Purpose
 
 Set up the Python environment and a private study folder.
 
-## Input
+## 🟩 Input
 
 Install Git and Python 3.11 or 3.12. Use WSL 2 on Windows.
 
 Keep the defaults or set absolute paths for the checkout and a separate study folder. For Python 3.12, use `python3.12` below.
 
-## Run
+<a id="run"></a>
+
+## 🟩 Run
 
 ```sh
 REPO="${REPO:-$HOME/adni-data-pipeline}"
@@ -28,13 +30,15 @@ mkdir -p "$ADNI_WORK_DIR/collections" "$ADNI_WORK_DIR/metadata" "$ADNI_WORK_DIR/
   "$ADNI_WORK_DIR/LONI_download/clindata" "$ADNI_WORK_DIR/LONI_download/sourcedata"
 ```
 
-## Output
+<a id="output"></a>
+
+## 🟩 Output
 
 Check for `RS-fMRI+T1 study directories verified.` and the `collections/` folder in `$ADNI_WORK_DIR`.
 
 Install [dcm2niix](docs/00_01_software.md#dcm2niix) for Step 2, [Docker images and a FreeSurfer license](docs/00_01_software.md#docker-images) for Steps 4B–5, and [R packages](docs/00_01_software.md#r-packages) for Step 7.
 
-## Next
+## 🟩 Next
 
 [Step 1](../🔴01-selection/README.md)
 
