@@ -15,8 +15,8 @@ def load(name, path):
     return module
 
 
-handoff = load('handoff', '04a-preparation/code/02_19_validate_handoff.py')
-upstream = load('upstream_filters', '04b-preprocessing/code/slurm/03_10_make_bids_filters.py')
+handoff = load('handoff', '🔴04-preprocessing/a-preparation/code/02_19_validate_handoff.py')
+upstream = load('upstream_filters', '🔴04-preprocessing/b-preprocessing/code/slurm/03_10_make_bids_filters.py')
 
 
 def table(tmp_path, visits=('bl', 'm12')):

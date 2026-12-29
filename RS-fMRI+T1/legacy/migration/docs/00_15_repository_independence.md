@@ -1,6 +1,6 @@
 # Archived migration to a single checkout
 
-The [retirement record](00_17_repository_cleanup.md) documents completion of the handoff. The commands below describe the former deployment and can change local services. For a new study, follow [the current setup guide](../../../00-installation/README.md).
+The [retirement record](00_17_repository_cleanup.md) documents completion of the handoff. The commands below describe the former deployment and can change local services. For a new study, follow [the current setup guide](../../../🔴00-installation/README.md).
 
 ## Synthetic checks
 

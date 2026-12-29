@@ -12,7 +12,7 @@ from support.pipeline._shared import read
 def capture(folder, people, shared, datasets, prepared):
     """Check native receipts on the source host before recording portable evidence."""
     from support.start import _imaging as imaging
-    xcpd = import_module('05-postprocessing.code.xcpd_integrated_qc._04_01_seeded_xcpd')
+    xcpd = import_module('🔴05-postprocessing.code.xcpd_integrated_qc._04_01_seeded_xcpd')
 
     app = xcpd.Pipeline.completed_study(folder / 'xcpd.json')
     identities = imaging.qc_pairs(folder, app)

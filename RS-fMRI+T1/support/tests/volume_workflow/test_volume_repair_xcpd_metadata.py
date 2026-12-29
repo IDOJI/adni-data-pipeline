@@ -9,8 +9,8 @@ import tempfile
 import unittest
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "04b-preprocessing/code/volume_workflow"))
-repair = import_module('04b-preprocessing.code.volume_workflow._03_24_repair_xcpd_metadata')
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "🔴04-preprocessing/b-preprocessing/code/volume_workflow"))
+repair = import_module('🔴04-preprocessing.b-preprocessing.code.volume_workflow._03_24_repair_xcpd_metadata')
 
 
 def image(path, units=10, tr=1.5, endian='<', value=1.0):

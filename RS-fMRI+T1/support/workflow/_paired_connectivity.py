@@ -11,17 +11,17 @@ import yaml
 
 from support.pipeline._shared import read, sha, snapshot, write
 from support.workflow._pairing_cohort import ARMS, RECEIPT
-_selection_identity = import_module('01-selection.code.image_selection._01_05_selection_identity')
+_selection_identity = import_module('🔴01-selection.code.image_selection._01_05_selection_identity')
 image_id = _selection_identity.image_id
 pair_session_id = _selection_identity.pair_session_id
 scan_date = _selection_identity.scan_date
-binding = import_module('04a-preparation.code.bids_identity._02_26_bind_pairs')
-xcpd = import_module('05-postprocessing.code.xcpd_integrated_qc._04_01_seeded_xcpd')
-_analysis_tables = import_module('06-export.code._05_01_analysis_tables')
+binding = import_module('🔴04-preprocessing.a-preparation.code.bids_identity._02_26_bind_pairs')
+xcpd = import_module('🔴05-postprocessing.code.xcpd_integrated_qc._04_01_seeded_xcpd')
+_analysis_tables = import_module('🔴06-export.code._05_01_analysis_tables')
 canonical_roi = _analysis_tables.canonical_roi
 read_tsv = _analysis_tables.read_tsv
 verify_hashes = _analysis_tables.verify_hashes
-_connectome = import_module('08-harmonization.code.fc_harmonization._07_02_connectome')
+_connectome = import_module('🔴08-harmonization.code.fc_harmonization._07_02_connectome')
 ATLAS = _connectome.ATLAS
 N_ROI = _connectome.N_ROI
 UPPER = _connectome.UPPER

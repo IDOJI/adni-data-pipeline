@@ -18,7 +18,7 @@ Choose [resting-state fMRI and T1w](RS-fMRI+T1/README.md) to trace each function
 
 Try scan pairing with synthetic data. You need Git and Python 3.11 or 3.12 on macOS, Linux or WSL 2. This example runs without an ADNI account, Docker or a FreeSurfer license.
 
-Set up Python in [Step 0](RS-fMRI+T1/00-installation/README.md).
+Set up Python in [Step 0](RS-fMRI+T1/🔴00-installation/README.md).
 
 Run in `RS-fMRI+T1/` with the environment active. Each run uses a new folder outside the checkout.
 
@@ -36,10 +36,10 @@ Expect `PASS` in `$TOY_ROOT/verification.json`. Two pairs pass image verificatio
 | What you have | Where to start |
 |---|---|
 | No ADNI data | [Synthetic checks or bundled OpenNeuro images](RS-fMRI+T1/support/reproducibility/00_07_run_examples.md) |
-| ADNI collections and source quality tables | [Set up a private study](RS-fMRI+T1/00-installation/README.md#run), then [select scans](RS-fMRI+T1/01-selection/README.md) |
-| Selected DICOMs | [Step 2](RS-fMRI+T1/02-dicom-to-nifti/README.md) with the Step 1 selection |
-| Participant NIfTI/JSON folders | [Step 3](RS-fMRI+T1/03-bids/README.md) with the Step 1 mapping |
-| An existing ADNI BIDS dataset | [Prepare inputs in Step 4A](RS-fMRI+T1/04a-preparation/docs/02_08_verify_image_pairs.md#bind-an-existing-dataset) with the selection and conversion evidence |
+| ADNI collections and source quality tables | [Set up a private study](RS-fMRI+T1/🔴00-installation/README.md#run), then [select scans](RS-fMRI+T1/🔴01-selection/README.md) |
+| Selected DICOMs | [Step 2](RS-fMRI+T1/🔴02-dicom-to-nifti/README.md) with the Step 1 selection |
+| Participant NIfTI/JSON folders | [Step 3](RS-fMRI+T1/🔴03-bids/README.md) with the Step 1 mapping |
+| An existing ADNI BIDS dataset | [Prepare inputs in Step 4A](RS-fMRI+T1/🔴04-preprocessing/a-preparation/docs/02_08_verify_image_pairs.md#bind-an-existing-dataset) with the selection and conversion evidence |
 | A study processed here | [Find the last verified output](RS-fMRI+T1/support/docs/00_18_study_folder_by_stage.md) |
 | PLINK genotypes | [Initialize the SNP module and check each batch](SNP/06_docs/installation.md) |
 
@@ -57,8 +57,8 @@ Expect `PASS` in `$TOY_ROOT/verification.json`. Two pairs pass image verificatio
 | Question | Where to look |
 |---|---|
 | Which BOLD and T1w scans belong together? | [Session mapping with both Image IDs and dates](RS-fMRI+T1/support/docs/00_18_study_folder_by_stage.md#stage-01) |
-| Where is each run’s connectivity matrix? | [Follow `scans.tsv` to `fc.tsv`](RS-fMRI+T1/06-export/README.md#output) |
-| Why is a scan on hold? | [Review decisions](RS-fMRI+T1/07-quality-control/README.md#output) and [error workbook](RS-fMRI+T1/support/docs/00_18_study_folder_by_stage.md#error-workbook) |
+| Where is each run’s connectivity matrix? | [Follow `scans.tsv` to `fc.tsv`](RS-fMRI+T1/🔴06-export/README.md#output) |
+| Why is a scan on hold? | [Review decisions](RS-fMRI+T1/🔴07-quality-control/README.md#output) and [error workbook](RS-fMRI+T1/support/docs/00_18_study_folder_by_stage.md#error-workbook) |
 | Did the synthetic SNP run match the reference? | [Compare genotype and decision signatures](SNP/07_toy/README.md#verify) |
 
 <a id="validation-and-benchmarks"></a>

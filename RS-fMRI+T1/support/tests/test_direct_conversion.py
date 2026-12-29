@@ -17,10 +17,10 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'support/pipeline'))
 from support.pipeline._shared import proof_files, read, sha, write
-direct = import_module('03-bids.code._02_03_convert_dicom')
-bids_sidecar = import_module('03-bids.code._02_25_original_to_bids').bids_sidecar
-metadata = import_module('04a-preparation.code._02_29_prepare_metadata')
-phase_axis = import_module('04a-preparation.code._02_27_restore_phase_encoding').phase_axis
+direct = import_module('🔴03-bids.code._02_03_convert_dicom')
+bids_sidecar = import_module('🔴03-bids.code._02_25_original_to_bids').bids_sidecar
+metadata = import_module('🔴04-preprocessing.a-preparation.code._02_29_prepare_metadata')
+phase_axis = import_module('🔴04-preprocessing.a-preparation.code._02_27_restore_phase_encoding').phase_axis
 
 
 @pytest.mark.parametrize('sign,direction,expected', [(1, 'AP', 'j-'), (-1, 'PA', 'j-'), (-1, 'AP', 'j')])
@@ -135,7 +135,7 @@ def test_nifti_step_from_downloaded_dicom(tmp_path, participant_root):
     for iid in ('100', '200', '201', '999'):
         source(dicom, iid)
     source_hashes = {path: sha(path) for path in dicom.rglob('*.dcm')}
-    command = Path(__file__).resolve().parents[2] / '02-dicom-to-nifti/code/02_00_convert_dicom.py'
+    command = Path(__file__).resolve().parents[2] / '🔴02-dicom-to-nifti/code/02_00_convert_dicom.py'
     path_args = ['chosen NIfTI folder'] if participant_root else []
     args = [sys.executable, command, study, *path_args]
     if participant_root:
@@ -282,7 +282,7 @@ def test_partial_and_split_conversion_keeps_only_verified_outputs(tmp_path, monk
 
 
 def mapped_selection(base):
-    pair_session_id = import_module('01-selection.code.image_selection._01_05_selection_identity').pair_session_id
+    pair_session_id = import_module('🔴01-selection.code.image_selection._01_05_selection_identity').pair_session_id
     receipt = setup_selection(base)
     proof = json.loads(receipt.read_text())
     outputs = proof['outputs']
@@ -317,12 +317,12 @@ def test_v4_pair_layout_preserves_cross_date_and_reused_t1(tmp_path, direct_dico
     t1.parent.rename(t1.parent.with_name('2019-12-30_12_31_36.0'))
     for iid in ('200', '201', '901'):
         source(dicom, iid)
-    command = Path(__file__).resolve().parents[2] / '03-bids/code/02_00_prepare_bids.py'
+    command = Path(__file__).resolve().parents[2] / '🔴03-bids/code/02_00_prepare_bids.py'
     args = [sys.executable, str(command), str(tmp_path)]
     if direct_dicom:
         subprocess.run([*args, '--dicom', dicom], check=True)
     else:
-        step2 = Path(__file__).resolve().parents[2] / '02-dicom-to-nifti/code/02_00_convert_dicom.py'
+        step2 = Path(__file__).resolve().parents[2] / '🔴02-dicom-to-nifti/code/02_00_convert_dicom.py'
         subprocess.run([sys.executable, step2, tmp_path, '--dicom', dicom], check=True)
         prepared = tmp_path / 'nifti_from_dicom/999_S_9999'
         assert sorted(p.name for p in prepared.glob('T1/*')) == [
@@ -364,8 +364,8 @@ def test_philips_repair_is_pinned_to_mapped_epi_and_stage_one_nfq(tmp_path, use_
     from test_image_selection import collection, selection
     from test_source_qc import quality, spine, step
 
-    convert_original_to_bids = import_module('03-bids.code._02_25_original_to_bids').convert_original_to_bids
-    binding = import_module('04a-preparation.code.bids_identity._02_26_bind_pairs')
+    convert_original_to_bids = import_module('🔴03-bids.code._02_25_original_to_bids').convert_original_to_bids
+    binding = import_module('🔴04-preprocessing.a-preparation.code.bids_identity._02_26_bind_pairs')
     _, _, _, _, template = fixture(tmp_path)
     original = tmp_path / 'nifti_from_dicom'
     scans, grades, collection_rows = [], [], []
@@ -420,7 +420,7 @@ def test_philips_repair_is_pinned_to_mapped_epi_and_stage_one_nfq(tmp_path, use_
     assert 'PhaseEncodingDirection' not in json.loads(unsigned.read_text())
     baseline = {p: sha(p) for p in dataset.rglob('*') if p.is_file()}
 
-    command = Path(__file__).resolve().parents[2] / '04a-preparation/code/03_00_prepare.py'
+    command = Path(__file__).resolve().parents[2] / '🔴04-preprocessing/a-preparation/code/03_00_prepare.py'
     args = [sys.executable, command, tmp_path]
     if use_uid:
         args.extend(['--philips-nfq', nfq])

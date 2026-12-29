@@ -4,6 +4,8 @@ Keep one [index of Steps 0–8](../../README.md#steps-and-commands). Put install
 
 ## Stage README
 
+Step 4 links to two parts. Use the stage format for each part and link Step 4A to Step 4B.
+
 Start with the stage title followed immediately by these five level-two headings in order.
 
 1. **Purpose** — Describe the operation and result in one sentence.

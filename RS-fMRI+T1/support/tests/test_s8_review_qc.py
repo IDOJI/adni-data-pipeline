@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-ROOT = Path(__file__).resolve().parents[2] / '07-quality-control/code'
+ROOT = Path(__file__).resolve().parents[2] / '🔴07-quality-control/code'
 
 
 def load(name):

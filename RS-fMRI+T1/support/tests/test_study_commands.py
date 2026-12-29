@@ -101,7 +101,7 @@ def test_imaging_checks_docker_before_creating_processing_settings(imaging, monk
 
 
 def test_imaging_split_keeps_independent_resource_settings(imaging, monkeypatch, tmp_path):
-    xcpd = import_module('05-postprocessing.code.xcpd_integrated_qc._04_01_seeded_xcpd')
+    xcpd = import_module('🔴05-postprocessing.code.xcpd_integrated_qc._04_01_seeded_xcpd')
 
     folder = tmp_path / '03-imaging'
     folder.mkdir()
@@ -286,7 +286,7 @@ def test_preprocess_cleanup_cli(bound_session, imaging, monkeypatch, flags):
     monkeypatch.setattr(imaging, 'subprocess', SimpleNamespace(run=lambda command, **kw: commands.append(command)))
     monkeypatch.setattr(imaging, 'run_jobs', lambda stage, root, items, allocation, worker, **kw: worker(items[0]))
     monkeypatch.setattr(imaging, 'verified_handoff', lambda root: {'pairs': []})
-    entry = LAB / '04b-preprocessing/code/03_00_preprocess.py'
+    entry = LAB / '🔴04-preprocessing/b-preprocessing/code/03_00_preprocess.py'
     monkeypatch.setattr(sys, 'argv', [str(entry), str(study), '--binding', str(receipt), *flags])
     runpy.run_path(str(entry), run_name='__main__')
     if '--dry-run' in flags:
@@ -384,7 +384,7 @@ def test_session_work_cleanup_after_publication(bound_session, tmp_path, imaging
 
 
 def test_completed_postprocessing_uses_frozen_id_across_checkouts(imaging, tmp_path):
-    xcpd = import_module('05-postprocessing.code.xcpd_integrated_qc._04_01_seeded_xcpd')
+    xcpd = import_module('🔴05-postprocessing.code.xcpd_integrated_qc._04_01_seeded_xcpd')
 
     cfg = imaging.template('xcpd_linc.seeded.example.json')
     cfg.update(root=str(tmp_path), verified_case_archives=True)
@@ -445,7 +445,7 @@ def test_docker_launch_selects_engine_for_linux_or_wsl(imaging, monkeypatch, ker
 
 @pytest.mark.parametrize('platform_name', sorted({'linux', sys.platform}))
 def test_publishes_complete_pair_and_preserves_internal_links(tmp_path, monkeypatch, imaging, platform_name):
-    publish_pairs = import_module('04b-preprocessing.code.sessionwise_preprocessing._03_06_publish_pairs')
+    publish_pairs = import_module('🔴04-preprocessing.b-preprocessing.code.sessionwise_preprocessing._03_06_publish_pairs')
 
     monkeypatch.setattr(publish_pairs, 'sys', SimpleNamespace(platform=platform_name))
     sub = 'ADNI999S9999'
@@ -490,15 +490,15 @@ def cli(script, study, *args, success=True, env=None):
 
 
 @pytest.mark.parametrize(('script', 'action'), [
-    ('01-selection/code/01_00_select_scans.py', None),
-    ('02-dicom-to-nifti/code/02_00_convert_dicom.py', 'nifti'),
-    ('03-bids/code/02_00_prepare_bids.py', 'convert'),
-    ('04a-preparation/code/03_00_prepare.py', 'bind'),
-    ('04b-preprocessing/code/03_00_preprocess.py', 'preprocess'),
-    ('05-postprocessing/code/04_00_postprocess.py', 'postprocess'),
-    ('06-export/code/05_00_export.py', 'export'),
-    ('07-quality-control/code/06_00_review_cohort.py', 'iqms'),
-    ('08-harmonization/code/07_00_harmonize.py', 'audit'),
+    ('🔴01-selection/code/01_00_select_scans.py', None),
+    ('🔴02-dicom-to-nifti/code/02_00_convert_dicom.py', 'nifti'),
+    ('🔴03-bids/code/02_00_prepare_bids.py', 'convert'),
+    ('🔴04-preprocessing/a-preparation/code/03_00_prepare.py', 'bind'),
+    ('🔴04-preprocessing/b-preprocessing/code/03_00_preprocess.py', 'preprocess'),
+    ('🔴05-postprocessing/code/04_00_postprocess.py', 'postprocess'),
+    ('🔴06-export/code/05_00_export.py', 'export'),
+    ('🔴07-quality-control/code/06_00_review_cohort.py', 'iqms'),
+    ('🔴08-harmonization/code/07_00_harmonize.py', 'audit'),
 ])
 @pytest.mark.parametrize('relative_bids', ['bids', '02-bids/rawdata'])
 @pytest.mark.parametrize('use_study_folder', [True, False])
@@ -603,7 +603,7 @@ def study_inputs(study):
 
 
 def test_scan_deletions_are_optional_and_study_exclusions_are_separate(tmp_path):
-    script = '01-selection/code/01_00_select_scans.py'
+    script = '🔴01-selection/code/01_00_select_scans.py'
     for variant in ('absent', 'automatic', 'deleted', 'exclusions'):
         study = tmp_path / variant
         tables = study_inputs(study)
@@ -633,7 +633,7 @@ def test_study_select_convert_bind_clinical(tmp_path, imaging, external_bids):
     tables = study_inputs(study)
     managed = study / 'bids'
     for location in (study, managed):
-        cli('01-selection/code/01_00_select_scans.py', location)
+        cli('🔴01-selection/code/01_00_select_scans.py', location)
     assert set((study / '01-selection/images/09.download-candidates.txt').read_text().split()) == {'I100', 'I200'}
     _, _, _, _, bids = make_bids(tmp_path)
     from test_direct_conversion import source
@@ -663,20 +663,20 @@ for ext in ('.nii.gz', '.json'):
     rawdata = tmp_path / 'BIDS outside study' if external_bids else managed
     bids_args = ['--bids', rawdata] if external_bids else []
     if external_bids:
-        cli('03-bids/code/02_00_prepare_bids.py', study, '--dicom', raw, *bids_args, env=env)
+        cli('🔴03-bids/code/02_00_prepare_bids.py', study, '--dicom', raw, *bids_args, env=env)
     else:
         nifti = tmp_path / 'converted scan files'
-        cli('02-dicom-to-nifti/code/02_00_convert_dicom.py', study, nifti, env=env)
+        cli('🔴02-dicom-to-nifti/code/02_00_convert_dicom.py', study, nifti, env=env)
         assert len(list(nifti.glob('999_S_9999/*/*.nii.gz'))) == 2
         assert not (study / 'nifti_from_dicom').exists()
-        cli('03-bids/code/02_00_prepare_bids.py', study)
+        cli('🔴03-bids/code/02_00_prepare_bids.py', study)
     if external_bids:
         managed.symlink_to(rawdata, target_is_directory=True)
     recorded = read(rawdata / 'sourcedata/conversion/conversion-hashes.csv')
     assert {r['SOURCE_IMAGE_ID']: r['NIFTI_SHA256'] for r in recorded} == {
         r['SOURCE_IMAGE_ID'].lstrip('I'): r['NIFTI_SHA256'] for r in read(tmp_path / 'hashes.csv')}
-    assert 'Verified pairs: 1' in cli('04a-preparation/code/03_00_prepare.py', study, *bids_args).stdout
-    assert 'Verified pairs: 1' in cli('04a-preparation/code/03_00_prepare.py', managed).stdout
+    assert 'Verified pairs: 1' in cli('🔴04-preprocessing/a-preparation/code/03_00_prepare.py', study, *bids_args).stdout
+    assert 'Verified pairs: 1' in cli('🔴04-preprocessing/a-preparation/code/03_00_prepare.py', managed).stdout
     receipt = study / '02-bids/binding/07.binding-receipt.json'
     plans = imaging.cohort_plans(receipt, None, rawdata)
     assert plans == imaging.cohort_plans(receipt, None)
@@ -713,7 +713,7 @@ for ext in ('.nii.gz', '.json'):
         imaging.qc_pairs(qc_folder, qc)
     with pytest.raises(ValueError, match='does not match the verified pairs'):
         imaging.cohort_plans(receipt, None, study)
-    assert cli('03-bids/code/02_00_prepare_bids.py', study, *bids_args, env=env, success=False).returncode == 1
+    assert cli('🔴03-bids/code/02_00_prepare_bids.py', study, *bids_args, env=env, success=False).returncode == 1
     final = study / '03-imaging/postprocessing/test/finalizations/one'
     final.mkdir(parents=True)
     included, _, dx, pt = clinical_fixture(tmp_path)
@@ -730,18 +730,18 @@ for ext in ('.nii.gz', '.json'):
     (study / '03-imaging/cohort.json').write_text(json.dumps(
         dict(receipt=str(receipt), sha256=sha(receipt), epi_keys=[plan['epi_key'] for plan in plans])))
     for location in (study, managed):
-        cli('04b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py', location, 'clinical')
+        cli('🔴04-preprocessing/b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py', location, 'clinical')
     row, = read(study / '03-imaging/inclusion/inclusion_audit.tsv')
     assert row['MRI_AGE_YEARS'] == '70.0' and row['SERIES_UID'] == '1.2.200' and row['CLINICAL_STATUS'] == 'pass'
     next(rawdata.glob('sub-*/ses-*/func/*bold.json')).write_text('{}')
-    assert 'changed' in cli('04a-preparation/code/03_00_prepare.py', study, *bids_args, success=False).stderr
+    assert 'changed' in cli('🔴04-preprocessing/a-preparation/code/03_00_prepare.py', study, *bids_args, success=False).stderr
     if external_bids:
         managed.unlink()
         managed.symlink_to(bids, target_is_directory=True)
         (bids / 'dataset_description.json').write_text('{}')
-        result = cli('04b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py', study, 'preprocess', '--dry-run', success=False)
+        result = cli('🔴04-preprocessing/b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py', study, 'preprocess', '--dry-run', success=False)
         assert 'does not match the verified pairs' in result.stderr
-        result = cli('04b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py', managed, 'clinical', success=False)
+        result = cli('🔴04-preprocessing/b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py', managed, 'clinical', success=False)
         assert 'does not match the verified pairs' in result.stderr
 
 
@@ -782,9 +782,9 @@ def test_only_epi_lacks_direction_no_preprocessing_plan(tmp_path, invalid):
     else:
         del meta['PhaseEncodingDirection']
     first.write_text(json.dumps(meta))
-    cli('01-selection/code/01_00_select_scans.py', study)
-    cli('03-bids/code/02_00_prepare_bids.py', study)
-    failed = cli('04a-preparation/code/03_00_prepare.py', study, success=False)
+    cli('🔴01-selection/code/01_00_select_scans.py', study)
+    cli('🔴03-bids/code/02_00_prepare_bids.py', study)
+    failed = cli('🔴04-preprocessing/a-preparation/code/03_00_prepare.py', study, success=False)
     assert 'No pairs are ready for imaging' in failed.stderr
     assert json.loads((study / '02-bids/binding/05.execution-plans.json').read_text()) == []
     sheet = load_workbook(study / 'metadata/pipeline_errors.xlsx')['Errors']
@@ -823,8 +823,8 @@ def test_bind_reports_unsigned_epi_and_restores_matched_mayo_direction(tmp_path,
     second.write_text(json.dumps(dict(meta, SeriesInstanceUID='1.2.201', ImageID='201')))
     shutil.copyfile(first.with_suffix('.nii.gz'), second.with_suffix('.nii.gz'))
 
-    cli('01-selection/code/01_00_select_scans.py', study)
-    cli('03-bids/code/02_00_prepare_bids.py', study)
+    cli('🔴01-selection/code/01_00_select_scans.py', study)
+    cli('🔴03-bids/code/02_00_prepare_bids.py', study)
     bold, = (study / 'bids').glob('sub-*/ses-EPII200T1I100/func/*.json')
     missing, = (study / 'bids').glob('sub-*/ses-EPII201T1I100/func/*.json')
     assert ('PhaseEncodingDirection' in json.loads(bold.read_text())) == (not recover)
@@ -833,7 +833,7 @@ def test_bind_reports_unsigned_epi_and_restores_matched_mayo_direction(tmp_path,
     assert not json.loads((evidence / 'conversion.json').read_text()).get('phase_encoding')
     before = {p: sha(p) for p in (study / 'bids').rglob('*') if p.is_file()}
     assert not (study / '02-bids/binding').exists()
-    prepare = '04a-preparation/code/03_00_prepare.py'
+    prepare = '🔴04-preprocessing/a-preparation/code/03_00_prepare.py'
     if not recover:
         wrong = cli(prepare, study, '--mayo-qc', tables / 'MRIQC.csv', success=False)
         assert 'Mayo GO/2 QC table recorded by Step 1' in wrong.stderr
@@ -889,17 +889,17 @@ def test_bind_reports_unsigned_epi_and_restores_matched_mayo_direction(tmp_path,
             path.write_bytes(saved + b'\n')
             with pytest.raises(ValueError, match='changed'):
                 imaging.cohort_plans(receipt, None)
-            assert 'changed' in cli('04a-preparation/code/03_00_prepare.py', study, success=False).stderr.lower()
+            assert 'changed' in cli('🔴04-preprocessing/a-preparation/code/03_00_prepare.py', study, success=False).stderr.lower()
             path.write_bytes(saved)
-        assert 'Verified pairs: 1' in cli('04a-preparation/code/03_00_prepare.py', study).stdout
+        assert 'Verified pairs: 1' in cli('🔴04-preprocessing/a-preparation/code/03_00_prepare.py', study).stdout
 
 
 def test_new_bids_destination_keeps_previous_binding(tmp_path):
     study = tmp_path / 'study'
     study_inputs(study)
     make_existing_original(tmp_path, study / 'nifti_from_dicom')
-    cli('01-selection/code/01_00_select_scans.py', study)
-    command = '03-bids/code/02_00_prepare_bids.py'
+    cli('🔴01-selection/code/01_00_select_scans.py', study)
+    command = '🔴03-bids/code/02_00_prepare_bids.py'
     folder = study / '02-bids'
     saved = {}
     for number in range(1, 4):
@@ -907,7 +907,7 @@ def test_new_bids_destination_keeps_previous_binding(tmp_path):
         cli(command, study, '--bids', dataset)
         output = folder / ('binding' if number == 1 else f'binding-{number}')
         for _ in range(2):
-            assert str(output) in cli('04a-preparation/code/03_00_prepare.py', study).stdout
+            assert str(output) in cli('🔴04-preprocessing/a-preparation/code/03_00_prepare.py', study).stdout
         receipt = output / '07.binding-receipt.json'
         current = json.loads((folder / 'current.json').read_text())
         assert current['root'] == str(dataset) and current['receipt'] == str(receipt)
@@ -919,14 +919,14 @@ def test_preparation_preserves_previous_binding_and_follows_the_new_receipt(tmp_
     study = tmp_path / 'study'
     tables = study_inputs(study)
     make_existing_original(tmp_path, study / 'nifti_from_dicom')
-    cli('01-selection/code/01_00_select_scans.py', study)
-    cli('03-bids/code/02_00_prepare_bids.py', study)
+    cli('🔴01-selection/code/01_00_select_scans.py', study)
+    cli('🔴03-bids/code/02_00_prepare_bids.py', study)
     previous = study / '02-bids/binding'
     previous.mkdir()
     (previous / 'settings.json').write_text(json.dumps({'bids_roots': [str(study / 'bids')]}))
     old = previous / '07.binding-receipt.json'
     old.write_text('{}')
-    prepare = '04a-preparation/code/03_00_prepare.py'
+    prepare = '🔴04-preprocessing/a-preparation/code/03_00_prepare.py'
     assert 'Step 1 QC input' in cli(prepare, study, '--philips-nfq', tables / 'MRIQC.csv', success=False).stderr
     assert not (study / '02-bids/binding-2').exists()
     cli(prepare, study, '--mayo-qc', tables / 'MAYO_GO2.csv', '--philips-nfq', tables / 'NFQ.csv')
@@ -941,9 +941,9 @@ def test_revised_bids_and_binding_follow_the_study(tmp_path, imaging, monkeypatc
     study = tmp_path / 'study'
     study_inputs(study)
     make_existing_original(tmp_path, study / 'nifti_from_dicom')
-    cli('01-selection/code/01_00_select_scans.py', study)
-    convert = '03-bids/code/02_00_prepare_bids.py'
-    prepare = '04a-preparation/code/03_00_prepare.py'
+    cli('🔴01-selection/code/01_00_select_scans.py', study)
+    convert = '🔴03-bids/code/02_00_prepare_bids.py'
+    prepare = '🔴04-preprocessing/a-preparation/code/03_00_prepare.py'
     cli(convert, study)
     cli(prepare, study)
     default = study / '02-bids/binding/07.binding-receipt.json'
@@ -951,7 +951,7 @@ def test_revised_bids_and_binding_follow_the_study(tmp_path, imaging, monkeypatc
     dataset = tmp_path / 'external BIDS'
     revised = tmp_path / 'revised binding'
     cli(convert, study, '--bids', dataset)
-    entry = LAB / '04b-preprocessing/code/03_00_preprocess.py'
+    entry = LAB / '🔴04-preprocessing/b-preprocessing/code/03_00_preprocess.py'
 
     def preview(*flags, success=True):
         monkeypatch.setattr(sys, 'argv', [str(entry), str(study), '--dry-run', *map(str, flags)])
@@ -1020,22 +1020,22 @@ def test_revised_bids_and_binding_follow_the_study(tmp_path, imaging, monkeypatc
 def test_pair_layout_is_independent_of_nifti_directory_name(tmp_path):
     study = tmp_path / 'study'
     study_inputs(study)
-    cli('01-selection/code/01_00_select_scans.py', study)
+    cli('🔴01-selection/code/01_00_select_scans.py', study)
     default = study / 'nifti_from_dicom'
     make_existing_original(tmp_path, default)
     custom = tmp_path / 'MRI after conversion'
     legacy = study / 'Original'
     shutil.copytree(default, custom)
     first = study / 'bids'
-    cli('03-bids/code/02_00_prepare_bids.py', first)
+    cli('🔴03-bids/code/02_00_prepare_bids.py', first)
     default.rename(legacy)
     missing = study / 'absent-default'
-    assert str(default) in cli('03-bids/code/02_00_prepare_bids.py', study, '--bids', missing, success=False).stderr
+    assert str(default) in cli('🔴03-bids/code/02_00_prepare_bids.py', study, '--bids', missing, success=False).stderr
     assert not missing.exists()
     outputs = [first]
     for name, nifti in [('external', custom.relative_to(tmp_path)), ('older', legacy)]:
         output = study / name
-        cli('03-bids/code/02_00_prepare_bids.py', study, nifti, '--bids', output)
+        cli('🔴03-bids/code/02_00_prepare_bids.py', study, nifti, '--bids', output)
         outputs.append(output)
     def acquisitions(root):
         return {p.relative_to(root): sha(p) for p in root.glob('sub-*/ses-*/*/*') if p.is_file()}
@@ -1050,7 +1050,7 @@ def test_pair_layout_is_independent_of_nifti_directory_name(tmp_path):
     ('--nifti-dir', 'chosen'), ('--philips-nfq', 'NFQ.csv'), ('--mayo-qc', 'MAYO_GO2.csv'), ('--binding-dir', 'output'),
 ])
 def test_step_3_rejects_other_stage_actions_and_options(tmp_path, arguments):
-    result = cli('03-bids/code/02_00_prepare_bids.py', tmp_path, *arguments, success=False)
+    result = cli('🔴03-bids/code/02_00_prepare_bids.py', tmp_path, *arguments, success=False)
     assert result.returncode == 2
     assert not (tmp_path / '02-bids').exists()
 
@@ -1061,7 +1061,7 @@ def test_step_3_rejects_other_stage_actions_and_options(tmp_path, arguments):
 def test_unusable_nifti_path_is_rejected(tmp_path, arguments, message):
     study = tmp_path / 'study'
     study.mkdir()
-    result = cli('03-bids/code/02_00_prepare_bids.py', study, *arguments, success=False)
+    result = cli('🔴03-bids/code/02_00_prepare_bids.py', study, *arguments, success=False)
     assert message in result.stderr
     assert not (tmp_path / 'chosen').exists()
     assert not (study / 'bids').exists()
@@ -1071,11 +1071,11 @@ def test_unusable_nifti_path_is_rejected(tmp_path, arguments, message):
 def test_existing_original_to_bids(tmp_path, identity):
     study = tmp_path / 'private study'
     study_inputs(study)
-    cli('01-selection/code/01_00_select_scans.py', study)
+    cli('🔴01-selection/code/01_00_select_scans.py', study)
     original = study / 'Original'
     source_hashes = make_existing_original(tmp_path, original, identity)
     managed = study / '02-bids/rawdata'
-    result = cli('03-bids/code/02_00_prepare_bids.py', managed, original, success=identity != 'wrong_uid')
+    result = cli('🔴03-bids/code/02_00_prepare_bids.py', managed, original, success=identity != 'wrong_uid')
     assert {p: sha(p) for p in original.rglob('*') if p.is_file()} == source_hashes
     if identity == 'wrong_uid':
         assert result.returncode != 0
@@ -1084,7 +1084,7 @@ def test_existing_original_to_bids(tmp_path, identity):
     epi, = managed.glob('sub-*/ses-*/func/*.nii.gz')
     source_epi, = original.glob('*/EPI/*.nii.gz')
     assert sha(epi) == source_hashes[source_epi]
-    bind = cli('04a-preparation/code/03_00_prepare.py', managed, success=identity == 'complete')
+    bind = cli('🔴04-preprocessing/a-preparation/code/03_00_prepare.py', managed, success=identity == 'complete')
     if identity == 'missing_uid':
         assert 'SeriesInstanceUID' not in json.loads(epi.with_suffix('').with_suffix('.json').read_text())
         assert 'Verified pairs: 0' in bind.stdout
@@ -1097,17 +1097,17 @@ def test_current_conversion_uses_bids_alongside_legacy_rawdata(tmp_path):
     study_inputs(study)
     original = study / 'Original'
     make_existing_original(tmp_path, original)
-    cli('01-selection/code/01_00_select_scans.py', study)
+    cli('🔴01-selection/code/01_00_select_scans.py', study)
     legacy = study / '02-bids/rawdata'
     legacy.mkdir(parents=True)
     description = legacy / 'dataset_description.json'
     description.write_text('{"Name":"Historical BIDS","BIDSVersion":"1.10.0"}')
 
-    cli('03-bids/code/02_00_prepare_bids.py', study, original)
+    cli('🔴03-bids/code/02_00_prepare_bids.py', study, original)
     assert description.read_text() == '{"Name":"Historical BIDS","BIDSVersion":"1.10.0"}'
     assert list(legacy.iterdir()) == [description]
     assert (study / 'bids/sub-999S9999/ses-EPII200T1I100').is_dir()
-    assert 'Verified pairs: 1' in cli('04a-preparation/code/03_00_prepare.py', study).stdout
+    assert 'Verified pairs: 1' in cli('🔴04-preprocessing/a-preparation/code/03_00_prepare.py', study).stdout
 
 
 def test_standalone_original_without_stage_one(tmp_path):
@@ -1115,7 +1115,7 @@ def test_standalone_original_without_stage_one(tmp_path):
     original = study / 'Original'
     make_existing_original(tmp_path, original)
     managed = study / '02-bids/rawdata'
-    result = cli('03-bids/code/02_00_prepare_bids.py', study, original, success=False)
+    result = cli('🔴03-bids/code/02_00_prepare_bids.py', study, original, success=False)
     assert 'requires the Step 1 Image ID mapping' in result.stderr
     assert not managed.exists() and not (study / 'bids').exists()
     subprocess.run([sys.executable, LAB / 'legacy/migration/code/convert_date_sessions.py',
@@ -1126,11 +1126,11 @@ def test_standalone_original_without_stage_one(tmp_path):
         source, = original.glob(f'999_S_9999/{modality}/*.nii.gz')
         assert sha(converted) == sha(source)
         assert converted.with_suffix('').with_suffix('.json').is_file()
-    cli('04a-preparation/code/03_00_prepare.py', study, success=False)
+    cli('🔴04-preprocessing/a-preparation/code/03_00_prepare.py', study, success=False)
     study_inputs(study)
-    cli('01-selection/code/01_00_select_scans.py', study)
-    assert 'independent --evidence' in cli('04a-preparation/code/03_00_prepare.py', study, success=False).stderr
-    verified = cli('04a-preparation/code/03_00_prepare.py', study, '--evidence', tmp_path / 'hashes.csv')
+    cli('🔴01-selection/code/01_00_select_scans.py', study)
+    assert 'independent --evidence' in cli('🔴04-preprocessing/a-preparation/code/03_00_prepare.py', study, success=False).stderr
+    verified = cli('🔴04-preprocessing/a-preparation/code/03_00_prepare.py', study, '--evidence', tmp_path / 'hashes.csv')
     assert 'Verified pairs: 1' in verified.stdout
 
 
@@ -1143,18 +1143,18 @@ def test_harmonize_existing_finalization_audit_and_fit(tmp_path):
     for name in ['final_qc_master.tsv', 'summary.json']:
         (tmp_path / name).rename(final / name)
     args = ['--inclusion', cfg['inclusion_dir'], '--final-qc', final / 'final_qc_master.tsv', '--scanners', cfg['scanner_map']]
-    assert 'audit_passed' in cli('08-harmonization/code/07_00_harmonize.py', tmp_path, 'audit', *args).stdout
-    assert 'fitted' in cli('08-harmonization/code/07_00_harmonize.py', tmp_path, 'fit', *args).stdout
+    assert 'audit_passed' in cli('🔴08-harmonization/code/07_00_harmonize.py', tmp_path, 'audit', *args).stdout
+    assert 'fitted' in cli('🔴08-harmonization/code/07_00_harmonize.py', tmp_path, 'fit', *args).stdout
     assert (tmp_path / '04-harmonization/fit/fc.npz').is_file()
     table = final / 'final_qc_master.tsv'
     rows = read(table)
     rows[0]['config_id'] = 'different'
     write(table, rows)
-    assert 'one XCP-D configuration' in cli('08-harmonization/code/07_00_harmonize.py', tmp_path, 'audit', *args, success=False).stderr
+    assert 'one XCP-D configuration' in cli('🔴08-harmonization/code/07_00_harmonize.py', tmp_path, 'audit', *args, success=False).stderr
 
 
 def test_study_routes_visit_to_its_own_execution_records(tmp_path):
-    Pipeline = import_module('05-postprocessing.code.xcpd_integrated_qc._04_02_run_xcpd').Pipeline
+    Pipeline = import_module('🔴05-postprocessing.code.xcpd_integrated_qc._04_02_run_xcpd').Pipeline
     root = tmp_path
     app = SimpleNamespace(root=root, cfg={'verified_case_archives': True})
     sub, ptid = 'ADNI999S9999', '999_S_9999'
@@ -1183,4 +1183,4 @@ def test_study_routes_visit_to_its_own_execution_records(tmp_path):
 
 
 def test_finalize_requires_explicit_review(tmp_path):
-    assert '--cohort-complete' in cli('04b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py', tmp_path, 'finalize', success=False).stderr
+    assert '--cohort-complete' in cli('🔴04-preprocessing/b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py', tmp_path, 'finalize', success=False).stderr

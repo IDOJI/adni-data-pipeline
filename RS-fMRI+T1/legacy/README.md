@@ -1,6 +1,6 @@
 # Archived workflow material
 
-Everything under `legacy/` is retained for historical reference and is pending retirement. Do not use it to run the current study pipeline. Start with [Step 0](../00-installation/README.md) and follow the current numbered stage READMEs.
+Everything under `legacy/` is retained for historical reference and is pending retirement. Do not use it to run the current study pipeline. Start with [Step 0](../🔴00-installation/README.md) and follow the current numbered stage READMEs.
 
 ## Clinica conversion records
 
@@ -9,11 +9,11 @@ Everything under `legacy/` is retained for historical reference and is pending r
 - `clinica/original/` preserves the former environment description, fingerprint adapter and cluster scripts. The archived shell scripts now refer to the renamed configuration helper. The original scientific workflow is retired.
 - `clinica/code/`, `clinica/tests/` and `clinica/diagrams/` retain derived code, the old mastersheet-based sample counter, checks and diagrams.
 
-The current workflow converts selected DICOM series in [Step 2](../02-dicom-to-nifti/README.md) and builds BIDS in [Step 3](../03-bids/README.md). [Step 4A](../04a-preparation/README.md) checks the selected pairs.
+The current workflow converts selected DICOM series in [Step 2](../🔴02-dicom-to-nifti/README.md) and builds BIDS in [Step 3](../🔴03-bids/README.md). [Step 4A](../🔴04-preprocessing/a-preparation/README.md) checks the selected pairs.
 
 ## Earlier selection reconciliation
 
-[`selection/code/_01_08_reconcile.py`](selection/code/_01_08_reconcile.py) is a retired comparison utility. It is not an input or selection authority for the current Step 1 workflow. Use the current [scan selection stage](../01-selection/README.md).
+[`selection/code/_01_08_reconcile.py`](selection/code/_01_08_reconcile.py) is a retired comparison utility. It is not an input or selection authority for the current Step 1 workflow. Use the current [scan selection stage](../🔴01-selection/README.md).
 
 ## Retired checkout migration
 
@@ -29,7 +29,7 @@ For a working copy with date-labelled sessions, preview the changes and inspect 
 
 ```sh
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
-  "$REPO/RS-fMRI+T1/04a-preparation/code/_02_04_insert_philips_slicetiming.py" --dry-run \
+  "$REPO/RS-fMRI+T1/🔴04-preprocessing/a-preparation/code/_02_04_insert_philips_slicetiming.py" --dry-run \
   --bids-dir "$ADNI_WORK_DIR/02-bids/rawdata" \
   --metadata-csv "$ADNI_WORK_DIR/LONI_download/clindata/NFQ.csv" \
   --report-tsv "$ADNI_WORK_DIR/review/philips-slice-timing.tsv"

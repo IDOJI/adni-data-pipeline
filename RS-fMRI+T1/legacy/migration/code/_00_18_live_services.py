@@ -94,7 +94,7 @@ def execution_command_builder(original_command, override, config_id):
 
 def pipeline(config_path, deployment):
     dep, original = verify_deployment(deployment, config_path)
-    p = module('live_integrated_xcpd', LAB / '05-postprocessing/code/xcpd_integrated_qc/_04_02_run_xcpd.py')
+    p = module('live_integrated_xcpd', LAB / '🔴05-postprocessing/code/xcpd_integrated_qc/_04_02_run_xcpd.py')
     if dep.get('xcpd_execution_override'):
         p.command = execution_command_builder(p.command, dep['xcpd_execution_override'], dep['xcpd_config_id'])
     original_upstream = p.upstream

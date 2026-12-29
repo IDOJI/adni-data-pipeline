@@ -26,7 +26,7 @@ def test_cpu_quota_targets_only_known_imaging_names():
 
 
 def test_adapter_uses_environment_inside_owned_repository():
-    path = LAB/'04b-preprocessing/code/sessionwise_preprocessing/_03_04_run_session.py'
+    path = LAB/'🔴04-preprocessing/b-preprocessing/code/sessionwise_preprocessing/_03_04_run_session.py'
     spec = importlib.util.spec_from_file_location('independent_adapter',path)
     adapter = importlib.util.module_from_spec(spec);spec.loader.exec_module(adapter)
     env = adapter.environment()

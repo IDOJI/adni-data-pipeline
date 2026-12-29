@@ -17,7 +17,7 @@ from typing import Dict, List
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-MODULE_PATH = REPO_ROOT.parents[1] / '04a-preparation/code' / "_02_04_insert_philips_slicetiming.py"
+MODULE_PATH = REPO_ROOT.parents[1] / '🔴04-preprocessing/a-preparation/code' / "_02_04_insert_philips_slicetiming.py"
 
 _spec = importlib.util.spec_from_file_location("insert_philips_slicetiming", MODULE_PATH)
 stc = importlib.util.module_from_spec(_spec)

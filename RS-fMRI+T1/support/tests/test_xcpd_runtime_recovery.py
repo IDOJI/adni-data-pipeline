@@ -6,7 +6,7 @@ import sys
 import pytest
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/'support/workflow'))
-spec=importlib.util.spec_from_file_location('recovery_pipeline',ROOT/'05-postprocessing/code/xcpd_integrated_qc/_04_02_run_xcpd.py')
+spec=importlib.util.spec_from_file_location('recovery_pipeline',ROOT/'🔴05-postprocessing/code/xcpd_integrated_qc/_04_02_run_xcpd.py')
 p=importlib.util.module_from_spec(spec);spec.loader.exec_module(p)
 
 

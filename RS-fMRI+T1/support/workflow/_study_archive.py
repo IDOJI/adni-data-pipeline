@@ -9,7 +9,7 @@ import re
 
 from support.workflow._archive_files import Bundle, FORMAT, INDEX, PTID, SHARED, checked, destination, digest, encoded, require
 from support.pipeline._shared import read
-_selection_identity = import_module('01-selection.code.image_selection._01_05_selection_identity')
+_selection_identity = import_module('🔴01-selection.code.image_selection._01_05_selection_identity')
 MAPPING_FIELDS = _selection_identity.MAPPING_FIELDS
 image_id = _selection_identity.image_id
 pair_session_id = _selection_identity.pair_session_id
@@ -245,7 +245,7 @@ def archive_binding(root, people, shared, datasets):
         return path
 
     keep(shared, receipt.name, dict(path=receipt, sha256=expected))
-    names = import_module('04a-preparation.code.bids_identity._02_26_bind_pairs').NAMES
+    names = import_module('🔴04-preprocessing.a-preparation.code.bids_identity._02_26_bind_pairs').NAMES
     for key, record in proof['outputs'].items():
         keep(shared, names[key], record)
     if inputs.get('config', {}).get('path') == str(receipt.parent / 'settings.json'):

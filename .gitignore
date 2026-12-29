@@ -78,13 +78,13 @@ RS-fMRI+T1/support/pipeline/**/config.json
 .R-library/
 
 # Private artifacts in the stage-based source layout
-RS-fMRI+T1/0[0-8]-*/**/config.json
+RS-fMRI+T1/*0[0-8]-*/**/config.json
 RS-fMRI+T1/legacy/**/config.json
 RS-fMRI+T1/legacy/**/adni_subs.txt
-RS-fMRI+T1/0[1-8]-*/**/*.png
-RS-fMRI+T1/0[1-8]-*/**/*.svg
-RS-fMRI+T1/0[1-8]-*/**/*.html
-RS-fMRI+T1/0[1-8]-*/**/*.ipynb
+RS-fMRI+T1/*0[1-8]-*/**/*.png
+RS-fMRI+T1/*0[1-8]-*/**/*.svg
+RS-fMRI+T1/*0[1-8]-*/**/*.html
+RS-fMRI+T1/*0[1-8]-*/**/*.ipynb
 
 # Private and downloaded atlas data
-/RS-fMRI+T1/05-postprocessing/code/atlas_bold/02_atlases/
+/RS-fMRI+T1/*05-postprocessing/code/atlas_bold/02_atlases/

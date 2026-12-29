@@ -18,8 +18,8 @@ def test_compatibility_deployment_rejects_changed_scientific_config(tmp_path):
 
 
 def compatibility_fixture(tmp_path):
-    p=load('fixture_pipeline',ROOT/'05-postprocessing/code/xcpd_integrated_qc/_04_02_run_xcpd.py')
-    cfg=p.load(ROOT/'05-postprocessing/code/xcpd_linc.example.json');cfg.update(root=str(tmp_path),repo=str(p.DEFAULT_UPSTREAM))
+    p=load('fixture_pipeline',ROOT/'🔴05-postprocessing/code/xcpd_integrated_qc/_04_02_run_xcpd.py')
+    cfg=p.load(ROOT/'🔴05-postprocessing/code/xcpd_linc.example.json');cfg.update(root=str(tmp_path),repo=str(p.DEFAULT_UPSTREAM))
     cp=tmp_path/'cfg.json';p.save(cp,cfg);cid=cfg['run_id']+'-'+p.digest(cfg)[:12]
     hub=tmp_path/'postprocessing'/cid;p.save(hub/'configuration.json',{**cfg,'_config_id':cid})
     (tmp_path/'continuous5').mkdir();p.save(tmp_path/'continuous5/settings.json',{'target_concurrency':5,'global_compute_limit':5})
@@ -59,8 +59,8 @@ def test_running_legacy_attempt_delegates_only_to_frozen_completion_source(tmp_p
 
 
 def test_override_changes_only_execution_resources_and_records_provenance(tmp_path):
-    p=load('recovery_pipeline',ROOT/'05-postprocessing/code/xcpd_integrated_qc/_04_02_run_xcpd.py')
-    cfg=p.load(ROOT/'05-postprocessing/code/xcpd_linc.example.json');cfg.update(root=str(tmp_path),_config_id='unchanged')
+    p=load('recovery_pipeline',ROOT/'🔴05-postprocessing/code/xcpd_integrated_qc/_04_02_run_xcpd.py')
+    cfg=p.load(ROOT/'🔴05-postprocessing/code/xcpd_linc.example.json');cfg.update(root=str(tmp_path),_config_id='unchanged')
     before=json.loads(json.dumps(cfg));attempt=tmp_path/'attempt';attempt.mkdir()
     row={'sub':'sub-ADNI999S9999','ses':'ses-M000','task':'task-rest','run':'','acq':'','dir':'','echo':'','rec':'','source_pair':str(tmp_path/'pair')}
     override={'resources':{'cpus':2,'omp_nthreads':1,'mem_mb':12000,'docker_memory':'16g'}}

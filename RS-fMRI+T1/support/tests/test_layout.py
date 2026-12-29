@@ -16,14 +16,14 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 REPO = ROOT.parent
 STAGES = {
-    '01-selection': '01_00_select_scans.py', '02-dicom-to-nifti': '02_00_convert_dicom.py',
-    '03-bids': '02_00_prepare_bids.py',
-    '04a-preparation': '03_00_prepare.py',
-    '04b-preprocessing': '03_00_preprocess.py', '05-postprocessing': '04_00_postprocess.py',
-    '06-export': '05_00_export.py', '07-quality-control': '06_00_review_cohort.py',
-    '08-harmonization': '07_00_harmonize.py',
+    '🔴01-selection': '01_00_select_scans.py', '🔴02-dicom-to-nifti': '02_00_convert_dicom.py',
+    '🔴03-bids': '02_00_prepare_bids.py',
+    '🔴04-preprocessing/a-preparation': '03_00_prepare.py',
+    '🔴04-preprocessing/b-preprocessing': '03_00_preprocess.py',
+    '🔴05-postprocessing': '04_00_postprocess.py', '🔴06-export': '05_00_export.py',
+    '🔴07-quality-control': '06_00_review_cohort.py', '🔴08-harmonization': '07_00_harmonize.py',
 }
-ALL_STAGES = ('00-installation', *STAGES)
+ALL_STAGES = ('🔴00-installation', *STAGES)
 STEP_LABELS = dict(zip(ALL_STAGES, ('0', '1', '2', '3', '4A', '4B', '5', '6', '7', '8')))
 
 
@@ -67,14 +67,24 @@ def test_starting_points_and_study_commands():
     assert '00_24_run_pairing_example.py' in readme
     assert 'SNP/07_toy/README.md' in readme
     assert 'RS-fMRI+T1/support/docs/00_19_pairing_study.md' in readme
-    steps = re.findall(r'^- \[([^]]+)\]\(([^)]+)\)$', (ROOT / 'README.md').read_text(), re.MULTILINE)
-    assert [(label.split(' · ', 1)[0], target) for label, target in steps[3:6]] == [
-        ('3', '03-bids/README.md'), ('4A', '04a-preparation/README.md'),
-        ('4B', '04b-preprocessing/README.md')]
+    steps = [link for line in (ROOT / 'README.md').read_text().splitlines()
+             for link in re.findall(r'\[([^]]+)\]\(([^)]+)\)', line) if line.startswith('- ')]
+    assert [(label.split(' · ', 1)[0], target) for label, target in steps[3:7]] == [
+        ('3', '🔴03-bids/README.md'), ('4', '🔴04-preprocessing/README.md'),
+        ('4A', '🔴04-preprocessing/a-preparation/README.md'),
+        ('4B', '🔴04-preprocessing/b-preprocessing/README.md')]
     assert '](CITATION.cff)' in readme and '](RS-fMRI+T1/support/pipeline/CITATION.cff)' in readme
     assert yaml.safe_load((REPO / 'CITATION.cff').read_text())['title'] == 'ADNI Data Pipeline'
     diagram = REPO / '.github/diagrams/00_pipeline_glance.mmd'
     assert diagram.is_file() and diagram.with_suffix('.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
+
+
+def test_step4_hub_links_to_both_parts():
+    hub = ROOT / '🔴04-preprocessing/README.md'
+    assert re.findall(r'^## \[(4[AB]) · ', hub.read_text(), re.M) == ['4A', '4B']
+    assert list(local_links(hub)) == [
+        ROOT / '🔴04-preprocessing/a-preparation/README.md',
+        ROOT / '🔴04-preprocessing/b-preprocessing/README.md']
 
 
 @pytest.mark.parametrize('stage', ALL_STAGES)
@@ -95,13 +105,18 @@ def test_stage_readme_is_a_complete_default_route(stage):
     purpose, inputs, run, output, next_step = [s.partition('\n')[2].strip() for s in sections]
     assert purpose.endswith('.') and '\n' not in purpose and '. ' not in purpose
     assert inputs and output and '`' in output
-    expected_next = ('[Pipeline overview](../README.md#steps-and-commands)' if stage == ALL_STAGES[-1]
-                     else f'[Step {STEP_LABELS[ALL_STAGES[number + 1]]}](../{ALL_STAGES[number + 1]}/README.md)')
+    if stage == ALL_STAGES[-1]:
+        expected_next = '[Pipeline overview](../README.md#steps-and-commands)'
+    else:
+        next_stage = ALL_STAGES[number + 1]
+        target = ROOT / next_stage / 'README.md'
+        relative = Path(os.path.relpath(target, ROOT / stage)).as_posix()
+        expected_next = f'[Step {STEP_LABELS[next_stage]}]({relative})'
     assert next_step == expected_next
 
     # Copying the sequence must retain both paths even in the next stage.
     blocks = re.findall(r'```sh\n(.*?)\n```', run, re.S)
-    assert len(blocks) == {'07-quality-control': 3, '08-harmonization': 2}.get(stage, 1)
+    assert len(blocks) == {'🔴07-quality-control': 3, '🔴08-harmonization': 2}.get(stage, 1)
     assert page.count('```sh') == len(blocks)
     paths = re.findall(r'^(?:REPO|ADNI_WORK_DIR)=.*$', run, re.MULTILINE)
     assert paths == ['REPO="${REPO:-$HOME/adni-data-pipeline}"', 'ADNI_WORK_DIR="${ADNI_WORK_DIR:-$HOME/adni-work}"']
@@ -114,42 +129,43 @@ def test_stage_readme_is_a_complete_default_route(stage):
         software = ROOT / stage / 'docs/00_01_software.md'
         assert software in set(local_links(ROOT / stage / 'README.md'))
         assert '00_01_load_images.py --stage all' in software.read_text()
-    elif stage == '01-selection':
+    elif stage == '🔴01-selection':
         assert 'LONI_download/sourcedata/' in output and '*.dcm' in output
-    elif stage == '02-dicom-to-nifti':
+    elif stage == '🔴02-dicom-to-nifti':
         assert 'LONI_download/sourcedata/' in inputs and '07.run-manifest.json' in inputs
         assert all(value in output for value in ('nifti_from_dicom/<PTID>/', '`EPI/`', '`T1/`', 'matching JSON'))
         assert 'check the conversion audit' in output
-    elif stage in ('03-bids', '04a-preparation', '04b-preprocessing'):
+    elif stage in ('🔴03-bids', '🔴04-preprocessing/a-preparation', '🔴04-preprocessing/b-preprocessing'):
         assert blocks[0].count('/.venv/bin/python') == 1
         assert blocks[0].endswith(f'/{stage}/code/{STAGES[stage]}" "$ADNI_WORK_DIR"')
-        if stage == '03-bids':
+        if stage == '🔴03-bids':
             assert 'conversion-audit.tsv' in output and 'binding' not in page.lower()
-        elif stage == '04a-preparation':
+        elif stage == '🔴04-preprocessing/a-preparation':
             assert 'PREPROCESSING_READY=True' in output and '07.binding-receipt.json' in output
         else:
             assert 'MRIQC' in purpose and 'fMRIPrep' in purpose and 'Step 4A' in inputs
-    elif stage == '07-quality-control':
+    elif stage == '🔴07-quality-control':
         assert ' iqms &&' in blocks[0] and blocks[0].endswith(' preview')
         assert blocks[1].endswith(' finalize --cohort-complete') and blocks[2].endswith(' clinical')
         assert run.index('visual_review.tsv') < run.index('cannot be undone') < run.index(blocks[1])
         assert run.index(blocks[1]) < run.index('final_qc_status=include') < run.index(blocks[2])
-    elif stage == '08-harmonization':
+    elif stage == '🔴08-harmonization':
         assert blocks[0].endswith(' audit') and blocks[1].endswith(' fit')
         assert run.index(blocks[0]) < run.index('audit_passed') < run.index(blocks[1])
 
 
 def script_guide(stage):
-    name = '03_12_script_reference.md' if stage == '04b-preprocessing' else Path(STAGES[stage]).with_suffix('.md').name
+    name = '03_12_script_reference.md' if stage == '🔴04-preprocessing/b-preprocessing' else Path(STAGES[stage]).with_suffix('.md').name
     return ROOT / stage / 'docs' / name
 
 
 def assert_index_table(index, header, files, *, origins=None, guide=None):
-    selection = index == ROOT / '01-selection/code/README.md'
+    selection = index == ROOT / '🔴01-selection/code/README.md'
     preceding, found, table = index.read_text().partition(header + '\n')
     assert found, index
     if origins is not None:
-        assert preceding.strip() == f'# Step {STEP_LABELS[index.parent.parent.name]} · Scripts', index
+        stage = index.parent.parent.relative_to(ROOT).as_posix()
+        assert preceding.strip() == f'# Step {STEP_LABELS[stage]} · Scripts', index
         table, _, extra = table.strip().partition('\n\n')
         if selection:
             assert 'statmind' not in index.read_text().lower()
@@ -194,9 +210,10 @@ def test_reader_guides_have_visible_github_outlines():
     support = ROOT / 'support'
     guides = {REPO / 'README.md', ROOT / 'README.md', support / 'README.md',
               support / 'start/README.md', support / 'tests/README.md', support / 'pipeline/README.md'}
+    stage_roots = {'🔴00-installation', *(stage.split('/')[0] for stage in STAGES)}
     for path in tracked_paths(ROOT):
         if path.suffix == '.md' and (
-            path.relative_to(ROOT).parts[0] in {*STAGES, '00-installation'} or path.is_relative_to(support / 'docs')
+            path.relative_to(ROOT).parts[0] in stage_roots or path.is_relative_to(support / 'docs')
             or (path.parent in {support, support / 'config', support / 'pipeline'} and path.name.startswith('00_'))
             or path.is_relative_to(support / 'reproducibility')
         ):
@@ -233,7 +250,7 @@ def test_reader_guides_have_visible_github_outlines():
 
 
 def test_slurm_task_parses_arguments_before_opening_a_study(tmp_path):
-    script = ROOT / '05-postprocessing/code/xcpd_integrated_qc/04_04_slurm_task.py'
+    script = ROOT / '🔴05-postprocessing/code/xcpd_integrated_qc/04_04_slurm_task.py'
     command = [sys.executable, '-I', '-B', script]
     help_text = subprocess.check_output([*command, '--help'], text=True, cwd=tmp_path)
     assert 'SLURM_ARRAY_TASK_ID' in help_text
@@ -245,10 +262,10 @@ def test_slurm_task_parses_arguments_before_opening_a_study(tmp_path):
 
 def test_bids_commands_use_only_numbered_sources(tmp_path, monkeypatch):
     # Exercise source files with no installed aliases or inherited search paths.
-    root = tmp_path / 'checkout/RS-fMRI+T1'
+    root = tmp_path / 'checkout with spaces/RS-fMRI+T1'
     for source in tracked_paths(ROOT):
         relative = source.relative_to(ROOT)
-        if relative.parts[0] not in {'01-selection', '03-bids', '04a-preparation', 'support'}:
+        if relative.parts[0] not in {'🔴01-selection', '🔴03-bids', '🔴04-preprocessing', 'support'}:
             continue
         if source.suffix != '.py':
             continue
@@ -272,32 +289,32 @@ sys.path.insert(0, str(root))
 module = import_module(sys.argv[2])
 assert Path(module.__file__).resolve() == root.joinpath(*sys.argv[2].split('.')).with_suffix('.py')
 '''
-    for module in ('04a-preparation.code._02_27_restore_phase_encoding', '03-bids.code._02_03_convert_dicom',
-                   '03-bids.code._02_25_original_to_bids', '01-selection.code.image_selection._01_06_series_evidence'):
+    for module in ('🔴04-preprocessing.a-preparation.code._02_27_restore_phase_encoding', '🔴03-bids.code._02_03_convert_dicom',
+                   '🔴03-bids.code._02_25_original_to_bids', '🔴01-selection.code.image_selection._01_06_series_evidence'):
         subprocess.run([sys.executable, '-I', '-B', '-c', probe, root, module], cwd=tmp_path, check=True)
     # Neither selection nor BIDS conversion may import the preparation stage.
     detached = tmp_path / 'preparation'
-    (root / '04a-preparation').rename(detached)
-    subprocess.run([sys.executable, '-I', root / '01-selection/code/01_00_select_scans.py', study],
+    (root / '🔴04-preprocessing/a-preparation').rename(detached)
+    subprocess.run([sys.executable, '-I', root / '🔴01-selection/code/01_00_select_scans.py', study],
                    cwd=tmp_path, check=True)
-    command = [sys.executable, '-I', root / '03-bids/code/02_00_prepare_bids.py', study]
+    command = [sys.executable, '-I', root / '🔴03-bids/code/02_00_prepare_bids.py', study]
     subprocess.run(command, check=True)
     assert (study / 'bids/sourcedata/conversion/conversion.json').is_file()
     assert not (study / '02-bids/binding').exists()
-    detached.rename(root / '04a-preparation')
-    prepare = [sys.executable, '-I', root / '04a-preparation/code/03_00_prepare.py', study]
+    detached.rename(root / '🔴04-preprocessing/a-preparation')
+    prepare = [sys.executable, '-I', root / '🔴04-preprocessing/a-preparation/code/03_00_prepare.py', study]
     subprocess.run(prepare, check=True)
     assert (study / '02-bids/binding/07.binding-receipt.json').is_file()
-    assert not (root / '03-bids/dcm2niix').exists()
+    assert not (root / '🔴03-bids/dcm2niix').exists()
     assert not any(p.is_symlink() for p in root.rglob('*'))
 
 
 def test_installation_loads_only_pinned_images(monkeypatch):
-    loader = runpy.run_path(str(ROOT / '00-installation/code/00_01_load_images.py'))
-    batch = json.loads((ROOT / '04b-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json').read_text())
+    loader = runpy.run_path(str(ROOT / '🔴00-installation/code/00_01_load_images.py'))
+    batch = json.loads((ROOT / '🔴04-preprocessing/b-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json').read_text())
     tags = batch['preprocessing_template']['images']
     pins = batch['pinned_images']
-    xcpd = json.loads((ROOT / '05-postprocessing/code/xcpd_linc.seeded.example.json').read_text())['image']
+    xcpd = json.loads((ROOT / '🔴05-postprocessing/code/xcpd_linc.seeded.example.json').read_text())['image']
     images = {tags['mriqc']: pins['mriqc']}
     pulled = []
 
@@ -332,32 +349,40 @@ def test_installation_loads_only_pinned_images(monkeypatch):
 
 def test_setup_never_writes_legacy_paths(tmp_path):
     root = tmp_path / 'checkout'
-    for stage in ('00-installation', *STAGES):
+    for stage in ('🔴00-installation', *STAGES):
         for folder in ('code', 'docs'):
             (root / stage / folder).mkdir(parents=True)
         (root / stage / 'README.md').write_text('test')
-    setup = runpy.run_path(str(ROOT / '00-installation/code/00_00_check_layout.py'))['setup']
+    (root / '🔴04-preprocessing/README.md').write_text('test')
+    setup = runpy.run_path(str(ROOT / '🔴00-installation/code/00_00_check_layout.py'))['setup']
     before = set(root.rglob('*'))
     assert setup(root) == setup(root) == 0
     assert set(root.rglob('*')) == before
-    (root / '03-bids/code').rename(root / 'elsewhere')
-    (root / '03-bids/code').symlink_to(root / 'elsewhere')
+    (root / '🔴03-bids/code').rename(root / 'elsewhere')
+    (root / '🔴03-bids/code').symlink_to(root / 'elsewhere')
     with pytest.raises(ValueError, match='redirected'):
         setup(root)
 
 
 def test_numbered_layout_and_current_paths():
     tracked = tracked_paths(ROOT)
-    assert {p.relative_to(ROOT).parts[0] for p in tracked if p.parent != ROOT} == {*STAGES, '00-installation', 'support', 'legacy'}
+    numbered = {f'🔴{number:02d}-{name}' for number, name in enumerate((
+        'installation', 'selection', 'dicom-to-nifti', 'bids', 'preprocessing',
+        'postprocessing', 'export', 'quality-control', 'harmonization'))}
+    top_level = {p.relative_to(ROOT).parts[0] for p in tracked if p.parent != ROOT}
+    assert top_level == numbered | {'support', 'legacy'}
+    hub = ROOT / '🔴04-preprocessing'
+    assert {p.relative_to(hub).parts[0] for p in tracked if p.is_relative_to(hub)} == {
+        'README.md', 'a-preparation', 'b-preprocessing'}
     # Dedicated directories are reserved for multi-file implementations and dependencies.
     method_directories = {
-        '01-selection': {'image_selection', 'source_qc'},
-        '02-dicom-to-nifti': set(), '03-bids': set(),
-        '04a-preparation': {'bids_identity', 'session_qc'},
-        '04b-preprocessing': {'sessionwise_preprocessing', 'slurm', 'diagnostics', 'volume_workflow'},
-        '05-postprocessing': {'atlas_bold', 'reproducibility', 'xcpd_integrated_qc'},
-        '06-export': set(), '07-quality-control': set(),
-        '08-harmonization': {'fc_harmonization'},
+        '🔴01-selection': {'image_selection', 'source_qc'},
+        '🔴02-dicom-to-nifti': set(), '🔴03-bids': set(),
+        '🔴04-preprocessing/a-preparation': {'bids_identity', 'session_qc'},
+        '🔴04-preprocessing/b-preprocessing': {'sessionwise_preprocessing', 'slurm', 'diagnostics', 'volume_workflow'},
+        '🔴05-postprocessing': {'atlas_bold', 'reproducibility', 'xcpd_integrated_qc'},
+        '🔴06-export': set(), '🔴07-quality-control': set(),
+        '🔴08-harmonization': {'fc_harmonization'},
     }
     for name, script in STAGES.items():
         directory = ROOT / name
@@ -378,7 +403,7 @@ def test_numbered_layout_and_current_paths():
         assert guide in tracked
         inventory = set(local_links(code / 'README.md'))
         assert '<!-- scripts -->' not in guide.read_text()
-        if name == '04b-preprocessing':
+        if name == '🔴04-preprocessing/b-preprocessing':
             code_index = code / 'README.md'
             assert {p for p in members if p.parent == code} == {entry, code_index}
             folders = {code / folder for folder in method_directories[name]}
@@ -392,33 +417,37 @@ def test_numbered_layout_and_current_paths():
                 assert not re.search(r'xcp[\W_]*d', document.read_text(), re.IGNORECASE), document
         for source in members:
             if source.suffix in {'.py', '.R', '.sh', '.slurm'} or source.name.endswith('_ants_registration'):
-                prefixes = ('02', '03') if name == '04a-preparation' else (script[:2],)
+                prefixes = ('02', '03') if name == '🔴04-preprocessing/a-preparation' else (script[:2],)
                 assert re.match(rf'_?(?:{"|".join(prefixes)})_\d{{2}}_', source.name), source
                 assert source in inventory, (source, guide)
     assert not (ROOT / '01_upstream').exists()
     assert not (ROOT / '02_custom').exists()
     assert not any(p.is_symlink() for p in tracked if p.suffix in {'.py', '.sh', '.slurm', '.R'})
     for removed in ('support/config/legacy-paths.json', 'support/config/stage-paths.json',
-                    'support/docs/00_03_installation.md', '01-selection/code/image_selection.example.json',
-                    '03-bids/code/post_clinica_qc', '03-bids/docs/02_09_review_historical_clinica.md'):
+                    'support/docs/00_03_installation.md', '🔴01-selection/code/image_selection.example.json',
+                    '🔴03-bids/code/post_clinica_qc', '🔴03-bids/docs/02_09_review_historical_clinica.md'):
         assert not (ROOT / removed).exists(), removed
     assert (ROOT / 'legacy/clinica/docs/02_09_review_historical_clinica.md').is_file()
     assert not any(p.is_relative_to(REPO / 'RS-fMRI') for p in tracked_paths(REPO))
-    for old in ('02-bids', '03-imaging', '03-preprocessing', '04-preprocessing', '04-postprocessing', 'pipeline', 'stages'):
+    for old in ('00-installation', '01-selection', '02-dicom-to-nifti', '03-bids', '04a-preparation',
+                '04b-preprocessing', '05-postprocessing', '06-export', '07-quality-control',
+                '08-harmonization', '02-bids', '03-imaging', '03-preprocessing', '04-postprocessing',
+                'pipeline', 'stages'):
         assert not (ROOT / old).exists(), old
+    assert not any(p.is_symlink() for p in tracked), 'Tracked paths must not provide layout aliases.'
     lock = json.loads((ROOT / 'support/config/upstream.lock.json').read_text())
     module = configparser.ConfigParser()
     module.read(REPO / '.gitmodules')
     assert 'submodule "upstream/ADNI_fMRI_protocol"' not in module
     assert lock['distribution'] == 'integrated-source'
     entries = subprocess.check_output(['git', '-C', str(REPO), 'ls-files', '--stage', '--',
-                                      'RS-fMRI+T1/support/' + lock['path'], 'RS-fMRI+T1/05-postprocessing/code/atlas_bold'], text=True).splitlines()
+                                      'RS-fMRI+T1/support/' + lock['path'], 'RS-fMRI+T1/🔴05-postprocessing/code/atlas_bold'], text=True).splitlines()
     assert len(entries) > 1
     gitlinks = [entry for entry in entries if entry.startswith('160000 ')]
     assert len(gitlinks) == 4
     assert all('/atlas_bold/01_sources/' in entry for entry in gitlinks)
     assert len(module.sections()) == 5  # SNP and the four optional atlas sources remain submodules.
-    cache = ROOT / '05-postprocessing/code/atlas_bold/02_atlases'
+    cache = ROOT / '🔴05-postprocessing/code/atlas_bold/02_atlases'
     assert all(not path.is_relative_to(cache) for path in tracked)
     subprocess.run(['git', '-C', str(REPO), 'check-ignore', '-q', '--no-index',
                     str(cache / 'templateflow/example.nii.gz')], check=True)
@@ -443,7 +472,7 @@ def test_stage_guides_credit_the_pinned_protocol_and_identify_script_origins(scr
         code = directory / 'code'
         tracked = {p for p in tracked_paths(code) if re.match(r'^_?\d\d_\d\d_', p.name)}
         origin_header = '🟢 statMIND<br>🟡 Project' if any(script_origins[p] == '🟢' for p in tracked) else '🟡 Project'
-        if stage == '01-selection':
+        if stage == '🔴01-selection':
             origin_header = '🟡 First project version'
         assert_index_table(code / 'README.md', f'| Origin<br>{origin_header} | Script | Use | Role |',
                            tracked, origins=script_origins, guide=script_guide(stage))
@@ -459,7 +488,7 @@ def test_stage_guides_credit_the_pinned_protocol_and_identify_script_origins(scr
             assert label == Path(path).name and text.strip(), (stage, label)
         assert '<!-- scripts -->' not in guide.read_text()
         assert '| Order | Code | Task | Input | Output |' not in guide.read_text()
-    assert credited == {'03-bids', '04a-preparation', '04b-preprocessing', '07-quality-control'}
+    assert credited == {'🔴03-bids', '🔴04-preprocessing/a-preparation', '🔴04-preprocessing/b-preprocessing', '🔴07-quality-control'}
 
 
 def test_docs_folder_indexes_cover_every_guide():
@@ -472,9 +501,9 @@ def test_docs_folder_indexes_cover_every_guide():
             assert_index_table(index, '| Document | Contents |', guides)
             continue
         page = index.read_text()
-        if folder.parent.name in ALL_STAGES:
-            number = ALL_STAGES.index(folder.parent.name)
-            assert f'[Run Step {STEP_LABELS[folder.parent.name]}](../README.md#run)' in page and '[Scripts](../code/)' in page
+        stage = folder.parent.relative_to(ROOT).as_posix()
+        if stage in ALL_STAGES:
+            assert f'[Run Step {STEP_LABELS[stage]}](../README.md#run)' in page and '[Scripts](../code/)' in page
         assert '\n## ' in page and '\n|' not in page, index
         tasks = re.findall(r'^- \[([^\]]+)\]\(([^)]+)\)$', page, re.MULTILINE)
         assert all('.md' not in label for label, _ in tasks), index
@@ -498,7 +527,7 @@ def test_code_relationship_diagrams_cover_the_script_index(script_origins):
     for stage in STAGES:
         guide = script_guide(stage)
         scripts = {p.name.lstrip('_')[:5] for p in script_origins if p.is_relative_to(ROOT / stage / 'code')}
-        if stage == '01-selection':
+        if stage == '🔴01-selection':
             diagram = REPO / '.github/diagrams/01_selection.mmd'
             links = set(local_links(ROOT / stage / 'README.md'))
             assert {diagram, diagram.with_suffix('.png')} <= links
@@ -507,13 +536,13 @@ def test_code_relationship_diagrams_cover_the_script_index(script_origins):
                 assert filename in diagram.read_text()
             assert '.mmd' not in guide.read_text() and 'statmind' not in guide.read_text().lower()
             continue
-        if stage == '02-dicom-to-nifti':
-            assert ROOT / '03-bids/code/_02_03_convert_dicom.py' in set(local_links(guide))
+        if stage == '🔴02-dicom-to-nifti':
+            assert ROOT / '🔴03-bids/code/_02_03_convert_dicom.py' in set(local_links(guide))
             continue
         links = set(local_links(guide))
         diagrams = {p for p in links if p.suffix == '.mmd' and '_code_' in p.name}
         assert diagrams, guide
-        if stage == '04a-preparation':
+        if stage == '🔴04-preprocessing/a-preparation':
             diagram, = diagrams
             flow = diagram.read_text()
             assert 'BIDS dataset' in flow and 'Ready pairs' in flow and 'Hold for review' in flow
@@ -522,7 +551,7 @@ def test_code_relationship_diagrams_cover_the_script_index(script_origins):
             assert diagram.with_suffix('.png') in links
             assert diagram.with_suffix('.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
             continue
-        if stage == '03-bids':
+        if stage == '🔴03-bids':
             diagram, = diagrams
             flow = diagram.read_text()
             assert 'Input --> Convert --> Output' in flow
@@ -549,7 +578,7 @@ def test_numbered_markdown_and_github_stage_indexes():
         assert primary in docs
         numbers = []
         for doc in docs:
-            prefixes = ('02', '03') if stage == '04a-preparation' else (entry[:2],)
+            prefixes = ('02', '03') if stage == '🔴04-preprocessing/a-preparation' else (entry[:2],)
             match = re.fullmatch(rf'(?:{"|".join(prefixes)})_(\d{{2}})_.+\.md', doc.name)
             assert match and doc.is_file() and not doc.is_symlink(), doc
             numbers.append(match[1])
@@ -583,7 +612,7 @@ def test_document_links_resolve_and_imported_code_hash_is_preserved():
     tracked = tracked_paths(REPO)
     visible = tracked | {parent for path in tracked for parent in path.parents if parent.is_relative_to(REPO)}
     # Resolve links only against tracked documentation.
-    directories = [ROOT / name for name in (*STAGES, '00-installation', 'legacy', 'support/docs')]
+    directories = [ROOT / name for name in (*STAGES, '🔴00-installation', 'legacy', 'support/docs')]
     files = {path for path in tracked if path.suffix == '.md'
              and any(path.is_relative_to(directory) for directory in directories)}
     files.update(path for path in tracked if path.is_relative_to(ROOT / 'support') and path.suffix == '.md'
@@ -616,14 +645,14 @@ def test_local_validation_uses_synthetic_inputs_and_isolates_clinica(tmp_path):
 
     calls.clear()
     runner['check_imaging'](lambda *args: calls.append(args), tmp_path / 'python')
-    assert calls[0] == ('python', '00-installation/code/00_00_check_layout.py')
-    assert calls[1][-3:] == ('requirements.txt', '-r', '08-harmonization/code/fc_harmonization/requirements.txt')
+    assert calls[0] == ('python', '🔴00-installation/code/00_00_check_layout.py')
+    assert calls[1][-3:] == ('requirements.txt', '-r', '🔴08-harmonization/code/fc_harmonization/requirements.txt')
     assert calls[2] == ('python', 'support/workflow/00_03_inspect_pipeline.py', 'doctor')
     assert calls[3] == ('python', '-m', 'pytest', '-q')
     assert calls[4] == ('python', '-m', 'pytest', '-q', 'support/pipeline/utils/tests')
     assert len(calls) == 5
     assert not any('submodule' in args or 'clinica' in ' '.join(args).lower() for args in calls)
-    assert not re.search(r'\bclinica\b', (ROOT / '00-installation/README.md').read_text(), re.I)
+    assert not re.search(r'\bclinica\b', (ROOT / '🔴00-installation/README.md').read_text(), re.I)
 
 
 def test_pytest_and_private_configuration_paths_are_current():

@@ -5,27 +5,27 @@ Use the current [stage READMEs](../../README.md#steps-and-commands) for commands
 ## Setup and inputs
 
 - **A command uses the wrong Python environment.** From `RS-fMRI+T1/`, activate `.venv` with `. .venv/bin/activate`. Recheck setup with `python support/workflow/00_03_inspect_pipeline.py doctor`.
-- **A stage cannot find files.** Pass the same absolute study folder to each stage command. Step 1 reads `collections/` and `LONI_download/clindata/`; Step 2 reads extracted series under `LONI_download/sourcedata/`. Review the [study-folder guide](../../00-installation/README.md#run) for exact locations.
-- **Step 2 cannot find dcm2niix.** Install it as described in [Step 0](../../00-installation/docs/00_01_software.md#dcm2niix), then check `command -v dcm2niix`.
+- **A stage cannot find files.** Pass the same absolute study folder to each stage command. Step 1 reads `collections/` and `LONI_download/clindata/`; Step 2 reads extracted series under `LONI_download/sourcedata/`. Review the [study-folder guide](../../🔴00-installation/README.md#run) for exact locations.
+- **Step 2 cannot find dcm2niix.** Install it as described in [Step 0](../../🔴00-installation/docs/00_01_software.md#dcm2niix), then check `command -v dcm2niix`.
 
 ## Steps 1–3 · Selection, conversion and BIDS
 
-- **A selected Image ID is missing or held.** Check the Step 1 download candidates and extracted series folder. Review `sourcedata/conversion/conversion-audit.tsv` in the NIfTI output or BIDS dataset, plus the adjacent `series/I<number>.log`. Correct the input and use a fresh destination for a new conversion. See the [Step 2 guide](../../02-dicom-to-nifti/docs/02_00_convert_dicom.md).
+- **A selected Image ID is missing or held.** Check the Step 1 download candidates and extracted series folder. Review `sourcedata/conversion/conversion-audit.tsv` in the NIfTI output or BIDS dataset, plus the adjacent `series/I<number>.log`. Correct the input and use a fresh destination for a new conversion. See the [Step 2 guide](../../🔴02-dicom-to-nifti/docs/02_00_convert_dicom.md).
 ## Step 4A · Input preparation
 
-- **A BIDS pair is on hold.** Review the [Step 4A decision](../../04a-preparation/docs/02_08_verify_image_pairs.md#read-the-decision) and `metadata/pipeline_errors.xlsx`. Check the [phase-encoding evidence](../../04a-preparation/docs/03_00_prepare.md#restore-a-missing-phase-encoding-direction) for the BOLD Image ID.
-- **Philips slice timing is missing.** Check the [NFQ match and slice axis](../../04a-preparation/docs/02_05_restore_philips_slice_timing.md) in Step 4A before preprocessing.
+- **A BIDS pair is on hold.** Review the [Step 4A decision](../../🔴04-preprocessing/a-preparation/docs/02_08_verify_image_pairs.md#read-the-decision) and `metadata/pipeline_errors.xlsx`. Check the [phase-encoding evidence](../../🔴04-preprocessing/a-preparation/docs/03_00_prepare.md#restore-a-missing-phase-encoding-direction) for the BOLD Image ID.
+- **Philips slice timing is missing.** Check the [NFQ match and slice axis](../../🔴04-preprocessing/a-preparation/docs/02_05_restore_philips_slice_timing.md) in Step 4A before preprocessing.
 
 ## Steps 4B–5 · Preprocessing and denoising
 
 - **Docker cannot start or an image is missing.** Check `docker info`, the Step 0 pinned image setup and available disk/memory. The image loader verifies the expected digest and `linux/amd64` architecture.
-- **MRIQC cohort flags fail due to R packages.** Step 7 cohort flags require R with tidyverse, ggrain, shadowtext, patchwork and `rrobot` exposing `SHASH_out(..., iso_seed=...)`. See [fixed-seed settings](../../04b-preprocessing/docs/03_01_fixed_seed_settings.md).
+- **MRIQC cohort flags fail due to R packages.** Step 7 cohort flags require R with tidyverse, ggrain, shadowtext, patchwork and `rrobot` exposing `SHASH_out(..., iso_seed=...)`. See [fixed-seed settings](../../🔴04-preprocessing/b-preprocessing/docs/03_01_fixed_seed_settings.md).
 - **A session fails in fMRIPrep or XCP-D.** Inspect its execution receipt, crash report and container log. Check the FreeSurfer license, populated TemplateFlow cache, available resources and BIDS inputs before creating a fresh attempt. Do not reuse a working directory after changing scientific settings.
 
 ## Steps 6–8 · Export, review and harmonization
 
 - **Exported scans do not match the reviewed cohort.** Check the Step 6 manifest and Step 7 finalized imaging decisions. A successful export alone does not establish inclusion.
-- **The final sample-size cascade increases or counts disagree.** Review the cohort preview and finalization receipts, then check the [Step 7 guide](../../07-quality-control/README.md). Pending or held evidence must remain visible and cannot be silently counted as eligible.
-- **Harmonization drops a scanner group or participant.** Inspect the Step 8 input audit, site/scanner groups and model-design diagnostics before fitting. Follow the [Step 8 guide](../../08-harmonization/README.md).
+- **The final sample-size cascade increases or counts disagree.** Review the cohort preview and finalization receipts, then check the [Step 7 guide](../../🔴07-quality-control/README.md). Pending or held evidence must remain visible and cannot be silently counted as eligible.
+- **Harmonization drops a scanner group or participant.** Inspect the Step 8 input audit, site/scanner groups and model-design diagnostics before fitting. Follow the [Step 8 guide](../../🔴08-harmonization/README.md).
 
 For archived Clinica utilities, use the materials explicitly kept under [`legacy/clinica`](../../legacy/clinica/). They are not current stage commands.

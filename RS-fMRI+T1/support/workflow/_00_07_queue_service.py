@@ -31,8 +31,8 @@ from support.workflow import _compute_slots as compute_slots
 from support.workflow import _source_review as source_review
 
 LAB=Path(__file__).resolve().parents[2]
-STEP=LAB/'04b-preprocessing/code/sessionwise_preprocessing'
-guarded_runner = import_module('04a-preparation.code.bids_identity._02_21_prepare_pair')
+STEP=LAB/'🔴04-preprocessing/b-preprocessing/code/sessionwise_preprocessing'
+guarded_runner = import_module('🔴04-preprocessing.a-preparation.code.bids_identity._02_21_prepare_pair')
 HERE=ROOT=DEPLOYMENT=None
 PY=Path(sys.executable)
 ORIGINAL=set()
@@ -75,7 +75,7 @@ def successful(record):
                 and record.get('exit_code') == 0 and record.get('input_unchanged'))
 
 def stage_command(script, config, stage, subject):
-    return [str(PY),str(LAB/'04b-preprocessing/code/diagnostics/_03_17_log_registration.py'),
+    return [str(PY),str(LAB/'🔴04-preprocessing/b-preprocessing/code/diagnostics/_03_17_log_registration.py'),
             '--runner',str(script),'--','--config',str(config),'run',
             '--stage',stage,'--subject',subject]
 
@@ -143,7 +143,7 @@ class Queue:
         scope = self.settings.get('verified_continuation')
         if not scope:
             return None, None
-        adapter = load_module('verified_pair_continuation', LAB/'04a-preparation/code/bids_identity/_02_23_verify_continuation.py')
+        adapter = load_module('verified_pair_continuation', LAB/'🔴04-preprocessing/a-preparation/code/bids_identity/_02_23_verify_continuation.py')
         registry = adapter.load_registry(scope['path'], scope['sha256'])
         return adapter, registry
 
@@ -154,7 +154,7 @@ class Queue:
         if subject not in registry['subjects']:
             raise ValueError('Unverified pair held outside continuation scope')
         scope = self.settings['verified_continuation']
-        return [str(PY), str(LAB/'04a-preparation/code/bids_identity/_02_23_verify_continuation.py'),
+        return [str(PY), str(LAB/'🔴04-preprocessing/a-preparation/code/bids_identity/_02_23_verify_continuation.py'),
                 '--registry', scope['path'], '--registry-sha256', scope['sha256'],
                 '--subject', subject, '--stage', stage]
 
@@ -423,7 +423,7 @@ class Queue:
                         if not pending and not futures and not external:
                             mode='verified_scope_finished' if self.settings.get('verified_continuation') else 'queue_exhausted'
                         prep_running=compute_slots.running_subjects(include_xcpd=False)
-                        snapshot={'controller_source':__file__,'controller_pid':os.getpid(),'ants_iteration_logging_launcher':str(LAB/'04b-preprocessing/code/diagnostics/_03_17_log_registration.py'),'new_subject_runner':str(STEP/'_03_04_run_session.py'),'code_deployment_sha256':sha(DEPLOYMENT),'updated_at':now(),'mode':mode,'target_concurrency':target,
+                        snapshot={'controller_source':__file__,'controller_pid':os.getpid(),'ants_iteration_logging_launcher':str(LAB/'🔴04-preprocessing/b-preprocessing/code/diagnostics/_03_17_log_registration.py'),'new_subject_runner':str(STEP/'_03_04_run_session.py'),'code_deployment_sha256':sha(DEPLOYMENT),'updated_at':now(),'mode':mode,'target_concurrency':target,
                                   'active_subjects':sorted(prep_running),'active_count':len(prep_running),
                                   'global_compute_limit':5,'global_active_subjects':sorted(all_running),'global_active_count':len(all_running),
                                   'original_subjects_active':sorted(prep_running & ORIGINAL),'pending':len(pending),

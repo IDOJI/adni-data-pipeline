@@ -55,7 +55,7 @@ if str(REPO_ROOT) not in sys.path:
 
 # Reuse the renderer's Stage model + Markdown output so both tools agree.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-_make_sample_size_table = import_module('07-quality-control.code._06_09_make_sample_size_table')
+_make_sample_size_table = import_module('🔴07-quality-control.code._06_09_make_sample_size_table')
 Stage = _make_sample_size_table.Stage
 render_markdown = _make_sample_size_table.render_markdown
 HEADERS = _make_sample_size_table.HEADERS  # noqa: E402
@@ -137,12 +137,12 @@ def mriqc_exclude_series(mq, exclude_col: str):
 
 def run_s5_pipeline(mastersheet_csv: Path):
     """Import and run the Step-5 SessionFilterPipeline on the mastersheet."""
-    report_dir = REPO_ROOT.parents[1] / "04a-preparation/code/session_qc" / "create_report"
+    report_dir = REPO_ROOT.parents[1] / "🔴04-preprocessing/a-preparation/code/session_qc" / "create_report"
     for p in (report_dir, report_dir / "scripts"):
         if str(p) not in sys.path:
             sys.path.insert(0, str(p))
     try:
-        SessionFilterPipeline = import_module('04a-preparation.code.session_qc.create_report.scripts._02_18_session_pipeline').SessionFilterPipeline
+        SessionFilterPipeline = import_module('🔴04-preprocessing.a-preparation.code.session_qc.create_report.scripts._02_18_session_pipeline').SessionFilterPipeline
     except Exception as e:  # noqa: BLE001
         raise RuntimeError(
             "Could not import the Step-5 SessionFilterPipeline "

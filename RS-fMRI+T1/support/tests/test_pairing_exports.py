@@ -14,8 +14,8 @@ sys.path[:0] = [str(LAB / name) for name in ('support/workflow', 'support/pipeli
 
 from support.workflow import _paired_connectivity as paired
 from support.pipeline._shared import sha
-xcpd = import_module('05-postprocessing.code.xcpd_integrated_qc._04_01_seeded_xcpd')
-pair_export = import_module('06-export.code._05_01_analysis_tables').pair_export
+xcpd = import_module('🔴05-postprocessing.code.xcpd_integrated_qc._04_01_seeded_xcpd')
+pair_export = import_module('🔴06-export.code._05_01_analysis_tables').pair_export
 
 
 def export_fixture(study, monkeypatch, hashed):

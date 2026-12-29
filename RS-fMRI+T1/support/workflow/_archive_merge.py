@@ -6,7 +6,7 @@ import json
 import os
 
 from support.pipeline._shared import write
-_selection_identity = import_module('01-selection.code.image_selection._01_05_selection_identity')
+_selection_identity = import_module('🔴01-selection.code.image_selection._01_05_selection_identity')
 MAPPING_FIELDS = _selection_identity.MAPPING_FIELDS
 image_id = _selection_identity.image_id
 from support.workflow._archive_files import SHARED, archives, checked, destination, digest, encoded, key, require, stream, unpack

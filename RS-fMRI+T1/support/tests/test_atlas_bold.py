@@ -14,15 +14,15 @@ import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-STEP = ROOT / '05-postprocessing/code/atlas_bold'
+STEP = ROOT / '🔴05-postprocessing/code/atlas_bold'
 spec = importlib.util.spec_from_file_location('atlas_bold_step', STEP / '_04_11_extract_atlas_signals.py')
 a = importlib.util.module_from_spec(spec); spec.loader.exec_module(a)
 
 
 def test_only_current_atlas_sources_are_used():
-    assert STEP == ROOT / '05-postprocessing/code/atlas_bold'
+    assert STEP == ROOT / '🔴05-postprocessing/code/atlas_bold'
     assert (STEP / 'templateflow_payloads.json').is_file()
-    assert not (ROOT / '05-postprocessing/atlas_bold').exists()
+    assert not (ROOT / '🔴05-postprocessing/atlas_bold').exists()
 
 
 def save(path, data, affine=None):

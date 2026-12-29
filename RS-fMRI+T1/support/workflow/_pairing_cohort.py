@@ -8,12 +8,12 @@ import random
 import re
 
 from support.pipeline._shared import read, sha, snapshot, write
-selection = import_module('01-selection.code.image_selection._01_04_select_images')
-_selection_identity = import_module('01-selection.code.image_selection._01_05_selection_identity')
+selection = import_module('🔴01-selection.code.image_selection._01_04_select_images')
+_selection_identity = import_module('🔴01-selection.code.image_selection._01_05_selection_identity')
 VERSION = _selection_identity.VERSION
 image_id = _selection_identity.image_id
 scan_date = _selection_identity.scan_date
-_bind_pairs = import_module('04a-preparation.code.bids_identity._02_26_bind_pairs')
+_bind_pairs = import_module('🔴04-preprocessing.a-preparation.code.bids_identity._02_26_bind_pairs')
 proof_files = _bind_pairs.proof_files
 verify_plan = _bind_pairs.verify_plan
 

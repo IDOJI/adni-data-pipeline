@@ -4,7 +4,7 @@ from pathlib import Path
 import json
 
 from support.pipeline._shared import proof_files, sha
-_selection_identity = import_module('01-selection.code.image_selection._01_05_selection_identity')
+_selection_identity = import_module('🔴01-selection.code.image_selection._01_05_selection_identity')
 image_id = _selection_identity.image_id
 scan_date = _selection_identity.scan_date
 
@@ -31,7 +31,7 @@ def session_index(study, sessions):
     proof = proof_files(receipt)
     if proof.get('kind') != 'image_pair_selection_v4':
         return None
-    _convert_dicom = import_module('03-bids.code._02_03_convert_dicom')
+    _convert_dicom = import_module('🔴03-bids.code._02_03_convert_dicom')
     pair_mapping = _convert_dicom.pair_mapping
     selected_rows = _convert_dicom.selected_rows
     rows = pair_mapping(proof, selected_rows(proof))
