@@ -13,7 +13,7 @@ For new Step 4B and 5 studies, the automatic CPU budget is the full available al
 | [3 · Build BIDS](../../🔴03-bids/README.md) | 4 | Check the Image ID sessions and conversion audit. |
 | [4A · Prepare inputs](../../🔴04-preprocessing-fMRIPrep/a-preparation/README.md) | 4.B, 5.D | Check evidence for any metadata repairs and review `PREPROCESSING_READY` in the execution manifest. |
 | [4B · Preprocess](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/README.md) | 6, 7.B | Use the Step 4A binding and verified JSON. [Optional work cleanup](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_00_preprocess.md#cleanup-work) runs after each session’s published outputs pass verification. Review MRIQC and fMRIPrep reports. |
-| [5 · Denoise and compute FC](../../🔴05-postprocessing-XCP-D/README.md) | 8, 10 | Check run status and skipped acquisitions before using derivatives. |
+| [5 · Denoise and compute FC](../../🔴05-postprocessing-XCP-D/README.md) | 8, 10 | [Optional XCP-D work cleanup](../../🔴05-postprocessing-XCP-D/docs/04_00_postprocess.md#cleanup-work) frees space after each session passes verification. Check run status and skipped acquisitions before using derivatives. |
 | [6 · Export](../../🔴06-export/README.md) | 12 | Check the index and ROI order. Exported scans still need cohort review. |
 | [7 · Review the cohort](../../🔴07-quality-control/README.md) | 8, 9.A, 9.B, 10 | Preview cohort flags and JSON–Mayo comparisons. Resolve direction mismatches and visual reviews before inclusion. Retained rows can include pending cases. |
 | [8 · Harmonize FC](../../🔴08-harmonization/README.md) | 14 | Inspect scanner groups and the cross-sectional model design before fitting ComBat. |

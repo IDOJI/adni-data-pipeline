@@ -113,6 +113,8 @@ def process(args):
         raise ValueError('--jobs applies to preprocessing.')
     if args.cleanup_work and args.action not in ('run', 'preprocess'):
         raise ValueError('Work cleanup applies to preprocessing.')
+    if args.cleanup_xcpd_work and args.action not in ('run', 'postprocess'):
+        raise ValueError('--cleanup-xcpd-work applies to postprocessing.')
     if args.dry_run and args.action not in ('run', 'preprocess', 'postprocess'):
         raise ValueError('--dry-run previews the imaging resource allocation.')
     if args.action != 'export' and args.format is not None:
@@ -177,10 +179,15 @@ def main(actions=('run', 'preprocess', 'postprocess', 'export', 'iqms', 'preview
                                  help='Delete only fMRIPrep work for each session verified and published in this run')
             cleanup.add_argument('--cleanup-work', action='store_const', const='all',
                                  help='Delete MRIQC and fMRIPrep work for each session verified and published in this run')
+        if {'run', 'postprocess'}.intersection(actions):
+            # Never interpret a shortened flag such as --cleanup as permission to delete files.
+            cli.allow_abbrev = False
+            cli.add_argument('--cleanup-xcpd-work', action='store_true',
+                             help='Delete only new XCP-D work after verifying each session')
         cli.add_argument('--dry-run', action='store_true', help='Preview resources without starting jobs')
     if 'export' in actions:
         cli.add_argument('--format', choices=('tsv', 'parquet', 'rds'), help='Analysis export format (default: tsv)')
-    cli.set_defaults(jobs=None, cleanup_work=None)
+    cli.set_defaults(jobs=None, cleanup_work=None, cleanup_xcpd_work=False)
     args = cli.parse_args()
     if args.jobs is not None and args.jobs < 1:
         cli.error('--jobs must be a positive integer.')

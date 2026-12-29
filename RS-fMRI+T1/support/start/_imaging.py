@@ -1,5 +1,6 @@
 """Run the seeded, verified ADNI imaging route and publish a shared QC table."""
 import argparse
+from collections import Counter, defaultdict
 from importlib import import_module
 import sys
 from pathlib import Path
@@ -14,6 +15,7 @@ import re
 import shutil
 import subprocess
 from tempfile import TemporaryDirectory
+from threading import Lock
 import time
 
 import yaml
@@ -231,13 +233,19 @@ def preprocess_storage(folder, plan, revision):
                            *(outputs / stage for stage in continuation.STAGES), *work.values()])
 
 
-def postprocess_storage(app, row):
+def planned_xcpd_work(app, row):
     attempt, record = app.latest(row)
-    if not record or record['status'] not in ('prepared', 'running'):
+    resuming = bool(record and record['status'] in ('prepared', 'running'))
+    if not resuming:
         attempt, _ = app.plan_attempt(row)
     attempt_work = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_02_run_xcpd').attempt_work
+    return attempt, attempt_work(app.cfg, row, attempt), resuming
+
+
+def postprocess_storage(app, row):
+    attempt, work, _ = planned_xcpd_work(app, row)
     publish = [Path(app.cfg['fmriprep_root']).with_name('xcp_d')] if app.cfg.get('fmriprep_root') else []
-    return writable_paths([*publish, app.attempt_root(row), attempt, attempt_work(app.cfg, row, attempt), attempt / 'derivatives'])
+    return writable_paths([*publish, app.attempt_root(row), attempt, work, attempt / 'derivatives'])
 
 def intake_status(case, plan, session):
     path = case / 'pair/processing/results/step5/intake_decisions.tsv'
@@ -581,6 +589,98 @@ def run_xcpd_case(app, row, errors):
     return status
 
 
+def cleanup_xcpd_work(app, pair, completed, verified):
+    """Remove only this session's newly successful XCP-D work mounts."""
+    xcpd = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_01_seeded_xcpd')
+    meta = xcpd.load(pair / 'pair_metadata.json')
+    ready = xcpd.load(app.stage_dir(pair) / 'archive_ready.json')
+    if any((pair / relative).is_symlink() for relative in ready['evidence']):
+        raise ValueError(f'Redirected XCP-D evidence: {pair}')
+    results = {xcpd.key(row): row for row in verified}
+    targets = []
+    for row, planned_attempt, planned_work in completed:
+        if (row['sub'] != 'sub-' + meta['subject'] or row['ses'] != 'ses-' + meta['execution_session_label']
+                or Path(row['source_pair']) != pair):
+            raise ValueError(f'XCP-D session differs from the verified pair: {pair}')
+        result = results.get(xcpd.key(row))
+        if not result or result.get('xcpd_status') != 'success' or result.get('functional_outputs_valid') is not True:
+            raise ValueError('Missing validated XCP-D result')
+        attempt = Path(result['xcpd_attempt'])
+        key = xcpd.run_key(row)
+        if (not all(re.fullmatch(r'[A-Za-z0-9_-]+', part) for part in (app.config_id, row['sub'], row['ses'], key))
+                or attempt != planned_attempt or not re.fullmatch(r'attempt-\d+', attempt.name)
+                or attempt.parent != app.attempt_root(row)
+                or attempt.resolve() != pair.resolve() / 's10' / app.config_id / 'runs' / key / attempt.name):
+            raise ValueError(f'Unexpected XCP-D attempt: {attempt}')
+        record = xcpd.load(attempt / 'execution.json')
+        if record.get('status') != 'success' or record.get('row') != xcpd.clean(row):
+            raise ValueError(f'XCP-D execution differs from the scheduled run: {attempt}')
+        work = xcpd.attempt_work(app.cfg, row, attempt)
+        expected = attempt.resolve() / 'work'
+        mounts = [f'{attempt.resolve()}:/job']
+        if app.cfg.get('work_root'):
+            if Path(app.cfg['work_root']) != app.root.parent / 'work/xcp_d':
+                raise ValueError('Unexpected XCP-D work root')
+            expected = work
+            mounts.append(f'{work}:/job/work')
+        if work != planned_work or work.resolve() != expected or not work.is_dir() or work.is_mount():
+            raise ValueError(f'Missing or redirected XCP-D work directory: {work}')
+        command = record.get('command', [])
+        if not isinstance(command, list) or not all(isinstance(arg, str) for arg in command):
+            raise ValueError(f'Invalid XCP-D command: {attempt}')
+        options = list(zip(command, command[1:]))
+        recorded = [v for flag, v in options if flag == '-v' and v.endswith((':/job', ':/job/work'))]
+        if recorded != mounts or ('--work-dir', '/job/work') not in options:
+            raise ValueError(f'XCP-D work differs from the recorded mount: {work}')
+        targets.append(expected)
+
+    # Check every run before deleting any work. The shared study worker lock is still held.
+    for result in verified:
+        if result.get('xcpd_status') == 'success':
+            root = Path(result['xcpd_attempt']) / 'derivatives'
+            if root.is_symlink():
+                raise ValueError(f'Redirected XCP-D derivatives: {root}')
+            for link in root.rglob('*'):
+                if link.is_symlink() and any(link.resolve().is_relative_to(work) for work in targets):
+                    raise ValueError(f'XCP-D derivative depends on work: {link}')
+    for work in targets:
+        shutil.rmtree(work)
+        print(f'Removed XCP-D work: {work}', flush=True)
+
+
+def xcpd_cleanup_worker(app, prepared, pending, worker):
+    """Finish each session once, even when its runs complete on different threads."""
+    sessions = dict(prepared)
+    remaining = Counter(Path(row['source_pair']) for row in pending)
+    completed = defaultdict(list)
+    lock = Lock()
+
+    def run(row):
+        # The container can reuse an existing work tree even for a new attempt.
+        attempt, work, resuming = planned_xcpd_work(app, row)
+        fresh = not resuming and not any(path.exists() or path.is_symlink() for path in (attempt, work))
+        status = worker(row)
+        if status not in ('success', 'skipped_insufficient_time'):
+            return status
+        pair = Path(row['source_pair'])
+        with lock:
+            if status == 'success' and fresh:
+                completed[pair].append((row, attempt, work))
+            remaining[pair] -= 1
+            if remaining[pair] or pair not in completed:
+                return status
+            successes = completed.pop(pair)
+        if app.mark_ready(pair, sessions[pair]):
+            verified = verified_xcpd_rows(app, pair)
+            try:
+                cleanup_xcpd_work(app, pair, successes, verified)
+            except (OSError, ValueError, RuntimeError) as exc:
+                print(f'Warning: XCP-D work cleanup incomplete for {pair.name}: {exc}', file=sys.stderr, flush=True)
+        return status
+
+    return run
+
+
 def postprocess(args, folder):
     xcpd = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_01_seeded_xcpd')
 
@@ -688,8 +788,11 @@ def postprocess(args, folder):
         if pending:
             subprocess.run([*cli, 'preflight'], check=True)
 
+        worker = app.run_one if errors is None else lambda row: run_xcpd_case(app, row, errors)
+        if getattr(args, 'cleanup_xcpd_work', False):
+            worker = xcpd_cleanup_worker(app, prepared, pending, worker)
+
         def execute(rows):
-            worker = app.run_one if errors is None else lambda row: run_xcpd_case(app, row, errors)
             return run_jobs('postprocess', folder, rows, allocation, worker,
                             job_path=app.attempt_root, job_storage=lambda row: postprocess_storage(app, row),
                             cache=cache_mounts,
@@ -712,35 +815,40 @@ def postprocess(args, folder):
     print(f'Open the reports listed in {app.hub / "visual_review.tsv"}')
 
 
-def verify_processed(output, pairs, app):
+def verified_xcpd_rows(app, pair):
     xcpd = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_01_seeded_xcpd')
 
+    ready = json.loads(existing(app.stage_dir(pair) / 'archive_ready.json').read_text())
+    if (ready.get('status') != 'postprocessing_complete_final_QC_pending'
+            or ready.get('config_id') != app.config_id or not ready.get('runs') or not ready.get('evidence')
+            or ready.get('subject') != json.loads((pair / 'pair_metadata.json').read_text())['subject']):
+        raise ValueError(f'XCP-D or QC is incomplete: {pair}')
+    for relative, expected in ready['evidence'].items():
+        if Path(relative).is_absolute() or '..' in Path(relative).parts or sha(pair / relative) != expected:
+            raise ValueError(f'XCP-D completion evidence changed: {pair / relative}')
+    pre_qc = json.loads(existing(app.stage_dir(pair) / 'pre_qc.json').read_text())
+    rows = app.merge(pre_qc['rows'])
+    keys = (*xcpd.KEYS, 'pre_xcpd_qc_status', 'xcpd_status', 'xcpd_attempt', 'functional_outputs_valid')
+    if (pre_qc.get('config_id') != app.config_id
+            or ready['runs'] != [{k: row.get(k) for k in keys} for row in rows]):
+        raise ValueError(f'XCP-D run evidence differs from the completion receipt: {pair}')
+    for row in rows:
+        if row.get('xcpd_status') == 'success':
+            app.verify_final_output_files(row)
+        elif row.get('xcpd_status') != 'skipped_insufficient_time' and not (
+                row['pre_xcpd_qc_status'] == 'fail' and row.get('xcpd_status') == 'skipped_pre_qc_fail'):
+            raise ValueError(f'Incomplete XCP-D execution: {pair}')
+    return rows
+
+
+def verify_processed(output, pairs, app):
     sources = []
     for pair in pairs:
-        ready = json.loads(existing(app.stage_dir(pair) / 'archive_ready.json').read_text())
-        if (ready.get('status') != 'postprocessing_complete_final_QC_pending'
-                or ready.get('config_id') != app.config_id or not ready.get('runs') or not ready.get('evidence')
-                or ready.get('subject') != json.loads((pair / 'pair_metadata.json').read_text())['subject']):
-            raise ValueError(f'XCP-D or QC is incomplete: {pair}')
-        for relative, expected in ready['evidence'].items():
-            if Path(relative).is_absolute() or '..' in Path(relative).parts or sha(pair / relative) != expected:
-                raise ValueError(f'XCP-D completion evidence changed: {pair / relative}')
-        pre_qc = json.loads(existing(app.stage_dir(pair) / 'pre_qc.json').read_text())
-        rows = app.merge(pre_qc['rows'])
-        keys = (*xcpd.KEYS, 'pre_xcpd_qc_status', 'xcpd_status', 'xcpd_attempt', 'functional_outputs_valid')
-        if (pre_qc.get('config_id') != app.config_id
-                or ready['runs'] != [{k: row.get(k) for k in keys} for row in rows]):
-            raise ValueError(f'XCP-D run evidence differs from the completion receipt: {pair}')
-        for row in rows:
-            if row.get('xcpd_status') == 'success':
-                app.verify_final_output_files(row)
-                if app.cfg.get('fmriprep_root'):
-                    attempt = Path(row['xcpd_attempt'])
-                    sources.append((row['sub'], row['ses'], attempt / 'derivatives',
-                                    json.loads((attempt / 'output_manifest.json').read_text())))
-            elif row.get('xcpd_status') != 'skipped_insufficient_time' and not (
-                    row['pre_xcpd_qc_status'] == 'fail' and row.get('xcpd_status') == 'skipped_pre_qc_fail'):
-                raise ValueError(f'Incomplete XCP-D execution: {pair}')
+        for row in verified_xcpd_rows(app, pair):
+            if row.get('xcpd_status') == 'success' and app.cfg.get('fmriprep_root'):
+                attempt = Path(row['xcpd_attempt'])
+                sources.append((row['sub'], row['ses'], attempt / 'derivatives',
+                                json.loads((attempt / 'output_manifest.json').read_text())))
     receipt = dict(config_id=app.config_id, pairs=list(map(str, pairs)))
     if sources:
         publish_derivatives(output.parent.parent, 'xcp_d', sources, dataset_links={

@@ -12,11 +12,28 @@ Use XCP-D to denoise eligible BOLD runs and compute regional measures and functi
 
 ## 🟩 Run
 
+Choose one command before starting.
+
+### 🟨 Keep temporary files (default)
+
 ```sh
 REPO="${REPO:-$HOME/adni-data-pipeline}"
 ADNI_WORK_DIR="${ADNI_WORK_DIR:-$HOME/adni-work}"
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
   "$REPO/RS-fMRI+T1/🔴05-postprocessing-XCP-D/code/04_00_postprocess.py" "$ADNI_WORK_DIR"
+```
+
+<a id="cleanup-work"></a>
+
+### 🟨 Free disk space after each session
+
+**[`--cleanup-xcpd-work`](docs/04_00_postprocess.md#cleanup-work) permanently deletes new XCP-D work directories after the session’s outputs pass verification.** Step 5 keeps existing work, derivatives, QC reports and execution records. Repeat the option when resuming to clean up new attempts.
+
+```sh
+REPO="${REPO:-$HOME/adni-data-pipeline}"
+ADNI_WORK_DIR="${ADNI_WORK_DIR:-$HOME/adni-work}"
+"$REPO/RS-fMRI+T1/.venv/bin/python" \
+  "$REPO/RS-fMRI+T1/🔴05-postprocessing-XCP-D/code/04_00_postprocess.py" "$ADNI_WORK_DIR" --cleanup-xcpd-work
 ```
 
 <a id="output"></a>
