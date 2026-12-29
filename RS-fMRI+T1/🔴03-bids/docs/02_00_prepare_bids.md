@@ -22,7 +22,7 @@ The folder and filename must agree on participant and modality. Each `.nii.gz` n
 
 ## BIDS metadata
 
-Step 3 copies the dcm2niix fields and adds `ADNISubjectID`, `ImageID` and `StudyDate` from each Step 2 filename. For example, `999_S_0001_EPI_2020-01-01_I801` gives `999_S_0001`, `801` and `2020-01-01`. Only a resting BOLD sidecar receives `TaskName: rest`. A conflicting identity, date or task stops conversion before publication.
+Step 3 copies the dcm2niix fields and adds `ADNISubjectID`, `ImageID` and `StudyDate` from each Step 2 filename. For example, `999_S_0001_EPI_2020-01-01_I801449` gives `999_S_0001`, `801449` and `2020-01-01`. Only a resting BOLD sidecar receives `TaskName: rest`. A conflicting identity, date or task stops conversion before publication.
 
 Step 3 checks each copy before publishing the complete `Step3_bids/` directory. It records the active dataset, conversion record and its hash in `metadata/current.json`. Step 4A updates that file when preparation succeeds.
 
