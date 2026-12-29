@@ -44,7 +44,7 @@ Follow `03-imaging/processed-pairs.json` to each [run report](docs/04_01_denoise
 
 ## 🟩 Next
 
-[Step 6](../🔴06-export/README.md)
+[Step 6](../🔴06-archive-merge/README.md)
 
 # 🟥 References
 

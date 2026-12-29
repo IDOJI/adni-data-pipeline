@@ -24,7 +24,31 @@ def pair_source(row, observation):
     """Keep the acquisition audit and select the physical file in this pair's session."""
     return {**row, **{out: observation[key] for out, key in [
         ('BIDS_ROOT', 'BIDS_ROOT'), ('BIDS_NIFTI_PATH', 'NIFTI_PATH'), ('BIDS_JSON_PATH', 'JSON_PATH'),
-        ('SUBJECT', 'SUBJECT'), ('SESSION', 'SESSION')]}}
+        ('SUBJECT', 'SUBJECT'), ('SESSION', 'SESSION'), ('NIFTI_SHA256', 'NIFTI_SHA256'),
+        ('JSON_SHA256', 'JSON_SHA256')]}}
+
+
+def _verify_shared_t1(row, copies, mapping):
+    """Accept different session links only when all other T1w metadata and image bytes agree."""
+    if len({copy['NIFTI_SHA256'] for copy in copies}) != 1:
+        return
+    reference = None
+    for copy in copies:
+        if copy['STATUS'] != 'verified':
+            return
+        meta = read_json(copy['JSON_PATH'])
+        epi = meta.pop('MatchedFMRIImageID', None)
+        pair = mapping.get(epi) if isinstance(epi, str) else None
+        if (not pair or pair['t1_image_id'] != 'I' + row['IMAGE_ID']
+                or pair['bids_session_id'] != 'ses-' + copy['SESSION']
+                or pair['bids_subject_id'] != 'sub-' + copy['SUBJECT']):
+            return
+        fields = json.dumps(meta, sort_keys=True, allow_nan=False)
+        if reference is not None and reference != fields:
+            return
+        reference = fields
+    row.update(pair_source(row, copies[0]), BIDS_STATUS='verified', REASON='equivalent_verified_copies')
+    row.update({field: copies[0][field] for field in scanner.FIELDS})
 
 
 def bind_pairs(proof, images, epis, roots, expected, *, prepared=None):
@@ -38,6 +62,12 @@ def bind_pairs(proof, images, epis, roots, expected, *, prepared=None):
     # Check every observed copy, including duplicate T1s reused across sessions.
     image_rows, files, _, _ = legacy.bind(images, [], roots, expected, prepared=prepared)
     by_id = {r['IMAGE_ID']: r for r in images}
+    copies = defaultdict(list)
+    for file in files:
+        copies[file['IMAGE_ID']].append(file)
+    for row in image_rows:
+        if row['MODALITY'] == 'T1' and row['BIDS_STATUS'] == 'conflict':
+            _verify_shared_t1(row, copies[row['IMAGE_ID']], mapping)
     verified = {r['IMAGE_ID']: r for r in image_rows if r['BIDS_STATUS'] == 'verified'}
     paired = any(r['SESSION'].startswith('EPII') for r in files)
     for root in roots:
@@ -62,6 +92,10 @@ def bind_pairs(proof, images, epis, roots, expected, *, prepared=None):
                 continue
             exact = [paths[path] for path in sidecars]
             if all(r['IMAGE_ID'] == iid and r['STATUS'] == 'verified' for r, iid in zip(exact, ids)):
+                bold, t1 = [read_json(copy['JSON_PATH']) for copy in exact]
+                if 'MatchedT1ImageID' in bold or 'MatchedFMRIImageID' in t1:
+                    if (bold.get('MatchedT1ImageID'), t1.get('MatchedFMRIImageID')) != (ids[1], ids[0]):
+                        continue
                 return [pair_source(row, copy) for row, copy in zip(rows, exact)]
         return None, None
 
@@ -150,6 +184,8 @@ def run(config):
             raise ValueError('Include the recorded conversion hashes for paired BIDS.')
         inputs[f'conversion_{i}'] = record
         inputs[f'conversion_audit_{i}'] = record.parent / 'conversion-audit.tsv'
+        for sub in conversion.get('participant_hashes', {}):
+            inputs[f'participant_{i}_{sub}'] = dataset / 'sourcedata' / f'{sub}.json'
         if cfg.get('prepare_metadata'):
             prepared, sources = metadata.prepare_metadata(dataset, prior, hashes, out)
             inputs.update(sources)

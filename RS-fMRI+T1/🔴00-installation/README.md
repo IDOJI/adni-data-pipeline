@@ -23,7 +23,7 @@ ADNI_WORK_DIR="${ADNI_WORK_DIR:-$HOME/adni-work}"
 cd "$REPO/RS-fMRI+T1" &&
 python3.11 -m venv .venv &&
 . .venv/bin/activate &&
-python -m pip install -r requirements.txt -r 🔴08-harmonization/code/fc_harmonization/requirements.txt &&
+python -m pip install -r requirements.txt -r 🔴09-harmonization/code/fc_harmonization/requirements.txt &&
 python support/workflow/00_03_inspect_pipeline.py doctor &&
 python 🔴00-installation/code/00_00_check_layout.py &&
 mkdir -p "$ADNI_WORK_DIR/collections" "$ADNI_WORK_DIR/metadata" "$ADNI_WORK_DIR/review" \

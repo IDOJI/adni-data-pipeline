@@ -23,7 +23,7 @@ MRIQC and fMRIPrep use TemplateFlow inside their images. They may need network a
 
 ## Export formats
 
-Step 6 writes TSV by default. For [other formats](../../🔴06-export/docs/05_01_load_analysis_outputs.md), use `.venv/bin/python -m pip install pyarrow` for Parquet or install R with `Rscript` on `PATH` for RDS.
+Step 8 writes TSV by default. For [other formats](../../🔴08-export/docs/05_01_load_analysis_outputs.md), use `.venv/bin/python -m pip install pyarrow` for Parquet or install R with `Rscript` on `PATH` for RDS.
 
 ## R packages
 

@@ -14,14 +14,14 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'support/pipeline'))
 from support.pipeline._shared import finish, read, sha, write
 s10 = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_02_run_xcpd')
-connectome = import_module('🔴08-harmonization.code.fc_harmonization._07_02_connectome')
-model = import_module('🔴08-harmonization.code.fc_harmonization._07_03_combat_model')
-stage = import_module('🔴08-harmonization.code.fc_harmonization._07_01_harmonize_cohort')
+connectome = import_module('🔴09-harmonization.code.fc_harmonization._07_02_connectome')
+model = import_module('🔴09-harmonization.code.fc_harmonization._07_03_combat_model')
+stage = import_module('🔴09-harmonization.code.fc_harmonization._07_01_harmonize_cohort')
 
 LABELS = [f'region-{i:03}' for i in range(256)]
 
 
-def archive(base, profile, index):
+def archive(base, profile, index, *, merged=False):
     site = '998' if index < 8 else '999'
     sub = f'{site}S{9000 + index}'
     ptid = f'{site}_S_{9000 + index}'
@@ -34,6 +34,11 @@ def archive(base, profile, index):
                config_id=cid, epi_image_id=image, epi_date=date, pair_id='pair-' + image,
                final_qc_status='include', final_include='True', xcpd_status='success',
                functional_outputs_valid='True', source_pair=str(pair))
+    if merged:
+        t1 = str(80000 + index)
+        name = f'EPII{image}T1I{t1}'
+        pair = base / '03-imaging/results' / ptid / name
+        row.update(source_pair=str(pair), pair_id=name, ses='ses-' + name, mt1_image_id=t1, mt1_date=date)
     folder = pair / 's10' / cid
     attempt = folder / 'runs' / s10.run_key(row) / 'attempt-001'
     row['xcpd_attempt'] = str(attempt)
@@ -51,6 +56,8 @@ def archive(base, profile, index):
     metadata = dict(ptid=ptid, subject=sub, epi_image_id=image, epi_date=date, pair_id=row['pair_id'],
                     execution_session_label='visit', execution_identity={'fmriprep': {
                         'runner_sha256': '0' * 64, 'image': {'resolved': 'example@sha256:' + '1' * 64}}})
+    if merged:
+        metadata.update(execution_session_label=row['pair_id'], mt1_image_id=t1, mt1_date=date)
     s10.save(pair / 'pair_metadata.json', metadata)
     s10.save(folder / 'configuration.json', profile)
     execution = dict(row=row, status='success', input_unchanged=True, exit_code=0, config_id=cid)
@@ -61,6 +68,7 @@ def archive(base, profile, index):
     s10.save(attempt / 'output_manifest.json', {str(p.relative_to(derivatives)):sha(p) for p in (fc, coverage)})
     evidence = {str(p.relative_to(pair)):sha(p) for p in attempt.glob('*.json')}
     s10.save(folder / 'archive_ready.json', dict(subject=sub, config_id=cid, evidence=evidence,
+             status='postprocessing_complete_final_QC_pending',
              runs=[{**valid, 'xcpd_attempt':str(attempt)}]))
     clinical = dict(PTID=ptid, sub=row['sub'], ses=row['ses'], IMAGE_ID='I'+image, MRI_STUDY_DATE=date,
                     SOURCE_MODALITY='EPI', SOURCE_QC_STATUS='pass', CLINICAL_STATUS='pass',
@@ -146,7 +154,8 @@ def test_audit_only_reports_missing_and_exits_without_fit(tmp_path):
 @pytest.mark.parametrize('error,reason', [('tampered','changed_evidence'), ('pending','final_qc_pending_review'),
                         ('threshold','roi_coverage_below'), ('site','scanner_site_conflict'),
                         ('dup','missing_or_ambiguous_final_qc_run'), ('clinical','step9b_pending'),
-                        ('covariate','incomplete_biological_covariates')])
+                        ('covariate','incomplete_biological_covariates'),
+                        ('source','unverified_source_configuration')])
 def test_fail_closed_evidence(tmp_path, error, reason):
     cfg = profile()
     c,q,m = archive(tmp_path, cfg, 0)
@@ -169,8 +178,98 @@ def test_fail_closed_evidence(tmp_path, error, reason):
         c['BIOLOGICAL_SEX'] = ''
     elif error == 'site':
         q['site'] = '001'
+    elif error == 'source':
+        q['source_config_id'] = 'other'
     audit, candidates = stage.assemble([c], [q,q] if error == 'dup' else [q], [m], cfg['_config_id'], {})
     assert candidates == [] and reason in audit[0]['reason']
+
+
+def merged_study(root, *, mismatch=False, count=2):
+    """Create two source hosts with one review policy and independently hashed archives."""
+    folder = root / '03-imaging'
+    mapping = root / 'metadata/bids_session_mapping.tsv'
+    mapping.parent.mkdir()
+    pairs, rows, files, records = {}, [], {}, []
+    for index in range(count):
+        settings = profile()
+        settings.pop('_config_id')
+        settings.update(root=f'/synthetic/host-{index % 2}', verified_case_archives=True)
+        if mismatch and index == 1:
+            settings['fd_threshold'] = 0.4
+        cid = settings['run_id'] + '-' + s10.digest(settings)[:12]
+        record = archive(root, dict(settings, _config_id=cid), index, merged=True)
+        records.append(record)
+        _, row, _ = record
+        pair = Path(row['source_pair'])
+        ready = pair / 's10' / cid / 'archive_ready.json'
+        pairs[str(pair.relative_to(folder))] = dict(pair=pair.name, source_config_id=cid,
+            epi=row['epi_image_id'], t1=row['mt1_image_id'], receipt_sha256=sha(ready))
+        rows.append(dict(subject_id=row['ptid'], bids_subject_id=row['sub'], bids_session_id=row['ses'],
+                         epi_image_id='I' + row['epi_image_id'], t1_image_id='I' + row['mt1_image_id'],
+                         epi_date=row['epi_date'], t1_date=row['mt1_date']))
+        for path in (pair / 'pair_metadata.json', ready, ready.with_name('configuration.json')):
+            files[str(path.relative_to(root))] = sha(path)
+        if not index:
+            policy = {k: v for k, v in settings.items() if k not in
+                      ('root', 'repo', 'templateflow', 'license', 'resources', 'run_id', 'mriqc_flags_file')}
+            policy['resources'] = {'omp_nthreads': settings['resources']['omp_nthreads']}
+    write(mapping, rows)
+    review = folder / 'merged-review.json'
+    s10.save(review, dict(pairs=pairs, mapping=sha(mapping), policy=policy))
+    s10.save(root / 'metadata/archive-merge.json', dict(imaging_review='pending_review', review_sha256=sha(review),
+                                                       pairs=len(rows), files=files))
+    joint = 'merged-' + sha(review)[:16]
+    for _, row, _ in records:
+        row.update(source_config_id=row['config_id'], config_id=joint, echo='NA')
+    conf = config(root, records)
+    master = root / 'final_qc_master.tsv'
+    s10.save(folder / 'finalization.json', dict(final_qc=str(master), sha256=sha(master)))
+    s10.save(conf, dict(s10.load(conf), merged_study=str(root)))
+    return conf
+
+
+def test_merged_hosts_use_original_connectomes_after_joint_review(tmp_path):
+    conf = merged_study(tmp_path)
+    cfg = s10.load(conf)
+    master = Path(cfg['final_qc'])
+    rows = read(master)
+    inputs = {str(master): sha(master)}
+    sources = connectome.verified_merged_sources(tmp_path, master, rows, cfg['config_id'], inputs)
+    assert len(set(sources.values())) == 2
+    clinical = read(Path(cfg['inclusion_dir']) / 'inclusion_audit.tsv')
+    audit, candidates = stage.assemble(clinical, rows, read(cfg['scanner_map']), cfg['config_id'], inputs,
+                                       sources=sources)
+    assert len(stage.earliest(candidates)) == 2, audit
+    assert all(str(path) in inputs for path in tmp_path.glob('03-imaging/results/*/*/s10/*/archive_ready.json'))
+    assert str(tmp_path / 'metadata/bids_session_mapping.tsv') in inputs
+    scanners = read(cfg['scanner_map'])
+    scanners[0]['pair_dir'] = rows[1]['source_pair']
+    audit, candidates = stage.assemble(clinical, rows, scanners, cfg['config_id'], inputs, sources=sources)
+    assert len(candidates) == 1 and audit[0]['reason'] == 'merged_scanner_pair_conflict'
+
+
+@pytest.mark.parametrize('problem,reason', [('source', 'source identity'), ('policy', 'policy'),
+                                          ('mapping', 'mapping changed'), ('receipt', 'archive evidence'),
+                                          ('master', 'finalization')])
+def test_merged_evidence_conflict_blocks_harmonization(tmp_path, problem, reason):
+    conf = merged_study(tmp_path, mismatch=problem == 'policy')
+    cfg = s10.load(conf)
+    master = Path(cfg['final_qc'])
+    rows = read(master)
+    if problem == 'source':
+        rows[0]['source_config_id'] = rows[1]['source_config_id']
+        write(master, rows)
+        s10.save(tmp_path / '03-imaging/finalization.json', dict(final_qc=str(master), sha256=sha(master)))
+    if problem == 'mapping':
+        path = tmp_path / 'metadata/bids_session_mapping.tsv'
+        path.write_bytes(path.read_bytes() + b'\\n')
+    if problem == 'receipt':
+        path = next(tmp_path.glob('03-imaging/results/*/*/s10/*/archive_ready.json'))
+        path.write_bytes(path.read_bytes() + b'\\n')
+    if problem == 'master':
+        master.write_bytes(master.read_bytes() + b'\\n')
+    with pytest.raises(ValueError, match=reason):
+        connectome.verified_merged_sources(tmp_path, master, rows, cfg['config_id'], {str(master): sha(master)})
 
 
 def test_earliest_requires_documented_tie_choice():

@@ -21,11 +21,12 @@ STAGES = {
     '🔴03-bids': '02_00_prepare_bids.py',
     '🔴04-preprocessing-fMRIPrep/a-preparation': '03_00_prepare.py',
     '🔴04-preprocessing-fMRIPrep/b-preprocessing': '03_00_preprocess.py',
-    '🔴05-postprocessing-XCP-D': '04_00_postprocess.py', '🔴06-export': '05_00_export.py',
-    '🔴07-quality-control': '06_00_review_cohort.py', '🔴08-harmonization': '07_00_harmonize.py',
+    '🔴05-postprocessing-XCP-D': '04_00_postprocess.py', '🔴06-archive-merge': '06_00_archive.py',
+    '🔴07-quality-control': '06_00_review_cohort.py', '🔴08-export': '05_00_export.py',
+    '🔴09-harmonization': '07_00_harmonize.py',
 }
 ALL_STAGES = ('🔴00-installation', *STAGES)
-STEP_LABELS = dict(zip(ALL_STAGES, ('0', '1', '2', '3', '4A', '4B', '5', '6', '7', '8')))
+STEP_LABELS = dict(zip(ALL_STAGES, ('0', '1', '2', '3', '4A', '4B', '5', '6', '7', '8', '9')))
 
 
 def tracked_paths(root):
@@ -134,7 +135,7 @@ def test_stage_readme_is_a_complete_default_route(stage):
         '🔴04-preprocessing-fMRIPrep/b-preprocessing': ('--cleanup-fmriprep-work', '03_00_preprocess.md'),
         '🔴05-postprocessing-XCP-D': ('--cleanup-xcpd-work', '04_00_postprocess.md'),
     }
-    expected_blocks = 2 if stage in cleanup else {'🔴07-quality-control': 3, '🔴08-harmonization': 2}.get(stage, 1)
+    expected_blocks = 2 if stage in cleanup else {'🔴06-archive-merge': 2, '🔴07-quality-control': 3, '🔴09-harmonization': 2}.get(stage, 1)
     assert len(blocks) == expected_blocks
     assert page.count('```sh') == len(blocks)
     paths = re.findall(r'^(?:REPO|ADNI_WORK_DIR)=.*$', run, re.MULTILINE)
@@ -148,7 +149,12 @@ def test_stage_readme_is_a_complete_default_route(stage):
         assert blocks[0].endswith(f'"$ADNI_WORK_DIR" {output_option}"$ADNI_WORK_DIR/$STEP_NAME"')
     else:
         defaults = ['REPO="${REPO:-$HOME/adni-data-pipeline}"', 'ADNI_WORK_DIR="${ADNI_WORK_DIR:-$HOME/adni-work}"']
-        assert paths == defaults * (2 if stage in cleanup else 1)
+        if stage == '🔴06-archive-merge':
+            assert paths == [*defaults, defaults[0]]
+            assert ' pack "$ADNI_WORK_DIR"' in blocks[0] and ' verify "$ARCHIVE_DIR"' in blocks[0]
+            assert ' merge ' in blocks[1] and blocks[1].endswith('export ADNI_WORK_DIR="$COHORT_DIR"')
+        else:
+            assert paths == defaults * (2 if stage in cleanup else 1)
     for command in blocks:
         subprocess.run(['sh', '-n'], input=command, text=True, check=True)
 
@@ -170,7 +176,9 @@ def test_stage_readme_is_a_complete_default_route(stage):
         assert 'Step 2 Results' in inputs and 'Step 1' not in inputs
         assert 'Step02/' in inputs and 'Step03/' in output
         assert 'participants.tsv' not in output and '── task-rest_bold.json' not in output
-        assert 'bids_path_mapping.json' in output and 'original-json/' in output
+        assert 'sub-999S0001.json' in output and 'original-json/' in output
+        assert 'bids_path_mapping.json' not in output
+        assert 'MatchedFMRIImageID' in output and 'MatchedT1ImageID' in output
         assert all(key in output for key in ('ADNISubjectID', 'ImageID', 'StudyDate', 'TaskName'))
         assert 'binding' not in page.lower() and 'conversion-audit.tsv' not in output
     elif stage == '🔴04-preprocessing-fMRIPrep/a-preparation' or stage in cleanup:
@@ -193,7 +201,7 @@ def test_stage_readme_is_a_complete_default_route(stage):
         assert blocks[1].endswith(' finalize --cohort-complete') and blocks[2].endswith(' clinical')
         assert run.index('visual_review.tsv') < run.index('cannot be undone') < run.index(blocks[1])
         assert run.index(blocks[1]) < run.index('final_qc_status=include') < run.index(blocks[2])
-    elif stage == '🔴08-harmonization':
+    elif stage == '🔴09-harmonization':
         assert '### 🟨 ' in run
         assert blocks[0].endswith(' audit') and blocks[1].endswith(' fit')
         assert run.index(blocks[0]) < run.index('audit_passed') < run.index(blocks[1])
@@ -458,7 +466,7 @@ def test_numbered_layout_and_current_paths():
     tracked = tracked_paths(ROOT)
     numbered = {f'🔴{number:02d}-{name}' for number, name in enumerate((
         'installation', 'selection', 'dicom-to-nifti', 'bids', 'preprocessing-fMRIPrep',
-        'postprocessing-XCP-D', 'export', 'quality-control', 'harmonization'))}
+        'postprocessing-XCP-D', 'archive-merge', 'quality-control', 'export', 'harmonization'))}
     top_level = {p.relative_to(ROOT).parts[0] for p in tracked if p.parent != ROOT}
     assert top_level == numbered | {'support', 'legacy'}
     hub = ROOT / '🔴04-preprocessing-fMRIPrep'
@@ -472,8 +480,8 @@ def test_numbered_layout_and_current_paths():
         '🔴04-preprocessing-fMRIPrep/b-preprocessing': {
             'bids_identity', 'session_qc', 'sessionwise_preprocessing', 'slurm', 'diagnostics', 'volume_workflow'},
         '🔴05-postprocessing-XCP-D': {'atlas_bold', 'xcpd_integrated_qc'},
-        '🔴06-export': set(), '🔴07-quality-control': set(),
-        '🔴08-harmonization': {'fc_harmonization'},
+        '🔴06-archive-merge': set(), '🔴07-quality-control': set(), '🔴08-export': set(),
+        '🔴09-harmonization': {'fc_harmonization'},
     }
     for name, script in STAGES.items():
         directory = ROOT / name
@@ -616,7 +624,9 @@ def diagram_script_ids(diagram, classes_by_script):
 
 
 def test_code_relationship_diagrams_cover_the_script_index(script_origins):
-    classes = {p.name.lstrip('_')[:5]: 'statmind' if origin == '🟢' else 'project' for p, origin in script_origins.items()}
+    # Retired Clinica files can have the same script numbers as active QC scripts.
+    classes = {p.name.lstrip('_')[:5]: 'statmind' if origin == '🟢' else 'project'
+               for p, origin in script_origins.items() if not p.is_relative_to(ROOT / 'legacy')}
     for stage in STAGES:
         guide = script_guide(stage)
         scripts = {p.name.lstrip('_')[:5] for p in script_origins if p.is_relative_to(ROOT / stage / 'code')}
@@ -684,7 +694,12 @@ def test_numbered_markdown_and_github_stage_indexes():
         stage_script = f'{stage}/code/{entry}'
         invocations = [line for line in commands.replace('\\\n', '').splitlines() if stage_script in line]
         expected = ['"$REPO/RS-fMRI+T1/.venv/bin/python"', f'"$REPO/RS-fMRI+T1/{stage_script}"', '"$ADNI_WORK_DIR"']
-        assert invocations and all(line.split()[:3] == expected for line in invocations), landing
+        if stage == '🔴06-archive-merge':
+            assert [line.split()[:3] for line in invocations] == [expected[:2] + [action]
+                                                                for action in ('pack', 'verify', 'merge')]
+            assert invocations[0].split()[3] == '"$ADNI_WORK_DIR"'
+        else:
+            assert invocations and all(line.split()[:3] == expected for line in invocations), landing
 
     support = ROOT / 'support'
     common = {p for p in tracked if p.is_relative_to(support) and p.suffix == '.md'
@@ -739,7 +754,7 @@ def test_local_validation_uses_synthetic_inputs_and_isolates_clinica(tmp_path):
     calls.clear()
     runner['check_imaging'](lambda *args: calls.append(args), tmp_path / 'python')
     assert calls[0] == ('python', '🔴00-installation/code/00_00_check_layout.py')
-    assert calls[1][-3:] == ('requirements.txt', '-r', '🔴08-harmonization/code/fc_harmonization/requirements.txt')
+    assert calls[1][-3:] == ('requirements.txt', '-r', '🔴09-harmonization/code/fc_harmonization/requirements.txt')
     assert calls[2] == ('python', 'support/workflow/00_03_inspect_pipeline.py', 'doctor')
     assert calls[3] == ('python', '-m', 'pytest', '-q')
     assert calls[4] == ('python', '-m', 'pytest', '-q', 'support/pipeline/utils/tests')

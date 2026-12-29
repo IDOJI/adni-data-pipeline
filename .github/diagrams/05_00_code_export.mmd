@@ -12,9 +12,10 @@ config:
     wrappingWidth: 155
 ---
 flowchart TB
-    entry["05_00 · Export study"] --> tables["05_01 · Analysis tables"]
+    qc["Final imaging inclusion<br/>and clinical eligibility"] --> entry["05_00 · Export eligible runs"] --> tables["05_01 · Prepare export"]
+    tables -->|BIDS| bids["Eligible image pairs"]
     tables -->|FreeSurfer helpers| stats["05_03 · Row and freesurfer"]
     tables -->|RDS format only| rds["05_02 · R serializer"]
 
     classDef project fill:#FFEB91,stroke:#846914,color:#3E3106,stroke-width:2px
-    class entry,tables,stats,rds project
+    class qc,entry,tables,bids,stats,rds project

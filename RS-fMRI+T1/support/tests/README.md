@@ -43,17 +43,20 @@
 | [test_atlas_adapters.py](test_atlas_adapters.py) | Acquisition frame gaps and UID-backed BIDS links. | [Step 5 · atlas inputs](../../🔴05-postprocessing-XCP-D/code/atlas_bold/_04_09_atlas_inputs.py) |
 | [test_atlas_bold.py](test_atlas_bold.py) | Parcel means, image space, coverage and missing parcels. | [Step 5 · atlas signals](../../🔴05-postprocessing-XCP-D/code/atlas_bold/_04_11_extract_atlas_signals.py) |
 | [test_thread_reproducibility.py](test_thread_reproducibility.py) | Thread trials, resource reservations and numerical comparisons. | [Thread reproducibility](../reproducibility/thread_trials/00_27_test_threads.py) |
-| [test_analysis_export.py](test_analysis_export.py) | Frame identity, missing values, FC matrix shape and source hashes. | [Step 6 · analysis tables](../../🔴06-export/code/_05_01_analysis_tables.py) |
-| [test_metrics_summary.py](test_metrics_summary.py) | Per-scan metrics, HTML reports and incomplete archives. | [Step 6 · scan summary](../../🔴06-export/code/_05_03_summarize_scans.py) |
+| [test_analysis_export.py](test_analysis_export.py) | Frame identity, missing values, FC matrix shape and source hashes. | [Step 8 · analysis tables](../../🔴08-export/code/_05_01_analysis_tables.py) |
+| [test_metrics_summary.py](test_metrics_summary.py) | Per-scan metrics, HTML reports and incomplete archives. | [Step 8 · scan summary](../../🔴08-export/code/_05_03_summarize_scans.py) |
 | [test_mriqc_nonfinite.py](test_mriqc_nonfinite.py) | Missing or nonfinite IQMs and invalid cohort thresholds. | [Step 7 · cohort IQM review](../../🔴07-quality-control/code/06_08_mriqc_outliers.R) |
 | [test_motion_duration.py](test_motion_duration.py) | Motion thresholds, retained time and overlapping excluded frames. | [Step 7 · motion review](../../🔴07-quality-control/code/06_01_motion_duration.py) |
 | [test_clinical_validation.py](test_clinical_validation.py) | Visit ties, conflicting diagnoses and longitudinal matches. | [Step 7 · clinical validation](../../🔴07-quality-control/code/_06_06_validate_clinical.py) |
 | [test_final_inclusion.py](test_final_inclusion.py) | Source QC, clinical evidence and confirmed exclusions. | [Step 7 · final inclusion](../../🔴07-quality-control/code/_06_07_validate_inclusion.py) |
-| [test_fc_harmonization.py](test_fc_harmonization.py) | Connectome selection, ComBat agreement and insufficient evidence. | [Step 8 · FC harmonization](../../🔴08-harmonization/code/fc_harmonization/_07_01_harmonize_cohort.py) |
+| [test_fc_harmonization.py](test_fc_harmonization.py) | Connectome selection, ComBat agreement and insufficient evidence. | [Step 9 · FC harmonization](../../🔴09-harmonization/code/fc_harmonization/_07_01_harmonize_cohort.py) |
 | [test_study_commands.py](test_study_commands.py) | Study entry points, stage handoffs and older result layouts. | [Steps 4B–5 · handoff verification](../pipeline/_preprocessed_pairs.py) |
-| [test_study_archive.py](test_study_archive.py) | Legacy holds, portable ZIPs, conflicting evidence and joint imaging review. | [Archive commands](../workflow/00_26_archive.py) |
+| [test_study_archive.py](test_study_archive.py) | Legacy holds, portable ZIPs, conflicting evidence and joint imaging review. | [Archive commands](../../🔴06-archive-merge/code/06_00_archive.py) |
+| [test_longitudinal_merge.py](test_longitudinal_merge.py) | Repeated visits, shared anatomy and conflicting processing policies. | [Step 6](../../🔴06-archive-merge/README.md) |
+| [test_merged_clinical.py](test_merged_clinical.py) | Reconstruction of pooled age and source QC evidence. | [Step 7](../../🔴07-quality-control/README.md) |
+| [test_merged_export.py](test_merged_export.py) | Relocated batches, joint QC and eligible-only matrix and BIDS exports. | [Step 8](../../🔴08-export/README.md) |
 | [test_study_derivatives.py](test_study_derivatives.py) | Per-session publication, distinct anatomy and incomplete runs. | [Steps 4B–5 · study derivatives](../start/_derivatives.py) |
-| [test_pipeline_error_workbook.py](test_pipeline_error_workbook.py) | Shared workbook, concurrent appends and evidence for skips or failures. | [Steps 1–8 · error reporting](../start/_error_log.py) |
+| [test_pipeline_error_workbook.py](test_pipeline_error_workbook.py) | Shared workbook, concurrent appends and evidence for skips or failures. | [Steps 1–9 · error reporting](../start/_error_log.py) |
 | [test_study_review.py](test_study_review.py) | Revised binding selection, repeatable preview, deferred reviews and finalization. | [Step 7 · cohort review](../../🔴07-quality-control/code/_06_11_cohort_review.py) |
 | [test_layout.py](test_layout.py) | Numbered stage files, links, commands and cross-stage code dependencies. | [Step 0 · repository layout check](../../🔴00-installation/code/00_00_check_layout.py) |
 | [test_protocol_source.py](test_protocol_source.py) | Source hashes, original attribution and modified checkouts. | [Setup · provenance](../workflow/_protocol_source.py) |

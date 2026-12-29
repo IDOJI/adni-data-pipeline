@@ -8,7 +8,7 @@ Choose [resting-state fMRI and T1w](RS-fMRI+T1/README.md) to trace each function
 
 ## 🟩 Pipeline at a Glance
 
-[![The imaging workflow selects and verifies scan pairs, then processes them for export and review. The independent SNP workflow reviews each batch before merging.](.github/diagrams/00_pipeline_glance.png)](.github/diagrams/00_pipeline_glance.png)
+[![The imaging workflow selects and verifies scan pairs, then processes them for cohort review and export. The independent SNP workflow reviews each batch before merging.](.github/diagrams/00_pipeline_glance.png)](.github/diagrams/00_pipeline_glance.png)
 
 [Mermaid source](.github/diagrams/00_pipeline_glance.mmd) · [Chromosome X follows a separate route](SNP/06_docs/chromosome_x.md)
 
@@ -45,10 +45,10 @@ Expect `PASS` in `$TOY_ROOT/verification.json`. Two pairs pass image verificatio
 
 ## 🟩 Run the Pipeline
 
-- **Imaging** — Follow [Steps 0–8](RS-fMRI+T1/README.md#steps-and-commands) in one private study folder.
+- **Imaging** — Follow [Steps 0–9](RS-fMRI+T1/README.md#steps-and-commands) in one private study folder.
 - **Genetics** — Follow the [SNP workflow](SNP/README.md). Review each batch and submit imputation jobs to TOPMed separately. Keep genotype files, server records, scans, clinical tables, licenses and results outside this repository.
 
-[Pack, verify and merge participant archives](RS-fMRI+T1/support/docs/00_20_archive.md)
+[Pack, verify and merge participant archives](RS-fMRI+T1/🔴06-archive-merge/docs/06_00_archive.md)
 
 <a id="how-the-rs-fmri-study-folder-grows"></a>
 
@@ -57,7 +57,7 @@ Expect `PASS` in `$TOY_ROOT/verification.json`. Two pairs pass image verificatio
 | Question | Where to look |
 |---|---|
 | Which BOLD and T1w scans belong together? | [Session mapping with both Image IDs and dates](RS-fMRI+T1/support/docs/00_18_study_folder_by_stage.md#stage-01) |
-| Where is each run’s connectivity matrix? | [Follow `scans.tsv` to `fc.tsv`](RS-fMRI+T1/🔴06-export/README.md#output) |
+| Where is each run’s connectivity matrix? | [Follow `scans.tsv` to `fc.tsv`](RS-fMRI+T1/🔴08-export/README.md#output) |
 | Why is a scan on hold? | [Review decisions](RS-fMRI+T1/🔴07-quality-control/README.md#output) and [error workbook](RS-fMRI+T1/support/docs/00_18_study_folder_by_stage.md#error-workbook) |
 | Did the synthetic SNP run match the reference? | [Compare genotype and decision signatures](SNP/07_toy/README.md#verify) |
 

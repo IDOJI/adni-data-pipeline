@@ -33,21 +33,22 @@ flowchart TB
         verify("4A · Prepare and verify pairs")
         prep("4B · MRIQC and fMRIPrep")
         fc("5 · XCP-D connectivity")
-        exportFC("6 · Export tables and matrices")
+        archive("6 · Archive and merge batches")
+        exportFC("8 · Export eligible runs")
         review("7 · Imaging and clinical QC")
-        combat("8 · ComBat (optional)")
+        combat("9 · ComBat (optional)")
         pairs -->|DICOM| convert --> bids
         pairs -->|Existing NIfTI| bids
         bids --> verify --> prep --> fc
-        fc --> exportFC
-        fc --> review --> combat
+        fc --> archive --> review --> exportFC --> combat
+        fc -->|Single study| review
     end
     classDef process fill:#F1F5F9,stroke:#64748B,color:#1E293B
     classDef select fill:#DBEAFE,stroke:#3B73AD,color:#16365D
     classDef extract fill:#D7F2E6,stroke:#288368,color:#114535
     classDef reviewStep fill:#FFEDD5,stroke:#B66E2E,color:#683709
     classDef result fill:#EDE9FE,stroke:#7753AD,color:#422970
-    class convert,bids,prep,server,input process
+    class convert,bids,prep,archive,server,input process
     class pairs select
     class fc extract
     class verify,review,before,after,compare reviewStep

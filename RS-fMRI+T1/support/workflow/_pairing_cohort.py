@@ -2,6 +2,7 @@
 from importlib import import_module
 from pathlib import Path
 from collections import Counter, defaultdict
+import hashlib
 import json
 import math
 import random
@@ -316,6 +317,18 @@ def pilot(args, out, inputs):
                 selection_sha256=inputs[str(args.study / RECEIPT)], imaging_executed=False)
 
 
+def bold_signature(plan):
+    """Compare the same BOLD acquisition across arms with different anatomical references."""
+    epi = plan['epi']
+    meta = json.loads(Path(epi['BIDS_JSON_PATH']).read_text())
+    digest = epi['JSON_SHA256']
+    if 'MatchedT1ImageID' in meta:
+        if meta.pop('MatchedT1ImageID') != plan['t1_image_id']:
+            raise ValueError('BOLD sidecar names a different T1w reference.')
+        digest = hashlib.sha256(json.dumps(meta, sort_keys=True, allow_nan=False).encode()).hexdigest()
+    return epi['NIFTI_SHA256'], digest, epi['SERIES_UID']
+
+
 def verify_inputs(root, out, inputs, plan):
     """Check the original two study bindings before allocating imaging resources."""
     expected = {f"{p['ptid']}:{p['epi_date']}:I{p['epi_image_id']}": p for p in plan}
@@ -346,7 +359,7 @@ def verify_inputs(root, out, inputs, plan):
         reason = 'missing_binding'
         if len(cases) == 2:
             ref, alt = (cases[a] for a in ARMS)
-            if any(ref['epi'][k] != alt['epi'][k] for k in ('SERIES_UID', 'NIFTI_SHA256', 'JSON_SHA256')):
+            if bold_signature(ref) != bold_signature(alt):
                 reason = 'different_bold'
             elif ref['t1']['NIFTI_SHA256'] == alt['t1']['NIFTI_SHA256']:
                 reason = 'identical_t1_payload'

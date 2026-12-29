@@ -1,0 +1,16 @@
+---
+config:
+  theme: default
+  themeVariables:
+    fontFamily: Arial, sans-serif
+    fontSize: "18px"
+  flowchart:
+    diagramPadding: 12
+    rankSpacing: 30
+    padding: 12
+---
+flowchart LR
+    pack["06_00 · Pack<br/>One ZIP per participant"] --> verify["Verify<br/>Files and IDs"] --> merge["Merge<br/>One cohort for QC"]
+
+    classDef project fill:#FFEB91,stroke:#846914,color:#3E3106,stroke-width:2px
+    class pack,verify,merge project

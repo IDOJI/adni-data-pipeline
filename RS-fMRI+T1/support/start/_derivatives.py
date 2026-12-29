@@ -22,6 +22,13 @@ def _description_identity(source):
             [(item.get('Name'), item.get('Version')) for item in data.get('GeneratedBy', [])])
 
 
+def report_index(sub, sessions):
+    """Build the same participant index for a published study and a restored cohort."""
+    items = [f'<li><a href="logs/reports/{sub}/{ses}/{sub}.html">{escape(ses)}</a></li>' for ses in sorted(sessions)]
+    return (f'<!doctype html><html lang="en"><meta charset="utf-8"><title>{sub} reports</title>'
+            f'<h1>{sub}</h1><ul>{"".join(items)}</ul></html>\n').encode()
+
+
 def _layout(sources):
     files, links, reports = {}, {}, {}
     for sub, ses, root, hashes in sorted(sources, key=lambda item: item[:2]):
@@ -78,9 +85,7 @@ def _layout(sources):
             if not any(relative.is_relative_to(p) for p in (Path(sub) / ses, Path('sourcedata'), Path('atlases'))):
                 links[mirror / relative] = value
     for sub, sessions in reports.items():
-        items = [f'<li><a href="logs/reports/{sub}/{ses}/{sub}.html">{escape(ses)}</a></li>' for ses in sessions]
-        document = (f'<!doctype html><html lang="en"><meta charset="utf-8"><title>{sub} reports</title>'
-                    f'<h1>{sub}</h1><ul>{"".join(items)}</ul></html>\n').encode()
+        document = report_index(sub, sessions)
         files[Path(sub + '.html')] = document, _file_hash(document)
     return files, links
 

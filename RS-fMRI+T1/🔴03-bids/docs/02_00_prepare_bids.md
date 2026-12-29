@@ -24,36 +24,50 @@ The folder and filename must agree on participant and modality. Each `.nii.gz` n
 
 ## BIDS metadata
 
-Step 3 copies the dcm2niix fields and adds `ADNISubjectID`, `ImageID` and `StudyDate` from each Step 2 filename. For example, `999_S_0001_EPI_2020-01-01_I801449` gives `999_S_0001`, `801449` and `2020-01-01`. Only a resting BOLD sidecar receives `TaskName: rest`. A conflicting identity, date or task stops conversion before publication.
+Step 3 copies the dcm2niix fields and adds `ADNISubjectID`, `ImageID` and `StudyDate` from each Step 2 filename. For example, `999_S_0001_EPI_2020-01-01_I801449` gives `999_S_0001`, `801449` and `2020-01-01`. Step 3 adds `TaskName` with value `rest` to the resting BOLD sidecar. The BOLD sidecar also records the paired T1w Image ID in `MatchedT1ImageID`. The T1w sidecar records the paired BOLD Image ID in `MatchedFMRIImageID`. A conflicting identity, date, task or matched ID stops conversion before publication.
 
 Step 3 checks each copy before publishing the complete `Step03/` directory. The `--bids` path selects a different destination. Step 3 records the actual dataset path, conversion record and its hash in `metadata/current.json`. Step 4A updates that file when preparation succeeds.
 
-Keep the [conversion records and original JSON backups](../../support/docs/00_20_archive.md#batch-records) with each batch.
+Keep the [participant mappings, conversion records and original JSON backups](../../🔴06-archive-merge/docs/06_00_archive.md#batch-records) with each batch.
+
+## Participant records
+
+Open `Step03/sourcedata/sub-999S0001.json` for the participant `999_S_0001`. The file records `SubjectID`, `BIDSSubjectID` and a `Sessions` array. Each session has a `SessionID`, a `BatchID` and two scan records named `FMRI` and `T1`. The batch name defaults to the study folder name. Use `--batch-id Batch_001` to set it explicitly.
+
+| Scan field | Example for the first BOLD scan |
+|---|---|
+| `ImageID` | `801449` |
+| `StudyDate` | `2020-01-01` |
+| `OriginalStem` | `999_S_0001/EPI/999_S_0001_EPI_2020-01-01_I801449` |
+| `BIDSStem` | `sub-999S0001/ses-EPII801449T1I902/func/sub-999S0001_ses-EPII801449T1I902_task-rest_bold` |
+| `NiftiSHA256` | Hash of the original and copied NIfTI |
+| `OriginalJSONSHA256` | Hash of the original dcm2niix JSON and its backup |
+| `BIDSJSONSHA256` | Hash of the annotated sidecar for this session |
+
+When several sessions reuse a T1w, the original hashes agree and the BIDS JSON hashes differ because the paired BOLD ID changes. Step 4A verifies the participant files against the conversion evidence, the selected pairs and both versions of the sidecars.
 
 ## Restore names
 
-Step 3 records each `original` and `bids` path in the `files` array of `metadata/bids_path_mapping.json`. Resolve relative paths from the study folder that contains both step folders. External paths are absolute. A new conversion to another folder keeps the prior mapping and writes `bids_path_mapping-2.json` or the next available number.
-
-JSON entries also record a `backup` path under `Step03/sourcedata/conversion/original-json/`. The backup preserves the original JSON bytes. The Step 2 originals remain in place. If restoration is needed, recreate parent folders and copy a NIfTI from a BIDS session and its original JSON from `backup` to the original paths. Each image has one JSON backup.
+Resolve `OriginalStem` from the Step 2 input directory and `BIDSStem` from the BIDS root. Append `.nii.gz` or `.json` to each stem to locate the files. For a missing Step 2 pair of files, recreate the original parent folder and copy the BIDS NIfTI to the original NIfTI path. Restore the original JSON from `Step03/sourcedata/conversion/original-json/I<ImageID>.json`, for example `I801449.json`. Check both restored hashes against the participant record.
 
 ## Session layout
 
 The BIDS subject label is the ADNI participant ID (PTID) without underscores. For example, `123_S_4567` becomes `123S4567`, so the subject directory is `sub-123S4567/`.
 
-The session label `ses-EPII801T1I902` uses the EPI and T1w Image IDs read from the filenames. The colored markers identify the three IDs in the example below. Omit the markers and their annotations when copying paths.
+The session label `ses-EPII801449T1I902` uses the EPI and T1w Image IDs read from the filenames. The colored markers identify the three IDs in the example below. Omit the markers and their annotations when copying paths.
 
 ```text
 Step03/
 ├── dataset_description.json
 └── sub-123S4567/                     🔵 Subject ID: 123S4567
-    └── ses-EPII801T1I902/            🟠 EPI ID: 801 · 🟣 T1w ID: 902
+    └── ses-EPII801449T1I902/            🟠 EPI ID: 801449 · 🟣 T1w ID: 902
         ├── func/
-        │   ├── sub-123S4567_ses-EPII801T1I902_task-rest_bold.nii.gz
-        │   └── sub-123S4567_ses-EPII801T1I902_task-rest_bold.json
+        │   ├── sub-123S4567_ses-EPII801449T1I902_task-rest_bold.nii.gz
+        │   └── sub-123S4567_ses-EPII801449T1I902_task-rest_bold.json
         ├── anat/
-        │   ├── sub-123S4567_ses-EPII801T1I902_T1w.nii.gz
-        │   └── sub-123S4567_ses-EPII801T1I902_T1w.json
-        └── sub-123S4567_ses-EPII801T1I902_scans.tsv
+        │   ├── sub-123S4567_ses-EPII801449T1I902_T1w.nii.gz
+        │   └── sub-123S4567_ses-EPII801449T1I902_T1w.json
+        └── sub-123S4567_ses-EPII801449T1I902_scans.tsv
 ```
 
 ## Choose a revised BIDS destination
@@ -67,7 +81,7 @@ STEP_NAME="revised-rawdata"
   "$ADNI_WORK_DIR" --bids "$ADNI_WORK_DIR/$STEP_NAME"
 ```
 
-Additional runs with a new destination preserve the first mapping and write `bids_path_mapping-2.json`, `bids_path_mapping-3.json` and so on.
+Each destination contains its own participant files under `sourcedata/`. Earlier mappings remain in their original locations.
 
 ## Source
 

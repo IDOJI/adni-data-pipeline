@@ -1,4 +1,4 @@
-"""Measure paired differences in Step 6 exports without fitting ComBat or changing QC."""
+"""Measure paired differences in Step 8 exports without fitting ComBat or changing QC."""
 from importlib import import_module
 from pathlib import Path
 from collections import Counter
@@ -10,7 +10,7 @@ from scipy.stats import t
 import yaml
 
 from support.pipeline._shared import read, sha, snapshot, write
-from support.workflow._pairing_cohort import ARMS, RECEIPT
+from support.workflow._pairing_cohort import ARMS, RECEIPT, bold_signature
 from support.pipeline import _scan_contract as _selection_identity
 image_id = _selection_identity.image_id
 pair_session_id = _selection_identity.pair_session_id
@@ -18,11 +18,11 @@ scan_date = _selection_identity.scan_date
 from support.pipeline import _bound_plans as binding
 from support.pipeline._xcpd_contract import read_xcp_tsv
 from support.pipeline._xcpd_review import XcpdReview
-_analysis_tables = import_module('🔴06-export.code._05_01_analysis_tables')
+_analysis_tables = import_module('🔴08-export.code._05_01_analysis_tables')
 canonical_roi = _analysis_tables.canonical_roi
 read_tsv = _analysis_tables.read_tsv
 verify_hashes = _analysis_tables.verify_hashes
-_connectome = import_module('🔴08-harmonization.code.fc_harmonization._07_02_connectome')
+_connectome = import_module('🔴09-harmonization.code.fc_harmonization._07_02_connectome')
 ATLAS = _connectome.ATLAS
 N_ROI = _connectome.N_ROI
 UPPER = _connectome.UPPER
@@ -121,21 +121,24 @@ def verified_exports(study, inputs, planned=None):
         if not path.exists():
             exports[eid] = dict(status='awaiting_export')
             continue
-        require(path.resolve() == path, 'redirected_step6_export')
+        require(path.resolve() == path, 'redirected_step8_export')
         manifest = path / 'manifest.json'
         inputs.update(snapshot([manifest]))
         proof = json.loads(manifest.read_text())
-        require(proof['format'] == 'tsv' and proof['config_id'] == cid and proof['schema'] == 1,
-                'step6_export_identity')
+        require(proof['format'] == 'tsv' and proof['config_id'] == cid and proof['schema'] == 1
+                and proof.get('approval', {}).get('review') == cid,
+                'step8_export_identity')
         verify_hashes(pair, proof['sources_sha256'])
         verify_hashes(path, proof['outputs_sha256'])
         require('scans.tsv' in proof['outputs_sha256'], 'unverified_scan_index')
         inputs[str(path / 'scans.tsv')] = proof['outputs_sha256']['scans.tsv']
         scan, = read(path / 'scans.tsv')
+        require(scan.get('final_qc_status') == 'include' and scan.get('inclusion_status') == 'eligible',
+                'missing_export_approval')
         require((scan['ptid'], image_id(scan['epi_image_id']), image_id(scan['mt1_image_id']),
                 scan_date(scan['epi_date']), scan_date(scan['mt1_date']), scan['ses'], scan['config_id']) ==
                 (p['ptid'], eid, tid, p['date'], p['t1_date'], pair_session_id(eid, tid), cid),
-                'different_step6_scan')
+                'different_exported_scan')
         if scan['xcpd_status'] != 'success':
             require(scan['xcpd_status'] in {'skipped_pre_qc_fail', 'skipped_insufficient_time'}, 'unknown_xcpd_state')
             exports[eid] = dict(status=scan['xcpd_status'])
@@ -154,7 +157,7 @@ def verified_exports(study, inputs, planned=None):
                      if name.endswith(f'_atlas-{ATLAS}_stat-pearsoncorrelation_relmat.tsv')]
         require(source_fc == [inputs[str(run / f'atlas-{ATLAS}/fc.tsv')]], 'different_source_fc')
         profile = dict(config, processing_commit=scan['processing_commit'])
-        bold = (p['epi']['NIFTI_SHA256'], p['epi']['JSON_SHA256'], p['epi']['SERIES_UID'])
+        bold = bold_signature(p)
         exports[eid] = scan_result(run, scan, profile, bold)
         exports[eid]['t1_hash'] = p['t1']['NIFTI_SHA256']
     return exports

@@ -733,9 +733,9 @@ def cli(script, study, *args, success=True, env=None):
     ('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', 'bind'),
     ('🔴04-preprocessing-fMRIPrep/b-preprocessing/code/03_00_preprocess.py', 'preprocess'),
     ('🔴05-postprocessing-XCP-D/code/04_00_postprocess.py', 'postprocess'),
-    ('🔴06-export/code/05_00_export.py', 'export'),
+    ('🔴08-export/code/05_00_export.py', 'export'),
     ('🔴07-quality-control/code/06_00_review_cohort.py', 'iqms'),
-    ('🔴08-harmonization/code/07_00_harmonize.py', 'audit'),
+    ('🔴09-harmonization/code/07_00_harmonize.py', 'audit'),
 ])
 @pytest.mark.parametrize('relative_bids', ['bids', '02-bids/rawdata'])
 @pytest.mark.parametrize('use_study_folder', [True, False])
@@ -1124,7 +1124,8 @@ def test_bind_reports_unsigned_epi_and_restores_matched_mayo_direction(tmp_path,
     assert [plan['epi_image_id'] for plan in plans] == ['200']
     effective = Path(plans[0]['epi']['BIDS_JSON_PATH'])
     assert effective == (metadata / bold.relative_to(study / 'bids') if recover else bold)
-    expected = dict(meta, ADNISubjectID='999_S_9999', ImageID='200', StudyDate='2020-01-01', TaskName='rest')
+    expected = dict(meta, ADNISubjectID='999_S_9999', ImageID='200', StudyDate='2020-01-01', TaskName='rest',
+                    MatchedT1ImageID='100')
     published = json.loads(bold.read_text())
     assert published == (expected if recover else {**expected, 'PhaseEncodingDirection': 'j'})
     assert json.loads(effective.read_text()) == {**expected, 'PhaseEncodingDirection': 'j'}
@@ -1181,15 +1182,16 @@ def test_new_bids_destination_keeps_previous_binding(tmp_path):
         dataset = study / 'bids' if number == 1 else tmp_path / f'reviewed BIDS {number}'
         inputs = [] if number == 1 else [tmp_path / f'input {number}']
         cli(command, study, *inputs, '--bids', dataset)
-        suffix = '' if number == 1 else f'-{number}'
-        mapping = study / 'metadata' / f'bids_path_mapping{suffix}.json'
-        entries = json.loads(mapping.read_text())['files']
-        assert len(entries) == 4
-        assert all((study / entry['bids']).resolve().is_relative_to(dataset) for entry in entries)
-        for entry in entries:
-            assert ('backup' in entry) == entry['original'].endswith('.json')
-            if 'backup' in entry:
-                assert (study / entry['backup']).parent == dataset / 'sourcedata/conversion/original-json'
+        mapping = dataset / 'sourcedata/sub-999S9999.json'
+        session, = json.loads(mapping.read_text())['Sessions']
+        for role in ('FMRI', 'T1'):
+            scan = session[role]
+            stem = dataset / scan['BIDSStem']
+            assert sha(stem.with_suffix('.json')) == scan['BIDSJSONSHA256']
+            assert sha(stem.with_suffix('.nii.gz')) == scan['NiftiSHA256']
+            backup = dataset / 'sourcedata/conversion/original-json' / f"I{scan['ImageID']}.json"
+            assert sha(backup) == scan['OriginalJSONSHA256']
+        assert not list((study / 'metadata').glob('bids_path_mapping*.json'))
         saved[mapping] = sha(mapping)
         output = folder / ('binding' if number == 1 else f'binding-{number}')
         for _ in range(2):
@@ -1372,11 +1374,13 @@ def test_existing_original_to_bids(tmp_path, identity):
     bold, = managed.glob('sub-*/ses-*/func/*.json')
     raw = json.loads((backups / 'I200.json').read_text())
     assert 'TaskName' not in raw and 'ImageID' not in raw
-    published = dict(raw, ADNISubjectID='999_S_9999', ImageID='200', StudyDate='2020-01-01', TaskName='rest')
+    published = dict(raw, ADNISubjectID='999_S_9999', ImageID='200', StudyDate='2020-01-01', TaskName='rest',
+                    MatchedT1ImageID='100')
     assert json.loads(bold.read_text()) == published
     t1, = managed.glob('sub-*/ses-*/anat/*.json')
     assert json.loads(t1.read_text()) == dict(json.loads((backups / 'I100.json').read_text()),
-                                              ADNISubjectID='999_S_9999', ImageID='100', StudyDate='2020-01-01')
+                                              ADNISubjectID='999_S_9999', ImageID='100', StudyDate='2020-01-01',
+                                              MatchedFMRIImageID='200')
     assert not (managed / 'task-rest_bold.json').exists()
     assert not (managed / 'participants.tsv').exists()
     bind = cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', managed, success=identity == 'complete')
@@ -1451,9 +1455,12 @@ def test_standalone_original_without_stage_one(tmp_path):
     source_hashes = make_existing_original(tmp_path, original)
     cli('🔴03-bids/code/02_00_prepare_bids.py', study)
     assert all(sha(path) == digest for path, digest in source_hashes.items())
-    mapping = json.loads((study / 'metadata/bids_path_mapping.json').read_text())
-    assert {study / entry['original']: sha(study / entry.get('backup', entry['bids']))
-            for entry in mapping['files']} == source_hashes
+    mapping = json.loads((study / 'bids/sourcedata/sub-999S9999.json').read_text())
+    session, = mapping['Sessions']
+    for scan in (session['FMRI'], session['T1']):
+        assert sha(study / 'bids' / (scan['BIDSStem'] + '.nii.gz')) == source_hashes[original / (scan['OriginalStem'] + '.nii.gz')]
+        backup = study / 'bids/sourcedata/conversion/original-json' / ('I' + scan['ImageID'] + '.json')
+        assert sha(backup) == scan['OriginalJSONSHA256'] == source_hashes[original / (scan['OriginalStem'] + '.json')]
     prepare = '🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py'
     assert '07.run-manifest.json' in cli(prepare, study, success=False).stderr
     assert not (study / '02-bids/binding').exists()
@@ -1492,14 +1499,14 @@ def test_harmonize_existing_finalization_audit_and_fit(tmp_path):
     for name in ['final_qc_master.tsv', 'summary.json']:
         (tmp_path / name).rename(final / name)
     args = ['--inclusion', cfg['inclusion_dir'], '--final-qc', final / 'final_qc_master.tsv', '--scanners', cfg['scanner_map']]
-    assert 'audit_passed' in cli('🔴08-harmonization/code/07_00_harmonize.py', tmp_path, 'audit', *args).stdout
-    assert 'fitted' in cli('🔴08-harmonization/code/07_00_harmonize.py', tmp_path, 'fit', *args).stdout
+    assert 'audit_passed' in cli('🔴09-harmonization/code/07_00_harmonize.py', tmp_path, 'audit', *args).stdout
+    assert 'fitted' in cli('🔴09-harmonization/code/07_00_harmonize.py', tmp_path, 'fit', *args).stdout
     assert (tmp_path / '04-harmonization/fit/fc.npz').is_file()
     table = final / 'final_qc_master.tsv'
     rows = read(table)
     rows[0]['config_id'] = 'different'
     write(table, rows)
-    assert 'one XCP-D configuration' in cli('🔴08-harmonization/code/07_00_harmonize.py', tmp_path, 'audit', *args, success=False).stderr
+    assert 'one XCP-D configuration' in cli('🔴09-harmonization/code/07_00_harmonize.py', tmp_path, 'audit', *args, success=False).stderr
 
 
 def test_study_routes_visit_to_its_own_execution_records(tmp_path):

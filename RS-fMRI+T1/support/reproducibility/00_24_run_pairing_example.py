@@ -13,6 +13,7 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 ROOT = Path(__file__).resolve().parents[2]
+from support.pipeline._participant_metadata import paired_metadata
 from support.pipeline._scan_contract import bids_metadata
 from support.pipeline._shared import read, sha, unchanged, verify_bundle
 from support.start._study import STEP2_DIR, STEP2_DIRS, STEP3_DIR, study_bids
@@ -122,28 +123,37 @@ def verify(root):
     records = read(evidence)
     expect('Converted images', sorted(r['SOURCE_IMAGE_ID'] for r in records), ['100', '101', '200', '201'])
     run = binding.read_json(evidence.with_name('conversion.json'))
-    expect('Step 3 metadata format', (run['source_layout'], run['sidecar_fields_version']), ('Copied', 1))
+    version = run['sidecar_fields_version']
+    expect('Step 3 metadata format', run['source_layout'], 'Copied')
     hashes = binding.read_json(root / 'synthetic-input-hashes.json')
-    mapping = binding.read_json(root / 'metadata/bids_path_mapping.json')['files']
-    expect('Mapped originals', sorted(item['original'] for item in mapping), sorted(hashes))
-    for item in mapping:
-        source, target = root / item['original'], root / item['bids']
-        expect('Step 2 source retained', source.is_file(), True)
-        expect('Step 2 source hash', sha(source), hashes[item['original']])
-        expect('Independent Step 3 copy', not source.samefile(target), True)
-        if item['original'].endswith('.json'):
-            expect('Original JSON backup hash', sha(root / item['backup']), hashes[item['original']])
-    mapped = {item['bids']: item for item in mapping}
+    matches = {}
+    if version == 2:
+        data = binding.read_json(bids_root / 'sourcedata/sub-999S9999.json')
+        expect('Participant', data['SubjectID'], SUBJECT)
+        for session in data['Sessions']:
+            fmri, t1 = session['FMRI'], session['T1']
+            matches[fmri['ImageID']] = t1['ImageID']
+            matches[t1['ImageID']] = fmri['ImageID']
+    source_dir = next((name for name in STEP2_DIRS if (root / name).is_dir()), STEP2_DIR)
+    expect('Mapped originals', sorted(source_dir + '/' + r['ORIGINAL_NIFTI'].removesuffix('.nii.gz') + ext
+                                      for r in records for ext in ('.nii.gz', '.json')), sorted(hashes))
     for record in records:
         iid = record['SOURCE_IMAGE_ID']
-        sidecar = (bids_root / record['BIDS_NIFTI']).with_suffix('').with_suffix('.json')
-        backup = mapped[sidecar.relative_to(root).as_posix()]['backup']
-        expect('Original JSON path', backup, f'{bids_root.name}/sourcedata/conversion/original-json/I{iid}.json')
-        expect('Original JSON hash', sha(root / backup), record['ORIGINAL_JSON_SHA256'])
+        image = bids_root / record['BIDS_NIFTI']
+        sidecar = image.with_suffix('').with_suffix('.json')
+        backup = bids_root / f'sourcedata/conversion/original-json/I{iid}.json'
+        for ext, target in [('.nii.gz', image), ('.json', backup)]:
+            original = source_dir + '/' + record['ORIGINAL_NIFTI'].removesuffix('.nii.gz') + ext
+            source = root / original
+            expect('Step 2 source hash', sha(source), hashes[original])
+            expect('Independent Step 3 copy', not source.samefile(target), True)
+            expect('Step 3 copy hash', sha(target), hashes[original])
+        expect('Original JSON hash', sha(backup), record['ORIGINAL_JSON_SHA256'])
         expect('BIDS JSON hash', sha(sidecar), record['CONVERTED_JSON_SHA256'])
         row = dict(PTID=SUBJECT, IMAGE_ID=iid, MRI_STUDY_DATE=record['STUDY_DATE'], MODALITY=record['MODALITY'])
-        expect('BIDS metadata', binding.read_json(sidecar),
-               bids_metadata(binding.read_json(root / backup), row))
+        raw = binding.read_json(backup)
+        expected = paired_metadata(raw, row, matches[iid]) if version == 2 else bids_metadata(raw, row)
+        expect('BIDS metadata', binding.read_json(sidecar), expected)
     bound = root / 'metadata/binding/07.binding-receipt.json'
     outputs = binding.proof_files(bound)['outputs']
     plans = binding.read_json(outputs['plans']['path'])
@@ -166,8 +176,9 @@ def pilot_inputs(root, pilot):
     expect('Study marker', (root / 'SYNTHETIC_ONLY.txt').read_text().strip(), WARNING)
     plan, = read(pilot / 'plan.tsv')
     expect('Synthetic pilot', (plan['reference'], plan['alternative']), ('100', '101'))
-    mapping = {entry['original']: entry.get('backup', entry['bids']) for entry in
-               binding.read_json(root / 'metadata/bids_path_mapping.json')['files']}
+    bids = study_bids(root) or root / STEP3_DIR
+    records = read(verify_conversion(bids, root / '01-selection/images/07.run-manifest.json'))
+    images = {row['SOURCE_IMAGE_ID']: bids / row['BIDS_NIFTI'] for row in records}
     hashes = binding.read_json(root / 'synthetic-input-hashes.json')
     source_dir = next((name for name in STEP2_DIRS if (root / name).is_dir()), STEP2_DIR)
     copies = []
@@ -179,7 +190,8 @@ def pilot_inputs(root, pilot):
             for suffix in ('.nii.gz', '.json'):
                 relative = Path(SUBJECT) / modality / (stem + suffix)
                 original = (source_dir / relative).as_posix()
-                source, target = root / mapping[original], pilot / arm / STEP2_DIR / relative
+                source = images[iid] if suffix == '.nii.gz' else bids / f'sourcedata/conversion/original-json/I{iid}.json'
+                target = pilot / arm / STEP2_DIR / relative
                 expect('Synthetic source hash', sha(source), hashes[original])
                 if target.exists():
                     raise ValueError(f'Pilot input already exists: {target}')

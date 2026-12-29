@@ -52,7 +52,7 @@ Method guides link to their evidence entries here. These method IDs preserve the
 
 ### Stage 4 — s4_dcm2niix
 
-Step 2 reads one selected IDA series at a time and uses dcm2niix to write NIfTI images and acquisition metadata into participant folders. Its conversion records preserve the source Image ID, DICOM instance hashes, series UID and NIfTI hash. Step 3 uses participant folders and filenames to define BIDS paths. It records the original, destination and JSON backup paths in `metadata/bids_path_mapping.json`, copies NIfTI files independently and creates annotated BIDS sidecars. Original JSON files remain byte-for-byte intact in the backup. [Converter and options](https://github.com/rordenlab/dcm2niix) · [BIDS MRI specification](https://bids-specification.readthedocs.io/en/stable/modality-specific-files/magnetic-resonance-imaging-data.html) · [DICOM conversion records](../../🔴02-dicom-to-nifti/docs/02_04_convert_dicom.md) · [BIDS conversion](../../🔴03-bids/docs/02_00_prepare_bids.md) · [Input preparation](../../🔴04-preprocessing-fMRIPrep/a-preparation/docs/03_00_prepare.md)
+Step 2 reads one selected IDA series at a time and uses dcm2niix to write NIfTI images and acquisition metadata into participant folders. Its conversion records preserve the source Image ID, DICOM instance hashes, series UID and NIfTI hash. Step 3 uses participant folders and filenames to define BIDS paths. It records relative source and destination names, acquisition dates and file hashes in `Step03/sourcedata/sub-<id>.json`, copies NIfTI files independently and creates annotated BIDS sidecars. Original JSON files remain byte-for-byte intact in the backup. [Converter and options](https://github.com/rordenlab/dcm2niix) · [BIDS MRI specification](https://bids-specification.readthedocs.io/en/stable/modality-specific-files/magnetic-resonance-imaging-data.html) · [DICOM conversion records](../../🔴02-dicom-to-nifti/docs/02_04_convert_dicom.md) · [BIDS conversion](../../🔴03-bids/docs/02_00_prepare_bids.md) · [Input preparation](../../🔴04-preprocessing-fMRIPrep/a-preparation/docs/03_00_prepare.md)
 
 The project assigns separate Image ID sessions to distinct selected EPI acquisitions on the same day. Step 4A holds ambiguous pairs for review. Published ADNI workflows provide historical context for auditing scan retention. [Rutherford et al., Step 4](#p01) · [Routier et al.](#p03)
 
@@ -204,7 +204,7 @@ The Stage 10 profile uses 36P with global signal regression. It explicitly sets 
 
 ### Stage 14 — s14_fc_harmonization
 
-Yu et al. evaluated ComBat on multisite FC. Blujus et al. used upper-triangle Fisher-z features in ADNI. This implementation uses a reviewed site/scanner batch, 4S256 connectomes and one acquisition per participant. Batch size, coverage and visit rules belong to this analysis design. [Yu et al.](https://doi.org/10.1002/hbm.24241) · [Blujus et al.](https://doi.org/10.1002/hbm.70622) · [Alternatives and implementation repositories](../../🔴08-harmonization/docs/07_02_fc_harmonization_evidence.md).
+Yu et al. evaluated ComBat on multisite FC. Blujus et al. used upper-triangle Fisher-z features in ADNI. This implementation uses a reviewed site/scanner batch, 4S256 connectomes and one acquisition per participant. Batch size, coverage and visit rules belong to this analysis design. [Yu et al.](https://doi.org/10.1002/hbm.24241) · [Blujus et al.](https://doi.org/10.1002/hbm.70622) · [Alternatives and implementation repositories](../../🔴09-harmonization/docs/07_02_fc_harmonization_evidence.md).
 
 ## Parameter and policy traceability
 

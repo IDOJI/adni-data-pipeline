@@ -15,28 +15,24 @@ from tempfile import TemporaryDirectory
 
 from support.pipeline import _xcpd_review as xcpd
 from support.pipeline._scan_contract import image_id, scan_date
-from support.pipeline._session_mapping import mapped_scan, session_index, study_selection
+from support.pipeline._session_mapping import mapped_scan, session_index
 from support.pipeline._shared import read, sha, unchanged, verify_bundle
 from support.start._imaging import qc_pairs, phase_checks
-from support.start._study import LAB, existing, finalized_master, fixed_text, selection_receipt, settings
+from support.start._study import LAB, existing, finalized_master, fixed_text, settings
 
 clinical = import_module('🔴07-quality-control.code._06_06_validate_clinical')
 inclusion = import_module('🔴07-quality-control.code._06_07_validate_inclusion')
 
 
-def add_scan_age(study, links, folder):
-    """Carry original scan-age evidence across the S10 to S9.A handoff."""
-    _, proof = selection_receipt(study, study_selection(study))
-    sources = {m['path']: read(m['path']) for k, m in proof['inputs'].items() if k.startswith('collection_')}
-    series = {(r['PTID'], r['IMAGE_ID'], r['MRI_STUDY_DATE']): r['SERIES_UID']
-              for r in read(proof['outputs']['candidates']['path']) if r['MODALITY'] == 'EPI'}
+def add_scan_age(study, links, folder, *, age_file=None, mapping=None):
+    """Attach verified selection age evidence to finalized EPI scan links."""
+    from support.pipeline._scan_age import AGE_FIELDS, write_scan_ages
+    if age_file is None:
+        age_file = write_scan_ages(study, folder / 'scan-age.tsv')
     epi = defaultdict(list)
-    for row in read(proof['outputs']['rows']['path']):
-        if row['MODALITY'] == 'EPI':
-            key = (row['PTID'], row['IMAGE_ID'], row['MRI_STUDY_DATE'])
-            raw = sources[row['SOURCE_FILE']][int(row['SOURCE_ROW']) - 1]
-            epi[key].append(dict(Age=raw.get('Age', raw.get('SEARCH_AGE', '')), Phase=row['SEARCH_PHASE'], SERIES_UID=series[key],
-                                 collection_file=row['SOURCE_FILE'], collection_row=row['SOURCE_ROW']))
+    for row in read(age_file, AGE_FIELDS):
+        key = (row['PTID'], image_id(row['IMAGE_ID']), scan_date(row['MRI_STUDY_DATE']))
+        epi[key].append({k: row[k] for k in ('Age', 'Phase', 'SERIES_UID', 'collection_file', 'collection_row')})
     scans = read(links, ('sub', 'ses', 'Image_ID', 'Scan_Date'))
     if not scans:
         raise ValueError('The finalization has no clinical scan links.')
@@ -44,7 +40,8 @@ def add_scan_age(study, links, folder):
     fields = ['Age', 'Phase', 'SERIES_UID', 'collection_file', 'collection_row']
     writer = csv.DictWriter(stream, fieldnames=list(dict.fromkeys([*scans[0], *fields])), delimiter='\t')
     writer.writeheader()
-    mapping = session_index(study, (scan['ses'] for scan in scans))
+    if mapping is None:
+        mapping = session_index(study, (scan['ses'] for scan in scans))
     for scan in scans:
         approved = mapped_scan(mapping, scan['sub'], scan['ses'], scan['Image_ID'], scan['Scan_Date'])
         key = (clinical.link_subject(scan), image_id(scan['Image_ID']), scan_date(scan['Scan_Date']))
@@ -62,10 +59,17 @@ def clinical_qc(args, folder):
     included = existing(master.with_name('final_included_runs.tsv'))
     tables = (args.tables or args.study / 'LONI_download/clindata').expanduser().resolve()
     merged = (folder / 'merged-review.json').is_file()
-    if merged and not args.scan_links:
-        raise ValueError('For merged cohorts supply reviewed --scan-links with age and --source-qc for the full cohort.')
+    age_file, merged_source, mapping = None, None, None
+    if merged:
+        from support.workflow._archive_review import merged_mapping
+        mapping = merged_mapping(args.study)
+        if not args.scan_links or not args.source_qc:
+            from support.pipeline._scan_age import merged_inputs
+            age_file, merged_source = merged_inputs(args.study, folder, need_age=not args.scan_links,
+                                                     need_qc=not args.source_qc)
     links = (existing(args.scan_links) if args.scan_links else
-             add_scan_age(args.study, master.with_name('clinical_scan_links.tsv'), folder))
+             add_scan_age(args.study, master.with_name('clinical_scan_links.tsv'), folder,
+                          age_file=age_file, mapping=mapping))
     if args.scan_links:
         scans = read(links)
         if merged:
@@ -77,7 +81,7 @@ def clinical_qc(args, folder):
             if mapping is not None or clinical.link_session(scan).startswith('ses-EPII'):
                 mapped_scan(mapping, 'sub-' + clinical.link_subject(scan).replace('_', ''),
                             clinical.link_session(scan), clinical.image_id(scan), scan['Scan_Date'])
-    source = (args.source_qc or args.study / '01-selection/source-qc').expanduser().resolve()
+    source = (args.source_qc or merged_source or args.study / '01-selection/source-qc').expanduser().resolve()
     dxsum, demog = existing(tables / 'DXSUM.csv'), existing(tables / 'PTDEMOG.csv')
     absence = existing(args.st_absence or args.study / 'review/confirmed-st-absence.csv')
     failures = existing(args.conversion_failures) if args.conversion_failures else None

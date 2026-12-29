@@ -42,8 +42,8 @@ def bids(args):
         if destination is None:
             default = STEP3_DIR if original.parent == study and state == study / 'metadata' else 'bids'
             destination = study / default
-        count, mapping = source.copy_to_bids(study, original, destination)
-        print(f'Copied {count} acquisitions into {destination}. See {mapping}')
+        count, folder = source.copy_to_bids(study, original, destination, batch_id=args.batch_id)
+        print(f'Copied {count} acquisitions into {destination}. See {folder}/sub-<id>.json')
 
 
 def main():
@@ -52,6 +52,7 @@ def main():
     cli.add_argument('nifti_dir', metavar='NIFTI_DIR', nargs='?', type=Path,
                      help='Participant folders (auto-detected in the study or the recorded Step 2 output)')
     cli.add_argument('--bids', type=Path, help=f'BIDS destination (default: study/{STEP3_DIR} for Step 2 inputs)')
+    cli.add_argument('--batch-id', help='Batch name recorded per session (defaults to the study folder name)')
     args = cli.parse_intermixed_args()
     if str(args.nifti_dir) in ('original', 'nifti', 'convert', 'bind') and not args.nifti_dir.is_dir():
         cli.error('Step 3 takes the study folder and optionally a NIfTI directory.')

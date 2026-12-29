@@ -1,0 +1,172 @@
+"""Portable scan-age evidence and verified merged clinical inputs."""
+from collections import defaultdict
+from pathlib import Path
+import json
+
+from support.pipeline._participant_metadata import validate_participant
+from support.pipeline._scan_contract import image_id, scan_date, selected_rows, pair_mapping
+from support.pipeline._session_mapping import study_selection, mapped_scan
+from support.pipeline._shared import finish, read, sha, snapshot, unchanged, verify_bundle
+from support.start._study import selection_receipt
+
+AGE_FIELDS = ('PTID', 'IMAGE_ID', 'MRI_STUDY_DATE', 'Age', 'Phase', 'SERIES_UID', 'collection_file', 'collection_row')
+
+
+def write_scan_ages(study, target):
+    """Write original selected EPI age evidence, with source row provenance."""
+    receipt_path, proof = selection_receipt(Path(study), study_selection(Path(study)))
+    input_paths = [receipt_path, *[m['path'] for group in ('inputs', 'outputs') for m in proof[group].values()]]
+    hashes = snapshot(input_paths)
+    for group in ('inputs', 'outputs'):
+        if any(hashes[str(Path(m['path']).resolve())] != m['sha256'] for m in proof[group].values()):
+            raise ValueError('Selection evidence changed.')
+    sources = {m['path']: read(m['path']) for k, m in proof['inputs'].items() if k.startswith('collection_')}
+    selected = selected_rows(proof)
+    pair_mapping(proof, selected)
+    series = {(r['PTID'], r['IMAGE_ID'], r['MRI_STUDY_DATE']): r.get('SERIES_UID', '')
+              for r in selected if r['MODALITY'] == 'EPI'}
+    rows = []
+    for row in read(proof['outputs']['rows']['path']):
+        if row['MODALITY'] != 'EPI':
+            continue
+        key = (row['PTID'], row['IMAGE_ID'], row['MRI_STUDY_DATE'])
+        if key not in series:
+            continue
+        raw = sources[row['SOURCE_FILE']][int(row['SOURCE_ROW']) - 1]
+        rows.append(dict(zip(AGE_FIELDS, (*key, raw.get('Age', raw.get('SEARCH_AGE', '')),
+                         row['SEARCH_PHASE'], series[key], row['SOURCE_FILE'], row['SOURCE_ROW']))))
+    if {tuple(row[k] for k in AGE_FIELDS[:3]) for row in rows} != set(series):
+        raise ValueError('Missing collection row for a selected EPI.')
+    target = Path(target)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    unchanged(hashes)
+    _write_fixed(target, rows, AGE_FIELDS)
+    unchanged(hashes)
+    return target
+
+
+def merged_inputs(study, folder, *, need_age=True, need_qc=True):
+    """Rebuild evidence only from receipt-covered files belonging to each batch."""
+    from support.workflow._archive_review import merged_mapping
+    study, folder = Path(study).resolve(), Path(folder).resolve()
+    receipt_path = study / 'metadata/archive-merge.json'
+    receipt = json.loads(receipt_path.read_text())
+    if receipt.get('imaging_review') != 'pending_review':
+        raise ValueError('Merged clinical review requires complete archive sets.')
+    mapping = merged_mapping(study)
+    files = receipt['files']
+    inputs = [receipt_path, study / 'metadata/bids_session_mapping.tsv', study / '03-imaging/merged-review.json']
+    batches = defaultdict(dict)
+    for name, expected in files.items():
+        parts = Path(name).parts
+        if len(parts) < 5 or parts[0] != 'archive-records' or not parts[1].startswith('batch-'):
+            continue
+        relevant = (parts[2] == 'cohort_metadata' and parts[3:5] == ('evidence', 'scan-age.tsv') or
+                    parts[2] == 'cohort_metadata' and parts[3:6] == ('evidence', '01-selection', 'source-qc') or
+                    parts[3:5] == ('bids', 'sourcedata') and name.endswith('.json'))
+        if not relevant:
+            continue
+        path = (study / name).resolve()
+        if not path.is_relative_to(study) or path != study / name or sha(path) != expected:
+            raise ValueError('Archived clinical evidence changed: ' + name)
+        batches[parts[1]][name] = path
+        inputs.append(path)
+    hashes = snapshot(inputs)
+    if any(hashes[str(path)] != files[name] for paths in batches.values() for name, path in paths.items()):
+        raise ValueError('Archived clinical evidence changed during verification.')
+    ages, quality, seen_pairs = defaultdict(list), {}, {}
+    for batch, paths in batches.items():
+        members = [p for n, p in paths.items() if '/bids/sourcedata/' in n]
+        if not members:
+            continue
+        selected = {}
+        for path in members:
+            data = json.loads(path.read_text())
+            validate_participant(data)
+            for item in data['Sessions']:
+                fmri = item['FMRI']
+                pair = (data['BIDSSubjectID'], item['SessionID'])
+                approved = mapped_scan(mapping, *pair, fmri['ImageID'], fmri['StudyDate'])
+                identity = (data['SubjectID'], image_id(fmri['ImageID']), scan_date(fmri['StudyDate']))
+                if approved['subject_id'] != identity[0]:
+                    raise ValueError('Conflicting batch membership for clinical scan.')
+                session = {key: value for key, value in item.items() if key != 'BatchID'}
+                if pair in seen_pairs and seen_pairs[pair] != session:
+                    raise ValueError('Conflicting batch membership for clinical scan.')
+                seen_pairs[pair] = session
+                selected[identity[1]] = identity
+        base = study / 'archive-records' / batch / 'cohort_metadata/evidence'
+        age = base / 'scan-age.tsv'
+        qdir = base / '01-selection/source-qc'
+        if need_age:
+            if age not in paths.values():
+                raise ValueError('Missing archived scan-age evidence; supply reviewed --scan-links.')
+            for row in read(age, AGE_FIELDS):
+                iid = image_id(row['IMAGE_ID'])
+                if iid not in selected:
+                    continue
+                identity = (row['PTID'], iid, scan_date(row['MRI_STUDY_DATE']))
+                if identity != selected[iid]:
+                    raise ValueError('Archived scan-age identity conflicts with batch mapping.')
+                item = {k: row[k] for k in AGE_FIELDS}
+                if item not in ages[identity]:
+                    ages[identity].append(item)
+        if need_qc:
+            artifact, table = qdir / 'artifact.json', qdir / 'image_qc.tsv'
+            if artifact not in paths.values() or table not in paths.values():
+                raise ValueError('Missing archived source QC evidence; supply reviewed --source-qc.')
+            record = verify_bundle(qdir, 'source_qc_v1')
+            if 'image_qc.tsv' not in record['outputs_sha256'] or any(qdir / f not in paths.values() for f in record['outputs_sha256']):
+                raise ValueError('Source QC output is not covered by the archive receipt.')
+            for row in read(table, ('PTID', 'IMAGE_ID', 'MRI_STUDY_DATE', 'MODALITY', 'SOURCE_QC_STATUS')):
+                iid = image_id(row['IMAGE_ID'])
+                if iid not in selected:
+                    continue
+                if (row['PTID'], iid, scan_date(row['MRI_STUDY_DATE'])) != selected[iid] or row['MODALITY'] != 'EPI':
+                    raise ValueError('Archived source QC conflicts with batch mapping.')
+                if iid in quality and quality[iid] != row:
+                    raise ValueError('Conflicting archived source QC for image I' + iid)
+                quality[iid] = row
+    if set(seen_pairs) != set(mapping):
+        raise ValueError('Missing batch participant mapping for the merged cohort.')
+    if need_age:
+        for values in ages.values():
+            if len({(r['Age'], r['Phase'], r['SERIES_UID']) for r in values}) != 1:
+                raise ValueError('Conflicting archived scan-age evidence.')
+    expected_ids = {image_id(row['epi_image_id']) for row in mapping.values()}
+    if need_age and {key[1] for key in ages} != expected_ids:
+        raise ValueError('Missing scan-age evidence for a merged EPI.')
+    if need_qc and set(quality) != expected_ids:
+        raise ValueError('Missing source QC evidence for a merged EPI.')
+    output = folder / 'merged-clinical-inputs'
+    output.mkdir(parents=True, exist_ok=True)
+    if need_age:
+        age_path = output / 'scan-age.tsv'
+        rows = [row for key in sorted(ages) for row in ages[key]]
+        _write_fixed(age_path, rows, AGE_FIELDS)
+    if need_qc:
+        qdir = output / 'source-qc'
+        qdir.mkdir(exist_ok=True)
+        qrows = [quality[k] for k in sorted(quality)]
+        _write_fixed(qdir / 'image_qc.tsv', qrows, list(qrows[0]))
+        artifact = qdir / 'artifact.json'
+        if artifact.exists():
+            record = verify_bundle(qdir, 'source_qc_v1')
+            unchanged(record['inputs_sha256'])
+            if record['inputs_sha256'] != hashes:
+                raise ValueError('Merged source QC inputs changed.')
+        else:
+            finish(qdir, 'source_qc_v1', hashes, {'source': 'verified_merged_batches'})
+    unchanged(hashes)
+    return (output / 'scan-age.tsv' if need_age else None, output / 'source-qc' if need_qc else None)
+
+
+def _write_fixed(path, rows, fields):
+    import csv
+    from io import StringIO
+    from support.start._study import fixed_text
+    stream = StringIO(newline='')
+    writer = csv.DictWriter(stream, fieldnames=fields, delimiter='\t', lineterminator='\n')
+    writer.writeheader()
+    writer.writerows(rows)
+    fixed_text(path, stream.getvalue())

@@ -17,8 +17,8 @@ config:
 ---
 flowchart TB
     Input("<b>Step02</b><br/>Original NIfTI and JSON files")
-    Convert("<b>Copy each EPI and T1w pair</b><br/>Keep the Step 2 files unchanged<br/>and add metadata to the BIDS copies")
-    Output("<b>Step03</b><br/>Independent session files<br/>and original JSON backups")
+    Convert("<b>Copy each EPI and T1w pair</b><br/>Keep the Step 2 files unchanged<br/>add reciprocal Image IDs<br/>to the BIDS sidecars")
+    Output("<b>Step03</b><br/>Paired sidecars and session files<br/>Per-participant mapping and JSON backups")
 
     Input --> Convert --> Output
 

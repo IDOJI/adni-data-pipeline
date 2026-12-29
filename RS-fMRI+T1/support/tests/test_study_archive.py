@@ -17,7 +17,7 @@ from support.pipeline._shared import read, sha, write
 from support.start._study import PIPELINE, STEP2_DIR, STEP3_DIR, template
 from support.workflow._archive_files import Bundle, FORMAT
 
-SCRIPT = Path(__file__).resolve().parents[1] / 'workflow/00_26_archive.py'
+SCRIPT = Path(__file__).resolve().parents[2] / '🔴06-archive-merge/code/06_00_archive.py'
 
 
 def archive(*args, fail=False):
@@ -254,24 +254,30 @@ def test_real_study_entrypoints_archive(tmp_path):
     assert '1 participants' in archive('pack', study / STEP3_DIR, '--dry-run')
     archive('pack', study / STEP2_DIR, '--output', tmp_path / 'packed')
     archive('verify', tmp_path / 'packed')
-    mapping = json.loads((study / 'metadata/bids_path_mapping.json').read_text())['files']
+    mapping = study / STEP3_DIR / 'sourcedata/sub-999S9999.json'
+    session, = json.loads(mapping.read_text())['Sessions']
+    paths = [(session[role]['OriginalStem'] + ext, session[role]['BIDSStem'] + ext)
+             for role in ('FMRI', 'T1') for ext in ('.nii.gz', '.json')]
+    batch = tmp_path / 'packed/batch_metadata.json'
     with zipfile.ZipFile(tmp_path / 'packed/999_S_9999.zip') as package:
         files = json.loads(package.read('manifest.json'))['files']
-        for entry in mapping:
-            src = 'original/' + entry['original'].removeprefix(STEP2_DIR + '/')
-            dst = 'bids/' + entry['bids'].removeprefix(STEP3_DIR + '/')
-            assert files[src]['sha256'] == sha(study / entry['original'])
+        assert files['metadata/batch_metadata.json']['sha256'] == sha(batch)
+        assert files['bids/sourcedata/sub-999S9999.json']['sha256'] == sha(mapping)
+        for src, dst in paths:
+            record = files['original/' + src]
+            assert record['sha256'] == sha(study / STEP2_DIR / src)
             if src.endswith('.nii.gz'):
-                assert files[src]['member'] == files[dst]['member']
-    archive('merge', tmp_path / 'packed', '--output', tmp_path / 'restored')
-    for entry in mapping:
-        restored = tmp_path / 'restored'
-        src = restored / 'original' / Path(entry['original']).relative_to(STEP2_DIR)
-        dst = restored / 'bids' / Path(entry['bids']).relative_to(STEP3_DIR)
-        assert sha(src) == sha(study / entry['original']) and not src.samefile(dst)
-    evidence = tmp_path / 'restored/archive-records/batch-0001/cohort_metadata/evidence'
+                assert record['member'] == files['bids/' + dst]['member']
+    restored = tmp_path / 'restored'
+    archive('merge', tmp_path / 'packed', '--output', restored)
+    for src, dst in paths:
+        original = restored / 'original' / src
+        assert sha(original) == sha(study / STEP2_DIR / src) and not original.samefile(restored / 'bids' / dst)
+    evidence = restored / 'archive-records/batch-0001/cohort_metadata/evidence'
     assert (evidence / '02-bids/binding/07.binding-receipt.json').is_file()
-    assert (evidence / 'metadata/bids_path_mapping.json').is_file()
+    assert json.loads((restored / 'bids/sourcedata/sub-999S9999.json').read_text()) == json.loads(mapping.read_text())
+    assert sha(evidence / 'batch_metadata.json') == sha(batch)
+    assert not (evidence / 'bids/sourcedata/sub-999S9999.json').exists()
     assert json.loads((evidence / 'original/sourcedata/conversion/conversion.json').read_text()) == {'source': 'Step 2'}
     assert not any((evidence / 'metadata' / name).exists()
                    for name in ('current.json', 'nifti.json', 'binding', 'binding-2'))
@@ -393,3 +399,25 @@ def test_relocated_review_checks_original_execution_and_phase(tmp_path, repaired
     final = Path(json.loads((out / 'finalization.json').read_text())['final_qc'])
     assert read(final)[0]['source_config_id'] == cid
     assert read(final.with_name('final_included_runs.tsv')) == []
+
+
+def test_pack_follows_current_bids_conversion_and_its_own_source(tmp_path):
+    import shutil
+    study = tmp_path / 'revisions'
+    first, second = study / STEP2_DIR, study / 'new inputs'
+    make_existing_original(tmp_path, first)
+    cmd = '🔴03-bids/code/02_00_prepare_bids.py'
+    cli(cmd, study)
+    shutil.copytree(first, second)
+    epi, = second.glob('*/EPI/*.json')
+    epi.write_bytes(epi.read_bytes() + b'\n')
+    revised = study / 'new BIDS'
+    cli(cmd, study, second, '--bids', revised, '--batch-id', 'revised')
+    packed = tmp_path / 'archives'
+    archive('pack', study, '--output', packed)
+    with zipfile.ZipFile(packed / '999_S_9999.zip') as z:
+        manifest = json.loads(z.read('manifest.json'))
+        assert manifest['files']['original/' + epi.relative_to(second).as_posix()]['sha256'] == sha(epi)
+    assert json.loads((packed / 'batch_metadata.json').read_text())['BatchID'] == 'revised'
+    assert 'active input' in archive('pack', study / STEP3_DIR, '--dry-run', fail=True)
+    assert '1 participants' in archive('pack', study, '--bids', study / STEP3_DIR, '--dry-run')

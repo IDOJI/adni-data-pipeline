@@ -225,7 +225,7 @@ def export_public(root):
         if receipt.get('status') != 'success' or receipt.get('returncode') != 0:
             raise ValueError(f'The public {stage} run is incomplete')
     validation = validate(root)
-    export = import_module('🔴06-export.code._05_01_analysis_tables')
+    export = import_module('🔴08-export.code._05_01_analysis_tables')
 
     row = public_row(root, True)
     confounds = row['source_confounds_file']

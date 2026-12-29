@@ -1,4 +1,4 @@
-"""Verify paired-pilot measurements against Step 6 TSV exports from synthetic XCP-D runs."""
+"""Verify paired-pilot measurements against Step 8 TSV exports from synthetic XCP-D runs."""
 from importlib import import_module
 from pathlib import Path
 import sys
@@ -15,7 +15,7 @@ sys.path[:0] = [str(LAB / name) for name in ('support/workflow', 'support/pipeli
 from support.workflow import _paired_connectivity as paired
 from support.pipeline._shared import sha
 xcpd = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_01_seeded_xcpd')
-pair_export = import_module('🔴06-export.code._05_01_analysis_tables').pair_export
+pair_export = import_module('🔴08-export.code._05_01_analysis_tables').pair_export
 
 
 def export_fixture(study, monkeypatch, hashed):
@@ -25,6 +25,9 @@ def export_fixture(study, monkeypatch, hashed):
     plan = dict(ptid=ptid, epi_image_id='200', t1_image_id='100', date='2020-01-01', t1_date='2020-01-02',
                 epi=dict(NIFTI_SHA256='a'*64, JSON_SHA256='b'*64, SERIES_UID='1.2.200'),
                 t1=dict(NIFTI_SHA256='c'*64))
+    sidecar = study / 'bold.json'
+    xcpd.save(sidecar, dict(MatchedT1ImageID='100', TaskName='rest'))
+    plan['epi'].update(BIDS_JSON_PATH=str(sidecar), JSON_SHA256=sha(sidecar))
     selection = study / paired.RECEIPT
     bound = study / '02-bids/binding/07.binding-receipt.json'
     xcpd.save(selection, {})
@@ -106,12 +109,14 @@ def export_fixture(study, monkeypatch, hashed):
     xcpd.save(stage / 'archive_ready.json', dict(status='postprocessing_complete_final_QC_pending',
               config_id=cid, subject=sub[4:], evidence=evidence, runs=[dict(validation, xcpd_attempt=str(attempt))]))
     export = folder / 'analysis' / cid / 'tsv' / ptid / pair.name
-    assert pair_export(pair, cid, export, 'tsv') == 'exported'
+    decision = dict(validation, final_qc_status='include', xcpd_attempt=str(attempt))
+    approval = dict(review=cid, runs=[xcpd.run_key(row)])
+    assert pair_export(pair, cid, export, 'tsv', eligible={xcpd.key(row): decision}, approval=approval) == 'exported'
     return export, matrix, conf
 
 
 @pytest.mark.parametrize('hashed', [False, True])
-def test_verified_step6_export_measures_labelled_edges_and_kept_frames(tmp_path, monkeypatch, hashed):
+def test_verified_step8_export_measures_labelled_edges_and_kept_frames(tmp_path, monkeypatch, hashed):
     export, matrix, source = export_fixture(tmp_path, monkeypatch, hashed)
     inputs = {}
     planned = {'200': ('999_S_9999', '2020-01-01', '100', '2020-01-02')}
