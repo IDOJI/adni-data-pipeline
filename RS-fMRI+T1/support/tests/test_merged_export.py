@@ -3,12 +3,15 @@ import json
 from pathlib import Path
 import shutil
 
+import pytest
+
 from test_analysis_export import approve, export, study_fixture
 from test_clinical_validation import fixture as clinical_fixture, write as csv_write
 from test_study_commands import cli, make_existing_original, study_inputs, mayo_phase_row
 from test_study_archive import archive, put
 from support.pipeline._shared import read, sha, write
 from support.start._study import STEP2_DIR, STEP3_DIR
+from support.start._step_paths import register_step, step_path
 
 QC = '🔴07-quality-control/code/06_00_review_cohort.py'
 
@@ -28,7 +31,7 @@ def make_batch(tmp, iid):
     cli('🔴01-selection/code/01_00_select_scans.py', study)
     cli('🔴03-bids/code/02_00_prepare_bids.py', study)
     cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study)
-    receipt = study / 'metadata/binding/07.binding-receipt.json'
+    receipt = study / 'Step04A/binding/07.binding-receipt.json'
     plan, = json.loads((receipt.parent / '05.execution-plans.json').read_text())
     put(study / '03-imaging/cohort.json', dict(receipt=str(receipt), sha256=sha(receipt), epi_keys=[plan['epi_key']]))
     _, _, original = study_fixture(work, approved=False, study=study, plan=plan)
@@ -36,9 +39,9 @@ def make_batch(tmp, iid):
 
 
 def review_cohort(dest, ids):
-    out = dest / '03-imaging'
+    out = register_step(dest, 'Step07', dest / 'Shared decisions')
     flags = out / 'cohort-iqms/all_IQMs_with_QC_flags_clean.tsv'
-    flags.parent.mkdir()
+    flags.parent.mkdir(parents=True)
     write(flags, [dict(sub='sub-999S9999', ses=f'ses-EPII{iid}T1I100', exclude_mriqc=int(iid == '201'))
                   for iid in ids])
     cli(QC, dest, 'preview')
@@ -53,7 +56,7 @@ def review_cohort(dest, ids):
     master = Path(json.loads((out / 'finalization.json').read_text())['final_qc'])
     assert {r['epi_image_id']: r['final_qc_status'] for r in read(master)} == {
         '200': 'include', '201': 'exclude', '202': 'include'}
-    assert export(dest).returncode != 0 and not (out / 'analysis').exists()
+    assert export(dest).returncode != 0 and not (step_path(dest, 'Step08') / 'analysis').exists()
     tables = dest / 'LONI_download/clindata'
     tables.mkdir(parents=True)
     _, _, dx, pt = clinical_fixture(dest.parent)
@@ -68,7 +71,8 @@ def review_cohort(dest, ids):
     assert len(audit) == 2 and [r['IMAGE_ID'] for r in audit if r['INCLUSION_STATUS'] == 'eligible'] == ['200']
 
 
-def test_merged_export_is_limited_to_eligible_runs(tmp_path):
+@pytest.mark.parametrize('workspace', [False, True])
+def test_merged_export_is_limited_to_eligible_runs(tmp_path, workspace):
     ids = ['200', '201', '202']
     sets, hashes = [], {}
     for iid in ids:
@@ -79,11 +83,17 @@ def test_merged_export_is_limited_to_eligible_runs(tmp_path):
         sets.append(target)
         study.rename(study.with_name('offline'))
     dest = tmp_path / 'merged cohort'
-    archive('merge', *sets, '--output', dest)
-    mapping = json.loads((dest / 'bids/sourcedata/sub-999S9999.json').read_text())
+    if workspace:
+        dest.mkdir()
+        archive('merge', *sets, '--step-dir', dest / 'Combined visits')
+        cohort = dest / 'Combined visits/cohort'
+    else:
+        archive('merge', *sets, '--output', dest)
+        cohort = dest
+    mapping = json.loads((cohort / 'bids/sourcedata/sub-999S9999.json').read_text())
     assert {r['BatchID']: r['FMRI']['ImageID'] for r in mapping['Sessions']} == {'Batch_' + i: i for i in ids}
-    out = dest / '03-imaging'
-    assert export(dest).returncode != 0 and not (out / 'analysis').exists()
+    out = dest / 'Approved exports'
+    assert export(dest, '--step-dir', out).returncode != 0 and not (out / 'analysis').exists()
     assert export(dest, '--format', 'bids').returncode != 0
     review_cohort(dest, ids)
     result = export(dest)
@@ -92,7 +102,7 @@ def test_merged_export_is_limited_to_eligible_runs(tmp_path):
     assert 'EPII200T1I100' in fc.parts and sha(fc) == hashes['200']
     assert {p.name for p in (out / 'analysis').glob('*/tsv/*/*') if p.is_dir()} == {'EPII200T1I100'}
     assert 'already_exported' in export(dest).stdout
-    verify_bids_subset(dest, dest / 'bids')
+    verify_bids_subset(dest, cohort / 'bids')
     dx = dest / 'LONI_download/clindata/DXSUM.csv'
     dx.write_text(dx.read_text() + '\n')
     assert export(dest).returncode != 0 and sha(fc) == hashes['200']
@@ -102,7 +112,7 @@ def test_merged_export_is_limited_to_eligible_runs(tmp_path):
 def verify_bids_subset(study, source):
     result = export(study, '--format', 'bids')
     assert result.returncode == 0, result.stdout + result.stderr
-    root, = (study / '03-imaging/analysis').glob('*/bids')
+    root, = (step_path(study, 'Step08') / 'analysis').glob('*/bids')
     data = json.loads((root / 'sourcedata/sub-999S9999.json').read_text())
     session, = data['Sessions']
     assert session['SessionID'] == 'ses-EPII200T1I100'
@@ -127,7 +137,7 @@ def test_single_study_bids_export_uses_the_frozen_participant_record(tmp_path):
     saved = record.read_bytes()
     record.write_bytes(saved + b'\n')
     assert export(study, '--format', 'bids').returncode != 0
-    assert not list((study / '03-imaging/analysis').glob('*/bids'))
+    assert not list((study / 'Step08/analysis').glob('*/bids'))
     record.write_bytes(saved)
     receipt, = (study / '03-imaging/cases').glob('*/results/*/*/s10/*/archive_ready.json')
     before = receipt.read_bytes()
@@ -137,6 +147,6 @@ def test_single_study_bids_export_uses_the_frozen_participant_record(tmp_path):
         proof['runs'][0].update(fields)
         put(receipt, proof)
         assert export(study, '--format', 'bids').returncode != 0
-        assert not list((study / '03-imaging/analysis').glob('*/bids'))
+        assert not list((study / 'Step08/analysis').glob('*/bids'))
     receipt.write_bytes(before)
     verify_bids_subset(study, source)

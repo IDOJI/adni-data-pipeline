@@ -45,7 +45,7 @@ def _check_configuration(cfg, config_id):
 
 def _portable_policy(cfg):
     """Match the policy recorded at packing, retaining all scientific settings and OMP threads."""
-    local = {'root', 'work_root', 'repo', 'fmriprep_root', 'templateflow', 'license', 'resources',
+    local = {'root', 'work_root', 'repo', 'preprocessing_root', 'fmriprep_root', 'templateflow', 'license', 'resources',
              '_config_id', 'run_id', 'mriqc_flags_file'}
     policy = {k: v for k, v in cfg.items() if k not in local}
     policy['resources'] = {'omp_nthreads': cfg['resources']['omp_nthreads']}
@@ -57,11 +57,14 @@ def verified_merged_sources(study, master, rows, config_id, inputs):
     from support.pipeline._xcpd_review import validate_qc_policy
     from support.workflow._archive_review import merged_mapping
 
+    from support.start._step_paths import merged_study, step_path
+
+    final_path = step_path(study, 'Step07') / 'finalization.json'
+    study = merged_study(study)
     folder = study / '03-imaging'
     review_path = folder / 'merged-review.json'
     archive_path = study / 'metadata/archive-merge.json'
     mapping_path = study / 'metadata/bids_session_mapping.tsv'
-    final_path = folder / 'finalization.json'
     paths = (review_path, archive_path, mapping_path, final_path)
     require(all(p.resolve() == p for p in paths), 'Redirected merged review evidence.')
     inputs.update(snapshot(paths))

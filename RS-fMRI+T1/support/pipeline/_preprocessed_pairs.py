@@ -129,7 +129,7 @@ def handoff_evidence(folder, *, persist=False):
                      if name.startswith('fmriprep/')}) for item in cases if item['status'] == 'published']
         completed_keys = {item['epi_key'] for item in cases if item['status'] == 'published'}
         raw = raw_reference(folder, [p for p in plans if p['epi_key'] in completed_keys], persist=persist)
-        result['fmriprep_root'] = str(publish_derivatives(folder.parent, 'fmriprep', sources, persist=persist,
+        result['fmriprep_root'] = str(publish_derivatives(folder.parent, 'fmriprep', sources, folder=folder, persist=persist,
                                       dataset_links={'raw': raw, 'templateflow': prep.get('source_templateflow')}))
     if output.exists():
         if json.loads(output.read_text()) != result:

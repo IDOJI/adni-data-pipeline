@@ -176,8 +176,18 @@ class XcpdReview:
             raise ValueError('Published archives differ from the completed XCP-D cohort')
         return app
 
+    @property
+    def preprocessing_root(self):
+        # The verified pair archives stay with their acquisition and execution evidence.
+        root = Path(self.cfg.get('preprocessing_root', self.root))
+        if 'preprocessing_root' in self.cfg:
+            from support.start._step_paths import step_path
+            if root != step_path(self.root.parent, 'Step04B'):
+                raise ValueError('XCP-D input differs from the recorded preprocessing folder.')
+        return root
+
     def pairs(self):
-        return sorted(p.parent for p in (self.root / 'results').glob('*/*/pair_metadata.json'))
+        return sorted(p.parent for p in (self.preprocessing_root / 'results').glob('*/*/pair_metadata.json'))
 
     def stage_dir(self, pair):
         return Path(pair) / 's10' / self.config_id
@@ -188,9 +198,9 @@ class XcpdReview:
             # Each acquisition keeps its own stage logs, including repeat visits.
             meta = load(pair / 'pair_metadata.json')
             image_id = str(meta['epi_image_id'])
-            if not image_id.isdecimal() or pair != self.root / 'results' / meta['ptid'] / meta['pair_id']:
+            if not image_id.isdecimal() or pair != self.preprocessing_root / 'results' / meta['ptid'] / meta['pair_id']:
                 raise ValueError('Unexpected study archive identity')
-            case = self.root / 'cases' / ('I' + image_id)
+            case = self.preprocessing_root / 'cases' / ('I' + image_id)
             target = case / 'results' / pair.parent.name / pair.name
             if not pair.is_symlink() or pair.resolve() != target or case.resolve() != case:
                 raise ValueError('Study archive points outside its verified case')

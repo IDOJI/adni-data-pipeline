@@ -6,12 +6,12 @@ import sys
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from support.start._study import parser, run, stage_folder
+from support.start._study import parser, run, step_folder
 
 
 def process(args):
     review = import_module('🔴07-quality-control.code._06_11_cohort_review')
-    with stage_folder(args.study, '03-imaging') as folder:
+    with step_folder(args) as folder:
         if args.action == 'clinical':
             review.clinical_qc(args, folder)
         elif args.action == 'iqms':
@@ -21,7 +21,7 @@ def process(args):
 
 
 def main():
-    cli = parser(__doc__, ('iqms', 'preview', 'finalize', 'clinical'))
+    cli = parser(__doc__, ('iqms', 'preview', 'finalize', 'clinical'), step='Step07')
     cli.add_argument('--mriqc-flags', type=Path, help='Reviewed cohort MRIQC flags')
     cli.add_argument('--cohort-complete', action='store_true', help='Confirm the cohort is ready for final QC')
     cli.add_argument('--allow-pending', action='store_true', help='Keep pending reviews out of included runs')

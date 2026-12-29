@@ -6,17 +6,19 @@ import sys
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from support.start._step_paths import check_conversion_output, step_path
 from support.start._study import STEP2_DIR, bids_state_dir, parser, run, stage_folder
 
 convert_images = import_module('🔴02-dicom-to-nifti.code._02_03_convert_dicom').convert_images
 
 
 def participant_folders(args):
-    output = (args.nifti_dir or args.study / STEP2_DIR).expanduser().resolve()
+    output = (args.nifti_dir or args.study / STEP2_DIR).expanduser().absolute()
     state = bids_state_dir(args.study, output=output)
     with stage_folder(args.study, state.name):
-        selection = args.selection or args.study / '01-selection/images/07.run-manifest.json'
-        convert_images(args, output, selection.expanduser().resolve())
+        check_conversion_output(args.study, 'Step02', output)
+        selection = args.selection or step_path(args.study, 'Step01') / 'images/07.run-manifest.json'
+        convert_images(args, output.resolve(), selection.expanduser().resolve())
 
 
 def main():

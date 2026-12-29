@@ -8,6 +8,7 @@ import re
 import shutil
 import tempfile
 
+from ._step_paths import derivative_root
 from ._study import settings
 from support.pipeline._shared import sha
 
@@ -112,10 +113,11 @@ def _verify(root, expected, links):
         raise ValueError(f'Derivative files differ from verified session outputs: {root}')
 
 
-def publish(study, stage, sources, *, persist=True, dataset_links=None):
+def publish(study, stage, sources, *, persist=True, dataset_links=None, folder=None):
     """Install the frozen cohort as one directory and verify it before issuing its receipt."""
-    target = study / 'derivatives' / stage
-    receipt = study / '03-imaging' / (stage + '-publication.json')
+    folder = folder or study / '03-imaging'
+    target = derivative_root(folder) / stage
+    receipt = folder / (stage + '-publication.json')
     if target.parent.is_symlink() or target.is_symlink():
         raise ValueError(f'Redirected managed derivative destination: {target}')
     if not sources:

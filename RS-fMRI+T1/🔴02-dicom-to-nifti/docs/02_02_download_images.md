@@ -3,7 +3,7 @@
 ## Prepare downloads
 
 1. Sign in to [LONI IDA](https://ida.loni.usc.edu/login.jsp) with [approved access](../../🔴01-selection/docs/01_01_request_adni_access.md).
-2. Download the Image IDs in `01-selection/images/09.download-candidates.txt`. Keep [QC review candidates](../../🔴01-selection/docs/01_02_check_source_quality.md#inspect-missing-grades) separate.
+2. Download the Image IDs in `Step01/images/09.download-candidates.txt`. Keep [QC review candidates](../../🔴01-selection/docs/01_02_check_source_quality.md#inspect-missing-grades) separate.
 3. Extract each batch under [`LONI_download/sourcedata/`](../../🔴01-selection/README.md#output). Preserve filenames and the folders for each participant, series, date and Image ID. Match any earlier downloads by Image ID.
 
 ## Inventory a batch

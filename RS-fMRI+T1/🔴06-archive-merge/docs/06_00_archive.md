@@ -4,6 +4,8 @@ Use this stage after processing each batch. A single study can skip it and proce
 
 [![Pack, verify and merge](../../../.github/diagrams/06_00_code_archive.png)](../../../.github/diagrams/06_00_code_archive.mmd)
 
+The [default Run commands](../README.md#run) keep `archives/` and `cohort/` together in `Step06/`. The merge option `--step-dir` records that choice for Steps 7–9. For the standalone `--output` examples below, use the resulting cohort directory itself as `ADNI_WORK_DIR` after merging.
+
 ## 🟩 Pack one study per batch
 
 Run these commands from the repository root. Use distinct batch names, even when processing on different computers. If the study folders have the same name, assign distinct `--batch-id` values in Step 3 and separate archive directories. A legacy batch with `inputs/raw/`, `sources/`, `runs/` and `results/` can also be the input. The dry run lists participants and recorded statuses without scanning the image payloads.

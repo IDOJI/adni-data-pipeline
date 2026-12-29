@@ -6,6 +6,7 @@ import sys
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from support.start._step_paths import check_conversion_output
 from support.start._study import STEP2_DIR, STEP2_DIRS, STEP3_DIR, bids_state_dir, parser, read_handoff, run, stage_folder
 
 source = import_module('🔴03-bids.code._02_25_original_to_bids')
@@ -42,6 +43,7 @@ def bids(args):
         if destination is None:
             default = STEP3_DIR if original.parent == study and state == study / 'metadata' else 'bids'
             destination = study / default
+        check_conversion_output(study, 'Step03', destination)
         count, folder = source.copy_to_bids(study, original, destination, batch_id=args.batch_id)
         print(f'Copied {count} acquisitions into {destination}. See {folder}/sub-<id>.json')
 

@@ -2,7 +2,7 @@
 
 ## Read the inclusion table
 
-Match `03-imaging/inclusion/inclusion_audit.tsv` to final imaging decisions by EPI Image ID. Use `INCLUSION_STATUS=eligible` only for runs included by imaging review. `retained_sessions.tsv` also includes pending rows.
+Match `Step07/inclusion/inclusion_audit.tsv` to final imaging decisions by EPI Image ID. Use `INCLUSION_STATUS=eligible` only for runs included by imaging review. `retained_sessions.tsv` also includes pending rows.
 
 Review `pending_qc.tsv`, `held_sessions.tsv` and `excluded_sessions.tsv` for unresolved evidence and exclusions. Metadata review leaves `ANALYSIS_READY=False`.
 
@@ -12,7 +12,7 @@ From `RS-fMRI+T1/`, use the [manual paths](../../🔴00-installation/docs/00_02_
 
 ```sh
 python 🔴07-quality-control/code/_06_07_validate_inclusion.py \
-  --source-qc "$DATA/01-selection/source-qc" --clinical "$RESULTS/qc/clinical" \
+  --source-qc "$DATA/Step01/source-qc" --clinical "$RESULTS/qc/clinical" \
   --confirmed-st-absence "$DATA/review/confirmed-st-absence.csv" \
   --output-dir "$RESULTS/qc/inclusion"
 ```

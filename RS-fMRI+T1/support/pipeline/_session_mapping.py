@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 import json
 
+from support.start._step_paths import step_path
 from support.pipeline._shared import proof_files, sha
 from support.pipeline import _scan_contract as _selection_identity
 image_id = _selection_identity.image_id
@@ -11,7 +12,7 @@ scan_date = _selection_identity.scan_date
 
 
 def study_selection(study):
-    cohort = study / '03-imaging/cohort.json'
+    cohort = step_path(study, 'Step04B') / 'cohort.json'
     if cohort.is_file():
         record = json.loads(cohort.read_text())
         receipt = Path(record['receipt'])
@@ -19,7 +20,7 @@ def study_selection(study):
             raise ValueError('The cohort binding receipt changed')
         bound = proof_files(receipt)
         return Path(bound['inputs']['pairing_receipt']['path'])
-    return study / '01-selection/images/07.run-manifest.json'
+    return step_path(study, 'Step01') / 'images/07.run-manifest.json'
 
 
 def session_index(study, sessions):

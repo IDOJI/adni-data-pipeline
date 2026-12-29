@@ -10,7 +10,8 @@ from scipy.stats import t
 import yaml
 
 from support.pipeline._shared import read, sha, snapshot, write
-from support.workflow._pairing_cohort import ARMS, RECEIPT, bold_signature
+from support.start._step_paths import step_path
+from support.workflow._pairing_cohort import ARMS, RECEIPT, bold_signature, selection_path
 from support.pipeline import _scan_contract as _selection_identity
 image_id = _selection_identity.image_id
 pair_session_id = _selection_identity.pair_session_id
@@ -65,8 +66,9 @@ def estimate(values, half_width=None):
 
 
 def verified_exports(study, inputs, planned=None):
-    folder = study / '03-imaging'
-    processed = folder / 'processed-pairs.json'
+    folder = step_path(study, 'Step04B')
+    post = step_path(study, 'Step05')
+    processed = post / 'processed-pairs.json'
     handoff_path = folder / 'preprocessed-pairs.json'
     if not processed.exists() and not handoff_path.exists():
         return {}
@@ -76,7 +78,7 @@ def verified_exports(study, inputs, planned=None):
     bound = Path(handoff['binding_receipt'])
     inputs.update(snapshot([bound]))
     proof = binding.proof_files(bound)
-    require(proof['inputs']['pairing_receipt']['sha256'] == sha(study / RECEIPT),
+    require(proof['inputs']['pairing_receipt']['sha256'] == sha(selection_path(study)),
             'different_experimental_selection')
     exports, published = {}, []
     seen = set()
@@ -96,7 +98,7 @@ def verified_exports(study, inputs, planned=None):
             exports[eid] = dict(status='awaiting_postprocessing')
     if not processed.exists():
         return exports
-    config_path = folder / 'xcpd.json'
+    config_path = post / 'xcpd.json'
     inputs.update(snapshot([processed, config_path]))
     completed = json.loads(processed.read_text())
     require(handoff['pairs'] == completed['pairs'], 'processed_pairs_changed')
@@ -112,12 +114,12 @@ def verified_exports(study, inputs, planned=None):
                 require(current[k] == v, 'incompatible_seeded_profile_' + k)
     cid = completed['config_id']
     require(cid == app.config_id and Path(cid).name == cid and cid not in {'', '.', '..'}, 'unsafe_config_id')
-    config = {k: v for k, v in config.items() if k not in {'root', 'work_root', 'fmriprep_root', 'license'}}
+    config = {k: v for k, v in config.items() if k not in {'root', 'work_root', 'preprocessing_root', 'fmriprep_root', 'license'}}
     config['preprocessing'] = {k: v for k, v in prep.items() if k not in {'work_root', 'freesurfer_license'}}
     for acq, p in published:
         eid, tid = p['epi_image_id'], p['t1_image_id']
         pair = Path(acq['pair']).resolve()
-        path = folder / 'analysis' / cid / 'tsv' / pair.parent.name / pair.name
+        path = step_path(study, 'Step08') / 'analysis' / cid / 'tsv' / pair.parent.name / pair.name
         if not path.exists():
             exports[eid] = dict(status='awaiting_export')
             continue
@@ -230,7 +232,7 @@ def evaluate(args, out, inputs, plan, ratings):
                 require(not record or record['status'] in {'awaiting_postprocessing', 'awaiting_export'},
                         'failure_conflicts_with_export')
                 record = dict(status='failed')
-            case = args.plan / arm / '03-imaging/cases' / ('I'+eid)
+            case = step_path(args.plan / arm, 'Step04B') / 'cases' / ('I'+eid)
             row = dict(ptid=ptid, arm=arm, epi_image_id=eid, t1_image_id=p[arm],
                        status=record['status'] if record else 'unobserved',
                        registration_review=ratings.get((ptid, arm), 'unverified'), seconds=timing(case, inputs))

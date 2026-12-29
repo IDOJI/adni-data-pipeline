@@ -11,6 +11,7 @@ import tempfile
 from typing import NamedTuple
 
 from ._error_log import StudyErrors
+from ._step_paths import register_step, step_path
 
 LAB = Path(__file__).resolve().parents[2]
 PIPELINE = LAB / 'support/pipeline'
@@ -21,10 +22,13 @@ STEP2_DIRS = (STEP2_DIR, 'Step2_dcm to nifti')
 STEP3_DIRS = (STEP3_DIR, 'Step3_bids')
 
 
-def parser(description, actions=()):
+def parser(description, actions=(), *, step=None):
     cli = argparse.ArgumentParser(description=description)
     cli.add_argument('study', metavar='ADNI_WORK_DIR_OR_BIDS',
                      help=f'Study folder, its {STEP2_DIR} input or its {STEP3_DIR} dataset')
+    if step:
+        cli.set_defaults(step=step)
+        cli.add_argument('--step-dir', type=Path, help=f'Output folder directly inside the study (default: {step})')
     if actions:
         cli.add_argument('action', choices=actions)
     return cli
@@ -132,9 +136,9 @@ def use_managed_bids(args, study, dataset):
         if args.bids is not None and args.bids.expanduser().resolve() != dataset:
             raise ValueError('The positional BIDS path and --bids specify different datasets.')
         args.bids = dataset
-    elif action and (study / '03-imaging/cohort.json').is_file():
+    elif action and (step_path(study, 'Step04B') / 'cohort.json').is_file():
         from ._imaging import check_bids_root, cohort_inputs
-        _, plans = cohort_inputs(study / '03-imaging')
+        _, plans = cohort_inputs(step_path(study, 'Step04B'))
         check_bids_root(plans, dataset)
 
 
@@ -150,7 +154,7 @@ def locate_study(args):
                 raise ValueError('The two Step 2 input paths disagree.')
             args.nifti_dir = path.resolve()
         path = path.resolve().parent
-    study_markers = ('collections', 'LONI_download', '01-selection', '02-bids', '03-imaging', 'bids',
+    study_markers = ('collections', 'LONI_download', 'metadata', 'Step01', '01-selection', '02-bids', '03-imaging', 'bids',
                      *STEP2_DIRS, *STEP3_DIRS)
     marked_study = any((path / marker).is_dir() for marker in study_markers)
     legacy = path.parts[-2:] == ('02-bids', 'rawdata')
@@ -216,6 +220,16 @@ def stage_folder(study, name):
         yield folder
 
 
+@contextmanager
+def step_folder(args):
+    if getattr(args, 'dry_run', False):
+        yield step_path(args.study, args.step, args.step_dir)
+        return
+    target = register_step(args.study, args.step, args.step_dir)
+    with stage_folder(args.study, target.name) as folder:
+        yield folder
+
+
 def fixed_text(path, content):
     """Install an entire settings file once. A retry must supply the same content."""
     with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, delete=False) as f:
@@ -254,7 +268,7 @@ def existing(path):
 
 def selection_receipt(study, override=None):
     from support.pipeline._shared import proof_files
-    path = existing(override or study / '01-selection/images/07.run-manifest.json')
+    path = existing(override or step_path(study, 'Step01') / 'images/07.run-manifest.json')
     return path, proof_files(path)
 
 
@@ -263,7 +277,7 @@ def finalized_master(study, override=None):
     if override:
         path = existing(override)
     else:
-        receipt = json.loads(existing(study / '03-imaging/finalization.json').read_text())
+        receipt = json.loads(existing(step_path(study, 'Step07') / 'finalization.json').read_text())
         path = existing(receipt['final_qc'])
         if sha(path) != receipt['sha256']:
             raise ValueError(f'Final QC master changed: {path}')

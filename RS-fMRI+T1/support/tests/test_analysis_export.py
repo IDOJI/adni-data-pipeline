@@ -111,7 +111,7 @@ def study_fixture(tmp, *, approved=True, study=None, plan=None):
     link.parent.mkdir(parents=True)
     link.symlink_to(canonical, target_is_directory=True)
     s10.save(folder / "processed-pairs.json", {"config_id": cid, "pairs": [str(link)]})
-    target = folder / "analysis" / cid / "tsv" / meta["ptid"] / meta["pair_id"]
+    target = study / "Step08/analysis" / cid / "tsv" / meta["ptid"] / meta["pair_id"]
     if approved:
         approve(study)
     return study, target, canonical / fc.relative_to(pair)

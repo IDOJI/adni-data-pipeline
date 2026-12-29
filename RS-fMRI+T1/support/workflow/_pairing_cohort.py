@@ -9,7 +9,7 @@ import random
 import re
 
 from support.pipeline._shared import read, sha, snapshot, write
-from support.start._study import bids_state_dir
+from support.start._step_paths import derivative_root, step_path
 selection = import_module('🔴01-selection.code.image_selection._01_04_select_images')
 from support.pipeline import _scan_contract as _selection_identity
 VERSION = _selection_identity.VERSION
@@ -22,12 +22,16 @@ POLICIES = {'same_day': 0, 'days_90': 90, 'days_180': 180, 'days_365': 365,
 ARMS = ('reference', 'alternative')
 PLAN_FIELDS = ('ptid', 'epi_image_id', 'epi_date', 'reference', 'reference_date',
                'alternative', 'alternative_date', 'signed_gap_days', 'phase', 'vendor', 'model')
-RECEIPT = '01-selection/images/07.run-manifest.json'
+RECEIPT = 'Step01/images/07.run-manifest.json'
 SEED = 1123
 
 
+def selection_path(study):
+    return step_path(study, 'Step01') / 'images/07.run-manifest.json'
+
+
 def inventory(study, inputs=None):
-    receipt = study / RECEIPT
+    receipt = selection_path(study)
     proof = proof_files(receipt)
     if proof.get('kind') != VERSION:
         raise ValueError('Use a current Step 1 Image ID selection receipt.')
@@ -170,7 +174,7 @@ def compare(args, out, inputs):
                                           'participants', 'age_n', 'mean_age'])
     return dict(candidate_epis=len(epis), policies=len(counts),
                 has_observations=any(r['status'] != 'unknown' for r in pairs.values()),
-                selection_sha256=inputs[str(args.study / RECEIPT)])
+                selection_sha256=inputs[str(selection_path(args.study))])
 
 
 def reviewed_history(path):
@@ -195,7 +199,7 @@ def previous_cases(studies, inputs):
     for study in studies:
         if not study.is_dir():
             raise ValueError('Missing prior study directory.')
-        folder = study / '03-imaging'
+        folder = step_path(study, 'Step04B')
         cohort = folder / 'cohort.json'
         if cohort.exists():
             inputs.update(snapshot([cohort]))
@@ -207,8 +211,10 @@ def previous_cases(studies, inputs):
         for p in folder.glob('results/*/*/pair_metadata.json'):
             inputs.update(snapshot([p]))
             seen.add(json.loads(p.read_text())['ptid'])
-        for pattern in ('derivatives/*/sub-*', 'runs/*', 'results/*', '03-imaging/results/*'):
-            for p in study.glob(pattern):
+        for base, pattern in ((study, 'derivatives/*/sub-*'), (study, 'runs/*'), (study, 'results/*'),
+                              (folder, 'results/*'), (derivative_root(folder), '*/sub-*'),
+                              (derivative_root(step_path(study, 'Step05')), '*/sub-*')):
+            for p in base.glob(pattern):
                 m = re.fullmatch(r'(?:sub-)?(?:ADNI)?(\d{3})_?S_?(\d{4,})', p.name)
                 if m:
                     seen.add('_S_'.join(m.groups()))
@@ -280,12 +286,12 @@ def prepare_arm(proof, plan, arm, root):
     # Every planned pair has already passed full-pool source QC, holds and tie checks.
     # Only included source rows are copied. Do not relax the original exclusion ledger.
     qc = Path(proof['inputs']['source_qc_receipt']['path']).parent
-    cfg = dict(collections=collections, source_qc=str(qc), output_dir=str(root / '01-selection/images'))
+    cfg = dict(collections=collections, source_qc=str(qc), output_dir=str(root / 'Step01/images'))
     if config.get('confirmed_exclusions'):
         excluded = read(proof['inputs']['confirmed_exclusions']['path'])
         if any(image_id(r['IMAGE_ID']) in ids for r in excluded):
             raise ValueError('Pilot selection conflicts with an exclusion.')
-    file = root / '01-selection/selection.json'
+    file = root / 'Step01/selection.json'
     file.parent.mkdir()
     file.write_text(json.dumps(cfg, indent=2) + '\n')
     selection.run(file, metadata_dir=root / 'metadata')
@@ -314,7 +320,7 @@ def pilot(args, out, inputs):
     arms = {arm: prepare_arm(proof, selected, arm, out / arm) for arm in ARMS} if selected else {}
     return dict(target=args.target, eligible=eligible, selected=len(selected), shortfall=args.target-len(selected),
                 planned_runs=2*len(selected), seed=args.seed, arm_receipts=arms,
-                selection_sha256=inputs[str(args.study / RECEIPT)], imaging_executed=False)
+                selection_sha256=inputs[str(selection_path(args.study))], imaging_executed=False)
 
 
 def bold_signature(plan):
@@ -335,13 +341,13 @@ def verify_inputs(root, out, inputs, plan):
     bound = defaultdict(dict)
     for arm in ARMS:
         study = root / arm
-        directory = bids_state_dir(study)
+        directory = step_path(study, 'Step04A')
         receipt = directory / 'binding/07.binding-receipt.json'
         if any(path != receipt for path in directory.glob('*/07.binding-receipt.json')):
             raise ValueError('Use a pilot with one unambiguous Step 4A binding per arm.')
         inputs.update(snapshot([receipt]))
         proof = proof_files(receipt)
-        if proof['inputs']['pairing_receipt']['sha256'] != sha(study / RECEIPT):
+        if proof['inputs']['pairing_receipt']['sha256'] != sha(selection_path(study)):
             raise ValueError('Different pilot selection in Step 4A binding.')
         for entry in json.loads(Path(proof['outputs']['plans']['path']).read_text()):
             key = entry['epi_key']

@@ -11,7 +11,7 @@ STEP_NAME="revised NIfTI"
   "$ADNI_WORK_DIR" "$ADNI_WORK_DIR/$STEP_NAME" --dicom "/path/to/extracted/DICOMs"
 ```
 
-Relative paths start in the current working directory. Use `--selection PATH` if `01-selection/images/07.run-manifest.json` is elsewhere.
+Relative paths start in the current working directory. Use `--selection PATH` if `Step01/images/07.run-manifest.json` is elsewhere.
 
 ## Participant folders
 
