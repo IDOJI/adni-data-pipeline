@@ -11,7 +11,7 @@ _selection_identity = import_module('🔴01-selection.code.image_selection._01_0
 image_id = _selection_identity.image_id
 scan_date = _selection_identity.scan_date
 participant = import_module('🔴07-quality-control.code._06_07_validate_inclusion').participant
-s10 = import_module('🔴05-postprocessing.code.xcpd_integrated_qc._04_02_run_xcpd')
+s10 = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_02_run_xcpd')
 
 ATLAS = '4S256Parcels'
 N_ROI = 256

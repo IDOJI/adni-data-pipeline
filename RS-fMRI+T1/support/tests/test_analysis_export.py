@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "support/pipeline"))
 
 from support.pipeline._shared import sha
-s10 = import_module('🔴05-postprocessing.code.xcpd_integrated_qc._04_02_run_xcpd')
+s10 = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_02_run_xcpd')
 from test_metrics_summary import fixture as metrics_fixture
 
 
@@ -95,7 +95,7 @@ def study_fixture(tmp):
 
 
 def export(study):
-    return subprocess.run([sys.executable, ROOT / "🔴04-preprocessing/b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py", study, "export"],
+    return subprocess.run([sys.executable, ROOT / "🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py", study, "export"],
                           text=True, capture_output=True)
 
 

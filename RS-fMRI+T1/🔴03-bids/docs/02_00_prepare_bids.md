@@ -34,7 +34,7 @@ bids/
         └── sub-123S4567_ses-EPII801T1I902_scans.tsv
 ```
 
-The converter records each Image ID and its output in `sourcedata/conversion/`. Keep these records with the dataset. [Step 4A](../../🔴04-preprocessing/a-preparation/README.md) handles metadata recovery and pair verification.
+The converter records each Image ID and its output in `sourcedata/conversion/`. Keep these records with the dataset. [Step 4A](../../🔴04-preprocessing-fMRIPrep/a-preparation/README.md) handles metadata recovery and pair verification.
 
 ## Choose a revised BIDS destination
 

@@ -93,7 +93,7 @@ def test_legacy_pack_keeps_holds_and_deduplicates(tmp_path):
     assert (target / 'derivatives/fmriprep/sub-ADNI999S9999.html').is_file()
     assert len(read(target / 'bids/participants.tsv')) == 1
     assert json.loads((target / 'metadata/archive-merge.json').read_text())['imaging_review'] == 'storage_only'
-    assert 'Storage-only' in cli('🔴04-preprocessing/b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py', target, 'iqms', success=False).stderr
+    assert 'Storage-only' in cli('🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py', target, 'iqms', success=False).stderr
     assert (root / 'runs/ADNI999S9999/work/skip.log').exists()
 
 
@@ -186,7 +186,7 @@ def test_real_study_entrypoints_archive(tmp_path):
     make_existing_original(tmp_path, study / 'nifti_from_dicom')
     cli('🔴01-selection/code/01_00_select_scans.py', study)
     cli('🔴03-bids/code/02_00_prepare_bids.py', study)
-    cli('🔴04-preprocessing/a-preparation/code/03_00_prepare.py', study)
+    cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study)
     archive('pack', study, '--output', tmp_path / 'packed')
     archive('merge', tmp_path / 'packed', '--output', tmp_path / 'restored')
     for path in (study / 'bids').glob('sub-*/ses-*/*/*'):
@@ -195,7 +195,7 @@ def test_real_study_entrypoints_archive(tmp_path):
 
 @pytest.mark.parametrize('repaired', [False, True])
 def test_relocated_review_checks_original_execution_and_phase(tmp_path, imaging, repaired):
-    xcpd = import_module('🔴05-postprocessing.code.xcpd_integrated_qc._04_01_seeded_xcpd')
+    xcpd = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_01_seeded_xcpd')
     from test_study_commands import mayo_phase_row
 
     study = tmp_path / 'study'
@@ -209,11 +209,11 @@ def test_relocated_review_checks_original_execution_and_phase(tmp_path, imaging,
         put(original, meta)
     cli('🔴01-selection/code/01_00_select_scans.py', study)
     cli('🔴03-bids/code/02_00_prepare_bids.py', study)
-    cli('🔴04-preprocessing/a-preparation/code/03_00_prepare.py', study)
+    cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study)
     receipt = study / '02-bids/binding/07.binding-receipt.json'
     if repaired:
         revised = tmp_path / 'revised binding'
-        cli('🔴04-preprocessing/a-preparation/code/03_00_prepare.py', study, '--binding-dir', revised)
+        cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study, '--binding-dir', revised)
         put(revised / 'unrelated.json', {})
         receipt = revised / receipt.name
         raw, = (study / 'bids').glob('sub-*/ses-*/func/*.json')
@@ -282,7 +282,7 @@ def test_relocated_review_checks_original_execution_and_phase(tmp_path, imaging,
     flags = out / 'cohort-iqms/all_IQMs_with_QC_flags_clean.tsv'
     flags.parent.mkdir()
     write(flags, [dict(sub=sub, ses=ses, exclude_mriqc=0)])
-    cli('🔴04-preprocessing/b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py', dest, 'preview')
+    cli('🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py', dest, 'preview')
     report, = out.glob('postprocessing/*/review-preview.tsv')
     assert read(report)[0]['phase_qc_status'] == ('restored' if repaired else 'mismatch')
     if repaired:
@@ -293,16 +293,16 @@ def test_relocated_review_checks_original_execution_and_phase(tmp_path, imaging,
         for path in (raw_copy, relocated):
             saved = path.read_bytes()
             path.write_bytes(saved + b'\n')
-            assert 'changed' in cli('🔴04-preprocessing/b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py',
+            assert 'changed' in cli('🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py',
                                     dest, 'preview', success=False).stderr
             path.write_bytes(saved)
     assert read(report)[0]['provisional_status'] == 'pending_review'
     changed, = out.glob('results/*/*/s10/*/runs/*/*/derivatives/data.tsv')
     changed.write_text('edited')
-    assert 'changed' in cli('🔴04-preprocessing/b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py', dest, 'finalize', '--cohort-complete', '--allow-pending', success=False).stderr
+    assert 'changed' in cli('🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py', dest, 'finalize', '--cohort-complete', '--allow-pending', success=False).stderr
     assert not (out / 'finalization.json').exists()
     changed.write_text('synthetic')
-    cli('🔴04-preprocessing/b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py', dest, 'finalize', '--cohort-complete', '--allow-pending')
+    cli('🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py', dest, 'finalize', '--cohort-complete', '--allow-pending')
     final = Path(json.loads((out / 'finalization.json').read_text())['final_qc'])
     assert read(final)[0]['source_config_id'] == cid
     assert read(final.with_name('final_included_runs.tsv')) == []

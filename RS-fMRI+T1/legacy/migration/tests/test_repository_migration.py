@@ -65,10 +65,10 @@ def test_pending_batch_never_stops_services(tmp_path, monkeypatch):
 
 
 def test_owned_binding_never_reads_absent_legacy_source(tmp_path):
-    path = LAB/'🔴05-postprocessing/code/xcpd_integrated_qc/_04_02_run_xcpd.py'
+    path = LAB/'🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/_04_02_run_xcpd.py'
     spec = importlib.util.spec_from_file_location('independent_test_xcpd', path)
     pipeline = importlib.util.module_from_spec(spec);spec.loader.exec_module(pipeline)
-    cfg = pipeline.load(LAB/'🔴05-postprocessing/code/xcpd_linc.example.json')
+    cfg = pipeline.load(LAB/'🔴05-postprocessing-XCP-D/code/xcpd_linc.example.json')
     cfg.update(root=str(tmp_path), repo=str(tmp_path/'absent-original-checkout'))
     config = tmp_path/'config.json';save(config, cfg)
     cid = cfg['run_id']+'-'+pipeline.digest(cfg)[:12]

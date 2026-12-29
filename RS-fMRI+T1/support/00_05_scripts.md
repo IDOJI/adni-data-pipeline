@@ -33,8 +33,8 @@
 | File | Role | Used by |
 |---|---|---|
 | [_shared.py](pipeline/_shared.py) | Read tables, hash inputs and verify output bundles. | [Steps 1–8 · study methods](../🔴03-bids/code/_02_03_convert_dicom.py) |
-| [_scanner_evidence.py](pipeline/_scanner_evidence.py) | Normalize and compare scanner metadata. | [Steps 1 and 4A · scan identity](../🔴04-preprocessing/a-preparation/code/bids_identity/_02_20_bind_images.py) |
-| [\_\_init\_\_.py](pipeline/utils/__init__.py) | Expose the protocol utilities package. | [Step 4A · Philips slice timing](../🔴04-preprocessing/a-preparation/code/_02_04_insert_philips_slicetiming.py) |
+| [_scanner_evidence.py](pipeline/_scanner_evidence.py) | Normalize and compare scanner metadata. | [Steps 1 and 4A · scan identity](../🔴04-preprocessing-fMRIPrep/a-preparation/code/bids_identity/_02_20_bind_images.py) |
+| [\_\_init\_\_.py](pipeline/utils/__init__.py) | Expose the protocol utilities package. | [Step 4A · Philips slice timing](../🔴04-preprocessing-fMRIPrep/a-preparation/code/_02_04_insert_philips_slicetiming.py) |
 | [_study.py](start/_study.py) | Parse study paths and lock stage outputs. | [Steps 1–8 · study commands](../🔴03-bids/code/02_00_prepare_bids.py) |
 | [_imaging_resources.py](workflow/_imaging_resources.py) | Measure Docker, host and filesystem limits. | [Steps 4B–5 · resource planning](workflow/_imaging_scheduler.py) |
 | [_study_archive.py](workflow/_study_archive.py) | Discover current and legacy study files by participant. | [Archive commands](workflow/00_26_archive.py) |
@@ -45,7 +45,7 @@
 | [_compute_slots.py](workflow/_compute_slots.py) | Count occupied participant slots for the legacy queue. | [Steps 4B–5 · legacy queue](workflow/_00_07_queue_service.py) |
 | [_duration_display.py](workflow/_duration_display.py) | Format durations for execution reports. | [Steps 4B–5 · timing reports](workflow/_00_12_processing_time.py) |
 | [_protocol_source.py](workflow/_protocol_source.py) | Verify source identity, upstream attribution and Git pins. | [Setup · source checks](workflow/00_03_inspect_pipeline.py) |
-| [_seed_policy.py](workflow/_seed_policy.py) | Map numbered runners to historical seed receipt paths. | [Steps 4B–5 · seeded execution](../🔴04-preprocessing/b-preprocessing/code/sessionwise_preprocessing/_03_03_run_seeded_session.py) |
+| [_seed_policy.py](workflow/_seed_policy.py) | Map numbered runners to historical seed receipt paths. | [Steps 4B–5 · seeded execution](../🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_03_run_seeded_session.py) |
 | [fixed_seed_v1/seed_policy.py](workflow/fixed_seed_v1/seed_policy.py) | Freeze seed settings and build seeded container commands. | [Steps 4B–5 · fixed-seed implementation](workflow/_seed_policy.py) |
 | [_source_review.py](workflow/_source_review.py) | Read and apply documented source-review exclusions. | [Steps 4B–6 · source review](workflow/00_20_source_review_metrics.py) |
 | [_session_mapping.py](pipeline/_session_mapping.py) | Verify session labels, Image IDs and dates against the selected pairs. | [Steps 6–8 · session checks](../🔴06-export/code/_05_01_analysis_tables.py) |
@@ -60,8 +60,8 @@
 
 | File | Role | Used by |
 |---|---|---|
-| [_imaging.py](start/_imaging.py) | Schedule verified pairs, run isolated workers and publish handoffs. | [Steps 4B–5, 7 · imaging dispatcher](../🔴04-preprocessing/b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py) |
+| [_imaging.py](start/_imaging.py) | Schedule verified pairs, run isolated workers and publish handoffs. | [Steps 4B–5, 7 · imaging dispatcher](../🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py) |
 | [mriqc_bootstrap.py](workflow/seed_runtime/mriqc_bootstrap.py) | Set MRIQC random seeds inside its container. | [Step 4B · MRIQC container entry](workflow/fixed_seed_v1/seed_policy.py) |
 | [sitecustomize.py](workflow/seed_runtime/sitecustomize.py) | Set seeds at Python startup inside the MRIQC container. | [Step 4B · MRIQC child processes](workflow/fixed_seed_v1/seed_policy.py) |
 
-[Test files and the methods they verify](tests/README.md) · [Archived source](provenance/README.md) · [Pinned atlas sources](../🔴05-postprocessing/code/atlas_bold/sources.lock.json)
+[Test files and the methods they verify](tests/README.md) · [Archived source](provenance/README.md) · [Pinned atlas sources](../🔴05-postprocessing-XCP-D/code/atlas_bold/sources.lock.json)

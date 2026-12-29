@@ -18,7 +18,7 @@ def _git(repository, *args):
 def stage_code_directories(root, *, include_installation=True):
     """Find executable folders for source checks, including both parts of Step 4."""
     pattern = '🔴0[0-8]-*/code' if include_installation else '🔴0[1-8]-*/code'
-    return sorted([*root.glob(pattern), *root.glob('🔴04-preprocessing/*/code')])
+    return sorted([*root.glob(pattern), *root.glob('🔴04-preprocessing-fMRIPrep/*/code')])
 
 
 def source_layout(root):
@@ -72,7 +72,7 @@ def inspect_protocol(root=None, *, require_clean=True):
         fields, path = row.split(b'\t', 1)
         mode, blob, stage = fields.decode().split()
         if mode == '160000':
-            atlas = root / '🔴05-postprocessing/code/atlas_bold'
+            atlas = root / '🔴05-postprocessing-XCP-D/code/atlas_bold'
             entry = repository / path.decode()
             if entry.parent != atlas / '01_sources' or stage != '0':
                 raise ValueError('Unexpected submodule outside the atlas source library')

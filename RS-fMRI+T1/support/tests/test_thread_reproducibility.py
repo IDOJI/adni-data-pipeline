@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-STAGE = ROOT / "🔴05-postprocessing/code/reproducibility"
+STAGE = ROOT / "🔴05-postprocessing-XCP-D/code/reproducibility"
 
 
 def load(name):
@@ -336,7 +336,7 @@ def test_idle_gate_respects_pending_queue_and_unknown_status(tmp_path, monkeypat
 
 
 def test_configuration_rejects_oversubscription_and_unreviewed_margins():
-    cfg = cmp.read(ROOT / "🔴05-postprocessing/code/thread_reproducibility.example.json")
+    cfg = cmp.read(ROOT / "🔴05-postprocessing-XCP-D/code/thread_reproducibility.example.json")
     assert runner.validate_config(cfg)
     cfg["threads"] = [1, 16]
     with pytest.raises(ValueError, match="CPU budget"):
@@ -425,7 +425,7 @@ def test_trial_inputs_use_only_optional_xcpd_templates(tmp_path, monkeypatch, ca
 
 
 def test_dry_run_cannot_start_imaging(tmp_path, monkeypatch):
-    cfg = cmp.read(ROOT / "🔴05-postprocessing/code/thread_reproducibility.example.json")
+    cfg = cmp.read(ROOT / "🔴05-postprocessing-XCP-D/code/thread_reproducibility.example.json")
     monkeypatch.setattr(runner, "verified_plan", lambda root: cfg)
     monkeypatch.setattr(runner, "idle_reasons", lambda plan: ["existing production"])
     monkeypatch.setattr(runner, "run_trial", lambda *a: pytest.fail("Dry run started imaging"))

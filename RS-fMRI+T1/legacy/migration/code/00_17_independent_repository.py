@@ -132,8 +132,8 @@ def deployment(plan):
                's8_sha256':plan['historical_s8_sha256'], 'source_binding_only':True}
     if binding['s8_sha256'] != {s:sha(qc_script(protocol, s)) for s in steps}:
         raise ValueError('S8 behavior differs from the historical deployment')
-    result = {**old, 'legacy_preprocessing':str(LAB/'🔴04-preprocessing/b-preprocessing/code/sessionwise_preprocessing'),
-              'legacy_xcpd':str(LAB/'🔴05-postprocessing/code/xcpd_integrated_qc'), 'legacy_subjects':[],
+    result = {**old, 'legacy_preprocessing':str(LAB/'🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing'),
+              'legacy_xcpd':str(LAB/'🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc'), 'legacy_subjects':[],
               'active_xcpd':{}, 'legacy_sources_sha256':{}, 'repository_binding':binding}
     result['integrated_sources_sha256'] = {
         str(LAB/path):sha(LAB/path) for path in plan['bound_sources']}
@@ -144,7 +144,7 @@ def deployment(plan):
     settings = read(proof/'settings.before.json')
     registry = read(proof/'continuation.before.json')
     for route in registry['subjects'].values():
-        route.update(backend=str(LAB/'🔴04-preprocessing/b-preprocessing/code/sessionwise_preprocessing/_03_04_run_session.py'))
+        route.update(backend=str(LAB/'🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_04_run_session.py'))
         route['backend_sha256'] = sha(route['backend'])
         # Input/config/receipt identities are never changed or re-signed here.
     registry['source_rebinding'] = {'at':now(), 'previous_registry':settings['verified_continuation'],

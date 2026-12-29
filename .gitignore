@@ -87,4 +87,4 @@ RS-fMRI+T1/*0[1-8]-*/**/*.html
 RS-fMRI+T1/*0[1-8]-*/**/*.ipynb
 
 # Private and downloaded atlas data
-/RS-fMRI+T1/*05-postprocessing/code/atlas_bold/02_atlases/
+/RS-fMRI+T1/*05-postprocessing-XCP-D/code/atlas_bold/02_atlases/

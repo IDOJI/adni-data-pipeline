@@ -35,49 +35,49 @@
         "source": "pipeline.py",
         "source_group": "adni-rsfmri-pipeline",
         "source_sha256": "83138ec4fa90164cbe6ee40f1b8586674e13b3bd5a7972c20bb03ee7153f5b89",
-        "destination": "🔴04-preprocessing/b-preprocessing/code/volume_workflow/_03_21_volume_workflow.py"
+        "destination": "🔴04-preprocessing-fMRIPrep/b-preprocessing/code/volume_workflow/_03_21_volume_workflow.py"
       },
       {
         "source": "audit_outputs.py",
         "source_group": "adni-rsfmri-pipeline",
         "source_sha256": "254cf94ffeff093c8142543e4482181104f0670181c45937b3412da79b830e7b",
-        "destination": "🔴04-preprocessing/b-preprocessing/code/volume_workflow/_03_23_audit_outputs.py"
+        "destination": "🔴04-preprocessing-fMRIPrep/b-preprocessing/code/volume_workflow/_03_23_audit_outputs.py"
       },
       {
         "source": "repair_xcpd_metadata.py",
         "source_group": "adni-rsfmri-pipeline",
         "source_sha256": "997c9060147a86bcc47e7075aad1f2e3969822e06db7762b85be0eb13bf2e72b",
-        "destination": "🔴04-preprocessing/b-preprocessing/code/volume_workflow/_03_24_repair_xcpd_metadata.py"
+        "destination": "🔴04-preprocessing-fMRIPrep/b-preprocessing/code/volume_workflow/_03_24_repair_xcpd_metadata.py"
       },
       {
         "source": "qc_images.py",
         "source_group": "adni-rsfmri-pipeline",
         "source_sha256": "4f22b7419efb7b72c48b02e9ee912c53f1dcf7effe5d4c2717c090c07ff683bd",
-        "destination": "🔴04-preprocessing/b-preprocessing/code/volume_workflow/03_22_qc_images.py"
+        "destination": "🔴04-preprocessing-fMRIPrep/b-preprocessing/code/volume_workflow/03_22_qc_images.py"
       },
       {
         "source": "pipeline.py",
         "source_group": "s10_xcpd_integrated_qc",
         "source_sha256": "387247282adc4e9ea12e7115186527ea294b8ef253a4a40429b148a8a9d081cb",
-        "destination": "🔴05-postprocessing/code/xcpd_integrated_qc/_04_02_run_xcpd.py"
+        "destination": "🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/_04_02_run_xcpd.py"
       },
       {
         "source": "container_entry.py",
         "source_group": "s10_xcpd_integrated_qc",
         "source_sha256": "2df57b51b1fc4224fc81068e9e522eff2fe401ae29700e3dd6a5f4ed815e86db",
-        "destination": "🔴05-postprocessing/code/xcpd_integrated_qc/_04_03_container_entry.py"
+        "destination": "🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/_04_03_container_entry.py"
       },
       {
         "source": "slurm_task.py",
         "source_group": "s10_xcpd_integrated_qc",
         "source_sha256": "5288953f6aa0e2b154a1aa98bfe90a379d29ffcad10da59a86bf01bcdd7fde90",
-        "destination": "🔴05-postprocessing/code/xcpd_integrated_qc/04_04_slurm_task.py"
+        "destination": "🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/04_04_slurm_task.py"
       },
       {
         "source": "offload_completed.py",
         "source_group": "continuous5",
         "source_sha256": "d5bf11f39261a56e8670aa8ece04d7a2ae00265ff96f50cbab2981c6dd310614",
-        "destination": "🔴05-postprocessing/code/xcpd_integrated_qc/_04_06_offload_completed.py"
+        "destination": "🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/_04_06_offload_completed.py"
       },
       {
         "source": "test_audit_outputs.py",
@@ -119,13 +119,13 @@
         "source": "METHODS.md",
         "source_group": "adni-rsfmri-pipeline",
         "source_sha256": "557c26540cb3ce34b1fa2d8af53b014adb4fc45bdedbab578dbefccad853dc3e",
-        "destination": "🔴04-preprocessing/b-preprocessing/docs/03_07_volume_profile_methods.md"
+        "destination": "🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_07_volume_profile_methods.md"
       },
       {
         "source": "literature.md",
         "source_group": "adni-rsfmri-pipeline",
         "source_sha256": "60023b9c1c9c146ae750a094348fa102ca298397777526e0a052ef311969028d",
-        "destination": "🔴04-preprocessing/b-preprocessing/docs/03_08_volume_profile_evidence.md"
+        "destination": "🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_08_volume_profile_evidence.md"
       }
     ]
   },
@@ -142,22 +142,22 @@
       {
         "source": "run.py",
         "source_sha256": "685f74ffd83f12eda6df0c26b78ed9516a469d85f3217d513efc0bb7798da461",
-        "destination": "🔴04-preprocessing/b-preprocessing/code/sessionwise_preprocessing/_03_04_run_session.py"
+        "destination": "🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_04_run_session.py"
       },
       {
         "source": "make_source_manifest.py",
         "source_sha256": "707a175bd000e0b422e6a2135a9d336cd9bdd3f8e7844c15ebfb908e3582823a",
-        "destination": "🔴04-preprocessing/b-preprocessing/code/sessionwise_preprocessing/_03_02_make_source_manifest.py"
+        "destination": "🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_02_make_source_manifest.py"
       },
       {
         "source": "finalize_by_scan_dates.py",
         "source_sha256": "cae5e7a4299c9a63344e3c877989f3bef885f6ec48cec9b002702f40ab34eebe",
-        "destination": "🔴04-preprocessing/b-preprocessing/code/sessionwise_preprocessing/_03_06_publish_pairs.py"
+        "destination": "🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_06_publish_pairs.py"
       },
       {
         "source": "recover_observers.py",
         "source_sha256": "aca6ddaaa64395a81961dd57f90053fb50ede0565900f3277147c30611249023",
-        "destination": "🔴04-preprocessing/b-preprocessing/code/sessionwise_preprocessing/_03_05_observe_session.py"
+        "destination": "🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_05_observe_session.py"
       },
       {
         "source": "_compute_slots.py",

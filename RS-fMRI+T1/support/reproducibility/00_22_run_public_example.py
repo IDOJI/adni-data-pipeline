@@ -107,7 +107,7 @@ def fetch(root, cache=None, source='bundled'):
 
 
 def xcp_config():
-    cfg = json.loads((ROOT/'🔴05-postprocessing/code/xcpd_linc.seeded.example.json').read_text())
+    cfg = json.loads((ROOT/'🔴05-postprocessing-XCP-D/code/xcpd_linc.seeded.example.json').read_text())
     cfg.update(_config_id='public-ds000030-fixed-seed-v1', image=IMAGES['xcpd'])
     cfg['resources'] = dict(cpus=2, omp_nthreads=1, mem_mb=12000, docker_memory='16g')
     return cfg
@@ -156,7 +156,7 @@ def docker_command(root, stage, license_file=None):
         args += mount(license_file, '/license.txt', True)
     args += ['--env','OMP_NUM_THREADS='+str(omp)]
     if stage == 'xcpd':
-        pipeline = load_module('🔴05-postprocessing/code/xcpd_integrated_qc/_04_02_run_xcpd.py')
+        pipeline = load_module('🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/_04_02_run_xcpd.py')
         cfg = xcp_config(); row = public_row(root, True)
         (root/'templateflow').mkdir(exist_ok=True)
         args += mount(root/'templateflow', '/templateflow')
@@ -181,7 +181,7 @@ def execute(root, stage, license_file, ants_verbose=False):
     command = docker_command(root, stage, license_file)
     if ants_verbose:
         if stage != 'fmriprep': raise ValueError('--ants-verbose is only valid for fmriprep')
-        command = load_module('🔴04-preprocessing/b-preprocessing/code/diagnostics/_03_17_log_registration.py').augment(command, root/'logs/fmriprep')
+        command = load_module('🔴04-preprocessing-fMRIPrep/b-preprocessing/code/diagnostics/_03_17_log_registration.py').augment(command, root/'logs/fmriprep')
     subprocess.run(['docker','info','--format','{{.OSType}}'], check=True, stdout=subprocess.DEVNULL)
     image = json.loads(subprocess.check_output(['docker','image','inspect',IMAGES[stage]], text=True))[0]
     if IMAGES[stage] not in image.get('RepoDigests',[]): raise ValueError('Pulled image does not match pinned digest')
@@ -210,7 +210,7 @@ def execute(root, stage, license_file, ants_verbose=False):
 def validate(root):
     receipt = json.loads((root/'logs/xcpd_execution.json').read_text())
     if receipt.get('status') != 'success': raise ValueError('XCP-D execution did not succeed')
-    pipeline = load_module('🔴05-postprocessing/code/xcpd_integrated_qc/_04_02_run_xcpd.py')
+    pipeline = load_module('🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/_04_02_run_xcpd.py')
     result = pipeline.validate_outputs(root/'xcpd', public_row(root, True), xcp_config(), 0)
     write_json(root/'xcpd/output_validation.json', result)
     print(json.dumps(result, indent=2))

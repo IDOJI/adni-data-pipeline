@@ -10,7 +10,7 @@ Run from `RS-fMRI+T1/` with the [Python environment](../../🔴00-installation/R
 
 ## Offline Image ID pairing example
 
-Start here to follow one synthetic participant from the [Step 1 selection](../../🔴01-selection/README.md) to [Step 3 BIDS conversion](../../🔴03-bids/README.md) and [Step 4A pair verification](../../🔴04-preprocessing/a-preparation/README.md). The example creates the collection and QC tables and five tiny NIfTI/JSON pairs. It skips DICOM conversion and stops before preprocessing.
+Start here to follow one synthetic participant from the [Step 1 selection](../../🔴01-selection/README.md) to [Step 3 BIDS conversion](../../🔴03-bids/README.md) and [Step 4A pair verification](../../🔴04-preprocessing-fMRIPrep/a-preparation/README.md). The example creates the collection and QC tables and five tiny NIfTI/JSON pairs. It skips DICOM conversion and stops before preprocessing.
 
 ```sh
 export PAIR_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/adni-pairing.XXXXXX")/study"
@@ -73,7 +73,7 @@ python support/reproducibility/00_22_run_public_example.py export --root "$PUBLI
 | `analysis/` | Analysis tables and a labelled Pearson matrix from the stage 05 writers |
 | `logs/`, `comparison_identity.json` | Execution records, images, source and settings |
 
-Profile: fMRIPrep 25.2.7, sessionwise anatomy, FreeSurfer/CIFTI, SyN-SDC; XCP-D 26.2.0, 36P/GSR, FD 0.3 mm, minimum 240 s. [Seed 1123 and OMP1](../../🔴04-preprocessing/b-preprocessing/docs/03_01_fixed_seed_settings.md) apply. The public sample does not supply ADNI clinical/source-QC evidence or final research inclusion.
+Profile: fMRIPrep 25.2.7, sessionwise anatomy, FreeSurfer/CIFTI, SyN-SDC; XCP-D 26.2.0, 36P/GSR, FD 0.3 mm, minimum 240 s. [Seed 1123 and OMP1](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_01_fixed_seed_settings.md) apply. The public sample does not supply ADNI clinical/source-QC evidence or final research inclusion.
 
 ## Compare two runs
 

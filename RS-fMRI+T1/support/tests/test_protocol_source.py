@@ -61,7 +61,7 @@ def test_fresh_native_checkout_needs_no_upstream_git_or_network(checkout):
     assert (root / '🔴03-bids/code/_02_03_convert_dicom.py').is_file()
     assert not (root / '🔴03-bids/dcm2niix').exists()
     assert not (root / '🔴01-selection/setup_account').exists()
-    atlas = root / '🔴05-postprocessing/code/atlas_bold'
+    atlas = root / '🔴05-postprocessing-XCP-D/code/atlas_bold'
     locks = json.loads((atlas / 'sources.lock.json').read_text())['sources']
     assert result['optional_source_commits'] == {
         's11_atlas_bold/' + spec['path']: spec['commit'] for spec in locks.values()}
@@ -132,8 +132,8 @@ def test_untracked_source_and_staged_deletion_are_rejected(checkout):
     with pytest.raises(ValueError, match='uncommitted source'):
         source.inspect_protocol(root)
     extra.unlink()
-    for name in ('🔴01-selection/code/source_qc', '🔴04-preprocessing/a-preparation/code/session_qc',
-                 '🔴04-preprocessing/b-preprocessing/code/sessionwise_preprocessing'):
+    for name in ('🔴01-selection/code/source_qc', '🔴04-preprocessing-fMRIPrep/a-preparation/code/session_qc',
+                 '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing'):
         extra = root / name / 'unreviewed.py'
         extra.write_text('# Synthetic unreviewed module in a canonical method directory.\n')
         with pytest.raises(ValueError, match='uncommitted source'):

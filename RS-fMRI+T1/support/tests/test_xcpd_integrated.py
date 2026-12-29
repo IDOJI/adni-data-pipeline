@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-spec = importlib.util.spec_from_file_location('integrated_pipeline', Path(__file__).resolve().parents[2] / '🔴05-postprocessing/code/xcpd_integrated_qc/_04_02_run_xcpd.py')
+spec = importlib.util.spec_from_file_location('integrated_pipeline', Path(__file__).resolve().parents[2] / '🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/_04_02_run_xcpd.py')
 p = importlib.util.module_from_spec(spec); spec.loader.exec_module(p)
 
 @pytest.fixture

@@ -9,7 +9,7 @@ Everything under `legacy/` is retained for historical reference and is pending r
 - `clinica/original/` preserves the former environment description, fingerprint adapter and cluster scripts. The archived shell scripts now refer to the renamed configuration helper. The original scientific workflow is retired.
 - `clinica/code/`, `clinica/tests/` and `clinica/diagrams/` retain derived code, the old mastersheet-based sample counter, checks and diagrams.
 
-The current workflow converts selected DICOM series in [Step 2](../🔴02-dicom-to-nifti/README.md) and builds BIDS in [Step 3](../🔴03-bids/README.md). [Step 4A](../🔴04-preprocessing/a-preparation/README.md) checks the selected pairs.
+The current workflow converts selected DICOM series in [Step 2](../🔴02-dicom-to-nifti/README.md) and builds BIDS in [Step 3](../🔴03-bids/README.md). [Step 4A](../🔴04-preprocessing-fMRIPrep/a-preparation/README.md) checks the selected pairs.
 
 ## Earlier selection reconciliation
 
@@ -29,7 +29,7 @@ For a working copy with date-labelled sessions, preview the changes and inspect 
 
 ```sh
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
-  "$REPO/RS-fMRI+T1/🔴04-preprocessing/a-preparation/code/_02_04_insert_philips_slicetiming.py" --dry-run \
+  "$REPO/RS-fMRI+T1/🔴04-preprocessing-fMRIPrep/a-preparation/code/_02_04_insert_philips_slicetiming.py" --dry-run \
   --bids-dir "$ADNI_WORK_DIR/02-bids/rawdata" \
   --metadata-csv "$ADNI_WORK_DIR/LONI_download/clindata/NFQ.csv" \
   --report-tsv "$ADNI_WORK_DIR/review/philips-slice-timing.tsv"
