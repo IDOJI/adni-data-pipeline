@@ -6,7 +6,7 @@ Convert the resting-state fMRI and T1w DICOM series selected in Step 1 to NIfTI 
 
 ## 🟩 Input
 
-[DICOMs](../🔴01-selection/README.md#output) in `LONI_download/sourcedata/`, `01-selection/images/07.run-manifest.json` and [dcm2niix](../🔴00-installation/docs/00_01_software.md#dcm2niix).
+[DICOMs](../🔴01-selection/README.md#output) in `LONI_download/sourcedata/`, `Step01/images/07.run-manifest.json` and [dcm2niix](../🔴00-installation/docs/00_01_software.md#dcm2niix).
 
 The example below shows a download with synthetic identifiers under `ADNI_raw_dcm/`.
 

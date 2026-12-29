@@ -14,6 +14,7 @@ import yaml
 
 from support.pipeline._shared import read, sha
 from support.pipeline._preprocessed_pairs import verified_handoff
+from support.start._step_paths import derivative_root, step_path
 from support.start._derivatives import publish as publish_derivatives
 from support.start._study import LAB, PIPELINE, existing, settings, template
 from support.start._imaging import ensure_docker_ready, limits, preview, writable_paths
@@ -32,7 +33,7 @@ def planned_xcpd_work(app, row):
 
 def postprocess_storage(app, row):
     attempt, work, _ = planned_xcpd_work(app, row)
-    publish = [Path(app.cfg['fmriprep_root']).with_name('xcp_d')] if app.cfg.get('fmriprep_root') else []
+    publish = [derivative_root(app.root) / 'xcp_d'] if app.cfg.get('fmriprep_root') else []
     return writable_paths([*publish, app.attempt_root(row), attempt, work, attempt / 'derivatives'])
 
 
@@ -152,11 +153,12 @@ def postprocess(args, folder):
     xcpd = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_01_seeded_xcpd')
 
     dry_run = getattr(args, 'dry_run', False)
-    handoff = verified_handoff(folder)
+    inputs = step_path(args.study, 'Step04B')
+    handoff = verified_handoff(inputs)
     expected = list(map(Path, handoff['pairs']))
     if not expected:
         raise ValueError('All bound acquisitions were held by intake. No published fMRIPrep inputs for XCP-D.')
-    prep = yaml.safe_load((folder / 'preprocessing.yaml').read_text())
+    prep = yaml.safe_load((inputs / 'preprocessing.yaml').read_text())
     config = folder / 'xcpd.json'
     stored = json.loads(config.read_text()) if config.exists() else None
     cfg = template('xcpd_linc.seeded.example.json')
@@ -165,6 +167,8 @@ def postprocess(args, folder):
     tf, = writable_paths([Path(cache).expanduser()])
     license_file = Path(args.license or prep['freesurfer_license']).expanduser().resolve()
     cfg.update(root=str(folder), license=str(license_file), templateflow=str(tf), verified_case_archives=True)
+    if inputs != folder:
+        cfg['preprocessing_root'] = str(inputs)
     if handoff.get('fmriprep_root'):
         cfg.update(fmriprep_root=handoff['fmriprep_root'], work_root=str(args.study / 'work/xcp_d'))
     if stored is not None:
@@ -317,10 +321,10 @@ def verify_processed(output, pairs, app):
                                 json.loads((attempt / 'output_manifest.json').read_text())))
     receipt = dict(config_id=app.config_id, pairs=list(map(str, pairs)))
     if sources:
-        publish_derivatives(output.parent.parent, 'xcp_d', sources, dataset_links={
+        publish_derivatives(output.parent.parent, 'xcp_d', sources, folder=output.parent, dataset_links={
             'preprocessed': app.cfg['fmriprep_root'], 'templateflow': app.cfg['templateflow']})
     elif app.cfg.get('fmriprep_root'):
-        target = output.parent.parent / 'derivatives/xcp_d'
+        target = derivative_root(output.parent) / 'xcp_d'
         if target.exists() or target.is_symlink() or (output.parent / 'xcp_d-publication.json').exists():
             raise ValueError('An XCP-D derivative dataset exists without successful runs.')
         print('All XCP-D runs were skipped by QC. No derivative dataset was published.')

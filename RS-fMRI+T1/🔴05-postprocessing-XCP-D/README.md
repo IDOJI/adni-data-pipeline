@@ -6,21 +6,29 @@ Use XCP-D to denoise eligible BOLD runs and compute regional measures and functi
 
 ## 🟩 Input
 
-`03-imaging/preprocessed-pairs.json`, the [complete `derivatives/fmriprep/` dataset](docs/04_00_postprocess.md#input) and the [XCP-D image](../🔴00-installation/docs/00_01_software.md#docker-images).
+`Step04B/preprocessed-pairs.json`, the [complete `Step04B/derivatives/fmriprep/` dataset](docs/04_00_postprocess.md#input) and the [XCP-D image](../🔴00-installation/docs/00_01_software.md#docker-images).
 
 <a id="run"></a>
 
 ## 🟩 Run
 
-Choose one command before starting.
+Use the same `BASE_DIR`. Set `STEP_NAME` before the first run and keep it for retries. Choose one command.
 
 ### 🟨 Keep temporary files (default)
 
 ```sh
-REPO="${REPO:-$HOME/adni-data-pipeline}"
-ADNI_WORK_DIR="${ADNI_WORK_DIR:-$HOME/adni-work}"
+# 1. Set the common parent directory
+BASE_DIR="/path/to/parent"
+
+# 2. Set the repository, study and output folder name
+REPO="$BASE_DIR/adni-data-pipeline"
+ADNI_WORK_DIR="$BASE_DIR/adni-work"
+STEP_NAME="Step05"
+
+# 3. Run XCP-D
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
-  "$REPO/RS-fMRI+T1/🔴05-postprocessing-XCP-D/code/04_00_postprocess.py" "$ADNI_WORK_DIR"
+  "$REPO/RS-fMRI+T1/🔴05-postprocessing-XCP-D/code/04_00_postprocess.py" \
+  "$ADNI_WORK_DIR" --step-dir "$ADNI_WORK_DIR/$STEP_NAME"
 ```
 
 <a id="cleanup-work"></a>
@@ -30,17 +38,25 @@ ADNI_WORK_DIR="${ADNI_WORK_DIR:-$HOME/adni-work}"
 **[`--cleanup-xcpd-work`](docs/04_00_postprocess.md#cleanup-work) permanently deletes new XCP-D work directories after the session’s outputs pass verification.** Step 5 keeps existing work, derivatives, QC reports and execution records. Repeat the option when resuming to clean up new attempts.
 
 ```sh
-REPO="${REPO:-$HOME/adni-data-pipeline}"
-ADNI_WORK_DIR="${ADNI_WORK_DIR:-$HOME/adni-work}"
+# 1. Set the common parent directory
+BASE_DIR="/path/to/parent"
+
+# 2. Set the repository, study and output folder name
+REPO="$BASE_DIR/adni-data-pipeline"
+ADNI_WORK_DIR="$BASE_DIR/adni-work"
+STEP_NAME="Step05"
+
+# 3. Run XCP-D
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
-  "$REPO/RS-fMRI+T1/🔴05-postprocessing-XCP-D/code/04_00_postprocess.py" "$ADNI_WORK_DIR" --cleanup-xcpd-work
+  "$REPO/RS-fMRI+T1/🔴05-postprocessing-XCP-D/code/04_00_postprocess.py" \
+  "$ADNI_WORK_DIR" --step-dir "$ADNI_WORK_DIR/$STEP_NAME" --cleanup-xcpd-work
 ```
 
 <a id="output"></a>
 
 ## 🟩 Output
 
-Follow `03-imaging/processed-pairs.json` to each [run report](docs/04_01_denoise_and_check_results.md#verify). Check successful runs in `derivatives/xcp_d/`. If all runs are skipped, no derivatives are published.
+Follow `Step05/processed-pairs.json` to each [run report](docs/04_01_denoise_and_check_results.md#verify). Check successful runs in `Step05/derivatives/xcp_d/`. If all runs are skipped, no derivatives are published.
 
 ## 🟩 Next
 

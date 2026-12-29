@@ -10,6 +10,7 @@ from support.workflow._archive_batch import add_batch, load_mapping, record_vers
 from support.workflow._archive_files import Bundle, FORMAT, INDEX, PTID, SHARED, checked, destination, digest, encoded, require
 from support.pipeline._shared import read
 from support.pipeline import _scan_contract as _selection_identity
+from support.start._step_paths import derivative_root, step_path
 from support.start._study import STEP2_DIRS, STEP3_DIRS, bids_state_dir, read_handoff, study_bids
 
 OPTIONAL_BIDS_FILES = ('participants.tsv', 'task-rest_bold.json')
@@ -105,8 +106,8 @@ def study_inputs(root, original=None, dataset=None):
 
 
 def discover(root, original=None, dataset=None):
-    legacy = (root / 'inputs/raw').is_dir() and not (root / '03-imaging').exists()
-    imaging = root if legacy else root / '03-imaging'
+    legacy = (root / 'inputs/raw').is_dir() and not step_path(root, 'Step04B').exists()
+    imaging = root if legacy else step_path(root, 'Step04B')
     if legacy:
         require(not dataset, 'A legacy runtime already has separate per-participant BIDS roots.')
         raw = original or root / 'inputs/raw'
@@ -243,7 +244,7 @@ def archive_binding(root, people, shared, datasets):
     """Keep the pinned revision only. External binding directories may contain unrelated files."""
     from support.pipeline._bound_plans import NAMES
 
-    cohort = load(root / '03-imaging/cohort.json')
+    cohort = load(step_path(root, 'Step04B') / 'cohort.json')
     if cohort is not None:
         receipt = Path(cohort['receipt'])
         expected = cohort['sha256']
@@ -305,9 +306,15 @@ def archive_binding(root, people, shared, datasets):
 def populate(root, info, include_work):
     people, datasets, raw, imaging, legacy = info
     shared = Bundle(SHARED, layout='legacy' if legacy else 'study', subjects=sorted(people))
-    versions = {} if legacy else tool_versions(root / 'derivatives')
+    versions = {}
     prepared = {}
     if not legacy:
+        post = step_path(root, 'Step05')
+        review = step_path(root, 'Step07')
+        exports = step_path(root, 'Step08')
+        derivative_roots = {derivative_root(imaging), derivative_root(post)}
+        for directory in sorted(derivative_roots):
+            record_versions(versions, tool_versions(directory))
         prepared = archive_binding(root, people, shared, datasets)
         metadata = root / 'metadata'
         skip = set()
@@ -317,14 +324,24 @@ def populate(root, info, include_work):
         tree(shared, metadata, 'evidence/metadata', skip=skip, allowed=root)
         if raw.parent == root and (raw.name in STEP2_DIRS or (metadata / 'nifti.json').is_file()):
             tree(shared, raw / 'sourcedata/conversion', 'evidence/original/sourcedata/conversion', allowed=raw)
-        for name in ('01-selection', 'review'):
-            tree(shared, root / name, 'evidence/' + name, allowed=root)
-        for name in ('postprocessing', 'resources', 'cohort.json', 'processed-pairs.json', 'preprocessed-pairs.json',
-                     'fmriprep-publication.json', 'xcp_d-publication.json', 'preprocessing.yaml', 'xcpd.json', 'finalization.json', 'clinical', 'inclusion'):
-            tree(shared, imaging / name, 'evidence/03-imaging/' + name, skip=('cache',), allowed=root)
-        prior = 'evidence/03-imaging/analysis' if (imaging / 'processed-pairs.json').exists() else '03-imaging/analysis'
-        shared_tree(people, shared, imaging / 'analysis', prior)
-        shared_tree(people, shared, root / 'derivatives', 'derivatives', published=True)
+        tree(shared, step_path(root, 'Step01'), 'evidence/01-selection', allowed=root)
+        tree(shared, root / 'review', 'evidence/review', allowed=root)
+        # The archive format is independent of local folder names.
+        for directory, names in (
+                (imaging, ('resources', 'cohort.json', 'preprocessed-pairs.json',
+                           'fmriprep-publication.json', 'preprocessing.yaml')),
+                (post, ('postprocessing', 'processed-pairs.json', 'xcp_d-publication.json', 'xcpd.json')),
+                (review, ('finalization.json', 'clinical', 'inclusion'))):
+            for name in names:
+                tree(shared, directory / name, 'evidence/03-imaging/' + name, skip=('cache',), allowed=root)
+        if post != imaging:
+            tree(shared, post / 'resources', 'evidence/Step05/resources', skip=('cache',), allowed=root)
+        if review != post:
+            tree(shared, review / 'postprocessing', 'evidence/Step07/postprocessing', skip=('cache',), allowed=root)
+        prior = 'evidence/03-imaging/analysis' if (post / 'processed-pairs.json').exists() else '03-imaging/analysis'
+        shared_tree(people, shared, exports / 'analysis', prior)
+        for directory in sorted(derivative_roots):
+            shared_tree(people, shared, directory, 'derivatives', published=True)
         if datasets:
             dataset = next(iter(datasets.values()))
             for path in sorted(dataset.iterdir()):
@@ -332,7 +349,7 @@ def populate(root, info, include_work):
                     prefix = 'evidence/bids' if path.name in ('sourcedata', *OPTIONAL_BIDS_FILES) else 'bids'
                     skip = {p.name for p in path.glob('sub-*.json')} if path.name == 'sourcedata' else set()
                     tree(shared, path, Path(prefix) / path.name, skip=skip, allowed=dataset.resolve())
-        if (imaging / 'processed-pairs.json').is_file():
+        if (post / 'processed-pairs.json').is_file():
             from support.workflow._archive_review import capture
             capture(imaging, people, shared, datasets, prepared)
     else:
@@ -451,7 +468,8 @@ def pack(root, output, *, include_work=False, dry_run=False, original=None, data
         require(source is None or source.is_dir(), f'Missing input directory: {source}')
     with ExitStack() as locks:
         if not dry_run:
-            for folder in (root / '01-selection', bids_state_dir(root), root / '03-imaging'):
+            folders = [step_path(root, step) for step in ('Step01', 'Step04B', 'Step05', 'Step07', 'Step08')]
+            for folder in dict.fromkeys([*folders, bids_state_dir(root)]):
                 path = folder / '.running.lock'
                 if path.is_file():
                     file = locks.enter_context(path.open('rb'))
@@ -470,7 +488,7 @@ def pack_study(root, output, info, include_work, dry_run):
     with destination(output, [root, info[2], *set(info[1].values())]) as stage:
         shared = populate(root, info, include_work)
         add_batch(stage, root, info[3], people, shared)
-        if shared.meta.get('policy') and (root / '01-selection/source-qc/artifact.json').is_file():
+        if shared.meta.get('policy') and (step_path(root, 'Step01') / 'source-qc/artifact.json').is_file():
             from support.pipeline._scan_age import write_scan_ages
             ages = stage / 'scan-age.tsv'
             write_scan_ages(root, ages)

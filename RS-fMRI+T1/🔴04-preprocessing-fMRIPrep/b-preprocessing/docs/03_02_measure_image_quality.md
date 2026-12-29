@@ -7,7 +7,7 @@
 Set the [manual paths](../../../🔴00-installation/docs/00_02_manual_setup.md#paths-for-a-manual-run) and work from `RS-fMRI+T1/`. The example uses the default receipt under `$ADNI_WORK_DIR`. For a new case, set `RECEIPT` to the [Step 4A binding receipt](../../a-preparation/docs/02_08_verify_image_pairs.md) and copy one eligible `EPI_KEY` from `04.epi-execution-manifest.csv`. Use a fresh `$RESULTS` outside the BIDS tree. Skip preparation if you already have the matching `$CFG` and intake decision.
 
 ```sh
-RECEIPT="$ADNI_WORK_DIR/metadata/binding/07.binding-receipt.json"
+RECEIPT="$ADNI_WORK_DIR/Step04A/binding/07.binding-receipt.json"
 EPI_KEY="replace-with-verified-key"
 python - <<'PY'
 import json, os, yaml

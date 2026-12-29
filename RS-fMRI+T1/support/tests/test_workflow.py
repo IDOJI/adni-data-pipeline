@@ -23,6 +23,16 @@ def configuration(tmp_path):
     return cfg
 
 
+def test_stage_discovery_ignores_only_retired_bytecode(tmp_path):
+    retired = tmp_path / '🔴06-export'
+    cache = retired / 'code/__pycache__'
+    cache.mkdir(parents=True)
+    (cache / 'old.cpython-311.pyc').write_bytes(b'bytecode')
+    assert lab._cache_only(retired)
+    (retired / 'code/run.py').write_text('pass')
+    assert not lab._cache_only(retired)
+
+
 def test_integrated_protocol_identity_and_origin():
     result = lab.doctor()
     assert result['protocol_clean']

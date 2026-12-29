@@ -18,7 +18,7 @@ Review `cpu_limits`, `cpus_per_job`, `memory_gib_per_job` and `concurrent_jobs`.
 - **Fixed concurrency.** `--jobs N` requests N pairs from the first batch. A new study divides its CPU and memory budget among them. Choose only one of `--jobs` and `--max-jobs`.
 - **Resource ceilings.** `--max-cpus` and `--max-memory-gib` limit total resources. System, Docker and Slurm limits, reservations and free disk space also constrain scheduling. Resumed studies retain the saved per-pair allocation.
 
-Fixed-seed jobs use `--nprocs` for parallel tasks and one OpenMP thread per process. Check `validated_acquisitions_per_hour` in `03-imaging/resources/*-schedule.jsonl` after processing.
+Fixed-seed jobs use `--nprocs` for parallel tasks and one OpenMP thread per process. Check `validated_acquisitions_per_hour` in `Step04B/resources/*-schedule.jsonl` after processing.
 
 <a id="script-origins"></a>
 

@@ -311,19 +311,20 @@ def pair_export(pair, config_id, output, file_format, *, eligible, approval):
     return "exported"
 
 
-def cohort_sources(folder):
+def cohort_sources(folder, review_dir=None):
     """Map the joint review ID to each archived run's original processing configuration."""
     study = folder.parent
     if (study / "metadata/archive-merge.json").is_file():
         from support.pipeline import _xcpd_review
         from support.workflow._archive_review import merged_mapping, open_review
 
-        app, pairs, _ = open_review(folder, _xcpd_review)
+        app, pairs, _ = open_review(folder, _xcpd_review, review_dir=review_dir)
         review = s10.load(folder / "merged-review.json")
         sources = {pair: review["pairs"][pair.relative_to(folder).as_posix()]["source_config_id"] for pair in pairs}
         hashes = s10.load(study / "metadata/archive-merge.json")["files"]
         return app.config_id, sources, merged_mapping(study, review), hashes
-    processed = s10.load(folder / "processed-pairs.json")
+    from support.start._step_paths import step_path
+    processed = s10.load(step_path(study, 'Step05') / "processed-pairs.json")
     config_id, pairs = processed["config_id"], processed["pairs"]
     require(re.fullmatch(r"[\w.-]+", config_id) and config_id not in {".", ".."}, "Invalid configuration ID")
     require(pairs and pairs == sorted(str(p.parent) for p in (folder / "results").glob("*/*/pair_metadata.json")),
@@ -332,10 +333,10 @@ def cohort_sources(folder):
     return config_id, {Path(name): config_id for name in pairs}, mapping, None
 
 
-def export_study(folder, file_format):
-    qc, selected, evidence = eligible_runs(folder)
-    review_id, sources, mapping, archived = cohort_sources(folder)
-    out = folder / "analysis" / review_id / file_format
+def export_study(folder, file_format, *, review_dir=None, export_dir=None):
+    qc, selected, evidence = eligible_runs(review_dir or folder)
+    review_id, sources, mapping, archived = cohort_sources(folder, review_dir)
+    out = (export_dir or folder) / "analysis" / review_id / file_format
     require(out.resolve() == out, f"Unexpected export directory symlink: {out}")
     if file_format == "parquet":
         try:

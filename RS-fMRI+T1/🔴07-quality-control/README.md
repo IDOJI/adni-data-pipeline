@@ -13,22 +13,33 @@ Review imaging quality across the pooled cohort and assess clinical eligibility 
 
 ## 🟩 Run
 
+Use the same `BASE_DIR`. Set `STEP_NAME` before the first run and keep it for retries. Run the blocks in the same shell, pausing for review between them.
+
 ### 🟨 Compute cohort MRIQC flags
 
-Run `iqms` once for the complete cohort.
+Use the batch parent from Step 6 or the single study folder. Run `iqms` once for the complete cohort.
 
 ```sh
-REPO="${REPO:-$HOME/adni-data-pipeline}"
-ADNI_WORK_DIR="${ADNI_WORK_DIR:-$HOME/adni-work}"
+# 1. Set the common parent directory
+BASE_DIR="/path/to/parent"
+
+# 2. Set the repository, study and output folder name
+REPO="$BASE_DIR/adni-data-pipeline"
+ADNI_WORK_DIR="$BASE_DIR/adni-work"
+STEP_NAME="Step07"
+
+# 3. Compute cohort flags and preview decisions
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
-  "$REPO/RS-fMRI+T1/🔴07-quality-control/code/06_00_review_cohort.py" "$ADNI_WORK_DIR" iqms &&
+  "$REPO/RS-fMRI+T1/🔴07-quality-control/code/06_00_review_cohort.py" \
+  "$ADNI_WORK_DIR" --step-dir "$ADNI_WORK_DIR/$STEP_NAME" iqms &&
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
-  "$REPO/RS-fMRI+T1/🔴07-quality-control/code/06_00_review_cohort.py" "$ADNI_WORK_DIR" preview
+  "$REPO/RS-fMRI+T1/🔴07-quality-control/code/06_00_review_cohort.py" \
+  "$ADNI_WORK_DIR" --step-dir "$ADNI_WORK_DIR/$STEP_NAME" preview
 ```
 
 ### 🟨 Review flagged scans
 
-Open `03-imaging/postprocessing/<config-id>/review-preview.tsv`. [Resolve flagged scans](docs/06_00_review_cohort.md#review-options) in `visual_review.tsv` and repeat only `preview` until the pending count is zero.
+Open `Step07/postprocessing/<config-id>/review-preview.tsv`. [Resolve flagged scans](docs/06_00_review_cohort.md#review-options) in `visual_review.tsv` and repeat only `preview` until the pending count is zero.
 
 ### 🟨 Finalize imaging decisions
 
@@ -36,23 +47,25 @@ Open `03-imaging/postprocessing/<config-id>/review-preview.tsv`. [Resolve flagge
 
 ```sh
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
-  "$REPO/RS-fMRI+T1/🔴07-quality-control/code/06_00_review_cohort.py" "$ADNI_WORK_DIR" finalize --cohort-complete
+  "$REPO/RS-fMRI+T1/🔴07-quality-control/code/06_00_review_cohort.py" \
+  "$ADNI_WORK_DIR" --step-dir "$ADNI_WORK_DIR/$STEP_NAME" finalize --cohort-complete
 ```
 
 ### 🟨 Assess clinical eligibility
 
-Open the `final_qc_master.tsv` named by `03-imaging/finalization.json`. Run `clinical` only if at least one row has `final_qc_status=include`.
+Open the `final_qc_master.tsv` named by `Step07/finalization.json`. Run `clinical` only if at least one row has `final_qc_status=include`.
 
 ```sh
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
-  "$REPO/RS-fMRI+T1/🔴07-quality-control/code/06_00_review_cohort.py" "$ADNI_WORK_DIR" clinical
+  "$REPO/RS-fMRI+T1/🔴07-quality-control/code/06_00_review_cohort.py" \
+  "$ADNI_WORK_DIR" --step-dir "$ADNI_WORK_DIR/$STEP_NAME" clinical
 ```
 
 <a id="output"></a>
 
 ## 🟩 Output
 
-Match EPI Image IDs to [`03-imaging/inclusion/inclusion_audit.tsv`](docs/06_05_audit_eligibility.md). Keep only included runs with `INCLUSION_STATUS=eligible`. The metadata audit leaves `ANALYSIS_READY=False`.
+Match EPI Image IDs to [`Step07/inclusion/inclusion_audit.tsv`](docs/06_05_audit_eligibility.md). Keep only included runs with `INCLUSION_STATUS=eligible`. The metadata audit leaves `ANALYSIS_READY=False`.
 
 ## 🟩 Next
 

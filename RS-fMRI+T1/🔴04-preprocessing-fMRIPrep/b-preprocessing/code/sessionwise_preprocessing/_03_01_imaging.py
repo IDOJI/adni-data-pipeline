@@ -12,6 +12,7 @@ import sys
 
 import yaml
 
+from support.start._step_paths import derivative_root, step_path
 from support.pipeline import _bound_plans as binding
 from support.pipeline._preprocessed_pairs import PINNED_IMAGES, case_evidence, handoff_evidence, pair_link
 from support.pipeline._shared import read, sha
@@ -107,7 +108,7 @@ def preprocess_storage(folder, plan, revision):
     runtime = case / 'pair/processing'
     outputs = runtime / 'derivatives'
     work = session_work(folder, plan, revision, case_session(case, plan))
-    publish = [folder.parent / 'derivatives/fmriprep'] if plan.get('session_scheme') == 'image_ids' else []
+    publish = [derivative_root(folder) / 'fmriprep'] if plan.get('session_scheme') == 'image_ids' else []
     return writable_paths([*publish, case, case / 'results' / plan['ptid'],
                            outputs / 'fmriprep/sourcedata/freesurfer',
                            *(outputs / stage for stage in continuation.STAGES), *work.values()])
@@ -240,7 +241,9 @@ def preprocessing_inputs(args, prior):
         return receipt, root
 
     # Studies prepared before the handoff record can have several reviewed revisions.
-    folder = bids_state_dir(args.study)
+    folder = step_path(args.study, 'Step04A')
+    if not folder.exists():
+        folder = bids_state_dir(args.study)
     default = folder / 'binding/07.binding-receipt.json'
     candidates = list(folder.glob('*/07.binding-receipt.json'))
     if len(candidates) > 1:
@@ -253,7 +256,7 @@ def preprocessing_inputs(args, prior):
             or Path(record['outputs']['plans']['path']).parent != receipt.parent):
         kind = 'default' if candidate == default else 'non-default'
         raise ValueError(f'Invalid {kind} Step 4A receipt. Check the evidence or choose another --binding.')
-    selection = args.study / '01-selection/images/07.run-manifest.json'
+    selection = step_path(args.study, 'Step01') / 'images/07.run-manifest.json'
     if selection.exists() and Path(record['inputs']['pairing_receipt']['path']) != selection.resolve():
         raise ValueError('Step 4A binding belongs to another selection. Review and choose the intended --binding.')
     return receipt, args.bids if receipt == default else bids

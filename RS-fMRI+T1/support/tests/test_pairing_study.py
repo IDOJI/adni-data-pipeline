@@ -162,7 +162,7 @@ def test_two_real_bindings_and_incomplete_report(study, tmp_path):
                 expected['MatchedFMRIImageID'] = '200'
             assert json.loads(sidecar.read_text()) == expected
         subprocess.run([sys.executable, prepare, root], check=True)
-        receipt = root / 'metadata/binding/07.binding-receipt.json'
+        receipt = root / 'Step04A/binding/07.binding-receipt.json'
         bound = fc.binding.verify_plan(receipt, PERSON + ':2020-01-01:I200')
         assert bound['t1_image_id'] == plan[arm]
         hashes.add((bound['epi']['NIFTI_SHA256'], bound['epi']['JSON_SHA256']))

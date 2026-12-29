@@ -12,18 +12,28 @@ The [Step 3 BIDS dataset](../../🔴03-bids/README.md#output), its conversion re
 
 ## 🟩 Run
 
+Use the same `BASE_DIR`. Set `STEP_NAME` before the first run and keep it for retries.
+
 ```sh
-REPO="${REPO:-$HOME/adni-data-pipeline}"
-ADNI_WORK_DIR="${ADNI_WORK_DIR:-$HOME/adni-work}"
+# 1. Set the common parent directory
+BASE_DIR="/path/to/parent"
+
+# 2. Set the repository, study and output folder name
+REPO="$BASE_DIR/adni-data-pipeline"
+ADNI_WORK_DIR="$BASE_DIR/adni-work"
+STEP_NAME="Step04A"
+
+# 3. Check the BIDS pairs and prepare the binding
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
-  "$REPO/RS-fMRI+T1/🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py" "$ADNI_WORK_DIR"
+  "$REPO/RS-fMRI+T1/🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py" \
+  "$ADNI_WORK_DIR" --step-dir "$ADNI_WORK_DIR/$STEP_NAME"
 ```
 
 <a id="output"></a>
 
 ## 🟩 Output
 
-Keep `07.binding-receipt.json` in the binding folder printed by Step 4A (`metadata/binding/` by default). Legacy studies may use `02-bids/binding/`.
+Keep `07.binding-receipt.json` in the binding folder printed by Step 4A (`Step04A/binding/` by default).
 
 ### 🟨 Check pair readiness
 

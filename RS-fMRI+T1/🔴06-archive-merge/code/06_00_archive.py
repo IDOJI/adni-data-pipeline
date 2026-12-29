@@ -8,6 +8,8 @@ from zipfile import BadZipFile
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from support.start._step_paths import reserve_step
+from support.workflow._archive_files import ROOT
 from support.workflow._study_archive import pack
 
 
@@ -26,7 +28,9 @@ def main():
         command = commands.add_parser(name, help=help_text)
         command.add_argument('archives', nargs='+', type=Path, help='Archive directory or participant ZIP')
         if name == 'merge':
-            command.add_argument('--output', required=True, type=Path, help='New cohort directory')
+            dest = command.add_mutually_exclusive_group(required=True)
+            dest.add_argument('--output', type=Path, help='New standalone cohort directory')
+            dest.add_argument('--step-dir', type=Path, help='Study output folder for archives/ and cohort/')
     args = cli.parse_args()
     try:
         if args.action == 'pack':
@@ -38,7 +42,20 @@ def main():
                  dataset=args.bids and args.bids.expanduser().resolve())
         else:
             from support.workflow._archive_merge import process
-            process([p.expanduser().resolve(strict=True) for p in args.archives], getattr(args, 'output', None))
+            inputs = [p.expanduser().resolve(strict=True) for p in args.archives]
+            output = getattr(args, 'output', None)
+            if args.action == 'merge' and args.step_dir:
+                folder = args.step_dir.expanduser().absolute()
+                study = folder.parent.resolve()
+                if (not study.is_dir() or study.is_relative_to(ROOT) or ROOT.is_relative_to(study)
+                        or any(study.is_relative_to(src) for src in inputs)
+                        or any((study / marker).exists() for marker in (
+                            'metadata/archive-merge.json', 'metadata/current.json', '03-imaging', 'Step01'))):
+                    raise ValueError('Use a separate workspace for merged cohorts, outside each batch and the repository.')
+                with reserve_step(study, 'Step06', folder) as target:
+                    process(inputs, target / 'cohort')
+            else:
+                process(inputs, output)
     except (ValueError, OSError, BadZipFile, KeyError, TypeError, RuntimeError, EOFError) as exc:
         cli.exit(1, f'Stopped: {exc}\n')
 

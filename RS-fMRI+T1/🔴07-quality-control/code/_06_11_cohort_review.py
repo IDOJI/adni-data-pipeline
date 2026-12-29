@@ -17,6 +17,7 @@ from support.pipeline import _xcpd_review as xcpd
 from support.pipeline._scan_contract import image_id, scan_date
 from support.pipeline._session_mapping import mapped_scan, session_index
 from support.pipeline._shared import read, sha, unchanged, verify_bundle
+from support.start._step_paths import imaging_path, merged_study, step_path
 from support.start._imaging import qc_pairs, phase_checks
 from support.start._study import LAB, existing, finalized_master, fixed_text, settings
 
@@ -58,14 +59,15 @@ def clinical_qc(args, folder):
     master = finalized_master(args.study, args.final_qc)
     included = existing(master.with_name('final_included_runs.tsv'))
     tables = (args.tables or args.study / 'LONI_download/clindata').expanduser().resolve()
-    merged = (folder / 'merged-review.json').is_file()
+    inputs = merged_study(args.study)
+    merged = (inputs / 'metadata/archive-merge.json').is_file()
     age_file, merged_source, mapping = None, None, None
     if merged:
         from support.workflow._archive_review import merged_mapping
-        mapping = merged_mapping(args.study)
+        mapping = merged_mapping(inputs)
         if not args.scan_links or not args.source_qc:
             from support.pipeline._scan_age import merged_inputs
-            age_file, merged_source = merged_inputs(args.study, folder, need_age=not args.scan_links,
+            age_file, merged_source = merged_inputs(inputs, folder, need_age=not args.scan_links,
                                                      need_qc=not args.source_qc)
     links = (existing(args.scan_links) if args.scan_links else
              add_scan_age(args.study, master.with_name('clinical_scan_links.tsv'), folder,
@@ -74,14 +76,14 @@ def clinical_qc(args, folder):
         scans = read(links)
         if merged:
             from support.workflow._archive_review import merged_mapping
-            mapping = merged_mapping(args.study)
+            mapping = merged_mapping(inputs)
         else:
             mapping = session_index(args.study, (clinical.link_session(scan) for scan in scans))
         for scan in scans:
             if mapping is not None or clinical.link_session(scan).startswith('ses-EPII'):
                 mapped_scan(mapping, 'sub-' + clinical.link_subject(scan).replace('_', ''),
                             clinical.link_session(scan), clinical.image_id(scan), scan['Scan_Date'])
-    source = (args.source_qc or merged_source or args.study / '01-selection/source-qc').expanduser().resolve()
+    source = (args.source_qc or merged_source or step_path(args.study, 'Step01') / 'source-qc').expanduser().resolve()
     dxsum, demog = existing(tables / 'DXSUM.csv'), existing(tables / 'PTDEMOG.csv')
     absence = existing(args.st_absence or args.study / 'review/confirmed-st-absence.csv')
     failures = existing(args.conversion_failures) if args.conversion_failures else None
@@ -103,11 +105,17 @@ def clinical_qc(args, folder):
 
 
 def review_inputs(folder, xcpd):
-    if (folder.parent / 'metadata/archive-merge.json').exists():
+    study = folder.parent
+    if (merged_study(study) / 'metadata/archive-merge.json').is_file():
         from support.workflow._archive_review import open_review
-        return open_review(folder, xcpd)
-    app = xcpd.XcpdReview.completed_study(existing(folder / 'xcpd.json'))
-    return app, qc_pairs(folder, app), None
+        return open_review(imaging_path(study), xcpd, review_dir=folder)
+    post = step_path(study, 'Step05')
+    app = xcpd.XcpdReview.completed_study(existing(post / 'xcpd.json'))
+    app.hub = folder / 'postprocessing' / app.config_id
+    if app.hub.resolve() != app.hub:
+        raise ValueError(f'Redirected review folder: {app.hub}')
+    app.hub.mkdir(parents=True, exist_ok=True)
+    return app, qc_pairs(post, app), None
 
 
 def cohort_iqms(args, folder):
@@ -216,4 +224,4 @@ def finalize(args, folder):
     xcpd.inspect_protocol(LAB)
     app, identities, checks = review_inputs(folder, xcpd)
     review_cohort(app, flags, folder / 'finalization.json', preview=preview, allow_pending=args.allow_pending,
-                  checks=checks if checks is not None else phase_checks(folder, identities), errors=args.errors)
+                  checks=checks if checks is not None else phase_checks(imaging_path(args.study), identities), errors=args.errors)

@@ -13,9 +13,11 @@ def capture(folder, people, shared, datasets, prepared):
     """Check native receipts on the source host before recording portable evidence."""
     from support.start import _imaging as imaging
     from support.pipeline import _xcpd_review as xcpd
+    from support.start._step_paths import step_path
 
-    app = xcpd.XcpdReview.completed_study(folder / 'xcpd.json')
-    identities = imaging.qc_pairs(folder, app)
+    post = step_path(folder.parent, 'Step05')
+    app = xcpd.XcpdReview.completed_study(post / 'xcpd.json')
+    identities = imaging.qc_pairs(post, app)
     checks = imaging.phase_checks(folder, identities)
     if not checks:
         return
@@ -34,7 +36,7 @@ def capture(folder, people, shared, datasets, prepared):
         shared.expected['evidence/03-imaging/cohort.json'] = handoff['cohort_sha256']
     _, plans = imaging.cohort_inputs(folder)
     bound = {p['epi_image_id']: p for p in plans}
-    excluded = {'root', 'work_root', 'repo', 'fmriprep_root', 'templateflow', 'license', 'resources',
+    excluded = {'root', 'work_root', 'repo', 'preprocessing_root', 'fmriprep_root', 'templateflow', 'license', 'resources',
                 '_config_id', 'run_id', 'mriqc_flags_file'}
     shared.meta['policy'] = {k: v for k, v in app.cfg.items() if k not in excluded}
     shared.meta['policy']['resources'] = {'omp_nthreads': app.cfg['resources']['omp_nthreads']}
@@ -148,7 +150,7 @@ def relocated_fmriprep_report(pair, source):
     return str(path)
 
 
-def open_review(folder, xcpd):
+def open_review(folder, xcpd, *, review_dir=None):
     """Validate the relocated records and use the existing IQM and inclusion algorithms."""
     from support.start._study import PIPELINE
     from support.pipeline._session_mapping import mapped_scan
@@ -165,7 +167,10 @@ def open_review(folder, xcpd):
     config_id = next(iter(origins)) if len(origins) == 1 else 'merged-' + digest(path)[:16]
     require(re.fullmatch(r'[\w.-]+', config_id) and config_id not in ('.', '..'), 'Invalid review identity.')
     pairs, phases, stages = {}, {}, {}
-    snapshots = folder / 'merged-inputs' / config_id
+    review_dir = review_dir or folder
+    snapshots = review_dir / 'merged-inputs' / config_id
+    hub = review_dir / 'postprocessing' / config_id
+    require(hub.resolve() == hub and snapshots.resolve() == snapshots, 'Redirected cohort review folder.')
     for name, expected in receipt['files'].items():
         if name.startswith('archive-records/') and '/evidence/02-bids/binding/metadata/' in name:
             path = root / checked(name)
@@ -202,8 +207,10 @@ def open_review(folder, xcpd):
         for row in pre['rows']:
             require((row['sub'], row['ses'], row['config_id']) == (sub, ses, source_id), 'Run identity changed.')
             rows.append(dict(row, source_pair=str(pair), source_config_id=source_id, config_id=config_id))
-        (snapshots / rel).mkdir(parents=True, exist_ok=True)
-        settings(snapshots / rel / 'pre_qc.json', dict(rows=rows, config_id=config_id))
+        snapshot = snapshots / rel / 'pre_qc.json'
+        require(snapshot.resolve() == snapshot, 'Redirected cohort review snapshot.')
+        snapshot.parent.mkdir(parents=True, exist_ok=True)
+        settings(snapshot, dict(rows=rows, config_id=config_id))
 
     class JointReview(xcpd.XcpdReview):
         def pairs(self):
@@ -244,7 +251,7 @@ def open_review(folder, xcpd):
     app = JointReview.__new__(JointReview)
     app.root, app.config_id = folder, config_id
     app.cfg = dict(review['policy'], repo=str(PIPELINE))
-    app.hub = folder / 'postprocessing' / config_id
+    app.hub = hub
     app.hub.mkdir(parents=True, exist_ok=True)
     return app, pairs, phases
 

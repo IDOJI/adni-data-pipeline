@@ -11,6 +11,7 @@ import nibabel as nib
 from nibabel.processing import resample_from_to
 import numpy as np
 
+from support.start._step_paths import derivative_root, step_path
 from support.pipeline._shared import read, sha, snapshot, write
 
 
@@ -23,7 +24,7 @@ DECISIONS = ('pass', 'fail', 'uncertain')
 
 def _shared_anatomy(study, root, sub, ses, suffix, inputs):
     """Accept a subject-level T1w only when its hash belongs to this exact pair."""
-    handoff = study / '03-imaging/preprocessed-pairs.json'
+    handoff = step_path(study, 'Step04B') / 'preprocessed-pairs.json'
     candidates = [p for p in (root / sub / 'anat').glob('*.nii.gz')
                   if re.fullmatch(sub + suffix + r'\.nii\.gz', p.name)]
     if not candidates or not handoff.is_file():
@@ -42,8 +43,8 @@ def _images(study, row, arm, inputs):
     """Match only images from the exact planned session and the Step 4B publication."""
     sub = 'sub-' + row['ptid'].replace('_', '')
     ses = 'ses-EPII' + row['epi_image_id'] + 'T1I' + row[arm]
-    root = study / 'derivatives/fmriprep'
-    receipt = study / '03-imaging/fmriprep-publication.json'
+    root = derivative_root(step_path(study, 'Step04B')) / 'fmriprep'
+    receipt = step_path(study, 'Step04B') / 'fmriprep-publication.json'
     if not receipt.is_file():
         return {}, 'missing_publication'
     inputs.setdefault(str(receipt.resolve()), sha(receipt))

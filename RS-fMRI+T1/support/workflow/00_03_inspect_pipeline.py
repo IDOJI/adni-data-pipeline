@@ -28,10 +28,18 @@ def git(*args, cwd=ROOT):
     return subprocess.check_output(['git', '-C', str(cwd), *args], text=True).strip()
 
 
+def _cache_only(directory):
+    if (directory / 'README.md').exists() or directory.is_symlink() or not directory.is_dir():
+        return False
+    return all(not p.is_symlink() and (p.is_dir() or (p.parent.name == '__pycache__' and p.suffix == '.pyc'))
+               for p in directory.rglob('*'))
+
+
 def doctor():
     from support.workflow._protocol_source import inspect_protocol
     result = inspect_protocol(ROOT)
-    stages = sorted(ROOT.glob('🔴0[0-9]-*'))
+    # A checkout update can leave ignored bytecode in a renamed stage.
+    stages = sorted(path for path in ROOT.glob('🔴0[0-9]-*') if not _cache_only(path))
     if [p.name.partition('-')[0] for p in stages] != [f'🔴{i:02}' for i in range(10)]:
         raise ValueError('Expected Steps 0–9 in order.')
     parts = [ROOT / '🔴04-preprocessing-fMRIPrep' / name for name in ('a-preparation', 'b-preprocessing')]
@@ -229,7 +237,9 @@ def commands(config, session_handoff=None, archive_root=None, metrics_status=Non
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest='action', required=True)
-    sub.add_parser('doctor')
+    check = sub.add_parser('doctor')
+    check.add_argument('--study', type=Path, help='Write an installation report in a private study')
+    check.add_argument('--step-dir', type=Path, help='Installation report directory (default: Step00)')
     r = sub.add_parser('prepare-config')
     r.add_argument('--lab-config', required=True)
     r.add_argument('--output-dir', required=True)
@@ -249,7 +259,17 @@ def main():
     a = p.parse_args()
     try:
         if a.action == 'doctor':
+            if a.step_dir and not a.study:
+                p.error('--step-dir requires --study')
             result = doctor()
+            if a.study:
+                from support.start._step_paths import register_step
+                from support.start._study import settings, stage_folder
+                study = external(a.study)
+                study.mkdir(parents=True, exist_ok=True)
+                target = register_step(study, 'Step00', a.step_dir)
+                with stage_folder(study, target.name) as folder:
+                    settings(folder / f"doctor-{result['repository_commit']}.json", result)
         elif a.action == 'prepare-config':
             result = render_config(a.lab_config, a.output_dir, a.handoff)
         elif a.action == 'harmonize-fc':

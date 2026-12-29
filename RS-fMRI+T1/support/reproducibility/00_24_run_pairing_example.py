@@ -13,6 +13,7 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 ROOT = Path(__file__).resolve().parents[2]
+from support.start._step_paths import step_path
 from support.pipeline._participant_metadata import paired_metadata
 from support.pipeline._scan_contract import bids_metadata
 from support.pipeline._shared import read, sha, unchanged, verify_bundle
@@ -104,9 +105,9 @@ def expect(label, actual, expected):
 
 def verify(root):
     expect('Study marker', (root / 'SYNTHETIC_ONLY.txt').read_text().strip(), WARNING)
-    selection = root / '01-selection/images'
+    selection = step_path(root, 'Step01') / 'images'
     receipt = selection / '07.run-manifest.json'
-    source = verify_bundle(root / '01-selection/source-qc', 'source_qc_v1')
+    source = verify_bundle(step_path(root, 'Step01') / 'source-qc', 'source_qc_v1')
     unchanged(source['inputs_sha256'])
     binding.proof_files(receipt)
     pairs = read(root / 'metadata/bids_session_mapping.tsv')
@@ -154,7 +155,7 @@ def verify(root):
         raw = binding.read_json(backup)
         expected = paired_metadata(raw, row, matches[iid]) if version == 2 else bids_metadata(raw, row)
         expect('BIDS metadata', binding.read_json(sidecar), expected)
-    bound = root / 'metadata/binding/07.binding-receipt.json'
+    bound = step_path(root, 'Step04A') / 'binding/07.binding-receipt.json'
     outputs = binding.proof_files(bound)['outputs']
     plans = binding.read_json(outputs['plans']['path'])
     sessions = []
@@ -177,7 +178,7 @@ def pilot_inputs(root, pilot):
     plan, = read(pilot / 'plan.tsv')
     expect('Synthetic pilot', (plan['reference'], plan['alternative']), ('100', '101'))
     bids = study_bids(root) or root / STEP3_DIR
-    records = read(verify_conversion(bids, root / '01-selection/images/07.run-manifest.json'))
+    records = read(verify_conversion(bids, step_path(root, 'Step01') / 'images/07.run-manifest.json'))
     images = {row['SOURCE_IMAGE_ID']: bids / row['BIDS_NIFTI'] for row in records}
     hashes = binding.read_json(root / 'synthetic-input-hashes.json')
     source_dir = next((name for name in STEP2_DIRS if (root / name).is_dir()), STEP2_DIR)

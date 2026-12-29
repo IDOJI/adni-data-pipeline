@@ -860,7 +860,7 @@ def test_scan_deletions_are_optional_and_study_exclusions_are_separate(tmp_path)
                 options = ['--deleted', path]
         result = cli(script, study, *options)
         assert 'has no DELMRSCANS.csv' not in result.stdout
-        ids = (study / '01-selection/images/09.download-candidates.txt').read_text().split()
+        ids = (study / 'Step01/images/09.download-candidates.txt').read_text().split()
         assert set(ids) == ({'I100', 'I200'} if variant == 'absent' else set())
 
 
@@ -871,7 +871,7 @@ def test_study_select_convert_bind_clinical(tmp_path, imaging, external_bids):
     managed = study / 'bids'
     for location in (study, managed):
         cli('🔴01-selection/code/01_00_select_scans.py', location)
-    assert set((study / '01-selection/images/09.download-candidates.txt').read_text().split()) == {'I100', 'I200'}
+    assert set((study / 'Step01/images/09.download-candidates.txt').read_text().split()) == {'I100', 'I200'}
     _, _, _, _, bids = make_bids(tmp_path)
     # Simulate anonymized converter sidecars without series UIDs.
     for sidecar in bids.glob('sub-*/ses-*/*/*.json'):
@@ -909,7 +909,7 @@ for ext in ('.nii.gz', '.json'):
     if external_bids:
         external_receipts = tmp_path / 'separate receipts'
         external_receipts.mkdir()
-        moved = (study / '01-selection/images/07.run-manifest.json').rename(external_receipts / 'other.json')
+        moved = (study / 'Step01/images/07.run-manifest.json').rename(external_receipts / 'other.json')
         selection_args = ['--selection', moved]
     cli('🔴02-dicom-to-nifti/code/02_00_convert_dicom.py', study, nifti, *selection_args, env=env)
     assert len(list(nifti.glob('999_S_9999/*/*.nii.gz'))) == 2
@@ -1413,7 +1413,7 @@ def test_named_dataset_only_uses_per_scan_metadata(tmp_path, imaging):
         file.write_text('ignored dataset-level file')
     prepare = '🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py'
     cli(prepare, dataset)
-    receipt = study / 'metadata/binding/07.binding-receipt.json'
+    receipt = study / 'Step04A/binding/07.binding-receipt.json'
     proof = json.loads(receipt.read_text())
     assert 'task_metadata' not in proof['inputs']
     assert not (study / '02-bids').exists()
@@ -1501,7 +1501,7 @@ def test_harmonize_existing_finalization_audit_and_fit(tmp_path):
     args = ['--inclusion', cfg['inclusion_dir'], '--final-qc', final / 'final_qc_master.tsv', '--scanners', cfg['scanner_map']]
     assert 'audit_passed' in cli('🔴09-harmonization/code/07_00_harmonize.py', tmp_path, 'audit', *args).stdout
     assert 'fitted' in cli('🔴09-harmonization/code/07_00_harmonize.py', tmp_path, 'fit', *args).stdout
-    assert (tmp_path / '04-harmonization/fit/fc.npz').is_file()
+    assert (tmp_path / 'Step09/fit/fc.npz').is_file()
     table = final / 'final_qc_master.tsv'
     rows = read(table)
     rows[0]['config_id'] = 'different'
@@ -1509,10 +1509,19 @@ def test_harmonize_existing_finalization_audit_and_fit(tmp_path):
     assert 'one XCP-D configuration' in cli('🔴09-harmonization/code/07_00_harmonize.py', tmp_path, 'audit', *args, success=False).stderr
 
 
-def test_study_routes_visit_to_its_own_execution_records(tmp_path):
+@pytest.mark.parametrize('separate', [False, True])
+def test_study_routes_visit_to_its_own_execution_records(tmp_path, separate):
     from support.pipeline._xcpd_review import XcpdReview
-    root = tmp_path
-    app = SimpleNamespace(root=root, cfg={'verified_case_archives': True})
+    from support.start._step_paths import register_step
+
+    app = XcpdReview()
+    app.cfg = {'verified_case_archives': True}
+    if separate:
+        root = register_step(tmp_path, 'Step04B', tmp_path / 'Preprocessed scans')
+        app.root = register_step(tmp_path, 'Step05', tmp_path / 'Denoised scans')
+        app.cfg['preprocessing_root'] = str(root)
+    else:
+        app.root = root = tmp_path / '03-imaging'
     sub, ptid = 'ADNI999S9999', '999_S_9999'
     for iid, date in [('100', '20200101'), ('200', '20210101')]:
         pairid = f'EPI_{date}_MT1_{date}'
@@ -1532,10 +1541,15 @@ def test_study_routes_visit_to_its_own_execution_records(tmp_path):
         link = root / 'results' / ptid / pairid
         link.parent.mkdir(parents=True, exist_ok=True)
         link.symlink_to(pair)
-        assert XcpdReview.verify_complete_pair(app, link)['epi_image_id'] == iid
+        assert app.verify_complete_pair(link)['epi_image_id'] == iid
+    assert len(app.pairs()) == 2
     (log / 'run.json').write_text('{}')
     with pytest.raises(ValueError, match='Both stages'):
-        XcpdReview.verify_complete_pair(app, link)
+        app.verify_complete_pair(link)
+    if separate:
+        app.cfg['preprocessing_root'] = str(app.root)
+        with pytest.raises(ValueError, match='recorded preprocessing folder'):
+            app.pairs()
 
 
 def test_finalize_requires_explicit_review(tmp_path):

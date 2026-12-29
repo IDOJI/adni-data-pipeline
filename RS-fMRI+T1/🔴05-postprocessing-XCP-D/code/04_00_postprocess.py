@@ -1,5 +1,4 @@
 """Run XCP-D on completed fMRIPrep derivatives."""
-from contextlib import nullcontext
 from importlib import import_module
 from pathlib import Path
 import sys
@@ -7,19 +6,18 @@ import sys
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from support.start._study import parser, run, stage_folder
+from support.start._study import parser, run, step_folder
 from support.start._imaging import resource_options
 
 
 def process(args):
     workflow = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_17_postprocessing')
-    context = nullcontext(args.study / '03-imaging') if args.dry_run else stage_folder(args.study, '03-imaging')
-    with context as folder:
+    with step_folder(args) as folder:
         workflow.postprocess(args, folder)
 
 
 def main():
-    cli = parser(__doc__)
+    cli = parser(__doc__, step='Step05')
     cli.allow_abbrev = False
     cli.set_defaults(action='postprocess')
     cli.add_argument('--templateflow', type=Path, help='Writable TemplateFlow cache for XCP-D')

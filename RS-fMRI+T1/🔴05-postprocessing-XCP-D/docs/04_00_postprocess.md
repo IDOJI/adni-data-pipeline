@@ -6,29 +6,23 @@
 
 ## Study folder
 
-Pass the study folder or its BIDS path. Complete Step 4B first. Step 5 verifies `03-imaging/preprocessed-pairs.json` against the binding, case records and published files, then mounts the complete fMRIPrep dataset read-only at `/input`. Each job selects one recorded subject, session and resting BOLD run. Earlier studies use the derivative paths recorded with their pairs.
+Pass the study folder or its BIDS path. Complete Step 4B first. Step 5 verifies `Step04B/preprocessed-pairs.json` against the binding, case records and published files, then mounts the complete fMRIPrep dataset read-only at `/input`. Each job selects one recorded subject, session and resting BOLD run. Earlier studies use the derivative paths recorded with their pairs.
 
 ```text
 $ADNI_WORK_DIR/
-├── derivatives/
-│   ├── fmriprep/
-│   │   ├── dataset_description.json
-│   │   ├── sub-999S9999.html
-│   │   └── sub-999S9999/ses-EPII901T1I902/func/
-│   └── xcp_d/
-│       ├── dataset_description.json
-│       ├── sub-999S9999.html
-│       └── sub-999S9999/ses-EPII901T1I902/func/
+├── Step04B/
+│   ├── preprocessed-pairs.json
+│   ├── derivatives/fmriprep/
+│   └── cases/I<image-id>/
 ├── work/xcp_d/
-└── 03-imaging/
-    ├── preprocessed-pairs.json
+└── Step05/
     ├── xcpd.json
     ├── processed-pairs.json
-    ├── cases/I<image-id>/
+    ├── derivatives/xcp_d/
     └── postprocessing/<config-id>/
 ```
 
-Step 5 publishes `derivatives/xcp_d/` only when at least one run succeeds. Each participant report links to session reports. The case archive preserves inputs, container arguments, QC and output hashes for each attempt.
+Step 5 publishes `Step05/derivatives/xcp_d/` only when at least one run succeeds. Each participant report links to session reports. The case archive preserves inputs, container arguments, QC and output hashes for each attempt.
 
 <a id="processing-order"></a>
 
@@ -44,7 +38,7 @@ The first eligible run serves as a pilot. After validation, the scheduler can ru
 
 Append `--dry-run` to the [study command](../README.md#run) to preview job slots and the limiting resource. For a new study, set ceilings with `--max-cpus N`, `--max-memory-gib N` or `--max-jobs N`. The scheduler divides the available CPU budget among planned workers, reserves memory headroom and rechecks CPU, memory and free space before admitting another job. Each process uses one computational thread under the fixed-seed profile.
 
-Step 5 reads the seed and FreeSurfer license from the preprocessing settings. It creates a writable TemplateFlow cache for XCP-D at `$ADNI_WORK_DIR/templateflow/` as needed. For a new run, use `--license PATH` or `--templateflow PATH` to select a different license or cache location. Existing runs keep the settings recorded in `03-imaging/xcpd.json`.
+Step 5 reads the seed and FreeSurfer license from the preprocessing settings. It creates a writable TemplateFlow cache for XCP-D at `$ADNI_WORK_DIR/templateflow/` as needed. For a new run, use `--license PATH` or `--templateflow PATH` to select a different license or cache location. Existing runs keep the settings recorded in `Step05/xcpd.json`.
 
 After all writers stop, [pack participant archives](../../README.md#archive-commands) for cohort review.
 
@@ -56,7 +50,7 @@ After all writers stop, [pack participant archives](../../README.md#archive-comm
 
 Step 5 removes a new work directory only when the successful attempt and its recorded `/job/work` mount match the paths planned before the run. On the host, each directory is `work/xcp_d/<config-id>/<subject>/<session>/<run-key>/attempt-<number>/`. Earlier studies use `attempt-<number>/work/` inside the pair archive. A redirected path or an output linked to temporary files blocks cleanup.
 
-Dry runs leave files in place. Repeat the full option when resuming to clean up new attempts. Step 5 keeps pre-existing work directories, attempts resumed from `prepared` or `running`, and previously completed, failed, partial or skipped attempts. It also keeps fMRIPrep files, TemplateFlow and shared caches. The final cohort check still verifies the results before publishing `derivatives/xcp_d/`.
+Dry runs leave files in place. Repeat the full option when resuming to clean up new attempts. Step 5 keeps pre-existing work directories, attempts resumed from `prepared` or `running`, and previously completed, failed, partial or skipped attempts. It also keeps fMRIPrep files, TemplateFlow and shared caches. The final cohort check still verifies the results before publishing `Step05/derivatives/xcp_d/`.
 
 <a id="scripts"></a>
 

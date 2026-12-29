@@ -6,7 +6,7 @@ from pathlib import Path
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from support.start._study import existing, parser, run, settings, stage_folder
+from support.start._study import existing, parser, run, settings, step_folder
 from support.pipeline._shared import proof_files, read, snapshot, verify_bundle
 qc = import_module('🔴01-selection.code.source_qc._01_01_audit_source_qc')
 selection = import_module('🔴01-selection.code.image_selection._01_04_select_images')
@@ -29,7 +29,7 @@ def select(args):
         print('No NFQ table supplied. EPI scans lack documented NFQ grades.')
     collections = [dict(modality=m, path=str(existing(path or data / 'collections' / (m + '.csv'))))
                    for m, path in [('T1', args.t1), ('EPI', args.epi)]]
-    with stage_folder(data, '01-selection') as folder:
+    with step_folder(args) as folder:
         qdir, images = folder / 'source-qc', folder / 'images'
         cfg = dict(collections=collections, source_qc=qdir, output_dir=images)
         if args.exclusions:
@@ -58,7 +58,7 @@ def select(args):
 
 
 if __name__ == '__main__':
-    cli = parser(__doc__)
+    cli = parser(__doc__, step='Step01')
     for flag, meaning in [
         ('tables', 'Directory containing the QC tables'),
         ('mriqc', 'Acquisition registry (MRIQC.csv)'),

@@ -138,23 +138,25 @@ def test_stage_readme_is_a_complete_default_route(stage):
     expected_blocks = 2 if stage in cleanup else {'🔴06-archive-merge': 2, '🔴07-quality-control': 3, '🔴09-harmonization': 2}.get(stage, 1)
     assert len(blocks) == expected_blocks
     assert page.count('```sh') == len(blocks)
-    paths = re.findall(r'^(?:REPO|ADNI_WORK_DIR)=.*$', run, re.MULTILINE)
-    if stage in ('🔴02-dicom-to-nifti', '🔴03-bids'):
-        assert 'BASE_DIR="/path/to/parent"' in run
-        assert paths == ['REPO="$BASE_DIR/adni-data-pipeline"', 'ADNI_WORK_DIR="$BASE_DIR/adni-work"']
-        assert f'STEP_NAME="Step0{step}"' in run
+    initialized = blocks if stage in cleanup or step == '6' else blocks[:1]
+    for command in initialized:
+        assert command.count('BASE_DIR="/path/to/parent"') == 1
+        assert 'REPO="$BASE_DIR/adni-data-pipeline"' in command
+        assert 'ADNI_WORK_DIR="$BASE_DIR/adni-work"' in command
+        assert f'STEP_NAME="Step0{step}"' in command
+    if step in ('2', '3'):
         assert blocks[0].count('/.venv/bin/python') == 1
         assert f'/{stage}/code/{STAGES[stage]}"' in blocks[0]
-        output_option = '--bids ' if stage == '🔴03-bids' else ''
+        output_option = '--bids ' if step == '3' else ''
         assert blocks[0].endswith(f'"$ADNI_WORK_DIR" {output_option}"$ADNI_WORK_DIR/$STEP_NAME"')
+    elif step == '6':
+        assert 'pack "$ADNI_WORK_DIR/$BATCH_NAME"' in blocks[0] and 'verify "$ARCHIVE_DIR"' in blocks[0]
+        assert '"$ADNI_WORK_DIR/$STEP_NAME/archives/$BATCH_NAME"' in blocks[0]
+        assert 'merge "$ARCHIVE_ROOT/Batch_001" "$ARCHIVE_ROOT/Batch_002"' in blocks[1]
+        assert '--step-dir "$ADNI_WORK_DIR/$STEP_NAME"' in blocks[1]
     else:
-        defaults = ['REPO="${REPO:-$HOME/adni-data-pipeline}"', 'ADNI_WORK_DIR="${ADNI_WORK_DIR:-$HOME/adni-work}"']
-        if stage == '🔴06-archive-merge':
-            assert paths == [*defaults, defaults[0]]
-            assert ' pack "$ADNI_WORK_DIR"' in blocks[0] and ' verify "$ARCHIVE_DIR"' in blocks[0]
-            assert ' merge ' in blocks[1] and blocks[1].endswith('export ADNI_WORK_DIR="$COHORT_DIR"')
-        else:
-            assert paths == defaults * (2 if stage in cleanup else 1)
+        for command in blocks:
+            assert command.count('--step-dir "$ADNI_WORK_DIR/$STEP_NAME"') == (2 if ' iqms ' in command else 1)
     for command in blocks:
         subprocess.run(['sh', '-n'], input=command, text=True, check=True)
 
@@ -183,7 +185,8 @@ def test_stage_readme_is_a_complete_default_route(stage):
         assert 'binding' not in page.lower() and 'conversion-audit.tsv' not in output
     elif stage == '🔴04-preprocessing-fMRIPrep/a-preparation' or stage in cleanup:
         assert blocks[0].count('/.venv/bin/python') == 1
-        assert blocks[0].endswith(f'/{stage}/code/{STAGES[stage]}" "$ADNI_WORK_DIR"')
+        assert f'/{stage}/code/{STAGES[stage]}"' in blocks[0]
+        assert blocks[0].endswith('"$ADNI_WORK_DIR" --step-dir "$ADNI_WORK_DIR/$STEP_NAME"')
         if stage == '🔴04-preprocessing-fMRIPrep/a-preparation':
             assert 'PREPROCESSING_READY=True' in output and '07.binding-receipt.json' in output
             assert '### 🟨 ' in output
@@ -397,11 +400,11 @@ assert Path(module.__file__).resolve() == root.joinpath(*sys.argv[2].split('.'))
     command = [sys.executable, '-I', root / '🔴03-bids/code/02_00_prepare_bids.py', study]
     subprocess.run(command, check=True)
     assert (study / 'Step03/sourcedata/conversion/conversion.json').is_file()
-    assert not (study / 'metadata/binding').exists()
+    assert not (study / 'Step04A/binding').exists()
     detached.rename(root / '🔴04-preprocessing-fMRIPrep/a-preparation')
     prepare = [sys.executable, '-I', root / '🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study]
     subprocess.run(prepare, check=True)
-    assert (study / 'metadata/binding/07.binding-receipt.json').is_file()
+    assert (study / 'Step04A/binding/07.binding-receipt.json').is_file()
     assert not (root / '🔴03-bids/dcm2niix').exists()
     assert not any(p.is_symlink() for p in root.rglob('*'))
 
@@ -697,7 +700,7 @@ def test_numbered_markdown_and_github_stage_indexes():
         if stage == '🔴06-archive-merge':
             assert [line.split()[:3] for line in invocations] == [expected[:2] + [action]
                                                                 for action in ('pack', 'verify', 'merge')]
-            assert invocations[0].split()[3] == '"$ADNI_WORK_DIR"'
+            assert invocations[0].split()[3] == '"$ADNI_WORK_DIR/$BATCH_NAME"'
         else:
             assert invocations and all(line.split()[:3] == expected for line in invocations), landing
 

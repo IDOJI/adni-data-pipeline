@@ -8,7 +8,8 @@ from hashlib import sha256
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from support.start._study import existing, finalized_master, parser, run, settings, stage_folder
+from support.start._step_paths import merged_study, step_path
+from support.start._study import existing, finalized_master, parser, run, settings, step_folder
 from support.pipeline._shared import read
 from support.pipeline._session_mapping import mapped_scan, session_index
 harmonize = import_module('🔴09-harmonization.code.fc_harmonization._07_01_harmonize_cohort').run
@@ -20,15 +21,15 @@ def analysis(args):
     ids = {r['config_id'] for r in rows}
     if len(ids) != 1 or '' in ids:
         raise ValueError('Select a non-empty final QC master with one XCP-D configuration.')
-    merged = (args.study / '03-imaging/merged-review.json').exists()
+    merged = (merged_study(args.study) / 'metadata/archive-merge.json').is_file()
     if not merged:
         mapping = session_index(args.study, (row['ses'] for row in rows))
         for row in rows:
             mapped_scan(mapping, row['sub'], row['ses'], row['epi_image_id'], row['epi_date'],
                         t1_id=row.get('mt1_image_id'), t1_date=row.get('mt1_date'))
-    inclusion = (args.inclusion or args.study / '03-imaging/inclusion').expanduser().resolve()
+    inclusion = (args.inclusion or step_path(args.study, 'Step07') / 'inclusion').expanduser().resolve()
     scanners = existing(args.scanners or args.study / 'review/scanners.tsv')
-    with stage_folder(args.study, '04-harmonization') as folder:
+    with step_folder(args) as folder:
         output = (args.output or folder / args.action).expanduser().resolve()
         # A fresh result directory gets a separate config even when rerunning an audit.
         label = sha256(str(output).encode()).hexdigest()[:12]
@@ -44,7 +45,7 @@ def analysis(args):
 
 
 if __name__ == '__main__':
-    cli = parser(__doc__, ('audit', 'fit'))
+    cli = parser(__doc__, ('audit', 'fit'), step='Step09')
     for flag, label in [('inclusion', 'Step 7 inclusion folder'), ('final-qc', 'Finalized XCP-D master TSV'),
                         ('scanners', 'Reviewed scanner map TSV'), ('output', 'New result directory')]:
         cli.add_argument('--' + flag, type=Path, help=label)

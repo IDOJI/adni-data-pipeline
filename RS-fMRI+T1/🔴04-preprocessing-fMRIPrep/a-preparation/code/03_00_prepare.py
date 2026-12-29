@@ -8,6 +8,7 @@ from itertools import count
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
+from support.start._step_paths import register_step, step_path
 from support.start._study import (bids_state_dir, existing, parser, read_handoff, run, save_handoff, selection_receipt,
                                   settings, stage_folder, study_bids)
 from support.pipeline._shared import new_output
@@ -78,13 +79,19 @@ def report_binding_holds(bind_dir, errors, report):
 
 
 def prepare(args):
-    with stage_folder(args.study, bids_state_dir(args.study).name) as folder:
-        selection_path = args.selection or args.study / '01-selection/images/07.run-manifest.json'
+    state = bids_state_dir(args.study)
+    if args.binding_dir and args.step_dir:
+        raise ValueError('Choose either --step-dir or a specific --binding-dir.')
+    parent = state
+    if not args.binding_dir and (args.step_dir or state.name == 'metadata'):
+        parent = register_step(args.study, 'Step04A', args.step_dir)
+    with stage_folder(args.study, state.name) as folder:
+        selection_path = args.selection or step_path(args.study, 'Step01') / 'images/07.run-manifest.json'
         previous = None if args.bids else read_handoff(args.study)
         bids_root = previous.root if previous else args.bids or study_bids(args.study) or args.study / 'bids'
         bids_root = bids_root.expanduser().resolve()
         bind_dir = args.binding_dir
-        if previous and previous.action == 'bind' and not bind_dir:
+        if previous and previous.action == 'bind' and not bind_dir and not args.step_dir:
             prior = previous.receipt.parent
             settings_path = prior / 'settings.json'
             if settings_path.is_file() and binding.read_json(settings_path).get('step4a'):
@@ -123,7 +130,7 @@ def prepare(args):
             metadata.phase.verify_mayo_source(args.mayo_qc, selection)
         if args.philips_nfq:
             metadata.timing_source.verify_nfq_source(args.philips_nfq, selection)
-        bind_dir = (bind_dir or binding_folder(folder, bids_root)).expanduser()
+        bind_dir = (bind_dir or binding_folder(parent, bids_root)).expanduser()
         if bind_dir.is_symlink():
             raise ValueError(f'Redirected binding folder: {bind_dir}')
         bind_dir = bind_dir.resolve()
@@ -153,7 +160,7 @@ def prepare(args):
 
 
 def main():
-    cli = parser(__doc__)
+    cli = parser(__doc__, step='Step04A')
     cli.set_defaults(action='bind')
     cli.add_argument('--selection', type=Path, help='Step 1 selection receipt')
     cli.add_argument('--bids', type=Path, help='Existing dataset (default: recorded Step 3 output)')

@@ -1,5 +1,4 @@
 """Run intake, MRIQC and fMRIPrep for verified pairs."""
-from contextlib import nullcontext
 from importlib import import_module
 from pathlib import Path
 import sys
@@ -7,19 +6,18 @@ import sys
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from support.start._study import parser, run, stage_folder
+from support.start._study import parser, run, step_folder
 from support.start._imaging import resource_options
 
 
 def process(args):
     runner = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.sessionwise_preprocessing._03_01_imaging')
-    context = nullcontext(args.study / '03-imaging') if args.dry_run else stage_folder(args.study, '03-imaging')
-    with context as folder:
+    with step_folder(args) as folder:
         runner.preprocess(args, folder)
 
 
 def main():
-    cli = parser(__doc__)
+    cli = parser(__doc__, step='Step04B')
     cli.set_defaults(action='preprocess')
     cli.add_argument('--binding', type=Path, help='Select a Step 4A receipt')
     cli.add_argument('--bids', type=Path, help='Check the binding against this BIDS directory')

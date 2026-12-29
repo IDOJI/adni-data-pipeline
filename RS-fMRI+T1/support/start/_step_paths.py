@@ -1,0 +1,169 @@
+"""Choose one local output directory per numbered study step."""
+from contextlib import contextmanager
+import json
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+# Existing studies keep their pinned inputs and resumable working directories.
+STEPS = ('Step00', 'Step01', 'Step04A', 'Step04B', 'Step05', 'Step06', 'Step07', 'Step08', 'Step09')
+RESERVED = {'metadata', 'review', 'collections', 'LONI_download', 'work', 'templateflow',
+            'derivatives', 'bids', 'nifti_from_dicom', 'original', 'archive-records',
+            '01-selection', '02-bids', '03-imaging', '04-harmonization',
+            'Step02', 'Step03', 'Step2_dcm to nifti', 'Step3_bids'}
+
+
+def _validate(study, step, name):
+    if (step not in STEPS or not isinstance(name, str) or not name.strip() or name.startswith('.')
+            or '/' in name or '\\' in name or any(ord(c) < 32 for c in name)
+            or name.casefold() in {n.casefold() for n in RESERVED | (set(STEPS) - {step})}):
+        raise ValueError(f'Choose a distinct folder name directly inside the study for {step}.')
+    path = study / name
+    if path.is_symlink() or (path.exists() and not path.is_dir()):
+        raise ValueError(f'Missing or redirected step directory: {path}')
+    return path
+
+
+def _folders(study):
+    record = study / 'metadata/step-folders.json'
+    if record.is_symlink() or record.parent.is_symlink():
+        raise ValueError(f'Redirected step directory record: {record}')
+    saved = json.loads(record.read_text()) if record.exists() else {}
+    if not isinstance(saved, dict):
+        raise ValueError(f'Invalid step directory record: {record}')
+    names = set()
+    for key, name in saved.items():
+        _validate(study, key, name)
+        if name.casefold() in names:
+            raise ValueError(f'Duplicate step directory: {name}')
+        names.add(name.casefold())
+    return record, saved
+
+
+def check_conversion_output(study, step, path):
+    """Keep revisable Step 2 and 3 destinations separate from other study outputs."""
+    if path.is_symlink():
+        raise ValueError(f'Use an output folder without symbolic links: {path}')
+    root = path.resolve()
+    if not root.is_relative_to(study) or root == study:
+        return  # Standalone exports and input overlaps are checked by the converter.
+    name = root.relative_to(study).parts[0]
+    allowed = {'Step02': {'Step02', 'Step2_dcm to nifti', 'nifti_from_dicom'},
+               'Step03': {'Step03', 'Step3_bids', 'bids'}}[step]
+    if step == 'Step03' and root == study / '02-bids/rawdata':
+        return
+    _, saved = _folders(study)
+    occupied = set(STEPS) | (RESERVED - allowed) | set(saved.values())
+    if name.casefold() in {value.casefold() for value in occupied}:
+        raise ValueError(f'{name} is reserved for another step or study input.')
+
+
+def _previous(study, step):
+    """Recognize earlier runs without creating their layout in a new study."""
+    if step == 'Step01':
+        return study / '01-selection'
+    if step == 'Step09':
+        return study / '04-harmonization'
+    imaging = study / '03-imaging'
+    if step in ('Step04B', 'Step05'):
+        return imaging
+    if step == 'Step07' and any((imaging / item).exists() for item in
+                                 ('cohort-iqms', 'iqms.json', 'finalization.json', 'clinical-inputs.json')):
+        return imaging
+    if step == 'Step08' and (imaging / 'analysis').exists():
+        return imaging
+    if step == 'Step04A':
+        for old in (study / 'metadata', study / '02-bids'):
+            if (old / 'binding').is_dir():
+                return old
+    return None
+
+
+def step_path(study, step, requested=None):
+    """Look up an existing choice without creating files, including for dry runs."""
+    _, saved = _folders(study)
+    pinned = saved.get(step)
+    if requested is not None:
+        chosen = Path(requested).expanduser().absolute()
+        if chosen.parent.resolve() != study or '..' in chosen.parts:
+            raise ValueError(f'{step} must be directly inside {study}.')
+        path = _validate(study, step, chosen.name)
+        if pinned and pinned != path.name:
+            raise ValueError(f'{step} already uses {pinned}. Resume there or use a new study.')
+        if any(k != step and v.casefold() == path.name.casefold() for k, v in saved.items()):
+            raise ValueError(f'{path} is reserved for another step.')
+    elif pinned:
+        path = study / pinned
+    else:
+        path = _validate(study, step, step)
+    if not pinned:
+        previous = _previous(study, step)
+        if previous is not None and (previous.exists() or previous.is_symlink()):
+            if previous.is_symlink() or not previous.is_dir():
+                raise ValueError(f'Redirected previous study directory: {previous}')
+            if requested is not None or path.exists():
+                raise ValueError(f'{step} already uses {previous}. Omit --step-dir to resume it.')
+            return previous
+    return path
+
+
+@contextmanager
+def reserve_step(study, step, requested=None):
+    """Publish the chosen name atomically. An interrupted merge must not redirect QC."""
+    from support.start._study import stage_folder
+
+    with stage_folder(study, 'metadata'):
+        target = step_path(study, step, requested)
+        record, saved = _folders(study)
+        if step not in saved and target.name not in RESERVED:
+            if target.exists():
+                entries = {item.name for item in target.iterdir()} - {'.DS_Store'}
+                if step == 'Step06':
+                    if (target / 'archives').is_symlink():
+                        raise ValueError('Redirected batch archives.')
+                    entries.discard('archives')
+                if entries:
+                    raise ValueError(f'Choose a new or empty output directory: {target}')
+            if step == 'Step06' and any(key != 'Step00' for key in saved):
+                raise ValueError('Use a separate workspace for a new cohort.')
+        yield target
+        if step not in saved and target.name not in RESERVED:
+            saved[step] = target.name
+            with NamedTemporaryFile(mode='w', dir=record.parent, delete=False) as out:
+                pending = Path(out.name)
+                try:
+                    json.dump(saved, out, indent=2, sort_keys=True)
+                    out.write('\n')
+                    out.flush()
+                    pending.replace(record)
+                finally:
+                    pending.unlink(missing_ok=True)
+
+
+def register_step(study, step, requested=None):
+    # A resumable stage needs its location even if it stops after writing partial results.
+    with reserve_step(study, step, requested) as target:
+        return target
+
+
+def merged_study(study):
+    """Follow a Step 6 merge from its workspace or accept the merged cohort itself."""
+    _, saved = _folders(study)
+    if 'Step06' not in saved:
+        return study
+    root = study / saved['Step06'] / 'cohort'
+    receipt = root / 'metadata/archive-merge.json'
+    if receipt.resolve() != receipt or not receipt.is_file():
+        raise ValueError(f'Complete Step 6 before reviewing the cohort: {root}')
+    return root
+
+
+def imaging_path(study):
+    """A restored cohort keeps its portable archive layout."""
+    root = merged_study(study)
+    if (root / 'metadata/archive-merge.json').is_file():
+        return root / '03-imaging'
+    return step_path(study, 'Step04B')
+
+
+def derivative_root(folder):
+    return (folder.parent if folder.name == '03-imaging' else folder) / 'derivatives'

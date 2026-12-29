@@ -17,7 +17,7 @@ if not __package__:
 
 HERE = Path(__file__).resolve().parent
 from support.pipeline._shared import finish, new_output, read, sha, snapshot, unchanged, verify_bundle, write
-from support.workflow._pairing_cohort import ARMS, PLAN_FIELDS, RECEIPT, SEED, compare, pilot, verify_inputs
+from support.workflow._pairing_cohort import ARMS, PLAN_FIELDS, SEED, compare, pilot, selection_path, verify_inputs
 from support.pipeline._shared import proof_files
 
 
@@ -75,7 +75,7 @@ def paired(args, out, inputs):
     if not plan or len(plan) != len({r['ptid'] for r in plan}) or len(plan) != manifest['selected']:
         raise ValueError('An eligible, unique participant plan is required.')
     for arm in ARMS:
-        receipt = args.plan / arm / RECEIPT
+        receipt = selection_path(args.plan / arm)
         if sha(receipt) != manifest['arm_receipts'][arm]:
             raise ValueError('Experimental arm receipt changed.')
         proof_files(receipt)
@@ -167,7 +167,7 @@ def execute(args):
     paths = [getattr(args, name) for name in ('history', 'observations', 'ratings', 'failures')
              if getattr(args, name, None)]
     if hasattr(args, 'study'):
-        paths.append(args.study / RECEIPT)
+        paths.append(selection_path(args.study))
     inputs = snapshot(paths)
     source_dirs = [getattr(args, k) for k in ('plan', 'review', 'comparison', 'evaluation') if getattr(args, k, None)]
     dest = new_output(args.out, [*paths, *source_dirs])

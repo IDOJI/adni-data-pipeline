@@ -20,7 +20,7 @@ def step2_command(tmp_path):
     workspace = tmp_path / 'repo' / root.name
     stage = Path('🔴02-dicom-to-nifti/code')
     files = [stage / '02_00_convert_dicom.py', stage / '_02_03_convert_dicom.py',
-             Path('support/start/_study.py'), Path('support/start/_error_log.py'),
+             Path('support/start/_study.py'), Path('support/start/_step_paths.py'), Path('support/start/_error_log.py'),
              Path('support/pipeline/_scan_contract.py'), Path('support/pipeline/_shared.py')]
     for path in files:
         target = workspace / path
