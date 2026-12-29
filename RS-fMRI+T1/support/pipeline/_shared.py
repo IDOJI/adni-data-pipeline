@@ -49,7 +49,11 @@ def true(v):
 def proof_files(receipt):
     x = read_json(receipt)
     for kind in ('inputs', 'outputs'):
-        for meta in x[kind].values():
+        for name, meta in x[kind].items():
+            # Older Step 4A receipts also listed the redundant dataset-level task file.
+            if (kind == 'inputs' and name == 'task_metadata' and x.get('version') == 'bids-image-pair-v4'
+                    and Path(meta['path']).name == 'task-rest_bold.json'):
+                continue
             if resident_sha(meta['path']) != meta['sha256']:
                 raise ValueError(f'{kind} evidence fingerprint changed: {meta["path"]}')
     return x
@@ -79,11 +83,11 @@ def write(path, rows, fields=None):
         writer.writerows(rows)
 
 
-def new_output(path, inputs):
+def new_output(path, inputs, *, allow_empty=False):
     path = Path(path).resolve()
     if path == REPO or REPO in path.parents or path in REPO.parents:
         raise ValueError('Results must be outside the repository')
-    if path.exists():
+    if path.exists() and not (allow_empty and path.is_dir() and not any(path.iterdir())):
         raise ValueError('Use a new output directory')
     for item in inputs:
         item = Path(item).resolve()

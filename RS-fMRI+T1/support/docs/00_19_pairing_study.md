@@ -101,7 +101,7 @@ Two independent Step 1 studies live under `pilot/reference/` and `pilot/alternat
 
 Choose one route. Keep anatomy-dependent derivatives separate. Use the same source BOLD scan, modality metadata and conversion settings throughout.
 
-**For external NIfTI/JSON files**, prepare a separate input folder under each arm's study using only the planned BOLD and that arm's T1w for each participant. Preserve the Step 2 naming and folder layout. Use independent copies of the shared BOLD and sidecar, since Step 3 moves its inputs.
+**For external NIfTI/JSON files**, prepare a separate input folder under each arm's study using only the planned BOLD and that arm's T1w for each participant. Preserve the Step 2 naming and folder layout. Step 3 preserves its inputs and creates independent BIDS copies.
 
 ```sh
 for arm in reference alternative
@@ -118,7 +118,7 @@ DICOM="/path/to/downloads"
 for arm in reference alternative
 do
   study="$EXP/pilot/$arm"
-  NIFTI_DIR="$study/nifti_from_dicom"
+  NIFTI_DIR="$study/Step2_dcm to nifti"
   python 🔴02-dicom-to-nifti/code/02_00_convert_dicom.py "$study" "$NIFTI_DIR" --dicom "$DICOM" &&
   python 🔴03-bids/code/02_00_prepare_bids.py "$study"
 done

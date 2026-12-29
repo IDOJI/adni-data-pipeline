@@ -18,9 +18,17 @@ ARCHIVE="$REPO/RS-fMRI+T1/support/workflow/00_26_archive.py"
 "$PYTHON" "$ARCHIVE" pack "$ADNI_WORK_DIR" --output "$ARCHIVE_DIR"
 ```
 
-For external inputs append `--original "/path/to/participant-folders"` or `--bids "/path/to/bound-bids"` to both commands. Use the same folders used for conversion and processing. The default inputs are `nifti_from_dicom/` and `bids/`. Use `--include-work` when temporary calculations are needed. Keep licenses, the XCP-D TemplateFlow cache, original DICOM collections and clinical source tables separately. The archive is for data transfer and review. Resume unfinished workers in their original study.
+The default inputs are `Step2_dcm to nifti/` and `Step3_bids/` in the study folder. You can also pass either step folder when both are present. Earlier studies can use `nifti_from_dicom/` and `bids/`. For external inputs append `--original "/path/to/participant-folders"` or `--bids "/path/to/bound-bids"` to both commands. Use `--include-work` only if you need temporary calculations. Keep licenses, the XCP-D TemplateFlow cache, DICOM collections and clinical source tables separately.
 
-Each participant gets a ZIP named by PTID with a `manifest.json` covering file paths, sizes and SHA-256 hashes. The ZIP keeps original BIDS files and any Step 4A sidecar corrections separately. Repeated content within one ZIP is stored once. Use `merge` to reconstruct the original paths. Retain `cohort_metadata.zip`, `archive-index.json` and `processing_master.xlsx` with the participant ZIPs. The workbook includes held and failed participants. A successful transfer confers no research inclusion.
+<a id="batch-records"></a>
+
+## 🟩 Keep one archive set per batch
+
+- **One ZIP per participant** contains the available Step 2 originals under `original/<PTID>/`, BIDS sessions under `bids/sub-…/`, Step 4A corrections and results. Its `manifest.json` lists paths, sizes and SHA-256 hashes. Identical files share one ZIP member. The merge command restores independent copies.
+- **One `cohort_metadata.zip` per batch** keeps the path mappings under `evidence/metadata/` and the Step 3 records under `evidence/bids/sourcedata/conversion/`. The audit TSV lists Image IDs and conversion status, the hashes CSV checks file contents, `conversion.json` identifies the conversion and `original-json/` preserves one original sidecar per Image ID.
+- **Keep `archive-index.json` and `processing_master.xlsx`** with all ZIPs. The index verifies the set. The workbook includes held and failed participants.
+
+No extra session JSON is needed. The local `metadata/current.json` points to the active files on the processing machine. Resume unfinished work in the original study.
 
 ## 🟩 Verify before and after transfer
 
@@ -44,6 +52,6 @@ For two independent machines use
 "$PYTHON" "$ARCHIVE" merge "$ARCHIVE_DIR" "$HOME/adni-archives/site-b" --output "$COHORT_DIR"
 ```
 
-The command rechecks every package before publication. Conflicting IDs, duplicate participants, incompatible processing policies and conflicting shared paths stop the merge. Check `bids/participants.tsv`, `derivatives/`, `metadata/bids_session_mapping.tsv`, `processing_master.xlsx` and the source records under `archive-records/`. Output directories must be new.
+The command rechecks every package before publication. Conflicting IDs, duplicate participants, incompatible processing policies and conflicting shared paths stop the merge. Compare the restored `original/<PTID>/`, `bids/sub-…/` and `derivatives/` files with the source before deleting working files. Batch records are under `archive-records/`. Output directories must be new.
 
 For complete current Image ID study sets, check for `pending_review` in `metadata/archive-merge.json`. Set `ADNI_WORK_DIR="$COHORT_DIR"` and repeat [Step 7](../../🔴07-quality-control/README.md#run) starting at `iqms`. The combined review uses the source execution evidence and phase check recorded at packing. Supply reviewed `--scan-links` and `--source-qc` for the full cohort at clinical review. Historical runtimes, incomplete sets and individual ZIP imports are marked `storage_only`. They do not receive new execution receipts. Step 8 still requires one compatible original XCP-D configuration and the full eligibility evidence.

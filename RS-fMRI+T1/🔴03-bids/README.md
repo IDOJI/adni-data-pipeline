@@ -2,14 +2,14 @@
 
 ## 🟩 Purpose
 
-Move each EPI and T1w pair into a BIDS session, preserving NIfTI contents and the original JSON bytes.
+Copy each EPI and T1w pair into an independent BIDS session while preserving the Step 2 inputs and original JSON bytes.
 
 ## 🟩 Input
 
 [Step 2 Results](../🔴02-dicom-to-nifti/README.md#output)
 
 ```text
-nifti_from_dicom/
+Step2_dcm to nifti/
 ├── 999_S_0001/
 │   ├── EPI/
 │   │   ├── 999_S_0001_EPI_2020-01-01_I801.json
@@ -30,6 +30,8 @@ nifti_from_dicom/
 
 ## 🟩 Run
 
+Set `ADNI_WORK_DIR` to `Step2_dcm to nifti` or its parent. The sibling `Step3_bids` destination must be absent or empty. Existing output is not overwritten.
+
 ```sh
 REPO="${REPO:-$HOME/adni-data-pipeline}"
 ADNI_WORK_DIR="${ADNI_WORK_DIR:-$HOME/adni-work}"
@@ -42,13 +44,14 @@ ADNI_WORK_DIR="${ADNI_WORK_DIR:-$HOME/adni-work}"
 ## 🟩 Output
 
 ```text
-$ADNI_WORK_DIR/
+study/
 ├── metadata/
+│   ├── nifti.json                   # When Step 2 ran in this study
+│   ├── current.json                 # Active dataset and conversion record
 │   └── bids_path_mapping.json
-└── bids/
+├── Step2_dcm to nifti/              # Original inputs remain here
+└── Step3_bids/
     ├── dataset_description.json
-    ├── participants.tsv
-    ├── task-rest_bold.json
     ├── sourcedata/conversion/original-json/
     │   ├── I801.json
     │   ├── I902.json

@@ -125,7 +125,7 @@ def prepare(cfg):
             records.append(copy_verified(source / relative, root / "bids" / relative, digest))
     if len(records) != 4 * len(cfg["runs"]):
         raise ValueError("This intake expects one T1w/BOLD image and sidecar per visit")
-    for name in ("dataset_description.json", "participants.tsv", "participants.json", ".bidsignore"):
+    for name in ("dataset_description.json", ".bidsignore"):
         if (source / name).is_file():
             records.append(copy_verified(source / name, root / "bids" / name))
     copy_verified(cfg["source_phase_evidence"], root / "qc/phase_evidence.json")

@@ -85,7 +85,6 @@ def fetch(root, cache=None, source='bundled'):
                if key in group and ':' not in group[key]}
     write_json(bids/'sub-toy001/ses-M000/func'/ (stem+'_task-rest_bold.json'), group)
     write_json(bids/'dataset_description.json', dict(Name='Public reproducibility demo: ds000030 1.0.0 sub-10159', BIDSVersion='1.10.0', DatasetType='raw', License='CC0', SourceDatasets=[{'DOI':spec['doi'], 'URL':spec['source']}]))
-    (bids/'participants.tsv').write_text('participant_id\nsub-toy001\n')
     image = nib.load(next(bids.glob('sub-*/ses-*/func/*.nii.gz')))
     if len(group['SliceTiming']) != image.shape[2] or image.header.get_dim_info()[2] != 2 or abs(group['RepetitionTime']-image.header.get_zooms()[3]) > 1e-5:
         raise ValueError('Public BOLD header/metadata slice count, axis or TR mismatch')

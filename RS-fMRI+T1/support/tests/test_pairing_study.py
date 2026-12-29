@@ -120,20 +120,29 @@ def test_two_real_bindings_and_incomplete_report(study, tmp_path):
                     '--root', study, '--pilot-inputs', pilot], check=True)
     for arm in cohort.ARMS:
         root = pilot / arm
-        copied = {p.relative_to(root).as_posix(): sha(p) for p in (root / 'nifti_from_dicom').rglob('*')
+        input_root = root / 'Step2_dcm to nifti'
+        bids_root = root / 'Step3_bids'
+        copied = {p.relative_to(root).as_posix(): sha(p) for p in input_root.rglob('*')
                   if p.is_file()}
         assert len(copied) == 4
-        subprocess.run([sys.executable, bids, root], check=True)
+        subprocess.run([sys.executable, bids, root, input_root, '--bids', bids_root], check=True)
         arm_mapping = json.loads((root / 'metadata/bids_path_mapping.json').read_text())['files']
         assert {entry['original'] for entry in arm_mapping} == set(copied)
+        output_inodes = set()
         for entry in arm_mapping:
-            assert not (root / entry['original']).exists()
-            assert ('backup' in entry) == entry['original'].endswith('.json')
-            assert sha(root / entry.get('backup', entry['bids'])) == copied[entry['original']]
-        for record in read(root / 'bids/sourcedata/conversion/conversion-hashes.csv'):
+            source, target = root / entry['original'], root / entry['bids']
+            assert source.is_file() and sha(source) == copied[entry['original']]
+            assert target.is_file() and source.stat().st_ino != target.stat().st_ino
+            if entry['original'].endswith('.json'):
+                assert sha(root / entry['backup']) == copied[entry['original']]
+            else:
+                assert sha(target) == copied[entry['original']]
+                output_inodes.add(target.stat().st_ino)
+        assert len(output_inodes) == 2
+        for record in read(bids_root / 'sourcedata/conversion/conversion-hashes.csv'):
             iid = record['SOURCE_IMAGE_ID']
-            backup = root / f'bids/sourcedata/conversion/original-json/I{iid}.json'
-            sidecar = (root / 'bids' / record['BIDS_NIFTI']).with_suffix('').with_suffix('.json')
+            backup = bids_root / f'sourcedata/conversion/original-json/I{iid}.json'
+            sidecar = (bids_root / record['BIDS_NIFTI']).with_suffix('').with_suffix('.json')
             assert sha(backup) == record['ORIGINAL_JSON_SHA256']
             assert sha(sidecar) == record['CONVERTED_JSON_SHA256']
             expected = dict(json.loads(backup.read_text()), ADNISubjectID=PERSON, ImageID=iid,
@@ -142,7 +151,7 @@ def test_two_real_bindings_and_incomplete_report(study, tmp_path):
                 expected['TaskName'] = 'rest'
             assert json.loads(sidecar.read_text()) == expected
         subprocess.run([sys.executable, prepare, root], check=True)
-        receipt, = (root / '02-bids/binding').glob('*receipt.json')
+        receipt = root / 'metadata/binding/07.binding-receipt.json'
         bound = fc.binding.verify_plan(receipt, PERSON + ':2020-01-01:I200')
         assert bound['t1_image_id'] == plan[arm]
         hashes.add((bound['epi']['NIFTI_SHA256'], bound['epi']['JSON_SHA256']))

@@ -1,8 +1,8 @@
 """Synthetic participant ZIPs, multi-site merges, and review of relocated evidence."""
+import fcntl
 from hashlib import sha256
 import json
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import zipfile
@@ -14,7 +14,8 @@ from test_study_commands import cli, make_existing_original, study_inputs
 from test_xcpd_integrated import finalrow
 from support.pipeline import _xcpd_review as xcpd
 from support.pipeline._shared import read, sha, write
-from support.start._study import PIPELINE, template
+from support.start._study import PIPELINE, STEP2_DIR, STEP3_DIR, template
+from support.workflow._archive_files import Bundle, FORMAT
 
 SCRIPT = Path(__file__).resolve().parents[1] / 'workflow/00_26_archive.py'
 
@@ -59,7 +60,6 @@ def sample(root, number='9999', epi='200', t1='100', legacy=False):
         put(attempt / 'output_validation.json', dict(xcpd_status='success'))
         put(attempt / 'derivatives' / sub / 'test.tsv', 'FC')
     else:
-        write(bids / 'participants.tsv', [dict(participant_id=sub, site='999')])
         (root / 'metadata').mkdir()
         write(root / 'metadata/bids_session_mapping.tsv', [dict(subject_id=person, bids_subject_id=sub,
               bids_session_id=session, epi_image_id='I'+epi, t1_image_id='I'+t1, epi_date='2020-01-01', t1_date='2020-01-01')])
@@ -92,8 +92,10 @@ def test_legacy_pack_keeps_holds_and_deduplicates(tmp_path):
     assert (target / 'original/999_S_9998/T1/held.json').exists()
     assert (target / 'derivatives/xcp_d/sub-ADNI999S9999/test.tsv').read_text() == 'FC'
     assert (target / 'derivatives/fmriprep/sub-ADNI999S9999.html').is_file()
-    assert len(read(target / 'bids/participants.tsv')) == 1
-    assert json.loads((target / 'metadata/archive-merge.json').read_text())['imaging_review'] == 'storage_only'
+    assert not (target / 'bids/participants.tsv').exists()
+    receipt = json.loads((target / 'metadata/archive-merge.json').read_text())
+    assert receipt['bids_participants'] == 1
+    assert receipt['imaging_review'] == 'storage_only'
     assert 'Storage-only' in cli('🔴07-quality-control/code/06_00_review_cohort.py', target, 'iqms', success=False).stderr
     assert (root / 'runs/ADNI999S9999/work/skip.log').exists()
 
@@ -103,10 +105,24 @@ def test_independent_batches_and_collisions(tmp_path):
     for index, dest in enumerate((a, b)):
         root = tmp_path / f'host {index}'
         sample(root, str(9999-index), str(200+index), str(100+index))
+        bids = root / 'bids'
+        if index:
+            bids = bids.rename(root / STEP3_DIR)
+            (bids / 'participants.tsv').write_bytes(b'\xff')
+            put(bids / 'task-rest_bold.json', 'invalid')
+        else:
+            write(bids / 'participants.tsv', [dict(participant_id='sub-999S9999', site='999')])
+            put(bids / 'task-rest_bold.json', {'TaskName': 'rest'})
         archive('pack', root, '--output', dest)
         assert 'new output' in archive('pack', root, '--output', dest, fail=True)
     archive('merge', a, b, '--output', merged)
-    assert [r['participant_id'] for r in read(merged / 'bids/participants.tsv')] == ['sub-999S9998', 'sub-999S9999']
+    assert json.loads((merged / 'metadata/archive-merge.json').read_text())['bids_participants'] == 2
+    for name in ('participants.tsv', 'task-rest_bold.json'):
+        assert not (merged / 'bids' / name).exists()
+        for index, directory in enumerate(('bids', STEP3_DIR)):
+            original = tmp_path / f'host {index}' / directory / name
+            evidence = merged / 'archive-records' / f'batch-{index+1:04d}' / 'cohort_metadata/evidence/bids' / name
+            assert evidence.read_bytes() == original.read_bytes()
     assert len(read(merged / 'metadata/bids_session_mapping.tsv')) == 2
     assert len(list((merged / 'derivatives/fmriprep').glob('sub-*'))) == 2
     assert len(list((merged / '03-imaging/analysis').rglob('test.tsv'))) == 2
@@ -122,6 +138,49 @@ def test_independent_batches_and_collisions(tmp_path):
     assert not bad.exists()
     damaged.unlink()
     assert 'Missing' in archive('verify', b, fail=True)
+
+
+def test_old_archive_keeps_optional_metadata_only_as_evidence(tmp_path):
+    root = tmp_path / 'source'
+    subject = sample(root)
+    bids = root / 'bids'
+    sub = 'sub-999S9999'
+    row = dict(participant_id='other', site='999')
+    person = Bundle(subject, bids_subject=sub, participant=row, status='BIDS', pairs=[], images=[], review=[])
+    person.add('bids/dataset_description.json', bids / 'dataset_description.json')
+    for path in (bids / sub).rglob('*.*'):
+        person.add(path.relative_to(root), path)
+    shared = Bundle('cohort_metadata', subjects=[subject])
+    task = put(bids / 'task-rest_bold.json', {'TaskName': 'rest'})
+    shared.add('bids/task-rest_bold.json', task)
+    packages = tmp_path / 'packages'
+    packages.mkdir()
+    archives = dict(bundle.write(packages) for bundle in (person, shared))
+    workbook = put(packages / 'processing_master.xlsx', 'synthetic')
+    put(packages / 'archive-index.json', dict(format=FORMAT, archives=archives, workbook_sha256=sha(workbook)))
+    dest = tmp_path / 'restored'
+    archive('merge', packages, '--output', dest)
+    records = dest / 'archive-records'
+    manifest = records / 'batch-0001' / subject / 'manifest.json'
+    assert json.loads(manifest.read_text())['participant'] == row
+    assert (records / 'batch-0001/cohort_metadata/evidence/bids/task-rest_bold.json').read_bytes() == task.read_bytes()
+    assert not (dest / 'bids/participants.tsv').exists()
+    assert not (dest / 'bids/task-rest_bold.json').exists()
+
+
+@pytest.mark.parametrize('folder, state', [(STEP2_DIR, 'metadata'), ('nifti_from_dicom', '02-bids')])
+def test_pack_original_only_honors_active_lock(tmp_path, folder, state):
+    root = tmp_path / 'study'
+    original = put(root / folder / '999_S_9999/EPI/999_S_9999_EPI_2020-01-01_I200.json', {})
+    lock = put(root / state / '.running.lock', '')
+    output = tmp_path / 'packages'
+    with lock.open('a') as stream:
+        fcntl.flock(stream, fcntl.LOCK_EX)
+        archive('pack', root, '--output', output, fail=True)
+        assert not output.exists()
+    archive('pack', root, '--output', output)
+    with zipfile.ZipFile(output / '999_S_9999.zip') as package:
+        assert package.read('original/' + str(original.relative_to(root / folder))) == original.read_bytes()
 
 
 @pytest.mark.parametrize('member', ['../escape', '/outside', 'bids/../evil', 'bids/other/foreign', 'C:\\unsafe'])
@@ -173,7 +232,8 @@ def test_multiple_visits_share_one_t1_and_restore_report_links(tmp_path):
         assert len(meta['pairs']) == 2
         assert not any(str(rel) in name for name in meta['files'])
     archive('merge', archive_dir, '--output', dest)
-    assert len(read(dest / 'bids/participants.tsv')) == 1
+    assert not (dest / 'bids/participants.tsv').exists()
+    assert not (dest / 'bids/task-rest_bold.json').exists()
     assert len(read(dest / 'metadata/bids_session_mapping.tsv')) == 2
     assert len(list((dest / 'bids/sub-999S9999').glob('*/anat/*.nii.gz'))) == 2
     link = dest / 'derivatives/fmriprep' / rel
@@ -184,14 +244,41 @@ def test_multiple_visits_share_one_t1_and_restore_report_links(tmp_path):
 def test_real_study_entrypoints_archive(tmp_path):
     study = tmp_path / 'study'
     study_inputs(study)
-    make_existing_original(tmp_path, study / 'nifti_from_dicom')
+    make_existing_original(tmp_path, study / STEP2_DIR)
     cli('🔴01-selection/code/01_00_select_scans.py', study)
     cli('🔴03-bids/code/02_00_prepare_bids.py', study)
     cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study)
-    archive('pack', study, '--output', tmp_path / 'packed')
+    put(study / 'metadata/binding-2/unrelated.json', {})
+    put(study / 'metadata/nifti.json', {})
+    put(study / STEP2_DIR / 'sourcedata/conversion/conversion.json', {'source': 'Step 2'})
+    assert '1 participants' in archive('pack', study / STEP3_DIR, '--dry-run')
+    archive('pack', study / STEP2_DIR, '--output', tmp_path / 'packed')
+    archive('verify', tmp_path / 'packed')
+    mapping = json.loads((study / 'metadata/bids_path_mapping.json').read_text())['files']
+    with zipfile.ZipFile(tmp_path / 'packed/999_S_9999.zip') as package:
+        files = json.loads(package.read('manifest.json'))['files']
+        for entry in mapping:
+            src = 'original/' + entry['original'].removeprefix(STEP2_DIR + '/')
+            dst = 'bids/' + entry['bids'].removeprefix(STEP3_DIR + '/')
+            assert files[src]['sha256'] == sha(study / entry['original'])
+            if src.endswith('.nii.gz'):
+                assert files[src]['member'] == files[dst]['member']
     archive('merge', tmp_path / 'packed', '--output', tmp_path / 'restored')
-    for path in (study / 'bids').glob('sub-*/ses-*/*/*'):
-        assert sha(path) == sha(tmp_path / 'restored' / path.relative_to(study))
+    for entry in mapping:
+        restored = tmp_path / 'restored'
+        src = restored / 'original' / Path(entry['original']).relative_to(STEP2_DIR)
+        dst = restored / 'bids' / Path(entry['bids']).relative_to(STEP3_DIR)
+        assert sha(src) == sha(study / entry['original']) and not src.samefile(dst)
+    evidence = tmp_path / 'restored/archive-records/batch-0001/cohort_metadata/evidence'
+    assert (evidence / '02-bids/binding/07.binding-receipt.json').is_file()
+    assert (evidence / 'metadata/bids_path_mapping.json').is_file()
+    assert json.loads((evidence / 'original/sourcedata/conversion/conversion.json').read_text()) == {'source': 'Step 2'}
+    assert not any((evidence / 'metadata' / name).exists()
+                   for name in ('current.json', 'nifti.json', 'binding', 'binding-2'))
+    for original in (study / STEP3_DIR / 'sourcedata/conversion/original-json').glob('*.json'):
+        assert sha(original) == sha(evidence / 'bids' / original.relative_to(study / STEP3_DIR))
+    for path in (study / STEP3_DIR).glob('sub-*/ses-*/*/*'):
+        assert sha(path) == sha(tmp_path / 'restored/bids' / path.relative_to(study / STEP3_DIR))
 
 
 @pytest.mark.parametrize('repaired', [False, True])
@@ -201,23 +288,23 @@ def test_relocated_review_checks_original_execution_and_phase(tmp_path, repaired
     study = tmp_path / 'study'
     tables = study_inputs(study)
     write(tables / 'MAYO_GO2.csv', [mayo_phase_row('200', 'AP')])
-    make_existing_original(tmp_path, study / 'nifti_from_dicom')
+    make_existing_original(tmp_path, study / STEP2_DIR)
     if repaired:
-        original, = (study / 'nifti_from_dicom').glob('*/EPI/*.json')
+        original, = (study / STEP2_DIR).glob('*/EPI/*.json')
         meta = json.loads(original.read_text())
         del meta['PhaseEncodingDirection']
         put(original, meta)
     cli('🔴01-selection/code/01_00_select_scans.py', study)
     cli('🔴03-bids/code/02_00_prepare_bids.py', study)
     cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study)
-    receipt = study / '02-bids/binding/07.binding-receipt.json'
+    receipt = study / 'metadata/binding/07.binding-receipt.json'
     if repaired:
         revised = tmp_path / 'revised binding'
         cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study, '--binding-dir', revised)
         put(revised / 'unrelated.json', {})
         receipt = revised / receipt.name
-        raw, = (study / 'bids').glob('sub-*/ses-*/func/*.json')
-        fixed = revised / 'metadata' / raw.relative_to(study / 'bids')
+        raw, = (study / STEP3_DIR).glob('sub-*/ses-*/func/*.json')
+        fixed = revised / 'metadata' / raw.relative_to(study / STEP3_DIR)
         hashes = sha(raw), sha(fixed)
         assert hashes[0] != hashes[1]
     plan, = json.loads((receipt.parent / '05.execution-plans.json').read_text())
@@ -270,7 +357,7 @@ def test_relocated_review_checks_original_execution_and_phase(tmp_path, repaired
         assert 'path' in archive('pack', study, '--output', tmp_path / 'redirected', fail=True)
         fixed.unlink()
         saved.rename(fixed)
-    t1, = (study / 'bids').glob('sub-*/ses-*/anat/*.json')
+    t1, = (study / STEP3_DIR).glob('sub-*/ses-*/anat/*.json')
     original = t1.read_bytes()
     t1.write_bytes(original + b'\n')
     assert 'changed' in archive('pack', study, '--output', tmp_path / 'changed', fail=True)
@@ -288,7 +375,7 @@ def test_relocated_review_checks_original_execution_and_phase(tmp_path, repaired
     if repaired:
         assert load_workbook(dest / 'processing_master.xlsx').active['H2'].value == 'j-'
         relocated, = (dest / 'archive-records').glob('*/999_S_9999/evidence/02-bids/binding/metadata/*/*/func/*.json')
-        raw_copy = dest / raw.relative_to(study)
+        raw_copy = dest / 'bids' / raw.relative_to(study / STEP3_DIR)
         assert (sha(raw_copy), sha(relocated)) == hashes
         for path in (raw_copy, relocated):
             saved = path.read_bytes()

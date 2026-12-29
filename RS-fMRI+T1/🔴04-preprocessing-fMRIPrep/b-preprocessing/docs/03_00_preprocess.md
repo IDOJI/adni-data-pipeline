@@ -4,7 +4,7 @@
 
 ## Select the binding
 
-[Run Step 4B](../README.md#run) with the study folder. Step 4A records the active binding in `02-bids/current.json`. Repeat Step 4A after each new conversion. The first receipt is `02-bids/binding/07.binding-receipt.json`.
+[Run Step 4B](../README.md#run) with the study folder. Step 4A records the active binding in `metadata/current.json` as a local receipt path and hash. Repeat Step 4A after each new conversion. The default receipt is `metadata/binding/07.binding-receipt.json`. Legacy studies may use `02-bids/binding/`.
 
 - If several receipts exist without an active record, add `--binding "/path/to/07.binding-receipt.json"`. An explicit `--bids` must match the verified dataset.
 - To process a subset, add `--pairs "/path/to/keys.txt"` on the first run. Use one verified `EPI_KEY` per line from the [Step 4A execution manifest](../../a-preparation/docs/02_08_verify_image_pairs.md).
@@ -15,7 +15,7 @@
 In this synthetic pair, EPI I901 was acquired on January 1 and T1w I902 on January 4. The two Image IDs identify one BIDS session even when the acquisition dates differ.
 
 ```text
-bids/
+Step3_bids/
 └── sub-999S9999/ses-EPII901T1I902/
     ├── anat/sub-999S9999_ses-EPII901T1I902_T1w.{nii.gz,json}
     └── func/sub-999S9999_ses-EPII901T1I902_task-rest_bold.{nii.gz,json}

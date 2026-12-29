@@ -143,7 +143,7 @@ def test_nifti_step_from_downloaded_dicom(tmp_path, participant_root):
     result = subprocess.run(args, cwd=tmp_path, text=True, capture_output=True)
     assert result.returncode == 0, result.stderr
 
-    original = tmp_path / 'chosen NIfTI folder' if participant_root else study / 'nifti_from_dicom'
+    original = tmp_path / 'chosen NIfTI folder' if participant_root else study / 'Step2_dcm to nifti'
     expected_images = {}
     step2_records = {row['SOURCE_IMAGE_ID']: row for row in read(original / direct.EVIDENCE / 'conversion-hashes.csv')}
     assert set(step2_records) == {'100', '200', '201'}
@@ -348,7 +348,7 @@ def test_v4_pair_layout_preserves_cross_date_and_reused_t1(tmp_path, direct_dico
     else:
         step2 = Path(__file__).resolve().parents[2] / '🔴02-dicom-to-nifti/code/02_00_convert_dicom.py'
         subprocess.run([sys.executable, step2, tmp_path, '--dicom', dicom], check=True)
-        prepared = tmp_path / 'nifti_from_dicom/999_S_9999'
+        prepared = tmp_path / 'Step2_dcm to nifti/999_S_9999'
         assert sorted(p.name for p in prepared.glob('T1/*')) == [
             '999_S_9999_T1_2019-12-30_I100.json', '999_S_9999_T1_2019-12-30_I100.nii.gz']
         assert len(list(prepared.glob('EPI/*.nii.gz'))) == 2
@@ -360,16 +360,16 @@ def test_v4_pair_layout_preserves_cross_date_and_reused_t1(tmp_path, direct_dico
         assert failure.returncode and 'Study output changed' in failure.stderr
         assert not (tmp_path / 'metadata/bids_path_mapping.json').exists()
         manifest.write_bytes(saved)
-        # Even managed Step 2 results can be renamed while Step 1 is unavailable.
+        # Even managed Step 2 results can be copied while Step 1 is unavailable.
         parked = receipt.rename(tmp_path / 'parked-receipt.json')
         subprocess.run(args, check=True)
         parked.rename(receipt)
-    dataset = tmp_path / 'bids'
+    dataset = tmp_path / ('bids' if direct_dicom else 'Step3_bids')
     evidence = read(metadata.verify_conversion(dataset, receipt))
     assert len(evidence) == 4 and {r['SOURCE_IMAGE_ID'] for r in evidence} == {'100', '200', '201'}
     if not direct_dicom:
         run = json.loads((dataset / direct.EVIDENCE / 'conversion.json').read_text())
-        assert (run['source_layout'], run['sidecar_fields_version']) == ('Renamed', 1)
+        assert (run['source_layout'], run['sidecar_fields_version']) == ('Copied', 1)
         for row in evidence:
             iid = row['SOURCE_IMAGE_ID']
             backup = dataset / direct.EVIDENCE / 'original-json' / f'I{iid}.json'
@@ -388,7 +388,9 @@ def test_v4_pair_layout_preserves_cross_date_and_reused_t1(tmp_path, direct_dico
         with pytest.raises(ValueError, match='Original JSON changed'):
             metadata.verify_conversion(dataset, receipt)
         backup.write_bytes(saved)
-    assert read(dataset / 'participants.tsv') == [{'participant_id': 'sub-999S9999'}]
+        assert not (dataset / 'participants.tsv').exists()
+        assert not (dataset / 'task-rest_bold.json').exists()
+        assert 'task_metadata_sha256' not in run
     t1_hashes = set()
     for iid in ('200', '201'):
         ses = 'ses-EPII' + iid + 'T1I100'
@@ -533,7 +535,8 @@ def test_philips_repair_is_pinned_to_mapped_epi_and_stage_one_nfq(tmp_path, use_
         metadata.prepare_metadata(dataset, proof, hashes, out, philips_nfq=source)
     with pytest.raises(ValueError, match='fingerprint changed'):
         binding.verify_plan(out / binding.NAMES['receipt'], plan['epi_key'])
-    assert not list(original.glob('*/EPI/*I200.json'))
+    original_epi, = original.glob('*/EPI/*I200.json')
+    assert original_epi.read_bytes() == (dataset / direct.EVIDENCE / 'original-json/I200.json').read_bytes()
     assert 'SliceTiming' not in json.loads(raw.read_text())
     assert {p: sha(p) for p in dataset.rglob('*') if p.is_file()} == baseline
 

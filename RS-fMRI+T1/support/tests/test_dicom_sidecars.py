@@ -80,7 +80,7 @@ else:
     command = step2_command(tmp_path)
     result = subprocess.run([sys.executable, '-I', '-B', command, study], cwd=tmp_path,
                             env={'PATH': str(tmp_path)}, capture_output=True, text=True)
-    return result, dicom, study / 'nifti_from_dicom'
+    return result, dicom, study / 'Step2_dcm to nifti'
 
 
 @pytest.mark.parametrize('modality,payload', [
@@ -102,7 +102,8 @@ def test_step2_preserves_sidecar_and_provenance(tmp_path, modality, payload):
     assert row['DICOM_MANIFEST_SHA256'] == sha(manifest)
     assert json.loads(manifest.read_text())['instances'] == [
         dict(file=dicom.name, sop_instance_uid='1.2.100.1', sha256=sha(dicom))]
-    handoff = json.loads((output.parent / '02-bids/nifti.json').read_text())
+    assert not (output.parent / '02-bids').exists()
+    handoff = json.loads((output.parent / 'metadata/nifti.json').read_text())
     assert handoff['sha256'] == sha(evidence / 'conversion.json')
 
 
@@ -121,4 +122,4 @@ def test_step2_holds_invalid_sources_without_handoff(tmp_path, payload, folder_d
     assert row['status'] == 'held'
     assert reason in row['reason']
     assert not read(evidence / 'conversion-hashes.csv')
-    assert not (output.parent / '02-bids/nifti.json').exists()
+    assert not (output.parent / 'metadata/nifti.json').exists()

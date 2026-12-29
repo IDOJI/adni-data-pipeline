@@ -37,7 +37,7 @@ ADNI_WORK_DIR="${ADNI_WORK_DIR:-$HOME/adni-work}"
 
 ## 🟩 Output
 
-Each scan in [`nifti_from_dicom/<PTID>/`](docs/02_00_convert_dicom.md#participant-folders) has a NIfTI image and a matching JSON file in `EPI/` or `T1/`. The JSON bytes remain unchanged from dcm2niix.
+Each scan in [`Step2_dcm to nifti/<PTID>/`](docs/02_00_convert_dicom.md#participant-folders) has a NIfTI image and a matching JSON file in `EPI/` or `T1/`. The JSON bytes remain unchanged from dcm2niix.
 
 ## 🟩 Next
 

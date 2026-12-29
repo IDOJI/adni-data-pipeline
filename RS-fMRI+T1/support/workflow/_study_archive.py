@@ -9,6 +9,9 @@ import re
 from support.workflow._archive_files import Bundle, FORMAT, INDEX, PTID, SHARED, checked, destination, digest, encoded, require
 from support.pipeline._shared import read
 from support.pipeline import _scan_contract as _selection_identity
+from support.start._study import STEP2_DIR, STEP3_DIR, bids_state_dir, study_bids
+
+OPTIONAL_BIDS_FILES = ('participants.tsv', 'task-rest_bold.json')
 MAPPING_FIELDS = _selection_identity.MAPPING_FIELDS
 image_id = _selection_identity.image_id
 pair_session_id = _selection_identity.pair_session_id
@@ -77,10 +80,10 @@ def mapped_row(meta):
 def discover(root, original=None, dataset=None):
     legacy = (root / 'inputs/raw').is_dir() and not (root / '03-imaging').exists()
     imaging = root if legacy else root / '03-imaging'
-    raw = original or root / ('inputs/raw' if legacy else 'nifti_from_dicom')
-    bids = dataset or root / 'bids'
-    if not dataset and not bids.exists() and (root / '02-bids/rawdata').exists():
-        bids = root / '02-bids/rawdata'
+    raw = original or root / ('inputs/raw' if legacy else STEP2_DIR)
+    if not legacy and not original and not raw.is_dir():
+        raw = root / 'nifti_from_dicom'
+    bids = dataset or study_bids(root) or root / 'bids'
     if legacy:
         require(not dataset, 'A legacy runtime already has separate per-participant BIDS roots.')
         bids = None
@@ -91,7 +94,7 @@ def discover(root, original=None, dataset=None):
         subject = ptid(label)
         if subject not in people:
             people[subject] = Bundle(subject, layout='legacy' if legacy else 'study', pairs=[],
-                                     status='unprocessed', bids_subject='', participant={}, images=[], review=[])
+                                     status='unprocessed', bids_subject='', images=[], review=[])
         return people[subject].meta
 
     for p in ([] if original else directories(raw)) + directories(imaging / 'results'):
@@ -114,13 +117,6 @@ def discover(root, original=None, dataset=None):
                 require(not data['bids_subject'], 'Duplicate subject labels.')
                 data.update(bids_subject=p.name, status='BIDS')
                 datasets[data['subject']] = bids
-        table = bids / 'participants.tsv'
-        if table.is_file():
-            for row in read(table, ['participant_id']):
-                data = person(row['participant_id'])
-                require(not data['participant'] and row['participant_id'] == data['bids_subject'],
-                        'Missing or duplicate BIDS participant.')
-                data['participant'] = row
         mapping = root / 'metadata/bids_session_mapping.tsv'
         if mapping.is_file():
             for row in read(mapping, MAPPING_FIELDS[:7]):
@@ -227,7 +223,7 @@ def archive_binding(root, people, shared, datasets):
         current = read_handoff(root)
         if current and current.action != 'bind':
             return {}
-        receipt = current.receipt if current else root / '02-bids/binding/07.binding-receipt.json'
+        receipt = current.receipt if current else bids_state_dir(root) / 'binding/07.binding-receipt.json'
         if not current and not receipt.is_file():
             return {}
         expected = digest(receipt)
@@ -285,7 +281,15 @@ def populate(root, info, include_work):
     prepared = {}
     if not legacy:
         prepared = archive_binding(root, people, shared, datasets)
-        for name in ('metadata', '01-selection', 'review'):
+        metadata = root / 'metadata'
+        skip = set()
+        if bids_state_dir(root) == metadata and metadata.is_dir():
+            skip = {'current.json', 'nifti.json'}
+            skip.update(p.name for p in metadata.iterdir() if re.fullmatch(r'binding(?:-\d+)?', p.name))
+        tree(shared, metadata, 'evidence/metadata', skip=skip, allowed=root)
+        if raw == root / STEP2_DIR:
+            tree(shared, raw / 'sourcedata/conversion', 'evidence/original/sourcedata/conversion', allowed=raw)
+        for name in ('01-selection', 'review'):
             tree(shared, root / name, 'evidence/' + name, allowed=root)
         for name in ('postprocessing', 'resources', 'cohort.json', 'processed-pairs.json', 'preprocessed-pairs.json',
                      'preprocessing.yaml', 'xcpd.json', 'finalization.json', 'clinical', 'inclusion'):
@@ -295,8 +299,8 @@ def populate(root, info, include_work):
         if datasets:
             dataset = next(iter(datasets.values()))
             for path in sorted(dataset.iterdir()):
-                if not path.name.startswith(('sub-', '.')) and path.name not in ('participants.tsv', 'dataset_description.json'):
-                    prefix = 'evidence/bids' if path.name == 'sourcedata' else 'bids'
+                if not path.name.startswith(('sub-', '.')) and path.name != 'dataset_description.json':
+                    prefix = 'evidence/bids' if path.name in ('sourcedata', *OPTIONAL_BIDS_FILES) else 'bids'
                     tree(shared, path, Path(prefix) / path.name, allowed=dataset.resolve())
         if (imaging / 'processed-pairs.json').is_file():
             from support.workflow._archive_review import capture
@@ -319,6 +323,9 @@ def populate(root, info, include_work):
             dataset = datasets[subject]
             bundle.add('bids/dataset_description.json', dataset / 'dataset_description.json')
             tree(bundle, dataset / sub, 'bids/' + sub, allowed=dataset.resolve())
+            if legacy:
+                for name in OPTIONAL_BIDS_FILES:
+                    tree(bundle, dataset / name, Path('evidence/bids') / name, allowed=dataset.resolve())
             for row in data['pairs']:
                 session = dataset / sub / row['bids_session_id']
                 if session.is_dir():
@@ -404,12 +411,15 @@ def master(directory, subjects):
 
 
 def pack(root, output, *, include_work=False, dry_run=False, original=None, dataset=None):
+    if (root.name in (STEP2_DIR, STEP3_DIR) and (root.parent / STEP2_DIR).is_dir()
+            and (root.parent / STEP3_DIR / 'dataset_description.json').is_file()):
+        root = root.parent
     for source in (original, dataset):
         require(source is None or source.is_dir(), f'Missing input directory: {source}')
     with ExitStack() as locks:
         if not dry_run:
-            for name in ('01-selection', '02-bids', '03-imaging'):
-                path = root / name / '.running.lock'
+            for folder in (root / '01-selection', bids_state_dir(root), root / '03-imaging'):
+                path = folder / '.running.lock'
                 if path.is_file():
                     file = locks.enter_context(path.open('rb'))
                     fcntl.flock(file, fcntl.LOCK_SH | fcntl.LOCK_NB)

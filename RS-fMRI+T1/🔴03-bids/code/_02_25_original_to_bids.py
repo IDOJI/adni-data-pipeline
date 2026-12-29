@@ -1,16 +1,16 @@
 """Build Image ID sessions and preserve the original NIfTI and JSON bytes."""
 from collections import defaultdict
-from contextlib import suppress
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import hashlib
 import json
 import os
 import re
+import shutil
 
 from support.pipeline import _scan_contract as conversion
 from support.pipeline._shared import REPO, new_output, read, read_json, sha, write
-from support.start._study import read_handoff, save_handoff
+from support.start._study import STEP3_DIR, handoff_path, read_handoff, save_handoff
 
 AUDIT_FIELDS = conversion.AUDIT_FIELDS
 EVIDENCE = conversion.EVIDENCE
@@ -129,7 +129,6 @@ def source_files(original, rows, dataset):
     managed, step2 = managed_records(original)
     if managed is not None and set(managed) != {row['IMAGE_ID'] for row in rows}:
         raise ValueError('Participant files differ from the Step 2 conversion evidence')
-    device = dataset.stat().st_dev
     files, sources = {}, {}
     for row in rows:
         iid = row['IMAGE_ID']
@@ -139,8 +138,6 @@ def source_files(original, rows, dataset):
             if not path.is_file() or path.resolve() != path:
                 raise ValueError(f'Missing or redirected NIfTI/JSON file: {path}')
             files[path] = fingerprint(path)
-            if files[path][0] != device:
-                raise ValueError('Renaming requires the same filesystem for inputs and BIDS')
         nifti_hash, json_hash = sha(image), sha(sidecar)
         meta = read_json(sidecar)
         if not isinstance(meta, dict):
@@ -167,17 +164,22 @@ def write_bids_metadata(dataset, scans):
         write(dataset / sub / ses / f'{sub}_{ses}_scans.tsv', files)
     conversion.save(dataset / 'dataset_description.json', dict(Name='ADNI resting-state study', BIDSVersion='1.10.0',
          DatasetType='raw', GeneratedBy=[{'Name': conversion.GENERATOR}]))
-    subjects = sorted({sub for sub, _ in scans})
-    write(dataset / 'participants.tsv', [{'participant_id': s} for s in subjects], ['participant_id'])
     (dataset / 'README').write_text(
         'Each session contains resting BOLD and T1w scans identified by their ADNI Image IDs. '
         'See sourcedata/conversion/conversion-audit.tsv for the acquisition dates.\n')
 
 
+def copy_verified(source, target, digest):
+    """Write an independent copy and check it against the original acquisition."""
+    shutil.copyfile(source, target)
+    if sha(target) != digest:
+        raise ValueError(f'Copy differs from the original file: {source}')
+
+
 def prepare_layout(original, dataset, pairs, sources, step2):
-    """Write dataset-level metadata and plan the two paths for every image."""
+    """Stage independent session files and keep one original JSON per Image ID."""
     scans = defaultdict(list)
-    moves, records, audits = [], [], []
+    paths, records, audits = [], [], []
     for epi, t1 in pairs:
         sub = 'sub-' + epi['PTID'].replace('_', '')
         ses = conversion.pair_session_id(epi['IMAGE_ID'], t1['IMAGE_ID'])
@@ -192,33 +194,34 @@ def prepare_layout(original, dataset, pairs, sources, step2):
             published = stem.with_suffix('.json')
             backup = EVIDENCE / 'original-json' / f'I{iid}.json'
             (dataset / backup.parent).mkdir(parents=True, exist_ok=True)
-            conversion.save(dataset / published, conversion.bids_metadata(read_json(sidecar), row))
-            moves.append((source.with_suffix('.nii.gz'), image, None))
-            moves.append((sidecar, published, backup))
+            if not (dataset / backup).exists():
+                copy_verified(sidecar, dataset / backup, sources[iid]['ORIGINAL_JSON_SHA256'])
+            copy_verified(source.with_suffix('.nii.gz'), dataset / image, sources[iid]['NIFTI_SHA256'])
+            conversion.save(dataset / published, conversion.bids_metadata(read_json(dataset / backup), row))
+            paths.append((source.with_suffix('.nii.gz'), image, None))
+            paths.append((sidecar, published, backup))
             scans[sub, ses].append(dict(filename=str(image.relative_to(Path(sub, ses)))))
             records.append(dict(sources[iid], BIDS_NIFTI=str(image),
                                 CONVERTED_JSON_SHA256=sha(dataset / published)))
             audits.append(dict({key: row[key] for key in AUDIT_FIELDS[:5]}, status='converted', reason='',
                                bids_nifti=str(image), bids_session_id=ses))
     write_bids_metadata(dataset, scans)
-    task = dataset / 'task-rest_bold.json'
-    conversion.save(task, {'TaskName': 'rest'})
     directory = dataset / EVIDENCE
     directory.mkdir(parents=True, exist_ok=True)
     conversion.write_evidence(directory, records, audits,
                               [*conversion.HASH_FIELDS, 'ORIGINAL_NIFTI', 'ORIGINAL_JSON_SHA256'],
                               [*AUDIT_FIELDS, 'bids_session_id'], None, None,
-                              source_layout='Renamed', session_scheme='image_ids', original=str(original),
-                              step2=step2, sidecar_fields_version=1, task_metadata_sha256=sha(task))
-    return moves
+                              source_layout='Copied', session_scheme='image_ids', original=str(original),
+                              step2=step2, sidecar_fields_version=1)
+    return paths
 
 
 def mapping_path(study, destination):
     folder = study / 'metadata'
     path = folder / 'bids_path_mapping.json'
     if path.exists() or path.is_symlink():
-        if (destination == study / 'bids' or not (study / '02-bids/current.json').is_file()
-                or path.is_symlink() or not path.is_file()):
+        if (path.is_symlink() or not path.is_file() or destination == study / 'bids'
+                or (destination != study / STEP3_DIR and not handoff_path(study, False).is_file())):
             raise ValueError(f'Path mapping already exists: {path}')
         index = 2
         while path.exists() or path.is_symlink():
@@ -227,12 +230,12 @@ def mapping_path(study, destination):
     return path
 
 
-def write_mapping(path, study, moves):
+def write_mapping(path, study, paths):
     def name(file):
         return str(file.relative_to(study) if file.is_relative_to(study) else file)
 
     entries = []
-    for src, dst, backup in moves:
+    for src, dst, backup in paths:
         entry = dict(original=name(src), bids=name(dst))
         if backup:
             entry['backup'] = name(backup)
@@ -250,49 +253,29 @@ def write_mapping(path, study, moves):
 
 
 def publish_layout(study, dataset, destination, paths, files, mapping):
-    """Keep the mapping if any recovery fails. Never overwrite a restored path."""
-    # One T1 may be used in several sessions. It needs only one JSON backup.
-    moves = list(dict.fromkeys((src, backup or dst) for src, dst, backup in paths))
+    """Publish only a complete dataset. Never move or remove the input files."""
+    for source, expected in files.items():
+        if source.resolve() != source or fingerprint(source) != expected:
+            raise ValueError(f'Input changed during BIDS conversion: {source}')
     generated = layout_files(dataset)
     receipt = destination / EVIDENCE / 'conversion.json'
-    first = {}
-    completed = []
-    publishing = False
+    empty_folder = destination == study / STEP3_DIR and destination.is_dir() and not destination.is_symlink()
     write_mapping(mapping, study, paths)
     try:
-        if destination.exists() or destination.is_symlink():
+        if destination.is_symlink() or (destination.exists() and (not empty_folder or any(destination.iterdir()))):
             raise ValueError('BIDS destination already exists')
         dataset.rename(destination)
-        for src, dst in moves:
-            current = first.get(src, src)
-            if (current.resolve() != current or fingerprint(current) != files[src]
-                    or dst.resolve() != dst or dst.exists()):
-                raise ValueError(f'Input or destination changed before rename: {src}')
-            if src in first:
-                dst.hardlink_to(current)  # One T1 may be shared across several BOLD sessions.
-            else:
-                src.rename(dst)
-                first[src] = dst
-            completed.append((src, dst))
-        publishing = True
         save_handoff(study, 'convert', destination, receipt)
     except BaseException:
-        # An interruption immediately after the atomic replace can leave a valid
-        # current.json. Never roll back the files of an already published study.
-        if publishing and read_handoff(study, pinned=str(receipt)) is not None:
-            raise
-        for src, dst in reversed(completed):
-            if (dst.resolve() != dst or fingerprint(dst) != files[src]
-                    or src.resolve() != src or src.exists()):
-                raise RuntimeError(f'Automatic recovery blocked. Preserve both folders and {mapping}')
-            if dst == first[src]:
-                dst.rename(src)
-            else:
-                dst.unlink()
         if not dataset.exists():
+            # An interruption after the atomic handoff can leave a complete published study.
+            if read_handoff(study, pinned=str(receipt)) is not None:
+                raise
             if layout_files(destination) != generated:
-                raise RuntimeError(f'Preserve both folders for recovery using {mapping}')
+                raise RuntimeError(f'BIDS output changed during publication. Preserve {mapping}')
             destination.rename(dataset)
+            if empty_folder:
+                destination.mkdir(mode=0o700)
         mapping.unlink()
         raise
 
@@ -301,26 +284,23 @@ def layout_files(root):
     return {p.relative_to(root): fingerprint(p) for p in root.rglob('*') if p.is_file() or p.is_symlink()}
 
 
-def rename_to_bids(study, original, destination):
+def copy_to_bids(study, original, destination):
     if not original.is_dir() or original.resolve() != original or original.is_relative_to(REPO):
         raise ValueError(f'Missing or redirected participant folder: {original}')
     if destination.resolve() != destination or destination.is_symlink():
         raise ValueError('Use a new BIDS destination without symbolic links')
     rows = discover_rows(original)
     pairs = list(filename_pairs(rows))
-    new_output(destination, {original / row['PTID'] for row in rows} if original == study else [original])
+    new_output(destination, {original / row['PTID'] for row in rows} if original == study else [original],
+               allow_empty=destination == study / STEP3_DIR)
     mapping = mapping_path(study, destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=destination.parent, prefix='.adni-bids-') as tmp:
-        dataset = Path(tmp) / 'metadata-only'
+        dataset = Path(tmp) / 'dataset'
         dataset.mkdir(mode=0o700)
         files, sources, step2 = source_files(original, rows, dataset)
         plan = prepare_layout(original, dataset, pairs, sources, step2)
         paths = [(src, destination / relative, destination / backup if backup else None)
                  for src, relative, backup in plan]
         publish_layout(study, dataset, destination, paths, files, mapping)
-    folders = {p.parent for p in files} | {p.parent.parent for p in files}
-    for folder in sorted(folders, key=lambda p: len(p.parts), reverse=True):
-        with suppress(OSError):
-            folder.rmdir()
     return len(rows), mapping

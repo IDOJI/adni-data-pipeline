@@ -14,12 +14,14 @@ from ._error_log import StudyErrors
 
 LAB = Path(__file__).resolve().parents[2]
 PIPELINE = LAB / 'support/pipeline'
+STEP2_DIR = 'Step2_dcm to nifti'
+STEP3_DIR = 'Step3_bids'
 
 
 def parser(description, actions=()):
     cli = argparse.ArgumentParser(description=description)
     cli.add_argument('study', metavar='ADNI_WORK_DIR_OR_BIDS',
-                     help='Your private study folder (also accepts its bids/ or 02-bids/rawdata path)')
+                     help=f'Study folder, its {STEP2_DIR} input or its {STEP3_DIR} dataset')
     if actions:
         cli.add_argument('action', choices=actions)
     return cli
@@ -27,10 +29,22 @@ def parser(description, actions=()):
 
 def study_bids(study):
     """Find the standard BIDS location, with a fallback for earlier studies."""
+    named = study / STEP3_DIR
+    if (named / 'dataset_description.json').is_file():
+        return named
     for dataset in (study / 'bids', study / '02-bids/rawdata'):
         if dataset.exists() or dataset.is_symlink():
             return dataset
     return None
+
+
+def bids_state_dir(study):
+    """Keep the numbered layout's handoffs with the study metadata."""
+    metadata = study / 'metadata'
+    if ((study / STEP2_DIR).is_dir() or (study / STEP3_DIR / 'dataset_description.json').is_file()
+            or (metadata / 'current.json').is_file() or (metadata / 'nifti.json').is_file()):
+        return metadata
+    return study / '02-bids'
 
 
 class Handoff(NamedTuple):
@@ -40,7 +54,7 @@ class Handoff(NamedTuple):
 
 
 def handoff_path(study, nifti):
-    path = study / '02-bids' / ('nifti.json' if nifti else 'current.json')
+    path = bids_state_dir(study) / ('nifti.json' if nifti else 'current.json')
     if path.resolve() != path:
         raise ValueError(f'Redirected study record: {path}')
     return path
@@ -120,12 +134,21 @@ def locate_study(args):
     if not args.study.strip():
         raise ValueError('Enter the study folder or its BIDS path.')
     path = Path(args.study).expanduser()
-    study_markers = ('collections', 'LONI_download', '01-selection', '02-bids', '03-imaging', 'bids')
+    if path.name == STEP2_DIR:
+        if path.is_symlink() or not path.is_dir():
+            raise ValueError(f'Missing or redirected Step 2 folder: {path}')
+        if getattr(args, 'action', None) == 'convert':
+            if args.nifti_dir and args.nifti_dir.expanduser().resolve() != path.resolve():
+                raise ValueError('The two Step 2 input paths disagree.')
+            args.nifti_dir = path.resolve()
+        path = path.resolve().parent
+    study_markers = ('collections', 'LONI_download', '01-selection', '02-bids', '03-imaging', 'bids', STEP2_DIR, STEP3_DIR)
     marked_study = any((path / marker).is_dir() for marker in study_markers)
     legacy = path.parts[-2:] == ('02-bids', 'rawdata')
-    named_dataset = legacy or path.name == 'bids'
+    named_dataset = legacy or path.name in ('bids', STEP3_DIR)
     managed = named_dataset and (not marked_study or (path / 'dataset_description.json').is_file())
     if managed:
+        dataset_name = '02-bids/rawdata' if legacy else path.name
         path = path.parent.parent if legacy else path.parent
     root = path.resolve()
     if not root.is_dir() or root.is_relative_to(LAB.parent) or LAB.parent.is_relative_to(root):
@@ -133,10 +156,10 @@ def locate_study(args):
     raw_layout = (not managed and not marked_study
                   and (root.name.casefold() == 'rawdata' or any(p.is_dir() for p in root.glob('sub-*'))))
     if raw_layout or any((p / 'dataset_description.json').is_file() for p in (root, *root.parents)):
-        raise ValueError('Use the study folder, its bids directory or its earlier 02-bids/rawdata path. For external BIDS, pass the study folder '
+        raise ValueError('Use the study folder, its Step3_bids or bids directory or its earlier 02-bids/rawdata path. For external BIDS, pass the study folder '
                          'and use --bids for binding or preprocessing.')
     if managed:
-        use_managed_bids(args, root, root / ('02-bids/rawdata' if legacy else 'bids'))
+        use_managed_bids(args, root, root / dataset_name)
     elif getattr(args, 'action', None) in ('run', 'preprocess') and args.bids is None:
         args.bids = study_bids(root)
         args.inferred_bids = True
@@ -173,6 +196,8 @@ def run(cli, entry, *, args=None, stage=None):
 @contextmanager
 def stage_folder(study, name):
     folder = study / name
+    if folder.is_symlink() or (folder / '.running.lock').is_symlink():
+        raise ValueError(f'Redirected study path: {folder}')
     folder.mkdir(mode=0o700, exist_ok=True)
     with (folder / '.running.lock').open('a') as stream:
         try:

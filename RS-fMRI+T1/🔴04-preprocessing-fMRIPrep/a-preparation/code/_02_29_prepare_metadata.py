@@ -16,18 +16,10 @@ timing_source = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.
 philips_repairs = timing_source.philips_repairs
 
 
-def _shared_task(dataset, run):
-    path = dataset / 'task-rest_bold.json'
-    if (path.resolve() != path or sha(path) != run['task_metadata_sha256']
-            or read_json(path) != {'TaskName': 'rest'}):
-        raise ValueError('Shared resting-task metadata changed or is invalid.')
-    return path
-
-
 def _selected_paths(dataset, proof, evidence):
     """Rebuild every session from Step 1, including each copy of a shared T1w."""
     if proof.get('kind') != conversion.SELECTION_VERSION:
-        raise ValueError('Renamed images require a current Step 1 selection receipt.')
+        raise ValueError('Step 3 images require a current Step 1 selection receipt.')
     rows = conversion.selected_rows(proof)
     by_id = {row['IMAGE_ID']: row for row in rows}
     uids = {row['SERIES_UID'] for row in rows}
@@ -81,22 +73,22 @@ def verify_conversion(dataset, receipt):
     if run.get('source_layout') == 'Original' and not run.get('selection_sha256'):
         raise ValueError('BIDS was organized without a Stage 1 selection. Convert the NIfTI files into a fresh '
                          'BIDS directory with the selection receipt before binding.')
-    renamed = run.get('source_layout') == 'Renamed'
+    participant_input = run.get('source_layout') in ('Copied', 'Renamed')
     version = run.get('sidecar_fields_version', 0)
-    if type(version) is not int or version not in (0, 1) or (version and not renamed):
+    if (type(version) is not int or version not in (0, 1) or (version and not participant_input)
+            or (run.get('source_layout') == 'Copied' and version != 1)):
         raise ValueError('Unsupported Step 3 sidecar fields version.')
-    provenance = run['step2'] if renamed else run
-    if renamed and receipt is None:
-        raise ValueError('Renamed images require a current Step 1 selection receipt.')
+    provenance = run['step2'] if participant_input else run
+    if participant_input and receipt is None:
+        raise ValueError('Step 3 images require a current Step 1 selection receipt.')
     if (provenance is not None and sha(receipt) != provenance['selection_sha256']
             or sha(hashes) != run['evidence_sha256']
             or sha(directory / 'conversion-audit.tsv') != run['audit_sha256']):
         raise ValueError('Direct conversion evidence or selection receipt changed.')
-    if renamed:
+    if participant_input:
         if (run.get('session_scheme') != 'image_ids' or run['selection'] is not None
                 or run['selection_sha256'] is not None or run.get('phase_encoding') or run.get('philips_nfq')):
-            raise ValueError('Unexpected selection or repair records for renamed images.')
-        _shared_task(dataset, run)
+            raise ValueError('Unexpected selection or repair records for Step 3 images.')
         evidence = read(hashes, [*HASH_FIELDS, 'ORIGINAL_NIFTI', 'ORIGINAL_JSON_SHA256'])
         selected = _selected_paths(dataset, proof_files(receipt), evidence)
         signatures = {}
@@ -118,7 +110,7 @@ def verify_conversion(dataset, receipt):
                 or not output.is_file() or not sidecar.is_file()):
             raise ValueError('Recorded BIDS file is missing or moved for I' + iid)
         meta = read_json(sidecar)
-        if renamed:
+        if participant_input:
             source = selected[row['BIDS_NIFTI']]
             if (row['SOURCE_IMAGE_ID'] != source['IMAGE_ID'] or row['SOURCE_PTID'] != source['PTID']
                     or row['STUDY_DATE'] != source['MRI_STUDY_DATE'] or row['MODALITY'] != source['MODALITY']
@@ -147,7 +139,7 @@ def verify_conversion(dataset, receipt):
                 raise ValueError('Original-to-BIDS image changed for I' + iid)
             if not row['DICOM_MANIFEST_SHA256']:
                 continue  # An externally prepared Original pair has no DICOM instance manifest.
-        if renamed and provenance is None and not row['DICOM_MANIFEST_SHA256']:
+        if participant_input and provenance is None and not row['DICOM_MANIFEST_SHA256']:
             continue
         _verify_dicom(directory, row)
     return hashes
@@ -185,8 +177,8 @@ def prepare_metadata(dataset, proof, hashes, out, *, philips_nfq=None):
     evidence = read(hashes, HASH_FIELDS)
     records = [r for r in evidence if r['MODALITY'] == 'EPI']
     run = read_json(dataset / EVIDENCE / 'conversion.json')
-    shared = _shared_task(dataset, run) if run.get('source_layout') == 'Renamed' else None
-    enriched = shared and run.get('sidecar_fields_version') == 1
+    participant_input = run.get('source_layout') in ('Copied', 'Renamed')
+    enriched = participant_input and run.get('sidecar_fields_version') == 1
     staged = evidence if enriched else records
     if enriched:
         selected = _selected_paths(dataset, proof, evidence)
@@ -218,7 +210,7 @@ def prepare_metadata(dataset, proof, hashes, out, *, philips_nfq=None):
                     _verify_dicom(dataset / EVIDENCE, record)
                     conversion.save(copy, {**meta, 'SeriesInstanceUID': uid})
                     record['CONVERTED_JSON_SHA256'] = sha(copy)
-            elif shared:
+            elif participant_input:
                 meta = read_json(copy)
                 if 'ImageID' not in meta or not meta.get('TaskName'):
                     meta.setdefault('ImageID', record['SOURCE_IMAGE_ID'])
@@ -247,8 +239,7 @@ def prepare_metadata(dataset, proof, hashes, out, *, philips_nfq=None):
             publish.rename(target)
         _check_files(target, expected)
         sources = {'preparation_0': target / 'preparation.json'}
-        if shared:
-            sources['task_metadata'] = shared
+        if participant_input:
             for row in evidence:
                 iid = row['SOURCE_IMAGE_ID']
                 if enriched:
