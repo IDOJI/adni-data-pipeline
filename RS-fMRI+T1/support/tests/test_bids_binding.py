@@ -12,11 +12,11 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-STEP = ROOT / '🔴04-preprocessing/a-preparation/code/bids_identity'
+STEP = ROOT / '🔴04-preprocessing-fMRIPrep/a-preparation/code/bids_identity'
 sys.path.insert(0, str(STEP))
-b = import_module('🔴04-preprocessing.a-preparation.code.bids_identity._02_26_bind_pairs')
-g = import_module('🔴04-preprocessing.a-preparation.code.bids_identity._02_21_prepare_pair')
-seeded = import_module('🔴04-preprocessing.a-preparation.code.bids_identity._02_22_prepare_seeded_pair')
+b = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_26_bind_pairs')
+g = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_21_prepare_pair')
+seeded = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_22_prepare_seeded_pair')
 
 
 def csvwrite(p, rows):
@@ -326,7 +326,7 @@ def test_v4_binds_each_epi_to_its_own_cross_date_session(tmp_path, missing_secon
 def test_historical_binding_api_remains_available():
     import inspect
     # Both historical module paths are used in private pipeline scripts.
-    packaged = import_module('🔴04-preprocessing.a-preparation.code.bids_identity._02_26_bind_pairs')
+    packaged = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_26_bind_pairs')
     released = {name for name, fn in inspect.getmembers(b.legacy, inspect.isfunction)
                 if fn.__module__ == b.legacy.__name__ and not name.startswith('_')}
     for api in (b, packaged):
@@ -367,6 +367,6 @@ def test_non_k_slice_axis_used_consistently_by_binding_and_preflight(tmp_path):
     assert b.run(cp)['preprocessing_ready'] == 1
     path = prepare_bound(tmp_path, seeded, cfg, epi)
     settings = yaml.safe_load(path.read_text())
-    preflight = import_module('🔴04-preprocessing.b-preprocessing.code.sessionwise_preprocessing._03_02_make_source_manifest')
+    preflight = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.sessionwise_preprocessing._03_02_make_source_manifest')
     _, visit = preflight.inspect(settings)
     assert visit[0]['slice_axis'] == 'i'

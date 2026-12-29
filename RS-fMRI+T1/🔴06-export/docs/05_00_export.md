@@ -8,4 +8,4 @@ The dispatcher starts the exporter, which reuses two XCP-D helpers and calls R f
 
 [![05_00 calls the shared dispatcher, which invokes 05_01. The exporter uses helpers from 05_03 and calls 05_02 for RDS.](../../../.github/diagrams/05_00_code_export.png)](../../../.github/diagrams/05_00_code_export.png)
 
-[Mermaid source](../../../.github/diagrams/05_00_code_export.mmd) · [Shared dispatcher](../../🔴04-preprocessing/b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py)
+[Mermaid source](../../../.github/diagrams/05_00_code_export.mmd) · [Shared dispatcher](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py)

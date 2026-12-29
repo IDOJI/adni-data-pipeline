@@ -245,7 +245,7 @@ def archive_binding(root, people, shared, datasets):
         return path
 
     keep(shared, receipt.name, dict(path=receipt, sha256=expected))
-    names = import_module('🔴04-preprocessing.a-preparation.code.bids_identity._02_26_bind_pairs').NAMES
+    names = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_26_bind_pairs').NAMES
     for key, record in proof['outputs'].items():
         keep(shared, names[key], record)
     if inputs.get('config', {}).get('path') == str(receipt.parent / 'settings.json'):

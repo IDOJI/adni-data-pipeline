@@ -13,8 +13,8 @@ import pandas as pd
 
 from support.pipeline._shared import sha
 from support.pipeline._session_mapping import mapped_pair, session_index
-offload_completed = import_module('🔴05-postprocessing.code.xcpd_integrated_qc._04_06_offload_completed')
-s10 = import_module('🔴05-postprocessing.code.xcpd_integrated_qc._04_02_run_xcpd')
+offload_completed = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_06_offload_completed')
+s10 = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_02_run_xcpd')
 _summarize_scans = import_module('🔴06-export.code._05_03_summarize_scans')
 Row = _summarize_scans.Row
 freesurfer = _summarize_scans.freesurfer

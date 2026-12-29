@@ -55,7 +55,7 @@ The entry point dispatches one action. Preview and finalization use cohort IQM f
 
 [![The cohort review entry dispatches iqms, finalize or clinical. The clinical validators exchange the matched visit table.](../../../.github/diagrams/06_00_code_commands.png)](../../../.github/diagrams/06_00_code_commands.png)
 
-[Mermaid source](../../../.github/diagrams/06_00_code_commands.mmd) · [Dispatcher](../../🔴04-preprocessing/b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py) · [Shared coordinator](../../support/start/_imaging.py)
+[Mermaid source](../../../.github/diagrams/06_00_code_commands.mmd) · [Dispatcher](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py) · [Shared coordinator](../../support/start/_imaging.py)
 
 ### Standalone QC and reporting tools
 

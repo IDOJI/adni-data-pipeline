@@ -27,7 +27,7 @@ Check that each selected pair has a [session in `bids/`](docs/02_00_prepare_bids
 
 ## 🟩 Next
 
-[Step 4A](../🔴04-preprocessing/a-preparation/README.md)
+[Step 4A](../🔴04-preprocessing-fMRIPrep/a-preparation/README.md)
 
 # 🟥 References
 

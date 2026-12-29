@@ -19,8 +19,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'support/pipeline')
 from support.pipeline._shared import proof_files, read, sha, write
 direct = import_module('🔴03-bids.code._02_03_convert_dicom')
 bids_sidecar = import_module('🔴03-bids.code._02_25_original_to_bids').bids_sidecar
-metadata = import_module('🔴04-preprocessing.a-preparation.code._02_29_prepare_metadata')
-phase_axis = import_module('🔴04-preprocessing.a-preparation.code._02_27_restore_phase_encoding').phase_axis
+metadata = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code._02_29_prepare_metadata')
+phase_axis = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code._02_27_restore_phase_encoding').phase_axis
 
 
 @pytest.mark.parametrize('sign,direction,expected', [(1, 'AP', 'j-'), (-1, 'PA', 'j-'), (-1, 'AP', 'j')])
@@ -365,7 +365,7 @@ def test_philips_repair_is_pinned_to_mapped_epi_and_stage_one_nfq(tmp_path, use_
     from test_source_qc import quality, spine, step
 
     convert_original_to_bids = import_module('🔴03-bids.code._02_25_original_to_bids').convert_original_to_bids
-    binding = import_module('🔴04-preprocessing.a-preparation.code.bids_identity._02_26_bind_pairs')
+    binding = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_26_bind_pairs')
     _, _, _, _, template = fixture(tmp_path)
     original = tmp_path / 'nifti_from_dicom'
     scans, grades, collection_rows = [], [], []
@@ -420,7 +420,7 @@ def test_philips_repair_is_pinned_to_mapped_epi_and_stage_one_nfq(tmp_path, use_
     assert 'PhaseEncodingDirection' not in json.loads(unsigned.read_text())
     baseline = {p: sha(p) for p in dataset.rglob('*') if p.is_file()}
 
-    command = Path(__file__).resolve().parents[2] / '🔴04-preprocessing/a-preparation/code/03_00_prepare.py'
+    command = Path(__file__).resolve().parents[2] / '🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py'
     args = [sys.executable, command, tmp_path]
     if use_uid:
         args.extend(['--philips-nfq', nfq])

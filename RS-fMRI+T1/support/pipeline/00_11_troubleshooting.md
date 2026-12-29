@@ -13,13 +13,13 @@ Use the current [stage READMEs](../../README.md#steps-and-commands) for commands
 - **A selected Image ID is missing or held.** Check the Step 1 download candidates and extracted series folder. Review `sourcedata/conversion/conversion-audit.tsv` in the NIfTI output or BIDS dataset, plus the adjacent `series/I<number>.log`. Correct the input and use a fresh destination for a new conversion. See the [Step 2 guide](../../🔴02-dicom-to-nifti/docs/02_00_convert_dicom.md).
 ## Step 4A · Input preparation
 
-- **A BIDS pair is on hold.** Review the [Step 4A decision](../../🔴04-preprocessing/a-preparation/docs/02_08_verify_image_pairs.md#read-the-decision) and `metadata/pipeline_errors.xlsx`. Check the [phase-encoding evidence](../../🔴04-preprocessing/a-preparation/docs/03_00_prepare.md#restore-a-missing-phase-encoding-direction) for the BOLD Image ID.
-- **Philips slice timing is missing.** Check the [NFQ match and slice axis](../../🔴04-preprocessing/a-preparation/docs/02_05_restore_philips_slice_timing.md) in Step 4A before preprocessing.
+- **A BIDS pair is on hold.** Review the [Step 4A decision](../../🔴04-preprocessing-fMRIPrep/a-preparation/docs/02_08_verify_image_pairs.md#read-the-decision) and `metadata/pipeline_errors.xlsx`. Check the [phase-encoding evidence](../../🔴04-preprocessing-fMRIPrep/a-preparation/docs/03_00_prepare.md#restore-a-missing-phase-encoding-direction) for the BOLD Image ID.
+- **Philips slice timing is missing.** Check the [NFQ match and slice axis](../../🔴04-preprocessing-fMRIPrep/a-preparation/docs/02_05_restore_philips_slice_timing.md) in Step 4A before preprocessing.
 
 ## Steps 4B–5 · Preprocessing and denoising
 
 - **Docker cannot start or an image is missing.** Check `docker info`, the Step 0 pinned image setup and available disk/memory. The image loader verifies the expected digest and `linux/amd64` architecture.
-- **MRIQC cohort flags fail due to R packages.** Step 7 cohort flags require R with tidyverse, ggrain, shadowtext, patchwork and `rrobot` exposing `SHASH_out(..., iso_seed=...)`. See [fixed-seed settings](../../🔴04-preprocessing/b-preprocessing/docs/03_01_fixed_seed_settings.md).
+- **MRIQC cohort flags fail due to R packages.** Step 7 cohort flags require R with tidyverse, ggrain, shadowtext, patchwork and `rrobot` exposing `SHASH_out(..., iso_seed=...)`. See [fixed-seed settings](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_01_fixed_seed_settings.md).
 - **A session fails in fMRIPrep or XCP-D.** Inspect its execution receipt, crash report and container log. Check the FreeSurfer license, available resources and BIDS inputs before creating a fresh attempt. If TemplateFlow reports missing files, check network access for fMRIPrep or the writable cache path for XCP-D. Do not reuse a working directory after changing scientific settings.
 
 ## Steps 6–8 · Export, review and harmonization

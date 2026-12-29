@@ -29,7 +29,7 @@ python "$CLI" plan-paired-pilot "$TOY_ROOT" --history "$EXP/history.tsv" --out "
 for arm in reference alternative
 do
   python 🔴03-bids/code/02_00_prepare_bids.py "$EXP/pilot/$arm" "$TOY_ROOT/nifti_from_dicom" &&
-  python 🔴04-preprocessing/a-preparation/code/03_00_prepare.py "$EXP/pilot/$arm"
+  python 🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py "$EXP/pilot/$arm"
 done
 python "$CLI" verify-paired-inputs "$EXP/pilot" --out "$EXP/inputs"
 python "$CLI" evaluate-paired-fc "$EXP/pilot" --out "$EXP/evaluation"
@@ -124,12 +124,12 @@ do
 done
 ```
 
-**For either route**, inspect both [conversion audits](../../🔴03-bids/README.md) before [Step 4A](../../🔴04-preprocessing/a-preparation/README.md). Then verify the BOLD series UID, NIfTI and JSON hashes and check that the two T1w payloads differ before committing compute time.
+**For either route**, inspect both [conversion audits](../../🔴03-bids/README.md) before [Step 4A](../../🔴04-preprocessing-fMRIPrep/a-preparation/README.md). Then verify the BOLD series UID, NIfTI and JSON hashes and check that the two T1w payloads differ before committing compute time.
 
 ```sh
 for arm in reference alternative
 do
-  python 🔴04-preprocessing/a-preparation/code/03_00_prepare.py "$EXP/pilot/$arm"
+  python 🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py "$EXP/pilot/$arm"
 done
 python "$CLI" verify-paired-inputs "$EXP/pilot" --out "$EXP/inputs"
 ```
@@ -141,12 +141,12 @@ LICENSE_FILE="/path/to/license.txt"
 for arm in reference alternative
 do
   study="$EXP/pilot/$arm"
-  python 🔴04-preprocessing/b-preprocessing/code/03_00_preprocess.py "$study" \
+  python 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/03_00_preprocess.py "$study" \
     --pairs "$EXP/inputs/matched_keys.txt" --license "$LICENSE_FILE" --jobs 1 --dry-run
 done
 ```
 
-For an approved imaging run, repeat the [Step 4B](../../🔴04-preprocessing/b-preprocessing/README.md) command for each arm without `--dry-run`. Continue with [Step 5](../../🔴05-postprocessing/README.md) on each published cohort and [Step 6](../../🔴06-export/README.md) in the default TSV format. Use the same checkout, fixed seed 1123, pinned images and resource settings across arms. Step 4B uses the image defaults. Step 5 creates a separate XCP-D cache in each study. Check Step 5 allocation with `--max-jobs 1 --dry-run` and match the CPU and memory limits for both arms. Different effective profiles invalidate a pair. Preserve every failure and hold.
+For an approved imaging run, repeat the [Step 4B](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/README.md) command for each arm without `--dry-run`. Continue with [Step 5](../../🔴05-postprocessing-XCP-D/README.md) on each published cohort and [Step 6](../../🔴06-export/README.md) in the default TSV format. Use the same checkout, fixed seed 1123, pinned images and resource settings across arms. Step 4B uses the image defaults. Step 5 creates a separate XCP-D cache in each study. Check Step 5 allocation with `--max-jobs 1 --dry-run` and match the CPU and memory limits for both arms. Different effective profiles invalidate a pair. Preserve every failure and hold.
 
 ```sh
 python "$CLI" prepare-paired-review "$EXP/pilot" --out "$EXP/review"

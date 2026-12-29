@@ -4,7 +4,7 @@
 
 ## Prepare private inputs
 
-Save one reviewed row per EPI Image ID in `review/scanners.tsv`. Use the [final imaging decisions](../../🔴07-quality-control/docs/06_00_review_cohort.md), [clinical eligibility](../../🔴07-quality-control/docs/06_05_audit_eligibility.md) and [verified XCP-D results](../../🔴05-postprocessing/docs/04_01_denoise_and_check_results.md#verify) from the same cohort.
+Save one reviewed row per EPI Image ID in `review/scanners.tsv`. Use the [final imaging decisions](../../🔴07-quality-control/docs/06_00_review_cohort.md), [clinical eligibility](../../🔴07-quality-control/docs/06_05_audit_eligibility.md) and [verified XCP-D results](../../🔴05-postprocessing-XCP-D/docs/04_01_denoise_and_check_results.md#verify) from the same cohort.
 
 ```tsv
 image_id	ptid	date	site	scanner	review_ref	preprocessing_profile	pair_dir	tie_choice_ref

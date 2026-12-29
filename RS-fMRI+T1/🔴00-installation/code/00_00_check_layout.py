@@ -4,12 +4,12 @@ import sys
 
 
 def setup(root: Path) -> int:
-    overview = root / '🔴04-preprocessing/README.md'
+    overview = root / '🔴04-preprocessing-fMRIPrep/README.md'
     if overview.resolve() != overview or not overview.is_file():
         raise ValueError(f'Missing or redirected study path: {overview}')
     for directory in ('🔴00-installation', '🔴01-selection', '🔴02-dicom-to-nifti', '🔴03-bids',
-                      '🔴04-preprocessing/a-preparation', '🔴04-preprocessing/b-preprocessing',
-                      '🔴05-postprocessing', '🔴06-export', '🔴07-quality-control', '🔴08-harmonization'):
+                      '🔴04-preprocessing-fMRIPrep/a-preparation', '🔴04-preprocessing-fMRIPrep/b-preprocessing',
+                      '🔴05-postprocessing-XCP-D', '🔴06-export', '🔴07-quality-control', '🔴08-harmonization'):
         for name in ('code', 'docs', 'README.md'):
             path = root / directory / name
             if path.resolve() != path or not path.exists():

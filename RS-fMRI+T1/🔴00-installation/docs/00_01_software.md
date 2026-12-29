@@ -17,9 +17,9 @@ docker info &&
 .venv/bin/python 🔴00-installation/code/00_01_load_images.py --stage all
 ```
 
-To load one stage at a time, replace `all` with `step4` for Step 4B or `step5` for Step 5. The loader verifies each image. For a license outside the study folder, see [Step 4B input paths](../../🔴04-preprocessing/b-preprocessing/docs/03_00_preprocess.md#input-paths).
+To load one stage at a time, replace `all` with `step4` for Step 4B or `step5` for Step 5. The loader verifies each image. For a license outside the study folder, see [Step 4B input paths](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_00_preprocess.md#input-paths).
 
-MRIQC and fMRIPrep use TemplateFlow inside their images. They may need network access to download additional files. [Step 5](../../🔴05-postprocessing/docs/04_00_postprocess.md#resources) creates a separate writable cache for XCP-D.
+MRIQC and fMRIPrep use TemplateFlow inside their images. They may need network access to download additional files. [Step 5](../../🔴05-postprocessing-XCP-D/docs/04_00_postprocess.md#resources) creates a separate writable cache for XCP-D.
 
 ## Export formats
 

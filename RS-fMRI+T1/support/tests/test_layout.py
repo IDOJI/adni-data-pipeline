@@ -18,9 +18,9 @@ REPO = ROOT.parent
 STAGES = {
     '🔴01-selection': '01_00_select_scans.py', '🔴02-dicom-to-nifti': '02_00_convert_dicom.py',
     '🔴03-bids': '02_00_prepare_bids.py',
-    '🔴04-preprocessing/a-preparation': '03_00_prepare.py',
-    '🔴04-preprocessing/b-preprocessing': '03_00_preprocess.py',
-    '🔴05-postprocessing': '04_00_postprocess.py', '🔴06-export': '05_00_export.py',
+    '🔴04-preprocessing-fMRIPrep/a-preparation': '03_00_prepare.py',
+    '🔴04-preprocessing-fMRIPrep/b-preprocessing': '03_00_preprocess.py',
+    '🔴05-postprocessing-XCP-D': '04_00_postprocess.py', '🔴06-export': '05_00_export.py',
     '🔴07-quality-control': '06_00_review_cohort.py', '🔴08-harmonization': '07_00_harmonize.py',
 }
 ALL_STAGES = ('🔴00-installation', *STAGES)
@@ -72,12 +72,14 @@ def test_starting_points_and_study_commands():
     expected = []
     for stage, label in STEP_LABELS.items():
         if label == '4A':
-            expected.append(('', '4', '🔴04-preprocessing/README.md'))
+            expected.append(('', '4', '🔴04-preprocessing-fMRIPrep/README.md'))
         indent = '  ' if label in ('4A', '4B') else ''
         expected.append((indent, label, f'{stage}/README.md'))
     links = re.findall(r'^( *)- \[(\d+[AB]?) · [^\]\n]+\]\(([^)\n]+)\)$', steps, re.M)
     assert len(steps.splitlines()) == len(expected)
     assert links == expected
+    assert '[4 · Preprocess fMRI with fMRIPrep]' in steps
+    assert '[5 · Denoise and compute connectivity with XCP-D]' in steps
     assert '](CITATION.cff)' in readme and '](RS-fMRI+T1/support/pipeline/CITATION.cff)' in readme
     assert yaml.safe_load((REPO / 'CITATION.cff').read_text())['title'] == 'ADNI Data Pipeline'
     diagram = REPO / '.github/diagrams/00_pipeline_glance.mmd'
@@ -85,13 +87,13 @@ def test_starting_points_and_study_commands():
 
 
 def test_step4_hub_links_to_both_parts():
-    hub = ROOT / '🔴04-preprocessing/README.md'
+    hub = ROOT / '🔴04-preprocessing-fMRIPrep/README.md'
     page = hub.read_text()
     assert page.startswith('# 🟥 Step 4 · ')
     assert re.findall(r'^## 🟩 \[(4[AB]) · ', page, re.M) == ['4A', '4B']
     assert list(local_links(hub)) == [
-        ROOT / '🔴04-preprocessing/a-preparation/README.md',
-        ROOT / '🔴04-preprocessing/b-preprocessing/README.md']
+        ROOT / '🔴04-preprocessing-fMRIPrep/a-preparation/README.md',
+        ROOT / '🔴04-preprocessing-fMRIPrep/b-preprocessing/README.md']
 
 
 @pytest.mark.parametrize('stage', ALL_STAGES)
@@ -127,8 +129,8 @@ def test_stage_readme_is_a_complete_default_route(stage):
 
     # Copying the sequence must retain both paths even in the next stage.
     blocks = re.findall(r'```sh\n(.*?)\n```', run, re.S)
-    alternatives = stage == '🔴04-preprocessing/b-preprocessing'
-    assert len(blocks) == {'🔴04-preprocessing/b-preprocessing': 2, '🔴07-quality-control': 3,
+    alternatives = stage == '🔴04-preprocessing-fMRIPrep/b-preprocessing'
+    assert len(blocks) == {'🔴04-preprocessing-fMRIPrep/b-preprocessing': 2, '🔴07-quality-control': 3,
                            '🔴08-harmonization': 2}.get(stage, 1)
     assert page.count('```sh') == len(blocks)
     paths = re.findall(r'^(?:REPO|ADNI_WORK_DIR)=.*$', run, re.MULTILINE)
@@ -149,12 +151,12 @@ def test_stage_readme_is_a_complete_default_route(stage):
         assert 'LONI_download/sourcedata/' in inputs and '07.run-manifest.json' in inputs
         assert all(value in output for value in ('nifti_from_dicom/<PTID>/', '`EPI/`', '`T1/`', 'matching JSON'))
         assert 'check the conversion audit' in output
-    elif stage in ('🔴03-bids', '🔴04-preprocessing/a-preparation', '🔴04-preprocessing/b-preprocessing'):
+    elif stage in ('🔴03-bids', '🔴04-preprocessing-fMRIPrep/a-preparation', '🔴04-preprocessing-fMRIPrep/b-preprocessing'):
         assert blocks[0].count('/.venv/bin/python') == 1
         assert blocks[0].endswith(f'/{stage}/code/{STAGES[stage]}" "$ADNI_WORK_DIR"')
         if stage == '🔴03-bids':
             assert 'conversion-audit.tsv' in output and 'binding' not in page.lower()
-        elif stage == '🔴04-preprocessing/a-preparation':
+        elif stage == '🔴04-preprocessing-fMRIPrep/a-preparation':
             assert 'PREPROCESSING_READY=True' in output and '07.binding-receipt.json' in output
             assert '### 🟨 ' in output
         else:
@@ -176,7 +178,7 @@ def test_stage_readme_is_a_complete_default_route(stage):
 
 
 def script_guide(stage):
-    name = '03_12_script_reference.md' if stage == '🔴04-preprocessing/b-preprocessing' else Path(STAGES[stage]).with_suffix('.md').name
+    name = '03_12_script_reference.md' if stage == '🔴04-preprocessing-fMRIPrep/b-preprocessing' else Path(STAGES[stage]).with_suffix('.md').name
     return ROOT / stage / 'docs' / name
 
 
@@ -271,7 +273,7 @@ def test_reader_guides_have_visible_github_outlines():
 
 
 def test_slurm_task_parses_arguments_before_opening_a_study(tmp_path):
-    script = ROOT / '🔴05-postprocessing/code/xcpd_integrated_qc/04_04_slurm_task.py'
+    script = ROOT / '🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/04_04_slurm_task.py'
     command = [sys.executable, '-I', '-B', script]
     help_text = subprocess.check_output([*command, '--help'], text=True, cwd=tmp_path)
     assert 'SLURM_ARRAY_TASK_ID' in help_text
@@ -286,7 +288,7 @@ def test_bids_commands_use_only_numbered_sources(tmp_path, monkeypatch):
     root = tmp_path / 'checkout with spaces/RS-fMRI+T1'
     for source in tracked_paths(ROOT):
         relative = source.relative_to(ROOT)
-        if relative.parts[0] not in {'🔴01-selection', '🔴03-bids', '🔴04-preprocessing', 'support'}:
+        if relative.parts[0] not in {'🔴01-selection', '🔴03-bids', '🔴04-preprocessing-fMRIPrep', 'support'}:
             continue
         if source.suffix != '.py':
             continue
@@ -310,20 +312,20 @@ sys.path.insert(0, str(root))
 module = import_module(sys.argv[2])
 assert Path(module.__file__).resolve() == root.joinpath(*sys.argv[2].split('.')).with_suffix('.py')
 '''
-    for module in ('🔴04-preprocessing.a-preparation.code._02_27_restore_phase_encoding', '🔴03-bids.code._02_03_convert_dicom',
+    for module in ('🔴04-preprocessing-fMRIPrep.a-preparation.code._02_27_restore_phase_encoding', '🔴03-bids.code._02_03_convert_dicom',
                    '🔴03-bids.code._02_25_original_to_bids', '🔴01-selection.code.image_selection._01_06_series_evidence'):
         subprocess.run([sys.executable, '-I', '-B', '-c', probe, root, module], cwd=tmp_path, check=True)
     # Neither selection nor BIDS conversion may import the preparation stage.
     detached = tmp_path / 'preparation'
-    (root / '🔴04-preprocessing/a-preparation').rename(detached)
+    (root / '🔴04-preprocessing-fMRIPrep/a-preparation').rename(detached)
     subprocess.run([sys.executable, '-I', root / '🔴01-selection/code/01_00_select_scans.py', study],
                    cwd=tmp_path, check=True)
     command = [sys.executable, '-I', root / '🔴03-bids/code/02_00_prepare_bids.py', study]
     subprocess.run(command, check=True)
     assert (study / 'bids/sourcedata/conversion/conversion.json').is_file()
     assert not (study / '02-bids/binding').exists()
-    detached.rename(root / '🔴04-preprocessing/a-preparation')
-    prepare = [sys.executable, '-I', root / '🔴04-preprocessing/a-preparation/code/03_00_prepare.py', study]
+    detached.rename(root / '🔴04-preprocessing-fMRIPrep/a-preparation')
+    prepare = [sys.executable, '-I', root / '🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study]
     subprocess.run(prepare, check=True)
     assert (study / '02-bids/binding/07.binding-receipt.json').is_file()
     assert not (root / '🔴03-bids/dcm2niix').exists()
@@ -332,10 +334,10 @@ assert Path(module.__file__).resolve() == root.joinpath(*sys.argv[2].split('.'))
 
 def test_installation_loads_only_pinned_images(monkeypatch):
     loader = runpy.run_path(str(ROOT / '🔴00-installation/code/00_01_load_images.py'))
-    batch = json.loads((ROOT / '🔴04-preprocessing/b-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json').read_text())
+    batch = json.loads((ROOT / '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json').read_text())
     tags = batch['preprocessing_template']['images']
     pins = batch['pinned_images']
-    xcpd = json.loads((ROOT / '🔴05-postprocessing/code/xcpd_linc.seeded.example.json').read_text())['image']
+    xcpd = json.loads((ROOT / '🔴05-postprocessing-XCP-D/code/xcpd_linc.seeded.example.json').read_text())['image']
     images = {tags['mriqc']: pins['mriqc']}
     pulled = []
 
@@ -374,7 +376,7 @@ def test_setup_never_writes_legacy_paths(tmp_path):
         for folder in ('code', 'docs'):
             (root / stage / folder).mkdir(parents=True)
         (root / stage / 'README.md').write_text('test')
-    (root / '🔴04-preprocessing/README.md').write_text('test')
+    (root / '🔴04-preprocessing-fMRIPrep/README.md').write_text('test')
     setup = runpy.run_path(str(ROOT / '🔴00-installation/code/00_00_check_layout.py'))['setup']
     before = set(root.rglob('*'))
     assert setup(root) == setup(root) == 0
@@ -388,20 +390,20 @@ def test_setup_never_writes_legacy_paths(tmp_path):
 def test_numbered_layout_and_current_paths():
     tracked = tracked_paths(ROOT)
     numbered = {f'🔴{number:02d}-{name}' for number, name in enumerate((
-        'installation', 'selection', 'dicom-to-nifti', 'bids', 'preprocessing',
-        'postprocessing', 'export', 'quality-control', 'harmonization'))}
+        'installation', 'selection', 'dicom-to-nifti', 'bids', 'preprocessing-fMRIPrep',
+        'postprocessing-XCP-D', 'export', 'quality-control', 'harmonization'))}
     top_level = {p.relative_to(ROOT).parts[0] for p in tracked if p.parent != ROOT}
     assert top_level == numbered | {'support', 'legacy'}
-    hub = ROOT / '🔴04-preprocessing'
+    hub = ROOT / '🔴04-preprocessing-fMRIPrep'
     assert {p.relative_to(hub).parts[0] for p in tracked if p.is_relative_to(hub)} == {
         'README.md', 'a-preparation', 'b-preprocessing'}
     # Dedicated directories are reserved for multi-file implementations and dependencies.
     method_directories = {
         '🔴01-selection': {'image_selection', 'source_qc'},
         '🔴02-dicom-to-nifti': set(), '🔴03-bids': set(),
-        '🔴04-preprocessing/a-preparation': {'bids_identity', 'session_qc'},
-        '🔴04-preprocessing/b-preprocessing': {'sessionwise_preprocessing', 'slurm', 'diagnostics', 'volume_workflow'},
-        '🔴05-postprocessing': {'atlas_bold', 'reproducibility', 'xcpd_integrated_qc'},
+        '🔴04-preprocessing-fMRIPrep/a-preparation': {'bids_identity', 'session_qc'},
+        '🔴04-preprocessing-fMRIPrep/b-preprocessing': {'sessionwise_preprocessing', 'slurm', 'diagnostics', 'volume_workflow'},
+        '🔴05-postprocessing-XCP-D': {'atlas_bold', 'reproducibility', 'xcpd_integrated_qc'},
         '🔴06-export': set(), '🔴07-quality-control': set(),
         '🔴08-harmonization': {'fc_harmonization'},
     }
@@ -424,7 +426,7 @@ def test_numbered_layout_and_current_paths():
         assert guide in tracked
         inventory = set(local_links(code / 'README.md'))
         assert '<!-- scripts -->' not in guide.read_text()
-        if name == '🔴04-preprocessing/b-preprocessing':
+        if name == '🔴04-preprocessing-fMRIPrep/b-preprocessing':
             code_index = code / 'README.md'
             assert {p for p in members if p.parent == code} == {entry, code_index}
             folders = {code / folder for folder in method_directories[name]}
@@ -435,10 +437,12 @@ def test_numbered_layout_and_current_paths():
             assert landing in set(local_links(guide)) and reference in tracked
             assert reference in set(local_links(docs / 'README.md'))
             for document in (directory / 'README.md', guide):
-                assert not re.search(r'xcp[\W_]*d', document.read_text(), re.IGNORECASE), document
+                # The Step 5 link points to the XCP-D folder, but Step 4B does not run XCP-D.
+                text = document.read_text().replace('](../../🔴05-postprocessing-XCP-D/README.md)', ']')
+                assert not re.search(r'xcp[\W_]*d', text, re.IGNORECASE), document
         for source in members:
             if source.suffix in {'.py', '.R', '.sh', '.slurm'} or source.name.endswith('_ants_registration'):
-                prefixes = ('02', '03') if name == '🔴04-preprocessing/a-preparation' else (script[:2],)
+                prefixes = ('02', '03') if name == '🔴04-preprocessing-fMRIPrep/a-preparation' else (script[:2],)
                 assert re.match(rf'_?(?:{"|".join(prefixes)})_\d{{2}}_', source.name), source
                 assert source in inventory, (source, guide)
     assert not (ROOT / '01_upstream').exists()
@@ -462,13 +466,13 @@ def test_numbered_layout_and_current_paths():
     assert 'submodule "upstream/ADNI_fMRI_protocol"' not in module
     assert lock['distribution'] == 'integrated-source'
     entries = subprocess.check_output(['git', '-C', str(REPO), 'ls-files', '--stage', '--',
-                                      'RS-fMRI+T1/support/' + lock['path'], 'RS-fMRI+T1/🔴05-postprocessing/code/atlas_bold'], text=True).splitlines()
+                                      'RS-fMRI+T1/support/' + lock['path'], 'RS-fMRI+T1/🔴05-postprocessing-XCP-D/code/atlas_bold'], text=True).splitlines()
     assert len(entries) > 1
     gitlinks = [entry for entry in entries if entry.startswith('160000 ')]
     assert len(gitlinks) == 4
     assert all('/atlas_bold/01_sources/' in entry for entry in gitlinks)
     assert len(module.sections()) == 5  # SNP and the four optional atlas sources remain submodules.
-    cache = ROOT / '🔴05-postprocessing/code/atlas_bold/02_atlases'
+    cache = ROOT / '🔴05-postprocessing-XCP-D/code/atlas_bold/02_atlases'
     assert all(not path.is_relative_to(cache) for path in tracked)
     subprocess.run(['git', '-C', str(REPO), 'check-ignore', '-q', '--no-index',
                     str(cache / 'templateflow/example.nii.gz')], check=True)
@@ -509,7 +513,7 @@ def test_stage_guides_credit_the_pinned_protocol_and_identify_script_origins(scr
             assert label == Path(path).name and text.strip(), (stage, label)
         assert '<!-- scripts -->' not in guide.read_text()
         assert '| Order | Code | Task | Input | Output |' not in guide.read_text()
-    assert credited == {'🔴03-bids', '🔴04-preprocessing/a-preparation', '🔴04-preprocessing/b-preprocessing', '🔴07-quality-control'}
+    assert credited == {'🔴03-bids', '🔴04-preprocessing-fMRIPrep/a-preparation', '🔴04-preprocessing-fMRIPrep/b-preprocessing', '🔴07-quality-control'}
 
 
 def test_docs_folder_indexes_cover_every_guide():
@@ -563,7 +567,7 @@ def test_code_relationship_diagrams_cover_the_script_index(script_origins):
         links = set(local_links(guide))
         diagrams = {p for p in links if p.suffix == '.mmd' and '_code_' in p.name}
         assert diagrams, guide
-        if stage == '🔴04-preprocessing/a-preparation':
+        if stage == '🔴04-preprocessing-fMRIPrep/a-preparation':
             diagram, = diagrams
             flow = diagram.read_text()
             assert 'BIDS dataset' in flow and 'Ready pairs' in flow and 'Hold for review' in flow
@@ -599,7 +603,7 @@ def test_numbered_markdown_and_github_stage_indexes():
         assert primary in docs
         numbers = []
         for doc in docs:
-            prefixes = ('02', '03') if stage == '🔴04-preprocessing/a-preparation' else (entry[:2],)
+            prefixes = ('02', '03') if stage == '🔴04-preprocessing-fMRIPrep/a-preparation' else (entry[:2],)
             match = re.fullmatch(rf'(?:{"|".join(prefixes)})_(\d{{2}})_.+\.md', doc.name)
             assert match and doc.is_file() and not doc.is_symlink(), doc
             numbers.append(match[1])

@@ -67,7 +67,7 @@ The pipeline calls Python [neuroCombat](https://github.com/Jfortin1/neuroCombat)
 
 ## Proposed support for other atlases
 
-[Independent atlas extraction](../../🔴05-postprocessing/docs/04_06_extract_regional_timeseries.md) currently stops at regional signals. A future adapter would need these checks before fitting FC.
+[Independent atlas extraction](../../🔴05-postprocessing-XCP-D/docs/04_06_extract_regional_timeseries.md) currently stops at regional signals. A future adapter would need these checks before fitting FC.
 
 1. Join `timeseries.tsv`, `labels.tsv`, `frames.tsv`, `roi_coverage.tsv` and `artifact.json` by run. Keep the atlas ID, hash, space, BOLD hash, processing profile, eligibility and frame mapping.
 2. Specify whether a row represents a run, visit or participant. Define any aggregation and retain participant IDs for repeated scans and train/test splits.

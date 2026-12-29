@@ -23,13 +23,13 @@ from ._derivatives import publish as publish_derivatives, raw_reference
 from support.pipeline._shared import read, sha
 from support.workflow import _imaging_resources as imaging_resources
 from support.workflow._imaging_scheduler import allocate_stage, run_jobs
-binding = import_module('🔴04-preprocessing.a-preparation.code.bids_identity._02_26_bind_pairs')
-_publish_pairs = import_module('🔴04-preprocessing.b-preprocessing.code.sessionwise_preprocessing._03_06_publish_pairs')
+binding = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_26_bind_pairs')
+_publish_pairs = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.sessionwise_preprocessing._03_06_publish_pairs')
 archive_id = _publish_pairs.archive_id
 publish_verified_pair = _publish_pairs.publish_verified_pair
 
-gate = import_module('🔴04-preprocessing.a-preparation.code.bids_identity._02_22_prepare_seeded_pair')
-continuation = import_module('🔴04-preprocessing.a-preparation.code.bids_identity._02_23_verify_continuation')
+gate = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_22_prepare_seeded_pair')
+continuation = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_23_verify_continuation')
 
 
 def check_bids_root(plans, bids):
@@ -235,7 +235,7 @@ def postprocess_storage(app, row):
     attempt, record = app.latest(row)
     if not record or record['status'] not in ('prepared', 'running'):
         attempt, _ = app.plan_attempt(row)
-    attempt_work = import_module('🔴05-postprocessing.code.xcpd_integrated_qc._04_02_run_xcpd').attempt_work
+    attempt_work = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_02_run_xcpd').attempt_work
     publish = [Path(app.cfg['fmriprep_root']).with_name('xcp_d')] if app.cfg.get('fmriprep_root') else []
     return writable_paths([*publish, app.attempt_root(row), attempt, attempt_work(app.cfg, row, attempt), attempt / 'derivatives'])
 
@@ -266,7 +266,7 @@ def cohort_inputs(folder):
 
 
 def case_evidence(folder, receipt, plan, prep, compare_runtime):
-    verify_completed_pair = import_module('🔴05-postprocessing.code.xcpd_integrated_qc._04_06_offload_completed').verify_completed_pair
+    verify_completed_pair = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_06_offload_completed').verify_completed_pair
 
     case = case_path(folder, plan)
     runtime = case / 'pair/processing'
@@ -582,7 +582,7 @@ def run_xcpd_case(app, row, errors):
 
 
 def postprocess(args, folder):
-    xcpd = import_module('🔴05-postprocessing.code.xcpd_integrated_qc._04_01_seeded_xcpd')
+    xcpd = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_01_seeded_xcpd')
 
     dry_run = getattr(args, 'dry_run', False)
     handoff = verified_handoff(folder, persist=not dry_run)
@@ -615,7 +615,7 @@ def postprocess(args, folder):
     existing(license_file)
     if tf.exists() and not tf.is_dir():
         raise ValueError(f'XCP-D TemplateFlow path must be a directory: {tf}')
-    cli = [sys.executable, LAB / '🔴05-postprocessing/code/xcpd_integrated_qc/_04_01_seeded_xcpd.py', '--config', config]
+    cli = [sys.executable, LAB / '🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/_04_01_seeded_xcpd.py', '--config', config]
     cache_mounts = writable_paths([tf, folder / 'postprocessing/cache'])
     remaining = list(expected)
     mounts = [pair / 's10' for pair in remaining]
@@ -713,7 +713,7 @@ def postprocess(args, folder):
 
 
 def verify_processed(output, pairs, app):
-    xcpd = import_module('🔴05-postprocessing.code.xcpd_integrated_qc._04_01_seeded_xcpd')
+    xcpd = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_01_seeded_xcpd')
 
     sources = []
     for pair in pairs:
@@ -791,7 +791,7 @@ def review_inputs(folder, xcpd):
 
 def cohort_iqms(args, folder):
     """Build the two wide metric tables used by the native seeded R fitter."""
-    xcpd = import_module('🔴05-postprocessing.code.xcpd_integrated_qc._04_01_seeded_xcpd')
+    xcpd = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_01_seeded_xcpd')
     xcpd.inspect_protocol(LAB)
     app, identities, _ = review_inputs(folder, xcpd)
     cfg = {}
@@ -822,7 +822,7 @@ def cohort_iqms(args, folder):
 def phase_checks(folder, identities):
     """Read the original Step 4A binding for the published subset of the Step 4B cohort."""
     EVIDENCE = import_module('🔴03-bids.code._02_03_convert_dicom').EVIDENCE
-    compare_directions = import_module('🔴04-preprocessing.a-preparation.code._02_27_restore_phase_encoding').compare_directions
+    compare_directions = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code._02_27_restore_phase_encoding').compare_directions
 
     if not (folder / 'cohort.json').is_file():
         return None  # Independent historical archives have no bound BIDS inputs.
@@ -854,7 +854,7 @@ def phase_checks(folder, identities):
 
 def review_cohort(app, flags, pointer, *, preview, allow_pending, checks, errors):
     """Use the final QC rules in a private staging area before publishing a decision."""
-    xcpd = import_module('🔴05-postprocessing.code.xcpd_integrated_qc._04_01_seeded_xcpd')
+    xcpd = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_01_seeded_xcpd')
 
     with (app.hub / 'aggregation.lock').open('a') as lock, TemporaryDirectory(dir=app.hub, prefix='.review-') as temp:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -927,7 +927,7 @@ def finalize(args, folder):
     if not preview and not args.cohort_complete:
         raise ValueError('Finish cohort and visual review, then add --cohort-complete.')
     flags = existing(args.mriqc_flags or folder / 'cohort-iqms/all_IQMs_with_QC_flags_clean.tsv')
-    xcpd = import_module('🔴05-postprocessing.code.xcpd_integrated_qc._04_01_seeded_xcpd')
+    xcpd = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_01_seeded_xcpd')
     xcpd.inspect_protocol(LAB)
     app, identities, checks = review_inputs(folder, xcpd)
     review_cohort(app, flags, folder / 'finalization.json', preview=preview, allow_pending=args.allow_pending,
