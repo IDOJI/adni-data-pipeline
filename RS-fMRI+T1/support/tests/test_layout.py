@@ -67,12 +67,17 @@ def test_starting_points_and_study_commands():
     assert '00_24_run_pairing_example.py' in readme
     assert 'SNP/07_toy/README.md' in readme
     assert 'RS-fMRI+T1/support/docs/00_19_pairing_study.md' in readme
-    steps = [link for line in (ROOT / 'README.md').read_text().splitlines()
-             for link in re.findall(r'\[([^]]+)\]\(([^)]+)\)', line) if line.startswith('- ')]
-    assert [(label.split(' · ', 1)[0], target) for label, target in steps[3:7]] == [
-        ('3', '🔴03-bids/README.md'), ('4', '🔴04-preprocessing/README.md'),
-        ('4A', '🔴04-preprocessing/a-preparation/README.md'),
-        ('4B', '🔴04-preprocessing/b-preprocessing/README.md')]
+    overview = (ROOT / 'README.md').read_text()
+    steps = overview.split('## 🟩 Pipeline steps\n\n', 1)[1].split('\n\n', 1)[0]
+    expected = []
+    for stage, label in STEP_LABELS.items():
+        if label == '4A':
+            expected.append(('', '4', '🔴04-preprocessing/README.md'))
+        indent = '  ' if label in ('4A', '4B') else ''
+        expected.append((indent, label, f'{stage}/README.md'))
+    links = re.findall(r'^( *)- \[(\d+[AB]?) · [^\]\n]+\]\(([^)\n]+)\)$', steps, re.M)
+    assert len(steps.splitlines()) == len(expected)
+    assert links == expected
     assert '](CITATION.cff)' in readme and '](RS-fMRI+T1/support/pipeline/CITATION.cff)' in readme
     assert yaml.safe_load((REPO / 'CITATION.cff').read_text())['title'] == 'ADNI Data Pipeline'
     diagram = REPO / '.github/diagrams/00_pipeline_glance.mmd'
