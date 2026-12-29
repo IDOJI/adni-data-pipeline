@@ -129,6 +129,11 @@ def test_adni_mriqc_uses_explicit_config_over_env(tmp_path: Path, monkeypatch: p
     # The script should have created the scripts directory under the configured
     # results_root, demonstrating that it used our explicit config values.
     assert (results_root / "scripts").is_dir()
+    participant, = (results_root / "scripts").glob("mriqc_array_*.slurm")
+    for path in (participant, SCRIPTS_DIR / "03_08_mriqc_group.slurm"):
+        script = path.read_text()
+        assert "--cleanenv" in script
+        assert "templateflow" not in script.lower()
 
 
 def test_adni_mriqc_errors_on_missing_required_config_value(

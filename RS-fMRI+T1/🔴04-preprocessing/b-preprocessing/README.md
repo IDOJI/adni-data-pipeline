@@ -6,7 +6,7 @@ Run MRIQC and fMRIPrep on BOLD–T1w pairs marked ready in Step 4A to produce qu
 
 ## Input
 
-[Step 4A binding receipt and verified inputs](docs/03_00_preprocess.md#input-paths), `license.txt`, a populated `templateflow/` cache and the [MRIQC and fMRIPrep images](../../🔴00-installation/docs/00_01_software.md#docker-images).
+[Step 4A binding receipt and verified inputs](docs/03_00_preprocess.md#input-paths), `license.txt` and the [MRIQC and fMRIPrep images](../../🔴00-installation/docs/00_01_software.md#docker-images). Both tools use the TemplateFlow defaults in their own images.
 
 ## Run
 

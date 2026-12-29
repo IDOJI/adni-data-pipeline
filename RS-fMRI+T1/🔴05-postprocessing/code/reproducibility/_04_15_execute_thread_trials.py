@@ -209,6 +209,15 @@ class Transport:
         return subprocess.CompletedProcess(argv, self.record["exit_code"])
 
 
+def trial_xcpd_cache(root, trial, plan):
+    cache = trial / "xcpd_templateflow"
+    cache.mkdir()
+    for relative, expected in plan["xcpd_templateflow_hashes"].items():
+        if checked_copy(Path(root) / "xcpd_templateflow" / relative, cache / relative) != expected:
+            raise ValueError("Frozen XCP-D cache changed while staging the trial")
+    return cache
+
+
 def run_trial(root, plan, case, threads, repeat):
     import yaml
 
@@ -238,7 +247,6 @@ def run_trial(root, plan, case, threads, repeat):
         cfg = copy.deepcopy(base_cfg)
         cfg.update(runtime=str(trial / "preprocess"), source_bids=str(inputs / "bids"),
                    source_manifest=str(inputs / "source_manifest.json"), source_phase_evidence=str(inputs / "phase.json"),
-                   source_templateflow=str(Path(root) / "templateflow"),
                    seed_policy="thread-benchmark-v1", work_revision=label,
                    random_seed=plan["random_seed"])
         cfg["resources"] = {"cpus": plan["workflow_cpus"], "omp_nthreads": threads,
@@ -292,12 +300,13 @@ def run_trial(root, plan, case, threads, repeat):
         job = trial / "postprocess"
         for directory in (job / "derivatives", job / "work", job / "cache"):
             directory.mkdir(parents=True)
+        cache = trial_xcpd_cache(root, trial, plan)
         save(job / "bids_filter.json", post.bids_filter(row, xcfg))
         save(job / "configuration.json", xcfg)
         args = ["docker", "run", "--name", "adni-repro-xcpd-" + visit["subject"] + "-" + label,
                 "--platform", "linux/amd64", "--cpus", str(plan["workflow_cpus"]), "--memory", plan["docker_memory"]]
         for source, target, ro in ((derivatives, "/input", True), (job, "/job", False),
-                                   (trial / "preprocess/templateflow", "/templateflow", False),
+                                   (cache, "/templateflow", False),
                                    (Path(cfg["freesurfer_license"]), "/license.txt", True)):
             if "," in str(source):
                 raise ValueError("Docker bind paths cannot contain commas")

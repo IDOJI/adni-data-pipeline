@@ -82,9 +82,6 @@ def test_imaging_checks_docker_before_creating_processing_settings(imaging, monk
     monkeypatch.setattr(imaging, 'template', lambda name: {})
     (tmp_path / 'receipt.json').touch()
     (tmp_path / 'license.txt').touch()
-    cache = tmp_path / 'templateflow'
-    cache.mkdir()
-    (cache / 'tpl-example').touch()
     args = SimpleNamespace(binding=tmp_path / 'receipt.json', study=tmp_path, pairs=None,
                            bids=None, templateflow=None, license=None)
 
@@ -100,14 +97,13 @@ def test_imaging_checks_docker_before_creating_processing_settings(imaging, monk
     assert not (tmp_path / 'preprocessing.yaml').exists()
 
 
-def test_imaging_split_keeps_independent_resource_settings(imaging, monkeypatch, tmp_path):
+@pytest.mark.parametrize('custom_cache', [False, True])
+def test_imaging_split_keeps_independent_resource_settings(imaging, monkeypatch, tmp_path, custom_cache):
     xcpd = import_module('🔴05-postprocessing.code.xcpd_integrated_qc._04_01_seeded_xcpd')
 
     folder = tmp_path / '03-imaging'
     folder.mkdir()
     (tmp_path / 'license.txt').touch()
-    (tmp_path / 'templateflow').mkdir()
-    (tmp_path / 'templateflow/tpl-test').touch()
     receipt = tmp_path / 'binding.json'
     receipt.write_text('{}')
     args = SimpleNamespace(study=tmp_path, binding=receipt, templateflow=None, license=None, pairs=None,
@@ -135,8 +131,12 @@ def test_imaging_split_keeps_independent_resource_settings(imaging, monkeypatch,
     monkeypatch.setattr(imaging, 'run_jobs', dispatch)
     monkeypatch.setattr(imaging, 'verified_handoff', lambda *a, **kw: {'pairs': [str(link)]})
 
+    cache = tmp_path / ('separate cache' if custom_cache else 'templateflow')
     imaging.preprocess(args, folder)
-    assert yaml.safe_load((folder / 'preprocessing.yaml').read_text())['resources'] == dict(
+    assert not (tmp_path / 'templateflow').exists()
+    prep = yaml.safe_load((folder / 'preprocessing.yaml').read_text())
+    assert 'source_templateflow' not in prep
+    assert prep['resources'] == dict(
         cpus=6, omp_nthreads=1, docker_memory='20g', workflow_memory_mb=15360)
     assert not (folder / 'xcpd.json').exists()
     assert not (folder / 'processed-pairs.json').exists()
@@ -152,13 +152,21 @@ def test_imaging_split_keeps_independent_resource_settings(imaging, monkeypatch,
     monkeypatch.setattr(imaging.subprocess, 'run', lambda argv, **kw: commands.append(argv[-1]))
     monkeypatch.setattr(imaging, 'verify_processed', lambda *a: None)
     args.max_cpus, args.max_memory_gib = 4, 12
+    args.templateflow = cache if custom_cache else None
+    args.dry_run = True
+    monkeypatch.setattr(imaging, 'preview', lambda *_: None)
     imaging.postprocess(args, folder)
+    assert not cache.exists() and not (folder / 'xcpd.json').exists()
+    args.dry_run = False
+    imaging.postprocess(args, folder)
+    assert cache.is_dir() and json.loads((folder / 'xcpd.json').read_text())['templateflow'] == str(cache)
+    args.templateflow = None  # Reuse the persisted XCP-D location on retry.
     assert commands == ['preflight', 'collect']
     assert allocated == [('preprocess', 1), ('postprocess', 1), ('postprocess', 2)]
     assert json.loads((folder / 'xcpd.json').read_text())['resources'] == dict(
         cpus=4, omp_nthreads=1, docker_memory='12g', mem_mb=9216)
     imaging.postprocess(args, folder)
-    assert cfgs == [('preprocess', None, 1, 2), ('postprocess', None, 1, None),
+    assert cfgs == [('preprocess', None, 1, 2), ('postprocess', None, 1, None), ('postprocess', None, 1, None),
                     ('postprocess', dict(cpus=4, omp_nthreads=1, docker_memory='12g', mem_mb=9216), 1, None)]
 
 
@@ -275,8 +283,6 @@ def test_preprocess_cleanup_cli(bound_session, imaging, monkeypatch, flags):
     folder, receipt, plan = bound_session
     study = folder.parent
     (study / 'license.txt').touch()
-    (study / 'templateflow').mkdir()
-    (study / 'templateflow/tpl-test').touch()
     batch = imaging.template('local_batch.seeded.example.json')
     images = dict(zip(batch['preprocessing_template']['images'].values(), batch['pinned_images'].values()))
     monkeypatch.setattr(imaging, 'ensure_docker_ready', lambda: None)
@@ -289,6 +295,7 @@ def test_preprocess_cleanup_cli(bound_session, imaging, monkeypatch, flags):
     entry = LAB / '🔴04-preprocessing/b-preprocessing/code/03_00_preprocess.py'
     monkeypatch.setattr(sys, 'argv', [str(entry), str(study), '--binding', str(receipt), *flags])
     runpy.run_path(str(entry), run_name='__main__')
+    assert not (study / 'templateflow').exists()
     if '--dry-run' in flags:
         assert not commands and not (folder / 'preprocessing.yaml').exists()
     else:
@@ -304,8 +311,7 @@ def test_session_work_cleanup_after_publication(bound_session, tmp_path, imaging
     imaging.settings(folder / 'cohort.json', dict(receipt=receipt, sha256=sha(receipt), epi_keys=[plan['epi_key']]))
     batch = imaging.template('local_batch.seeded.example.json')
     prep = batch['preprocessing_template']
-    prep.update(source_templateflow=str(tmp_path / 'templates'), work_root=str(tmp_path / 'work'))
-    (tmp_path / 'templates').mkdir()
+    prep['work_root'] = str(tmp_path / 'work')
     config = folder / 'preprocessing.yaml'
     config.write_text(yaml.safe_dump(prep))
     runtime = folder / 'cases/I200/pair/processing'
@@ -684,9 +690,7 @@ for ext in ('.nii.gz', '.json'):
     assert plan['session'] == 'EPII200T1I100'
     assert imaging.gate.execution_session(plan) == plan['session']
     template = imaging.template('local_batch.seeded.example.json')['preprocessing_template']
-    templates = study / 'templateflow'
-    templates.mkdir()
-    template.update(source_templateflow=str(templates), freesurfer_license=str(study / 'license.txt'))
+    template['freesurfer_license'] = str(study / 'license.txt')
     prep = tmp_path / 'preprocessing.yaml'
     prep.write_text(yaml.safe_dump(template))
     config = imaging.gate.prepare(receipt, plan['epi_key'], study / 'isolated-pair', prep)
@@ -976,8 +980,6 @@ def test_revised_bids_and_binding_follow_the_study(tmp_path, imaging, monkeypatc
     assert 'Step 4A' in preview('--binding', invalid, success=False)
     assert not (study / '03-imaging/cohort.json').exists()
     (study / 'license.txt').touch()
-    (study / 'templateflow').mkdir()
-    (study / 'templateflow/tpl-test').touch()
     seen = []
     def allocate(stage, folder, count, **kwargs):
         seen.append(count)

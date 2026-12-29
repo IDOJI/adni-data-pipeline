@@ -8,7 +8,7 @@
 
 - If several receipts exist without an active record, add `--binding "/path/to/07.binding-receipt.json"`. An explicit `--bids` must match the verified dataset.
 - To process a subset, add `--pairs "/path/to/keys.txt"` on the first run. Use one verified `EPI_KEY` per line from the [Step 4A execution manifest](../../a-preparation/docs/02_08_verify_image_pairs.md).
-- For a license or populated cache outside the study folder, supply `--license "/path/to/license.txt"` or `--templateflow "/path/to/templateflow"`. Check [installation and images](../../../🔴00-installation/docs/00_01_software.md#docker-images) first.
+- For a license outside the study folder, supply `--license "/path/to/license.txt"`. Check [installation and images](../../../🔴00-installation/docs/00_01_software.md#docker-images) first.
 
 ## Check the BIDS session
 
@@ -28,6 +28,8 @@ Step 4B schedules only pairs marked `PREPROCESSING_READY`. For a held pair, [rev
 ## Follow one pair
 
 The worker mounts an isolated copy of the verified files read-only at `/data`. When Step 4A recovered missing metadata, it uses the repaired BOLD sidecar from the binding folder. MRIQC and fMRIPrep use only this pair’s T1w, even if the same participant has other anatomical scans. Older studies retain their recorded session scheme.
+
+Each container uses its own TemplateFlow defaults. Step 4B runs without a host cache mount or a `TEMPLATEFLOW_HOME` override.
 
 [![MRIQC checks each eligible pair. fMRIPrep processes T1w and BOLD images, aligns them and publishes the verified outputs.](../../../../.github/diagrams/03_00_preprocessing.png)](../../../../.github/diagrams/03_00_preprocessing.png)
 

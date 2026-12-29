@@ -26,7 +26,7 @@ if not __package__:
 
 xcpd_metadata = import_module('🔴04-preprocessing.b-preprocessing.code.volume_workflow._03_24_repair_xcpd_metadata')
 
-PATH_KEYS = ("bids", "fmriprep_output", "xcpd_output", "fmriprep_work", "xcpd_work", "templateflow", "logs")
+PATH_KEYS = ("bids", "fmriprep_output", "xcpd_output", "fmriprep_work", "xcpd_work", "logs")
 IDENTIFIER = re.compile(r"^[A-Za-z0-9]+$")
 # Read once when this runner starts, before a later deployment can replace it.
 RUNNER_SOURCE = Path(__file__).resolve().read_bytes()
@@ -63,8 +63,11 @@ def read_config(path):
 
 def validate_paths(config):
     paths = {}
-    for key in PATH_KEYS:
-        path = Path(config["paths"][key]).expanduser()
+    configured = config["paths"].copy()
+    configured.setdefault("templateflow", Path(configured["xcpd_work"]).parent / "xcpd_templateflow")
+    keys = (*PATH_KEYS, "templateflow")
+    for key in keys:
+        path = Path(configured[key]).expanduser()
         if not path.is_absolute() or "," in str(path):
             raise PipelineError(f"{key}: absolute path without commas required for Docker --mount")
         paths[key] = path.resolve()
@@ -73,8 +76,8 @@ def validate_paths(config):
             raise PipelineError("Data and runtime paths must be outside the source repository")
         if paths[key] == Path("/"):
             raise PipelineError("Filesystem root cannot be mounted")
-    for i, key in enumerate(PATH_KEYS):
-        for other in PATH_KEYS[i + 1:]:
+    for i, key in enumerate(keys):
+        for other in keys[i + 1:]:
             a, b = paths[key], paths[other]
             if a == b or a in b.parents or b in a.parents:
                 raise PipelineError(f"Path collision: {key} and {other}")
@@ -142,15 +145,19 @@ def build_command(config, stage, run, image=None):
     output_path = paths[f"{stage}_output"]
     work_path = paths[f"{stage}_work"] / f"sub-{subject}" / f"ses-{session}"
     mounts = [(input_path, "/input", True), (output_path, "/output", False),
-              (work_path, "/work", False), (paths["templateflow"], "/templateflow", False),
-              (Path(config["fs_license"]).resolve(), "/license.txt", True)]
+              (work_path, "/work", False)]
+    if stage == "xcpd":
+        mounts.append((paths["templateflow"], "/templateflow", False))
+    mounts.append((Path(config["fs_license"]).resolve(), "/license.txt", True))
     command = ["docker", "run", "--rm", "--pull", "never", "--platform", config["platform"],
                "--cpus", str(config["cpus"]), "--memory", config["docker_memory"],
                "--name", f"adni-{stage}-{subject}-{session}"]
     for source, target, readonly in mounts:
         spec = f"type=bind,src={source},dst={target}" + (",readonly" if readonly else "")
         command += ["--mount", spec]
-    command += ["--env", "TEMPLATEFLOW_HOME=/templateflow", image, "/input", "/output", "participant",
+    if stage == "xcpd":
+        command += ["--env", "TEMPLATEFLOW_HOME=/templateflow"]
+    command += [image, "/input", "/output", "participant",
                 "--participant-label", subject,
                 "--session-label" if stage == "fmriprep" else "--session-id", session,
                 "--task-id", config.get("task", "rest"),
@@ -358,7 +365,9 @@ def execute(config, config_path, stage, run):
         record.update({"image": image, "command": command})
         before = snapshot_input(input_root, run["subject"])
         write_json(log_dir / "input_before.json", before)
-        for key in (f"{stage}_output", f"{stage}_work", "templateflow"):
+        if stage == "xcpd":
+            paths["templateflow"].mkdir(parents=True, exist_ok=True)
+        for key in (f"{stage}_output", f"{stage}_work"):
             paths[key].mkdir(parents=True, exist_ok=True)
         work_path = paths[f"{stage}_work"] / f"sub-{run['subject']}" / f"ses-{run['session']}"
         record["cache_signature"] = guard_cache(work_path, cache_signature(stage, command, image, before))

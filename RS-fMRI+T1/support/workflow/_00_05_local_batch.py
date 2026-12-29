@@ -248,11 +248,13 @@ def prepare(path, *, configure_resources=None):
     sources[str(wrapper)] = sha(wrapper)
     save(root / 'config/source-lock.json', sources)
     xc = read(cfg['xcpd_template'])
-    xc.update(root=str(root), repo=None, run_id=cfg['batch_id'] + '-xcpd', templateflow=template['source_templateflow'],
+    xc.update(root=str(root), repo=None, run_id=cfg['batch_id'] + '-xcpd', templateflow=str(root / 'templateflow'),
               license=template['freesurfer_license'], resources=cfg['xcpd_resources'])
     if 'reference_xcpd' in cfg:
         for k, v in cfg['reference_xcpd'].items():
             xc[k] = v
+    if xc['templateflow'] == str(root / 'templateflow'):
+        (root / 'templateflow').mkdir(mode=0o700, exist_ok=True)
     save(root / 'config/xcpd.json', xc)
     save(root / 'control/manifest.json', {'batch_id': cfg['batch_id'], 'created_at': now(), 'cases': cases,
                                         'scope_sha256': sha(root / 'config/batch.json'),

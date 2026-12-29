@@ -129,7 +129,12 @@ def publish(study, stage, sources, *, persist=True, dataset_links=None):
         descriptor['GeneratedBy'] = shared
     for name, source in (dataset_links or {}).items():
         pointers = descriptor.get('DatasetLinks', {})
-        if name in pointers and (name != 'templateflow' or str(pointers[name]).startswith('/')):
+        if name not in pointers or (name == 'templateflow' and not str(pointers[name]).startswith('/')):
+            continue
+        if name == 'templateflow' and source is None:
+            # The image's cache has no path in the published study.
+            del pointers[name]
+        else:
             pointers[name] = os.path.relpath(source, target)
     if dataset_links or shared != generators:
         content = (json.dumps(descriptor, indent=2) + '\n').encode()

@@ -6,10 +6,11 @@ For the optional manual route, start with a [published sessionwise pair](../../�
 
 ## Configure a manual run
 
-Work from `RS-fMRI+T1/` with the [manual paths](../../🔴00-installation/docs/00_02_manual_setup.md#paths-for-a-manual-run). Set `RESULTS` to the private root containing `results/` and `runs/`. For a batch runtime, use `XCFG="$RESULTS/config/xcpd.json"`. For an existing manual setup, reuse its configuration. For a new manual pair, create a private [seeded profile](../code/xcpd_linc.seeded.example.json) once.
+Work from `RS-fMRI+T1/` with the [manual paths](../../🔴00-installation/docs/00_02_manual_setup.md#paths-for-a-manual-run). Set `RESULTS` to the private root containing `results/` and `runs/`. For a batch runtime, use `XCFG="$RESULTS/config/xcpd.json"`. For an existing manual setup, reuse its configuration. For a new manual pair, create a writable XCP-D cache directory and a private [seeded profile](../code/xcpd_linc.seeded.example.json) once.
 
 ```sh
 export XCFG="$RESULTS/xcpd.json"
+mkdir -p "$RESULTS/templateflow" &&
 python - <<'PY'
 import json, os
 from pathlib import Path
@@ -19,7 +20,7 @@ cfg = json.loads(Path("🔴05-postprocessing/code/xcpd_linc.seeded.example.json"
 batch = json.loads(Path("🔴04-preprocessing/b-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json").read_text())
 prep = yaml.safe_load(Path(os.environ["CFG"]).read_text())
 cfg.update(root=os.environ["RESULTS"], license=prep["freesurfer_license"],
-           templateflow=str(Path(os.environ["CASE"]) / "templateflow"),
+           templateflow=str(Path(os.environ["RESULTS"]) / "templateflow"),
            random_seed=prep["random_seed"], resources=batch["xcpd_resources"])
 with Path(os.environ["XCFG"]).open("x") as f:
     json.dump(cfg, f, indent=2)

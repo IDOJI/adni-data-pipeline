@@ -175,8 +175,8 @@ def prepared(tmp, adapter=g):
 
 
 def prepare_bound(tmp, adapter, cfg, epi):
-    tf=tmp/'templates';tf.mkdir();template=tmp/'template.yaml'
-    template.write_text(yaml.safe_dump({'source_templateflow':str(tf),'resources':{'cpus':1,'omp_nthreads':1,'workflow_memory_mb':1000,'docker_memory':'2g'},
+    template=tmp/'template.yaml'
+    template.write_text(yaml.safe_dump({'resources':{'cpus':1,'omp_nthreads':1,'workflow_memory_mb':1000,'docker_memory':'2g'},
                                       'images':{'mriqc':'example','fmriprep':'example'},'output_spaces':['MNI152NLin6Asym'],'random_seed':1,'seed_policy':'fixed-seed-v1','freesurfer_license':str(tmp/'license')}))
     path=adapter.prepare(Path(cfg['output_dir'])/b.NAMES['receipt'],epi['EPI_KEY'],tmp/'isolated',template)
     return path
@@ -186,6 +186,8 @@ def prepare_bound(tmp, adapter, cfg, epi):
 def test_prepare_uses_exact_pair_and_real_backend(tmp_path, adapter):
     path,cfg=prepared(tmp_path, adapter);result=adapter.dispatch(path,'check')
     assert result['analysis_ready'] is False and cfg['runs'][0]['t1_image_id']=='100'
+    assert 'source_templateflow' not in cfg
+    assert not (Path(cfg['runtime']) / 'templateflow').exists()
     assert cfg['execution_session_scheme'] == g.PAIRED_SESSION_SCHEME
     plan = b.verify_plan(cfg['binding_receipt'], cfg['epi_key'])
     assert plan['session'] == '20200101'

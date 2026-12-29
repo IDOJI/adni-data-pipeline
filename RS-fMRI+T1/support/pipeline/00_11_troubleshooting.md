@@ -20,7 +20,7 @@ Use the current [stage READMEs](../../README.md#steps-and-commands) for commands
 
 - **Docker cannot start or an image is missing.** Check `docker info`, the Step 0 pinned image setup and available disk/memory. The image loader verifies the expected digest and `linux/amd64` architecture.
 - **MRIQC cohort flags fail due to R packages.** Step 7 cohort flags require R with tidyverse, ggrain, shadowtext, patchwork and `rrobot` exposing `SHASH_out(..., iso_seed=...)`. See [fixed-seed settings](../../🔴04-preprocessing/b-preprocessing/docs/03_01_fixed_seed_settings.md).
-- **A session fails in fMRIPrep or XCP-D.** Inspect its execution receipt, crash report and container log. Check the FreeSurfer license, populated TemplateFlow cache, available resources and BIDS inputs before creating a fresh attempt. Do not reuse a working directory after changing scientific settings.
+- **A session fails in fMRIPrep or XCP-D.** Inspect its execution receipt, crash report and container log. Check the FreeSurfer license, available resources and BIDS inputs before creating a fresh attempt. If TemplateFlow reports missing files, check network access for fMRIPrep or the writable cache path for XCP-D. Do not reuse a working directory after changing scientific settings.
 
 ## Steps 6–8 · Export, review and harmonization
 

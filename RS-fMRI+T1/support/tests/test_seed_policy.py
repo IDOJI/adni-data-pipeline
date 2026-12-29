@@ -123,6 +123,33 @@ def test_session_wrapper_and_legacy_builder_stay_separate(tmp_path):
         seeded.command(cfg, 'fmriprep', case, 'example@sha256:test')
 
 
+@pytest.mark.parametrize('stage', ['mriqc', 'fmriprep'])
+def test_seeded_session_uses_image_templateflow_defaults_and_keeps_seed_cli(tmp_path, monkeypatch, stage):
+    seeded = load('🔴04-preprocessing/b-preprocessing/code/sessionwise_preprocessing/_03_03_run_seeded_session.py',
+                  'seed_test_templateflow_' + stage)
+    host_cache = tmp_path / 'host-templateflow-cache'
+    host_cache.mkdir()
+    (host_cache / 'host-only-marker').write_text('must not be mounted')
+    monkeypatch.setenv('TEMPLATEFLOW_HOME', str(host_cache))
+    cfg = session_config(tmp_path / 'runtime')
+    case = {'subject': 'ADNI999S9999', 'session': '20000101'}
+
+    command, _ = seeded.command(cfg, stage, case,
+                                policy.MRIQC_IMAGE if stage == 'mriqc' else 'example@sha256:test')
+
+    assert str(host_cache) not in ' '.join(command)
+    assert not any('/templateflow' in arg for arg in command)
+    assert not any(arg.startswith('TEMPLATEFLOW_HOME=') for arg in command)
+    assert not any('dst=/templateflow' in arg for arg in command)
+    if stage == 'mriqc':
+        assert '--random-seed' not in command
+        assert command[command.index('--entrypoint') + 1] == '/opt/adni-seed/mriqc_bootstrap.py'
+    else:
+        assert command[command.index('--random-seed') + 1] == '357'
+        assert '--skull-strip-fixed-seed' in command
+        assert 'ANTS_RANDOM_SEED=357' in command
+
+
 @pytest.mark.parametrize('cpus,memory,count,expected', [
     (24, 64, 9, (3, 8, 16)),
     (24, 64, 2, (2, 12, 24)),

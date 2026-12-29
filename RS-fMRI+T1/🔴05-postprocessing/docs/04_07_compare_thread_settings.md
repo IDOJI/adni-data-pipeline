@@ -4,11 +4,13 @@ Compare OpenMP and ITK thread limits across full sessionwise fMRIPrep and XCP-D 
 
 ## Prepare the experiment
 
-Copy the [example configuration](../code/thread_reproducibility.example.json) outside the repository. Set a new external `root`, a shared compute root with the five-subject limit, and the production status files. For each representative case, supply a one-visit configuration, its matching manifest and a successful fMRIPrep receipt with zero exit code and unchanged inputs. Supply the XCP-D configuration, FreeSurfer license, prepared TemplateFlow cache and installed digest-pinned images.
+Copy the [example configuration](../code/thread_reproducibility.example.json) outside the repository. Set a new external `root`, a shared compute root with the five-subject limit, and the production status files. For each representative case, supply a one-visit configuration, its matching manifest and a successful fMRIPrep receipt with zero exit code and unchanged inputs. Supply the XCP-D configuration, FreeSurfer license and installed digest-pinned images.
 
 Keep input data, seeds including skull stripping, scientific settings, templates, atlas, image digests, CPU budget and memory fixed. Change only `--omp-nthreads`, `OMP_NUM_THREADS` and `ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS`. BLAS and NumExpr stay at one thread. With a 12-CPU budget, `[1, 2, 4, 8, 12]` is an example candidate list. Even one numerical thread permits parallel workflow processes.
 
-Reserve space for all derivatives and one trial’s scratch. Each trial gets fresh BIDS, FreeSurfer, TemplateFlow, work and output directories. Set `prune_owned_work: true` only to discard successful trial scratch. Failed scratch, logs and derivatives remain available.
+Trials run offline with `--pull never --network none`. fMRIPrep uses its image defaults, so all required templates must be available inside the image. If XCP-D needs additional files, set `templateflow` in the XCP-D configuration to a cache containing those files. The runner copies and hashes that cache for the experiment and gives each trial a separate copy.
+
+Reserve space for all derivatives and one trial’s scratch. Each trial gets fresh BIDS, FreeSurfer, work and output directories. Set `prune_owned_work: true` only to discard successful trial scratch. Failed scratch, logs and derivatives remain available.
 
 ## Run
 
@@ -29,7 +31,7 @@ python "$runner" run --root "$experiment" --execute --wait-idle --poll 60
 
 Check progress with `python "$runner" status --root "$experiment"`. Regenerate `report.json` and `report.html` with `python "$runner" report --root "$experiment"`.
 
-The runner uses the sessionwise backend, registration logging and XCP-D validation. Docker uses `--pull never --network none`. Each `adni-repro-*` container records image identity, mounts, start, exit and wall time. The runner checks Docker limits and actual fMRIPrep and XCP-D TOML settings against the plan.
+The runner uses the sessionwise backend, registration logging and XCP-D validation. Each `adni-repro-*` container records image identity, mounts, start, exit and wall time. The runner checks Docker limits and actual fMRIPrep and XCP-D TOML settings against the plan.
 
 ## Resume after a hold
 

@@ -167,9 +167,6 @@ if [[ -n "${fs_license:-}" && ! -f "$fs_license" ]]; then
   exit 1
 fi
 
-export TEMPLATEFLOW_HOST_HOME="${TEMPLATEFLOW_HOST_HOME:-$HOME/.cache/templateflow}"
-mkdir -p "${TEMPLATEFLOW_HOST_HOME}"
-
 sdir="${results_root}/scripts"
 logdir="${sdir}/logs"
 filterdir="${sdir}/filters"
@@ -332,7 +329,6 @@ apptainer run \\
   --bind ${filterdir}:/filters:ro \\
   --bind ${deriv_root}:/out \\
   --bind ${fs_license}:/license.txt:ro \\
-  --bind ${TEMPLATEFLOW_HOST_HOME}:/opt/templateflow \\
   --bind "\$workdir":/work \\
   --bind "\$freesurfer_dir":/fsdir \\
   ${img_path} \\

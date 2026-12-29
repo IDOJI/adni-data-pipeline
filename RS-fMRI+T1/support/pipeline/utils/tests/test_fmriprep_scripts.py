@@ -242,6 +242,7 @@ def test_run_fmriprep_sessions_csv_generates_filters(tmp_path: Path, monkeypatch
     """--sessions-csv writes per-subject filters and the array passes them to fMRIPrep."""
     _setup_stub_binaries(tmp_path, monkeypatch)
     cfg, results = _list_mode_config(tmp_path)
+    monkeypatch.setenv("TEMPLATEFLOW_HOST_HOME", str(tmp_path / "unused_cache"))
     sess = tmp_path / "sessions.csv"
     _write_sessions_csv(sess, [("002_S_0413", "m72"), ("002_S_0413", "m84")])
 
@@ -262,6 +263,10 @@ def test_run_fmriprep_sessions_csv_generates_filters(tmp_path: Path, monkeypatch
     text = slurms[0].read_text()
     assert "--bids-filter-file /filters/${subid}_filter.json" in text
     assert "/filters:ro" in text
+    assert not (tmp_path / "unused_cache").exists()
+    for script in (text, *(p.read_text() for p in FMRIPREP_DIR.glob("*_rerun_*synflag_array.slurm"))):
+        assert "--cleanenv" in script
+        assert "templateflow" not in script.lower()
 
 
 def test_rerun_fmriprep_creates_rerun_list(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

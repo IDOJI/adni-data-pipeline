@@ -148,17 +148,19 @@ def docker_command(root, stage, license_file=None):
     check_inputs(root)
     cpus, omp, memory, workflow_memory = (2,1,'16g',12000) if stage == 'xcpd' else (4,1,'8g',6000)
     args = ['docker','run','--rm','--pull','never','--name','adni-public-toy-'+stage, '--platform','linux/amd64','--cpus',str(cpus),'--memory',memory]
-    for folder in ('templateflow', 'work/'+stage, 'derivatives/'+stage, 'logs'): (root/folder).mkdir(parents=True, exist_ok=True)
+    for folder in ('work/'+stage, 'derivatives/'+stage, 'logs'): (root/folder).mkdir(parents=True, exist_ok=True)
     if stage in ('fmriprep','xcpd'):
         if not license_file: raise ValueError('Set FS_LICENSE to a valid FreeSurfer license.txt')
         license_file = license_file.expanduser().resolve()
         if not license_file.is_file(): raise ValueError('FreeSurfer license file not found')
         args += mount(license_file, '/license.txt', True)
-    args += mount(root/'templateflow', '/templateflow')
-    args += ['--env','TEMPLATEFLOW_HOME=/templateflow','--env','OMP_NUM_THREADS='+str(omp)]
+    args += ['--env','OMP_NUM_THREADS='+str(omp)]
     if stage == 'xcpd':
         pipeline = load_module('🔴05-postprocessing/code/xcpd_integrated_qc/_04_02_run_xcpd.py')
         cfg = xcp_config(); row = public_row(root, True)
+        (root/'templateflow').mkdir(exist_ok=True)
+        args += mount(root/'templateflow', '/templateflow')
+        args += ['--env','TEMPLATEFLOW_HOME=/templateflow']
         job = root/'xcpd'; (job/'derivatives').mkdir(parents=True, exist_ok=True); (job/'work').mkdir(exist_ok=True)
         write_json(job/'bids_filter.json', pipeline.bids_filter(row, cfg))
         write_json(job/'profile.json', cfg)

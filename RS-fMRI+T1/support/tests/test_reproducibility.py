@@ -42,9 +42,8 @@ def test_manual_publication_requires_completed_pair(tmp_path):
     binding = fixture / 'outputs/5d'
     plan, = json.loads((binding / '05.execution-plans.json').read_text())
     template = json.loads((ROOT / '🔴04-preprocessing/b-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json').read_text())['preprocessing_template']
-    (tmp_path / 'cache').mkdir()
     (tmp_path / 'license.txt').write_text('Synthetic fixture')
-    template.update(source_templateflow=str(tmp_path / 'cache'), freesurfer_license=str(tmp_path / 'license.txt'))
+    template['freesurfer_license'] = str(tmp_path / 'license.txt')
     config = tmp_path / 'template.yaml'
     config.write_text(yaml.safe_dump(template))
     guard = toy.load_module('🔴04-preprocessing/a-preparation/code/bids_identity/_02_22_prepare_seeded_pair.py')
@@ -106,6 +105,17 @@ def test_public_fetch_with_pinned_cache_and_command_contract(tmp_path,monkeypatc
     assert '--skull-strip-fixed-seed' in cmd
     assert cmd[cmd.index('--pull')+1]=='never'
     assert public.IMAGES['fmriprep'] in cmd and '--execute' not in cmd
+    for command in (cmd, public.docker_command(root, 'mriqc')):
+        assert not any('templateflow' in arg.lower() for arg in command)
+    assert not (root/'templateflow').exists()
+    func = root/'derivatives/fmriprep/sub-toy001/ses-M000/func'
+    stem = 'sub-toy001_ses-M000_task-rest'
+    toy.image(func/(stem+'_space-MNI152NLin6Asym_res-2_desc-preproc_bold.nii.gz'), np.zeros((4,4,4,120),np.float32), tr=2)
+    (func/(stem+'_desc-confounds_timeseries.tsv')).write_text('synthetic')
+    post = public.docker_command(root, 'xcpd', license_file)
+    assert (root/'templateflow').is_dir()
+    assert f"type=bind,src={root/'templateflow'},dst=/templateflow" in post
+    assert 'TEMPLATEFLOW_HOME=/templateflow' in post
     filt=root/'config/mriqc_filter.json';original=filt.read_bytes();filt.write_text('{}')
     with pytest.raises(ValueError,match='Changed public input'):public.check_inputs(root)
     filt.write_bytes(original)

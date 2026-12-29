@@ -70,7 +70,6 @@ apptainer run \
   --bind "${BIDS}":/data:ro \
   --bind "${DERIV_ROOT}":/out \
   --bind "${FS_LICENSE}":/license.txt:ro \
-  --bind "/N/u/${USER}/Quartz/.cache/templateflow":/opt/templateflow \
   --bind "${workdir}":/work \
   --bind "${freesurfer_dir}":/fsdir \
   "${IMG}" \

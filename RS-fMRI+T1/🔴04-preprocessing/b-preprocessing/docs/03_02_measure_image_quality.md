@@ -16,7 +16,7 @@ from pathlib import Path
 data, out = Path(os.environ["DATA"]), Path(os.environ["RESULTS"])
 example = Path("🔴04-preprocessing/b-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json")
 cfg = json.loads(example.read_text())["preprocessing_template"]
-cfg.update(source_templateflow=str(data / "templateflow"), freesurfer_license=str(data / "license.txt"))
+cfg["freesurfer_license"] = str(data / "license.txt")
 with (out / "preprocessing.yaml").open("x") as stream:
     yaml.safe_dump(cfg, stream)
 PY

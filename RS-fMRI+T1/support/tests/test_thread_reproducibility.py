@@ -368,6 +368,62 @@ def test_report_selects_only_measured_passing_and_unconfounded_candidates(tmp_pa
     assert result["highest_tested_passing_threads"] is None
 
 
+@pytest.mark.parametrize("cache", [None, "/ABSOLUTE/PATH/templateflow", "prepared"])
+def test_trial_inputs_use_only_optional_xcpd_templates(tmp_path, monkeypatch, cache):
+    cfg = cmp.read(STAGE.parent / "thread_reproducibility.example.json")
+    cfg.update(root=str(tmp_path / "experiment"), shared_compute_root=str(tmp_path / "shared"),
+               xcpd_config=str(tmp_path / "xcpd.json"))
+    case, = cfg["cases"]
+    case.update(config=str(tmp_path / "visit.json"), completion_receipt=str(tmp_path / "receipt.json"))
+    visit = {"subject": "synthetic", "session": "01"}
+    cmp.save(case["completion_receipt"], dict(stage="fmriprep", case=visit, input_unchanged=True, exit_code=0))
+    cmp.save(tmp_path / "shared/continuous5/settings.json", {"global_compute_limit": 5})
+    bids = tmp_path / "bids"
+    entries = []
+    for name in ("anat/t1.nii", "anat/t1.json", "func/bold.nii", "func/bold.json"):
+        path = bids / "sub-synthetic/ses-01" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("synthetic")
+        entries.append(dict(path=str(path.relative_to(bids)), sha256=cmp.sha(path)))
+    cmp.save(tmp_path / "manifest.json", {"files": entries})
+    cmp.save(tmp_path / "phase.json", {})
+    base = dict(runs=[visit], random_seed=1123, images={"fmriprep": "synthetic"},
+                source_bids=str(bids), runtime=str(tmp_path / "runtime"),
+                source_manifest=str(tmp_path / "manifest.json"), source_phase_evidence=str(tmp_path / "phase.json"))
+    post = dict(random_seed=1123, linc_qc=True, image="synthetic", file_format="nifti")
+    if cache == "prepared":
+        base["source_templateflow"] = str(tmp_path / "unused")
+        post["templateflow"] = str(tmp_path / cache)
+        cmp.save(tmp_path / cache / "template.json", {"example": 1})
+    elif cache:
+        post["templateflow"] = cache
+    cmp.save(case["config"], base)
+    cmp.save(cfg["xcpd_config"], post)
+    cmp.save(tmp_path / "config.json", cfg)
+    host = dict(NCPU=8, MemTotal=24 * 2**30, Architecture="amd64", ServerVersion="synthetic")
+    monkeypatch.setattr(runner.platform, "platform", lambda: "synthetic")
+    monkeypatch.setattr(runner.subprocess, "check_output", lambda *a, **k: json.dumps(host))
+    monkeypatch.setattr(runner, "images", lambda names: names)
+    monkeypatch.setattr(runner, "source_files", lambda: {})
+    root = runner.initialize(tmp_path / "config.json")
+    plan = runner.verified_plan(root)
+    assert not (root / "templateflow").exists()
+    assert "source_templateflow" not in cmp.read(root / "inputs" / case["id"] / "preprocessing.json")
+    trial = root / "trials" / "first"
+    trial.mkdir(parents=True)
+    local = execution.trial_xcpd_cache(root, trial, plan)
+    assert local.is_dir() and local.parent == trial
+    if cache == "prepared":
+        assert cmp.read(local / "template.json") == {"example": 1}
+        cmp.save(local / "template.json", {"example": 2})
+        assert cmp.read(tmp_path / cache / "template.json") == {"example": 1}
+        cmp.save(root / "xcpd_templateflow/template.json", {"example": 3})
+        with pytest.raises(ValueError, match="changed"):
+            runner.verified_plan(root)
+    else:
+        assert not list(local.iterdir())
+
+
 def test_dry_run_cannot_start_imaging(tmp_path, monkeypatch):
     cfg = cmp.read(ROOT / "🔴05-postprocessing/code/thread_reproducibility.example.json")
     monkeypatch.setattr(runner, "verified_plan", lambda root: cfg)

@@ -18,7 +18,6 @@
     "xcpd_output": "/ABSOLUTE/PATH/ADNI_DATA/volume/xcpd_output",
     "fmriprep_work": "/ABSOLUTE/PATH/ADNI_DATA/volume/fmriprep_work",
     "xcpd_work": "/ABSOLUTE/PATH/ADNI_DATA/volume/xcpd_work",
-    "templateflow": "/ABSOLUTE/PATH/ADNI_DATA/volume/templateflow",
     "logs": "/ABSOLUTE/PATH/ADNI_DATA/volume/logs"
   },
   "runs": [

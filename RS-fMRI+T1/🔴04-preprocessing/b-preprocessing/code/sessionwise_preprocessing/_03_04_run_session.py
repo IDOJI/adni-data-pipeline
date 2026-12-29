@@ -128,9 +128,6 @@ def prepare(cfg):
         if (source / name).is_file():
             records.append(copy_verified(source / name, root / "bids" / name))
     copy_verified(cfg["source_phase_evidence"], root / "qc/phase_evidence.json")
-    cache_source = Path(cfg["source_templateflow"])
-    if not (root / "templateflow").exists():
-        shutil.copytree(cache_source, root / "templateflow")
     dump(root / "logs/intake_manifest.json", {
         "created_at": now(), "source_bids": str(source), "original_source": old["source"],
         "files": records, "raw_images_and_sidecars": 4 * len(cfg["runs"]),
@@ -247,10 +244,9 @@ def command(cfg, stage, case, image):
     args = ["docker", "run", "--rm", "--name", f"statmind-{stage}-{case['subject']}-{case['session']}",
             "--platform", "linux/amd64", "--cpus", str(r["cpus"]), "--memory", r["docker_memory"]]
     for source, dest, readonly in [(root / "bids", "/data", True), (output, "/out", False),
-                                    (work, "/work", False), (root / "templateflow", "/templateflow", False),
-                                    (filt, "/config/filter.json", True)]:
+                                    (work, "/work", False), (filt, "/config/filter.json", True)]:
         args += ["--mount", f"type=bind,src={source},dst={dest}" + (",readonly" if readonly else "")]
-    args += ["--env", "TEMPLATEFLOW_HOME=/templateflow", "--env", f"OMP_NUM_THREADS={r['omp_nthreads']}"]
+    args += ["--env", f"OMP_NUM_THREADS={r['omp_nthreads']}"]
     if stage == "fmriprep":
         fs = output / "sourcedata/freesurfer"
         fs.mkdir(parents=True, exist_ok=True)
