@@ -18,7 +18,7 @@ ARCHIVE="$REPO/RS-fMRI+T1/support/workflow/00_26_archive.py"
 "$PYTHON" "$ARCHIVE" pack "$ADNI_WORK_DIR" --output "$ARCHIVE_DIR"
 ```
 
-The default inputs are `Step2_dcm to nifti/` and `Step3_bids/` in the study folder. You can also pass either step folder when both are present. Earlier studies can use `nifti_from_dicom/` and `bids/`. For external inputs append `--original "/path/to/participant-folders"` or `--bids "/path/to/bound-bids"` to both commands. Use `--include-work` only if you need temporary calculations. Keep licenses, the XCP-D TemplateFlow cache, DICOM collections and clinical source tables separately.
+The default inputs are `Step02/` and `Step03/` in the study folder. For custom names, pass the study folder so the archiver can read the recorded paths. You can also pass either step folder when both are present. Earlier studies can use `Step2_dcm to nifti/` and `Step3_bids/` or `nifti_from_dicom/` and `bids/`. For external inputs append `--original "/path/to/participant-folders"` or `--bids "/path/to/bound-bids"` to both commands. Use `--include-work` only if you need temporary calculations. Keep licenses, the XCP-D TemplateFlow cache, DICOM collections and clinical source tables separately.
 
 <a id="batch-records"></a>
 

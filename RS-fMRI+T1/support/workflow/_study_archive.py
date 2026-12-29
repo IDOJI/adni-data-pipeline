@@ -9,7 +9,7 @@ import re
 from support.workflow._archive_files import Bundle, FORMAT, INDEX, PTID, SHARED, checked, destination, digest, encoded, require
 from support.pipeline._shared import read
 from support.pipeline import _scan_contract as _selection_identity
-from support.start._study import STEP2_DIR, STEP3_DIR, bids_state_dir, study_bids
+from support.start._study import STEP2_DIRS, STEP3_DIRS, bids_state_dir, read_handoff, study_bids
 
 OPTIONAL_BIDS_FILES = ('participants.tsv', 'task-rest_bold.json')
 MAPPING_FIELDS = _selection_identity.MAPPING_FIELDS
@@ -77,16 +77,40 @@ def mapped_row(meta):
                 epi_visit='', t1_visit='')
 
 
+def study_inputs(root):
+    """Resolve the participant folders and BIDS dataset for a local study."""
+    current = read_handoff(root) if (root / 'metadata/current.json').is_file() else None
+    bids = current.root if current and current.root.parent == root else study_bids(root)
+    raw = None
+    if current and current.root == bids:
+        # A later Step 2 run may have selected a different folder since this dataset was built.
+        receipt = bids / _selection_identity.EVIDENCE / 'conversion.json'
+        require(receipt.resolve() == receipt, 'Redirected BIDS conversion record.')
+        conversion = load(receipt, {})
+        if conversion.get('source_layout') == 'Copied':
+            original = Path(conversion['original'])
+            if original.parent == root and original.resolve() == original:
+                raw = original
+    if raw is None and (root / 'metadata/nifti.json').is_file():
+        step2 = read_handoff(root, nifti=True)
+        if step2 and step2.root.parent == root:
+            raw = step2.root
+    if raw is None:
+        raw = next((root / name for name in STEP2_DIRS if (root / name).is_dir()), None)
+    return raw, bids
+
+
 def discover(root, original=None, dataset=None):
     legacy = (root / 'inputs/raw').is_dir() and not (root / '03-imaging').exists()
     imaging = root if legacy else root / '03-imaging'
-    raw = original or root / ('inputs/raw' if legacy else STEP2_DIR)
-    if not legacy and not original and not raw.is_dir():
-        raw = root / 'nifti_from_dicom'
-    bids = dataset or study_bids(root) or root / 'bids'
     if legacy:
         require(not dataset, 'A legacy runtime already has separate per-participant BIDS roots.')
+        raw = original or root / 'inputs/raw'
         bids = None
+    else:
+        default_raw, default_bids = study_inputs(root)
+        raw = original or default_raw or root / 'nifti_from_dicom'
+        bids = dataset or default_bids or root / 'bids'
     status = load(root / 'status.json', {}) if legacy else {}
     require(not status.get('active_subjects'), 'The source still has active participants.')
     people, datasets = {}, {}
@@ -213,7 +237,6 @@ def tool_versions(root):
 def archive_binding(root, people, shared, datasets):
     """Keep the pinned revision only. External binding directories may contain unrelated files."""
     from support.pipeline._bound_plans import NAMES
-    from support.start._study import read_handoff
 
     cohort = load(root / '03-imaging/cohort.json')
     if cohort is not None:
@@ -287,7 +310,7 @@ def populate(root, info, include_work):
             skip = {'current.json', 'nifti.json'}
             skip.update(p.name for p in metadata.iterdir() if re.fullmatch(r'binding(?:-\d+)?', p.name))
         tree(shared, metadata, 'evidence/metadata', skip=skip, allowed=root)
-        if raw == root / STEP2_DIR:
+        if raw.parent == root and (raw.name in STEP2_DIRS or (metadata / 'nifti.json').is_file()):
             tree(shared, raw / 'sourcedata/conversion', 'evidence/original/sourcedata/conversion', allowed=raw)
         for name in ('01-selection', 'review'):
             tree(shared, root / name, 'evidence/' + name, allowed=root)
@@ -411,9 +434,11 @@ def master(directory, subjects):
 
 
 def pack(root, output, *, include_work=False, dry_run=False, original=None, dataset=None):
-    if (root.name in (STEP2_DIR, STEP3_DIR) and (root.parent / STEP2_DIR).is_dir()
-            and (root.parent / STEP3_DIR / 'dataset_description.json').is_file()):
-        root = root.parent
+    if (root.name in (*STEP2_DIRS, *STEP3_DIRS) or (root / 'dataset_description.json').is_file()
+            or (root / _selection_identity.EVIDENCE / 'conversion.json').is_file()):
+        raw, bids = study_inputs(root.parent)
+        if raw and bids and root in (raw, bids) and (bids / 'dataset_description.json').is_file():
+            root = root.parent
     for source in (original, dataset):
         require(source is None or source.is_dir(), f'Missing input directory: {source}')
     with ExitStack() as locks:

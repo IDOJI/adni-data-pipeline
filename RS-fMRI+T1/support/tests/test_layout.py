@@ -138,8 +138,17 @@ def test_stage_readme_is_a_complete_default_route(stage):
     assert len(blocks) == expected_blocks
     assert page.count('```sh') == len(blocks)
     paths = re.findall(r'^(?:REPO|ADNI_WORK_DIR)=.*$', run, re.MULTILINE)
-    defaults = ['REPO="${REPO:-$HOME/adni-data-pipeline}"', 'ADNI_WORK_DIR="${ADNI_WORK_DIR:-$HOME/adni-work}"']
-    assert paths == defaults * (2 if stage in cleanup else 1)
+    if stage in ('🔴02-dicom-to-nifti', '🔴03-bids'):
+        assert 'BASE_DIR="/path/to/parent"' in run
+        assert paths == ['REPO="$BASE_DIR/adni-data-pipeline"', 'ADNI_WORK_DIR="$BASE_DIR/adni-work"']
+        assert f'STEP_NAME="Step0{step}"' in run
+        assert blocks[0].count('/.venv/bin/python') == 1
+        assert f'/{stage}/code/{STAGES[stage]}"' in blocks[0]
+        output_option = '--bids ' if stage == '🔴03-bids' else ''
+        assert blocks[0].endswith(f'"$ADNI_WORK_DIR" {output_option}"$ADNI_WORK_DIR/$STEP_NAME"')
+    else:
+        defaults = ['REPO="${REPO:-$HOME/adni-data-pipeline}"', 'ADNI_WORK_DIR="${ADNI_WORK_DIR:-$HOME/adni-work}"']
+        assert paths == defaults * (2 if stage in cleanup else 1)
     for command in blocks:
         subprocess.run(['sh', '-n'], input=command, text=True, check=True)
 
@@ -153,21 +162,21 @@ def test_stage_readme_is_a_complete_default_route(stage):
         assert 'LONI_download/sourcedata/' in output and '*.dcm' in output
     elif stage == '🔴02-dicom-to-nifti':
         assert 'LONI_download/sourcedata/' in inputs and '07.run-manifest.json' in inputs
-        assert all(value in output for value in ('Step2_dcm to nifti/<PTID>/', '`EPI/`', '`T1/`', 'matching JSON'))
+        assert all(value in output for value in ('Step02/<PTID>/', '`EPI/`', '`T1/`', 'matching JSON'))
         assert all(label in inputs for label in ('ADNI_raw_dcm/', 'Subject ID', 'Scan name', 'Acquisition date and time',
                                                   'Image ID', 'DICOM file'))
         assert 'dcm2niix' in output and 'unchanged' in output
-    elif stage in ('🔴03-bids', '🔴04-preprocessing-fMRIPrep/a-preparation') or stage in cleanup:
+    elif stage == '🔴03-bids':
+        assert 'Step 2 Results' in inputs and 'Step 1' not in inputs
+        assert 'Step02/' in inputs and 'Step03/' in output
+        assert 'participants.tsv' not in output and '── task-rest_bold.json' not in output
+        assert 'bids_path_mapping.json' in output and 'original-json/' in output
+        assert all(key in output for key in ('ADNISubjectID', 'ImageID', 'StudyDate', 'TaskName'))
+        assert 'binding' not in page.lower() and 'conversion-audit.tsv' not in output
+    elif stage == '🔴04-preprocessing-fMRIPrep/a-preparation' or stage in cleanup:
         assert blocks[0].count('/.venv/bin/python') == 1
         assert blocks[0].endswith(f'/{stage}/code/{STAGES[stage]}" "$ADNI_WORK_DIR"')
-        if stage == '🔴03-bids':
-            assert 'Step 2 Results' in inputs and 'Step 1' not in inputs
-            assert 'Step2_dcm to nifti/' in inputs and 'Step3_bids/' in output
-            assert 'participants.tsv' not in output and '── task-rest_bold.json' not in output
-            assert 'bids_path_mapping.json' in output and 'original-json/' in output
-            assert all(key in output for key in ('ADNISubjectID', 'ImageID', 'StudyDate', 'TaskName'))
-            assert 'binding' not in page.lower() and 'conversion-audit.tsv' not in output
-        elif stage == '🔴04-preprocessing-fMRIPrep/a-preparation':
+        if stage == '🔴04-preprocessing-fMRIPrep/a-preparation':
             assert 'PREPROCESSING_READY=True' in output and '07.binding-receipt.json' in output
             assert '### 🟨 ' in output
         else:
@@ -379,7 +388,7 @@ assert Path(module.__file__).resolve() == root.joinpath(*sys.argv[2].split('.'))
                    cwd=tmp_path, check=True)
     command = [sys.executable, '-I', root / '🔴03-bids/code/02_00_prepare_bids.py', study]
     subprocess.run(command, check=True)
-    assert (study / 'Step3_bids/sourcedata/conversion/conversion.json').is_file()
+    assert (study / 'Step03/sourcedata/conversion/conversion.json').is_file()
     assert not (study / 'metadata/binding').exists()
     detached.rename(root / '🔴04-preprocessing-fMRIPrep/a-preparation')
     prepare = [sys.executable, '-I', root / '🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study]

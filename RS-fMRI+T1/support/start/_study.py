@@ -14,8 +14,11 @@ from ._error_log import StudyErrors
 
 LAB = Path(__file__).resolve().parents[2]
 PIPELINE = LAB / 'support/pipeline'
-STEP2_DIR = 'Step2_dcm to nifti'
-STEP3_DIR = 'Step3_bids'
+STEP2_DIR = 'Step02'
+STEP3_DIR = 'Step03'
+# Recognize earlier study folders when locating existing inputs.
+STEP2_DIRS = (STEP2_DIR, 'Step2_dcm to nifti')
+STEP3_DIRS = (STEP3_DIR, 'Step3_bids')
 
 
 def parser(description, actions=()):
@@ -29,20 +32,24 @@ def parser(description, actions=()):
 
 def study_bids(study):
     """Find the standard BIDS location, with a fallback for earlier studies."""
-    named = study / STEP3_DIR
-    if (named / 'dataset_description.json').is_file():
-        return named
+    for name in STEP3_DIRS:
+        named = study / name
+        if (named / 'dataset_description.json').is_file():
+            return named
     for dataset in (study / 'bids', study / '02-bids/rawdata'):
         if dataset.exists() or dataset.is_symlink():
             return dataset
     return None
 
 
-def bids_state_dir(study):
+def bids_state_dir(study, *, output=None):
     """Keep the numbered layout's handoffs with the study metadata."""
     metadata = study / 'metadata'
-    if ((study / STEP2_DIR).is_dir() or (study / STEP3_DIR / 'dataset_description.json').is_file()
+    if (any((study / name).is_dir() for name in STEP2_DIRS)
+            or any((study / name / 'dataset_description.json').is_file() for name in STEP3_DIRS)
             or (metadata / 'current.json').is_file() or (metadata / 'nifti.json').is_file()):
+        return metadata
+    if output is not None and output.parent == study and output.name not in ('nifti_from_dicom', 'bids'):
         return metadata
     return study / '02-bids'
 
@@ -53,8 +60,8 @@ class Handoff(NamedTuple):
     receipt: Path
 
 
-def handoff_path(study, nifti):
-    path = bids_state_dir(study) / ('nifti.json' if nifti else 'current.json')
+def handoff_path(study, nifti, *, output=None):
+    path = bids_state_dir(study, output=output) / ('nifti.json' if nifti else 'current.json')
     if path.resolve() != path:
         raise ValueError(f'Redirected study record: {path}')
     return path
@@ -63,7 +70,8 @@ def handoff_path(study, nifti):
 def save_handoff(study, action, root, receipt):
     """Update the study's active input only after the producing step succeeds."""
     from support.pipeline._shared import sha
-    path = handoff_path(study, action == 'nifti')
+    # Binding records a receipt for an existing dataset in the study's current state directory.
+    path = handoff_path(study, action == 'nifti', output=None if action == 'bind' else root)
     if path.exists():
         previous = json.loads(path.read_text())
         if not isinstance(previous, dict) or previous.get('study') != str(study):
@@ -134,7 +142,7 @@ def locate_study(args):
     if not args.study.strip():
         raise ValueError('Enter the study folder or its BIDS path.')
     path = Path(args.study).expanduser()
-    if path.name == STEP2_DIR:
+    if path.name in STEP2_DIRS:
         if path.is_symlink() or not path.is_dir():
             raise ValueError(f'Missing or redirected Step 2 folder: {path}')
         if getattr(args, 'action', None) == 'convert':
@@ -142,10 +150,11 @@ def locate_study(args):
                 raise ValueError('The two Step 2 input paths disagree.')
             args.nifti_dir = path.resolve()
         path = path.resolve().parent
-    study_markers = ('collections', 'LONI_download', '01-selection', '02-bids', '03-imaging', 'bids', STEP2_DIR, STEP3_DIR)
+    study_markers = ('collections', 'LONI_download', '01-selection', '02-bids', '03-imaging', 'bids',
+                     *STEP2_DIRS, *STEP3_DIRS)
     marked_study = any((path / marker).is_dir() for marker in study_markers)
     legacy = path.parts[-2:] == ('02-bids', 'rawdata')
-    named_dataset = legacy or path.name in ('bids', STEP3_DIR)
+    named_dataset = legacy or path.name in ('bids', *STEP3_DIRS)
     managed = named_dataset and (not marked_study or (path / 'dataset_description.json').is_file())
     if managed:
         dataset_name = '02-bids/rawdata' if legacy else path.name
@@ -156,8 +165,8 @@ def locate_study(args):
     raw_layout = (not managed and not marked_study
                   and (root.name.casefold() == 'rawdata' or any(p.is_dir() for p in root.glob('sub-*'))))
     if raw_layout or any((p / 'dataset_description.json').is_file() for p in (root, *root.parents)):
-        raise ValueError('Use the study folder, its Step3_bids or bids directory or its earlier 02-bids/rawdata path. For external BIDS, pass the study folder '
-                         'and use --bids for binding or preprocessing.')
+        raise ValueError(f'Use the study folder, its {STEP3_DIR} or bids directory or its earlier 02-bids/rawdata path. '
+                         'For external BIDS, pass the study folder and use --bids for binding or preprocessing.')
     if managed:
         use_managed_bids(args, root, root / dataset_name)
     elif getattr(args, 'action', None) in ('run', 'preprocess') and args.bids is None:

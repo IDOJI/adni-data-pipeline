@@ -22,18 +22,28 @@ The example below shows a download with synthetic identifiers under `ADNI_raw_dc
 
 ## 🟩 Run
 
+Set `BASE_DIR` to the parent of `adni-data-pipeline/` and `adni-work/`. Change `STEP_NAME` to choose a new output folder inside the study.
+
 ```sh
-REPO="${REPO:-$HOME/adni-data-pipeline}"
-ADNI_WORK_DIR="${ADNI_WORK_DIR:-$HOME/adni-work}"
+# 1. Set the common parent directory
+BASE_DIR="/path/to/parent"
+
+# 2. Set the repository, study and output folder name
+REPO="$BASE_DIR/adni-data-pipeline"
+ADNI_WORK_DIR="$BASE_DIR/adni-work"
+STEP_NAME="Step02"
+
+# 3. Convert DICOM to NIfTI
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
-  "$REPO/RS-fMRI+T1/🔴02-dicom-to-nifti/code/02_00_convert_dicom.py" "$ADNI_WORK_DIR"
+  "$REPO/RS-fMRI+T1/🔴02-dicom-to-nifti/code/02_00_convert_dicom.py" \
+  "$ADNI_WORK_DIR" "$ADNI_WORK_DIR/$STEP_NAME"
 ```
 
 <a id="output"></a>
 
 ## 🟩 Output
 
-Each scan in [`Step2_dcm to nifti/<PTID>/`](docs/02_00_convert_dicom.md#participant-folders) has a NIfTI image and a matching JSON file in `EPI/` or `T1/`. The JSON bytes remain unchanged from dcm2niix.
+Each scan in [`Step02/<PTID>/`](docs/02_00_convert_dicom.md#participant-folders) has a NIfTI image and a matching JSON file in `EPI/` or `T1/`. The JSON bytes remain unchanged from dcm2niix. Step 2 records the chosen folder in `metadata/nifti.json`.
 
 ## 🟩 Next
 
