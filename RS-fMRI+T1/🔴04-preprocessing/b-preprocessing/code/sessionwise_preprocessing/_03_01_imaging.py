@@ -112,7 +112,7 @@ def process(args):
     if args.jobs is not None and args.action not in ('run', 'preprocess'):
         raise ValueError('--jobs applies to preprocessing.')
     if args.cleanup_work and args.action not in ('run', 'preprocess'):
-        raise ValueError('--cleanup-work applies to preprocessing.')
+        raise ValueError('Work cleanup applies to preprocessing.')
     if args.dry_run and args.action not in ('run', 'preprocess', 'postprocess'):
         raise ValueError('--dry-run previews the imaging resource allocation.')
     if args.action != 'export' and args.format is not None:
@@ -172,12 +172,15 @@ def main(actions=('run', 'preprocess', 'postprocess', 'export', 'iqms', 'preview
         if {'run', 'preprocess'}.intersection(actions):
             concurrency.add_argument('--jobs', type=int, metavar='N',
                                      help='Run N preprocessing pairs concurrently from the start')
-            cli.add_argument('--cleanup-work', action='store_true',
-                             help='Delete MRIQC and fMRIPrep work for each session verified and published in this run')
+            cleanup = cli.add_mutually_exclusive_group()
+            cleanup.add_argument('--cleanup-fmriprep-work', dest='cleanup_work', action='store_const', const='fmriprep',
+                                 help='Delete only fMRIPrep work for each session verified and published in this run')
+            cleanup.add_argument('--cleanup-work', action='store_const', const='all',
+                                 help='Delete MRIQC and fMRIPrep work for each session verified and published in this run')
         cli.add_argument('--dry-run', action='store_true', help='Preview resources without starting jobs')
     if 'export' in actions:
         cli.add_argument('--format', choices=('tsv', 'parquet', 'rds'), help='Analysis export format (default: tsv)')
-    cli.set_defaults(jobs=None, cleanup_work=False)
+    cli.set_defaults(jobs=None, cleanup_work=None)
     args = cli.parse_args()
     if args.jobs is not None and args.jobs < 1:
         cli.error('--jobs must be a positive integer.')

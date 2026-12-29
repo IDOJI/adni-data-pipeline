@@ -368,7 +368,7 @@ def pending_preprocessing(folder, plans):
     return pending
 
 
-def run_case(plan, folder, receipt, prep, errors=None, *, cleanup_work=False):
+def run_case(plan, folder, receipt, prep, errors=None, *, cleanup_work=None):
     # A fresh interpreter isolates the seeded backend and the per-case environment.
     link = pair_link(folder, plan)
     ident = dict(subject=plan['ptid'], epi=plan['epi_image_id'], t1=plan['t1_image_id'],
@@ -376,7 +376,7 @@ def run_case(plan, folder, receipt, prep, errors=None, *, cleanup_work=False):
     case = case_path(folder, plan)
     command = [sys.executable, '-m', 'support.start._imaging', str(folder), str(receipt), str(prep)]
     if cleanup_work:
-        command.append('--cleanup-work')
+        command.extend(['--cleanup-work', cleanup_work])
     try:
         subprocess.run(command, input=json.dumps(plan), text=True, cwd=LAB, check=True)
     except (OSError, subprocess.CalledProcessError) as exc:
@@ -392,8 +392,8 @@ def run_case(plan, folder, receipt, prep, errors=None, *, cleanup_work=False):
         errors.add(reason or 'Held by preprocessing intake', status='Held', evidence=intake, **ident)
 
 
-def cleanup_session_work(folder, plan, prep, evidence):
-    """Remove only the two work mounts belonging to this verified execution."""
+def cleanup_session_work(folder, plan, prep, evidence, scope):
+    """Remove only the selected work mounts belonging to this verified execution."""
     revision = prep.get('work_revision', 'v1')
     if not re.fullmatch(r'[A-Za-z0-9_-]+', revision) or not re.fullmatch(r'[A-Za-z0-9]+', plan['subject']):
         raise ValueError('Invalid work revision or subject')
@@ -401,7 +401,11 @@ def cleanup_session_work(folder, plan, prep, evidence):
     if (runtime / 'pipeline.lock').exists():
         raise ValueError(f'Runtime is locked: {runtime}')
     work = session_work(folder, plan, revision, evidence['session'])
-    # Check both caches before removing either. The worker still holds preprocessing.lock.
+    if scope == 'fmriprep':
+        work = {'fmriprep': work['fmriprep']}
+    elif scope != 'all':
+        raise ValueError(f'Invalid cleanup scope: {scope}')
+    # Check every selected cache before deleting any. The worker still holds preprocessing.lock.
     for stage, path in work.items():
         if path.resolve() != path or path.is_mount():
             raise ValueError(f'Redirected work directory: {path}')
@@ -426,7 +430,7 @@ def cleanup_session_work(folder, plan, prep, evidence):
         print(f'Removed preprocessing work: {path}', flush=True)
 
 
-def publish_case(plan, folder, receipt, prep, *, cleanup_work=False):
+def publish_case(plan, folder, receipt, prep, *, cleanup_work=None):
     case = case_path(folder, plan)
     case.mkdir(parents=True, exist_ok=True)
     with (case / 'preprocessing.lock').open('a') as lock:
@@ -451,7 +455,7 @@ def publish_case(plan, folder, receipt, prep, *, cleanup_work=False):
         evidence = case_evidence(folder, receipt, plan, config, compare_runtime=True)
         if evidence['status'] == 'published':
             try:
-                cleanup_session_work(folder, plan, config, evidence)
+                cleanup_session_work(folder, plan, config, evidence, cleanup_work)
             except (OSError, ValueError, RuntimeError) as exc:
                 print(f'Warning: work cleanup incomplete for {link.name}: {exc}', file=sys.stderr, flush=True)
 
@@ -546,7 +550,7 @@ def preprocess(args, folder):
     errors = getattr(args, 'errors', None)
 
     def worker(plan):
-        return run_case(plan, folder, receipt, config, errors, cleanup_work=getattr(args, 'cleanup_work', False))
+        return run_case(plan, folder, receipt, config, errors, cleanup_work=getattr(args, 'cleanup_work', None))
 
     run_jobs('preprocess', folder, pending, allocation, worker,
              job_path=lambda plan: case_path(folder, plan), job_storage=storage,
@@ -935,6 +939,6 @@ if __name__ == '__main__':
     parser.add_argument('folder', type=Path)
     parser.add_argument('receipt', type=Path)
     parser.add_argument('config', type=Path)
-    parser.add_argument('--cleanup-work', action='store_true')
+    parser.add_argument('--cleanup-work', nargs='?', const='all', choices=('fmriprep', 'all'))
     args = parser.parse_args()
     publish_case(json.load(sys.stdin), args.folder, args.receipt, args.config, cleanup_work=args.cleanup_work)

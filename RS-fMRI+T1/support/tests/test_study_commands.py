@@ -278,8 +278,11 @@ def bound_session(tmp_path, imaging):
     return folder, receipt, plan
 
 
-@pytest.mark.parametrize('flags', [[], ['--cleanup-work'], ['--cleanup-work', '--dry-run']])
-def test_preprocess_cleanup_cli(bound_session, imaging, monkeypatch, flags):
+@pytest.mark.parametrize('flags,scope', [
+    ([], None), (['--cleanup-work'], 'all'), (['--cleanup-fmriprep-work'], 'fmriprep'),
+    (['--cleanup-work', '--dry-run'], None), (['--cleanup-fmriprep-work', '--dry-run'], None),
+])
+def test_preprocess_cleanup_cli(bound_session, imaging, monkeypatch, flags, scope):
     folder, receipt, plan = bound_session
     study = folder.parent
     (study / 'license.txt').touch()
@@ -301,12 +304,24 @@ def test_preprocess_cleanup_cli(bound_session, imaging, monkeypatch, flags):
     else:
         command, = commands
         assert command[1:3] == ['-m', 'support.start._imaging']
-        assert ('--cleanup-work' in command) == ('--cleanup-work' in flags)
+        assert command[6:] == (['--cleanup-work', scope] if scope else [])
         assert 'cleanup_work' not in yaml.safe_load((folder / 'preprocessing.yaml').read_text())
 
 
-@pytest.mark.parametrize('scenario', ['keep', 'clean', 'held', 'failed', 'redirected', 'mismatch', 'linked-output'])
-def test_session_work_cleanup_after_publication(bound_session, tmp_path, imaging, monkeypatch, capsys, scenario):
+def test_preprocess_rejects_conflicting_cleanup_options(tmp_path, monkeypatch, capsys):
+    entry = LAB / '🔴04-preprocessing/b-preprocessing/code/03_00_preprocess.py'
+    monkeypatch.setattr(sys, 'argv', [str(entry), str(tmp_path), '--cleanup-fmriprep-work', '--cleanup-work'])
+    with pytest.raises(SystemExit) as exc:
+        runpy.run_path(str(entry), run_name='__main__')
+    assert exc.value.code == 2 and 'not allowed with argument' in capsys.readouterr().err
+    assert not (tmp_path / '03-imaging').exists()
+
+
+@pytest.mark.parametrize('scenario,scope', [('keep', None)] + [
+    (scenario, scope) for scope in ('fmriprep', 'all')
+    for scenario in ('clean', 'held', 'failed', 'redirected', 'mismatch', 'linked-output')
+])
+def test_session_work_cleanup_after_publication(bound_session, tmp_path, imaging, monkeypatch, capsys, scenario, scope):
     folder, receipt, plan = bound_session
     imaging.settings(folder / 'cohort.json', dict(receipt=receipt, sha256=sha(receipt), epi_keys=[plan['epi_key']]))
     batch = imaging.template('local_batch.seeded.example.json')
@@ -365,27 +380,34 @@ def test_session_work_cleanup_after_publication(bound_session, tmp_path, imaging
     backend.subprocess = SimpleNamespace(run=docker, STDOUT=-2)
     if scenario == 'failed':
         with pytest.raises(RuntimeError, match='Execution failed'):
-            imaging.publish_case(plan, folder, receipt, config, cleanup_work=True)
+            imaging.publish_case(plan, folder, receipt, config, cleanup_work=scope)
         assert all((path / 'scratch').exists() for path in caches)
         assert not imaging.pair_link(folder, plan).exists()
         return
     if scenario == 'held':
-        caches[0].mkdir(parents=True)
-        (caches[0] / 'scratch').touch()
-    imaging.publish_case(plan, folder, receipt, config, cleanup_work=scenario != 'keep')
+        for cache in caches:
+            cache.mkdir(parents=True)
+            (cache / 'scratch').touch()
+    imaging.publish_case(plan, folder, receipt, config, cleanup_work=scope)
     assert all((path / 'keep').exists() for path in other)
     assert not (folder / 'preprocessed-pairs.json').exists()
     if scenario == 'held':
-        assert (caches[0] / 'scratch').exists() and not imaging.pair_link(folder, plan).exists()
+        assert all((path / 'scratch').exists() for path in caches)
+        assert not imaging.pair_link(folder, plan).exists()
         return
     if scenario == 'clean':
-        assert all(not path.exists() for path in caches)
+        assert not caches[1].exists()
+        if scope == 'fmriprep':
+            assert (caches[0] / 'scratch').read_text() == 'temporary'
+        else:
+            assert not caches[0].exists()
     else:
         assert all((path / 'scratch').exists() for path in caches)
         if scenario != 'keep':
             assert 'work cleanup incomplete' in capsys.readouterr().err
     verified = imaging.verified_handoff(folder)
     assert verified['acquisitions'][0]['status'] == 'published'
+    assert imaging.pending_preprocessing(folder, [plan]) == []
     assert imaging.verified_handoff(folder) == verified
 
 

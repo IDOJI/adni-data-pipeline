@@ -1,15 +1,19 @@
-# Step 7 · Review scan quality and clinical eligibility
+# 🟥 Step 7 · Review scan quality and clinical eligibility
 
-## Purpose
+## 🟩 Purpose
 
 Review imaging quality across the cohort and assess clinical eligibility for included scans.
 
-## Input
+## 🟩 Input
 
 - Imaging — MRIQC measures, XCP-D results, the pair mapping, [phase-encoding evidence](docs/06_00_review_cohort.md#phase-encoding-review) and [R packages](../🔴00-installation/docs/00_01_software.md#r-packages).
 - Clinical review — `DXSUM.csv` and `PTDEMOG.csv` in `LONI_download/clindata/` plus [`review/confirmed-st-absence.csv`](docs/06_00_review_cohort.md#slice-timing-evidence).
 
-## Run
+<a id="run"></a>
+
+## 🟩 Run
+
+### 🟨 Compute cohort MRIQC flags
 
 Run `iqms` once for the complete cohort.
 
@@ -22,7 +26,11 @@ ADNI_WORK_DIR="${ADNI_WORK_DIR:-$HOME/adni-work}"
   "$REPO/RS-fMRI+T1/🔴07-quality-control/code/06_00_review_cohort.py" "$ADNI_WORK_DIR" preview
 ```
 
+### 🟨 Review flagged scans
+
 Open `03-imaging/postprocessing/<config-id>/review-preview.tsv`. [Resolve flagged scans](docs/06_00_review_cohort.md#review-options) in `visual_review.tsv` and repeat only `preview` until the pending count is zero.
+
+### 🟨 Finalize imaging decisions
 
 **Finalization cannot be undone.** Continue only when the entire cohort has been reviewed.
 
@@ -31,6 +39,8 @@ Open `03-imaging/postprocessing/<config-id>/review-preview.tsv`. [Resolve flagge
   "$REPO/RS-fMRI+T1/🔴07-quality-control/code/06_00_review_cohort.py" "$ADNI_WORK_DIR" finalize --cohort-complete
 ```
 
+### 🟨 Assess clinical eligibility
+
 Open the `final_qc_master.tsv` named by `03-imaging/finalization.json`. Run `clinical` only if at least one row has `final_qc_status=include`.
 
 ```sh
@@ -38,11 +48,13 @@ Open the `final_qc_master.tsv` named by `03-imaging/finalization.json`. Run `cli
   "$REPO/RS-fMRI+T1/🔴07-quality-control/code/06_00_review_cohort.py" "$ADNI_WORK_DIR" clinical
 ```
 
-## Output
+<a id="output"></a>
+
+## 🟩 Output
 
 Match EPI Image IDs to [`03-imaging/inclusion/inclusion_audit.tsv`](docs/06_05_audit_eligibility.md). Keep only included runs with `INCLUSION_STATUS=eligible`. The metadata audit leaves `ANALYSIS_READY=False`.
 
-## Next
+## 🟩 Next
 
 [Step 8](../🔴08-harmonization/README.md)
 
