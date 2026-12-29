@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-STEP = ROOT / '04b-preprocessing/code/diagnostics'
+STEP = ROOT / '🔴04-preprocessing/b-preprocessing/code/diagnostics'
 spec = importlib.util.spec_from_file_location('ants_log_transport', STEP / '_03_17_log_registration.py')
 transport = importlib.util.module_from_spec(spec); spec.loader.exec_module(transport)
 

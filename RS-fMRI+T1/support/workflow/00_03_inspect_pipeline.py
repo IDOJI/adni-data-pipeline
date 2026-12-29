@@ -31,13 +31,15 @@ def git(*args, cwd=ROOT):
 def doctor():
     from support.workflow._protocol_source import inspect_protocol
     result = inspect_protocol(ROOT)
-    stages = sorted(ROOT.glob('0[0-8]*-*'))
-    if [p.name.partition('-')[0] for p in stages] != ['00', '01', '02', '03', '04a', '04b', '05', '06', '07', '08']:
-        raise ValueError('Expected Steps 0–3, 4A, 4B and 5–8 in order.')
-    for stage in stages:
+    stages = sorted(ROOT.glob('🔴0[0-8]-*'))
+    if [p.name.partition('-')[0] for p in stages] != [f'🔴{i:02}' for i in range(9)]:
+        raise ValueError('Expected Steps 0–8 in order.')
+    parts = [ROOT / '🔴04-preprocessing' / name for name in ('a-preparation', 'b-preprocessing')]
+    for stage in stages + parts:
         if not (stage / 'README.md').is_file():
-            raise ValueError('Missing stage README: ' + stage.name)
+            raise ValueError('Missing stage README: ' + str(stage.relative_to(ROOT)))
     result['documented_stages'] = [stage.name for stage in stages]
+    result['preprocessing_parts'] = [part.name for part in parts]
     return result
 
 
@@ -177,7 +179,7 @@ def metrics_summary_command(archive_root, status=None, watch=False):
     archive = external(archive_root)
     if not archive.is_dir():
         raise ValueError('Use an existing external archive root')
-    argv = [sys.executable, str(ROOT / '06-export/code/_05_03_summarize_scans.py'),
+    argv = [sys.executable, str(ROOT / '🔴06-export/code/_05_03_summarize_scans.py'),
             '--archive-root', str(archive)]
     if status:
         state = external(status)
@@ -200,10 +202,10 @@ def commands(config, session_handoff=None, archive_root=None, metrics_status=Non
     base = f'cd {root} && {env}'
     stages = shlex.quote(str(ROOT))
     plans = {
-        '3': f'{base} bash {stages}/03-bids/code/02_01_create_dicom_dir_csv.sh --config {c}',
-        '4b': f'{base} python {stages}/04a-preparation/code/_02_04_insert_philips_slicetiming.py --config {c} --dry-run',
-        '6': f'{base} bash {stages}/04b-preprocessing/code/slurm/03_07_mriqc_participant.slurm --config {c} --dry-run',
-        '7': f'{base} bash {stages}/04b-preprocessing/code/slurm/03_11_run_fmriprep_bids_filter_array_all.sh --config {c} --dry-run',
+        '3': f'{base} bash {stages}/🔴03-bids/code/02_01_create_dicom_dir_csv.sh --config {c}',
+        '4b': f'{base} python {stages}/🔴04-preprocessing/a-preparation/code/_02_04_insert_philips_slicetiming.py --config {c} --dry-run',
+        '6': f'{base} bash {stages}/🔴04-preprocessing/b-preprocessing/code/slurm/03_07_mriqc_participant.slurm --config {c} --dry-run',
+        '7': f'{base} bash {stages}/🔴04-preprocessing/b-preprocessing/code/slurm/03_11_run_fmriprep_bids_filter_array_all.sh --config {c} --dry-run',
     }
     if session_handoff:
         csv = external(session_handoff) / 'mriqc_sessions.csv'
@@ -218,8 +220,8 @@ def commands(config, session_handoff=None, archive_root=None, metrics_status=Non
             'caveats': ['Step 6 is subject-scoped and may process other BIDS sessions; subset group IQMs before outlier fitting.',
                         'Upstream --dry-run can write job files; it is not a read-only command.',
                         'HPC settings are not fully honored by all upstream scripts. Inspect generated Slurm jobs.',
-                        'Use 02-dicom-to-nifti/code/02_00_convert_dicom.py for the selected DICOMs, '
-                        'then 03-bids/code/02_00_prepare_bids.py to build BIDS.',
+                        'Use 🔴02-dicom-to-nifti/code/02_00_convert_dicom.py for the selected DICOMs, '
+                        'then 🔴03-bids/code/02_00_prepare_bids.py to build BIDS.',
                         'The upstream slice timing helper defaults to dry-run; inspect identity and slice axis before applying.',
                         'MRIQC group/outliers, final QC and clinical merge require explicit input arguments; see README.']}
 
@@ -251,7 +253,7 @@ def main():
         elif a.action == 'prepare-config':
             result = render_config(a.lab_config, a.output_dir, a.handoff)
         elif a.action == 'harmonize-fc':
-            run = import_module('08-harmonization.code.fc_harmonization._07_01_harmonize_cohort').run
+            run = import_module('🔴08-harmonization.code.fc_harmonization._07_01_harmonize_cohort').run
             result = run(a.config, a.audit_only)
             if result['status'] == 'blocked' and not a.audit_only:
                 print(json.dumps(result, indent=2, ensure_ascii=False))

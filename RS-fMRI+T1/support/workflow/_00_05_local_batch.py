@@ -31,6 +31,8 @@ import yaml
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from support.workflow._protocol_source import stage_code_directories
+
 LAB = Path(__file__).resolve().parents[2]
 TERMINAL = {'completed_QC_pending', 'held_source_review', 'held_intake',
             'held_execution_failure', 'held_integrity', 'held_postprocessing'}
@@ -148,7 +150,7 @@ def prepare(path, *, configure_resources=None):
         save(root / 'config/batch.json', cfg)
     shutil.copytree(source / '_handoff', root / 'inputs/original/_handoff')
     mapping, normalization, cases = [], [], []
-    publisher = module('publish', '04b-preprocessing/code/sessionwise_preprocessing/_03_06_publish_pairs.py')
+    publisher = module('publish', '🔴04-preprocessing/b-preprocessing/code/sessionwise_preprocessing/_03_06_publish_pairs.py')
     descriptor = {'Name': 'Mac assigned verified ADNI pairs', 'BIDSVersion': '1.10.0', 'DatasetType': 'raw'}
     save(root / 'inputs/bids/dataset_description.json', descriptor)
     for case in manifest['participants']:
@@ -195,7 +197,7 @@ def prepare(path, *, configure_resources=None):
     bcfg = {**cfg['binding_inputs'], 'hash_evidence': [str(root / 'source_mapping.json')],
             'bids_roots': [str(root / 'inputs/bids')], 'output_dir': str(root / 'validation/binding')}
     save(root / 'config/binding.json', bcfg)
-    binding = module('binding', '04a-preparation/code/bids_identity/_02_26_bind_pairs.py')
+    binding = module('binding', '🔴04-preprocessing/a-preparation/code/bids_identity/_02_26_bind_pairs.py')
     binding.run(root / 'config/binding.json')
     receipt = root / 'validation/binding/07.binding-receipt.json'
     plans = {p['subject']: p for p in read(root / 'validation/binding/05.execution-plans.json')}
@@ -205,7 +207,7 @@ def prepare(path, *, configure_resources=None):
     # Prepare only after both the existing scientific policy and exact-pair gate agree.
     template = {**cfg['preprocessing_template'], 'runtime': '/unused', 'runs': []}
     (root / 'config/preprocessing-template.yaml').write_text(yaml.safe_dump(template, sort_keys=False))
-    guarded = module('guarded', '04a-preparation/code/bids_identity/_02_21_prepare_pair.py')
+    guarded = module('guarded', '🔴04-preprocessing/a-preparation/code/bids_identity/_02_21_prepare_pair.py')
     routes = {}
     for case in cases:
         sub = case['subject']
@@ -228,8 +230,8 @@ def prepare(path, *, configure_resources=None):
         if not bool(decision['strict_upstream_eligible'].all()):
             case.update(status='held_intake', reasons=decision['failed_checks'].fillna('').tolist())
         else:
-            route = {'runtime': c['runtime'], 'config': str(cp), 'backend': str(LAB / '04b-preprocessing/code/sessionwise_preprocessing/_03_04_run_session.py'),
-                     'launcher': str(LAB / '04b-preprocessing/code/diagnostics/_03_17_log_registration.py'),
+            route = {'runtime': c['runtime'], 'config': str(cp), 'backend': str(LAB / '🔴04-preprocessing/b-preprocessing/code/sessionwise_preprocessing/_03_04_run_session.py'),
+                     'launcher': str(LAB / '🔴04-preprocessing/b-preprocessing/code/diagnostics/_03_17_log_registration.py'),
                      'receipt': str(receipt), 'epi_key': plan['epi_key'], 'allowed_stages': list(STAGES)}
             for k in ('config', 'backend', 'launcher', 'receipt'):
                 route[k + '_sha256'] = sha(route[k])
@@ -238,10 +240,11 @@ def prepare(path, *, configure_resources=None):
     save(root / 'config/continuation.json', {'schema': 1, 'hold_unregistered': True, 'subjects': routes,
                                           'pinned_images': cfg['pinned_images'], 'scope': 'This reserved Mac batch only'})
     # Pin all owned Python execution modules; a future source edit holds new dispatch.
-    roots = [LAB / 'support/workflow', LAB / 'support/pipeline', LAB / 'support/start', *LAB.glob('0[1-8]*-*/code')]
+    roots = [LAB / 'support/workflow', LAB / 'support/pipeline', LAB / 'support/start',
+             *stage_code_directories(LAB, include_installation=False)]
     sources = {str(p): sha(p) for d in roots for p in d.rglob('*.py')
                if '01_sources' not in p.parts and not p.is_symlink()}
-    wrapper = LAB / '04b-preprocessing/code/diagnostics/03_18_ants_registration'
+    wrapper = LAB / '🔴04-preprocessing/b-preprocessing/code/diagnostics/03_18_ants_registration'
     sources[str(wrapper)] = sha(wrapper)
     save(root / 'config/source-lock.json', sources)
     xc = read(cfg['xcpd_template'])
@@ -335,7 +338,7 @@ class Batch:
         self.slot.configure(self.cfg['shared_compute_root'])
         self.post_lock = threading.Lock()
         self.event_lock = threading.Lock()
-        self.continuation = module('continuation', '04a-preparation/code/bids_identity/_02_23_verify_continuation.py')
+        self.continuation = module('continuation', '🔴04-preprocessing/a-preparation/code/bids_identity/_02_23_verify_continuation.py')
         self.source_review = module('source_review', 'support/workflow/_source_review.py')
 
     def state(self, sub):
@@ -424,7 +427,7 @@ class Batch:
                     image = backend.image_record(cfg['images'][stage])
                     if image['resolved'] != self.registry['pinned_images'][stage]:
                         raise ValueError('Installed image differs from the pinned handoff method')
-                    logging = module('logging', '04b-preprocessing/code/diagnostics/_03_17_log_registration.py')
+                    logging = module('logging', '🔴04-preprocessing/b-preprocessing/code/diagnostics/_03_17_log_registration.py')
                     backend.subprocess = LocalTransport(logging, self.cfg['cpu_quota'])
                     original_dump = backend.dump
                     def dump_with_local_receipt(destination, value):
@@ -453,7 +456,7 @@ class Batch:
                  'epi_image_id': case['epi_image_id'], 'mt1_image_id': case['t1_image_id'],
                  'execution_session_label': case['session'], 'pairing_basis': 'Verified handoff IDs, dates, UIDs and hashes',
                  'target': str(self.root / 'results' / case['ptid'] / case['pair_id'])}]
-        publisher = module('publish', '04b-preprocessing/code/sessionwise_preprocessing/_03_06_publish_pairs.py')
+        publisher = module('publish', '🔴04-preprocessing/b-preprocessing/code/sessionwise_preprocessing/_03_06_publish_pairs.py')
         result = publisher.publish(self.root, plan)
         if result[0]['delivery_status'] not in ('processing_complete_QC_pending', 'previously_published'):
             raise ValueError('Preprocessing delivery is incomplete')
@@ -461,7 +464,7 @@ class Batch:
         # One S10 owner protects the shared pilot gate and manual-review table.
         with self.post_lock:
             self.check_sources()
-            s10 = module('s10', '05-postprocessing/code/xcpd_integrated_qc/_04_02_run_xcpd.py')
+            s10 = module('s10', '🔴05-postprocessing/code/xcpd_integrated_qc/_04_02_run_xcpd.py')
             pipeline = s10.Pipeline(self.root / 'config/xcpd.json')
             with (pipeline.hub / 'worker.lock').open('a') as lock:
                 fcntl.flock(lock, fcntl.LOCK_EX)

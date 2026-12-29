@@ -6,7 +6,7 @@
 
 | Question | Data needed | Primary result |
 |---|---|---|
-| How many BOLD scans and people could each rule retain? | One frozen [Step 1 inventory](../../01-selection/README.md) and optional audited outcomes | Additional selected scans and distinct people compared with same-day selection, including people with multiple BOLD dates |
+| How many BOLD scans and people could each rule retain? | One frozen [Step 1 inventory](../../🔴01-selection/README.md) and optional audited outcomes | Additional selected scans and distinct people compared with same-day selection, including people with multiple BOLD dates |
 | Does changing the anatomical reference change the FC estimate? | Up to 20 previously unprocessed people, each with one BOLD, one same-day T1w and one different-date T1w | Participant-level mean absolute difference in Pearson connectivity before harmonization |
 | What might explain a difference? | Registration panels, per-run QC and processing records | Paired registration Dice, frame retention, motion, coverage, timing and attrition |
 
@@ -16,7 +16,7 @@ This is a validation protocol and software implementation. No ADNI effect size, 
 
 ## 🟩 Try the study without private data
 
-Run from `RS-fMRI+T1/` in the [installed environment](../../00-installation/README.md#run). This smoke test creates temporary synthetic records and uses the actual selection and BIDS commands. It stops before imaging.
+Run from `RS-fMRI+T1/` in the [installed environment](../../🔴00-installation/README.md#run). This smoke test creates temporary synthetic records and uses the actual selection and BIDS commands. It stops before imaging.
 
 ```sh
 EXP="$(mktemp -d)"
@@ -28,8 +28,8 @@ printf 'ptid\tstatus\tevidence\tadvisory_clear\n999_S_9999\tunprocessed\tsynthet
 python "$CLI" plan-paired-pilot "$TOY_ROOT" --history "$EXP/history.tsv" --out "$EXP/pilot"
 for arm in reference alternative
 do
-  python 03-bids/code/02_00_prepare_bids.py "$EXP/pilot/$arm" "$TOY_ROOT/nifti_from_dicom" &&
-  python 04a-preparation/code/03_00_prepare.py "$EXP/pilot/$arm"
+  python 🔴03-bids/code/02_00_prepare_bids.py "$EXP/pilot/$arm" "$TOY_ROOT/nifti_from_dicom" &&
+  python 🔴04-preprocessing/a-preparation/code/03_00_prepare.py "$EXP/pilot/$arm"
 done
 python "$CLI" verify-paired-inputs "$EXP/pilot" --out "$EXP/inputs"
 python "$CLI" evaluate-paired-fc "$EXP/pilot" --out "$EXP/evaluation"
@@ -63,7 +63,7 @@ Omit `--observations` for a metadata-only replay. A current `01-selection/images
 
 ### 🟨 How to record existing results
 
-Prepare one tab-separated row per reviewed combination. Reconcile acquisition dates and **both** Image IDs against the session mapping, [Step 6 exports](../../06-export/README.md) and [Step 7 review](../../07-quality-control/README.md). Retain the supporting evidence privately. The importer checks keys and consistency. It cannot independently verify the reviewer's classification.
+Prepare one tab-separated row per reviewed combination. Reconcile acquisition dates and **both** Image IDs against the session mapping, [Step 6 exports](../../🔴06-export/README.md) and [Step 7 review](../../🔴07-quality-control/README.md). Retain the supporting evidence privately. The importer checks keys and consistency. It cannot independently verify the reviewer's classification.
 
 ```tsv
 ptid	epi_image_id	epi_date	t1_image_id	status	age	diagnosis
@@ -107,11 +107,11 @@ NIFTI="/path/to/participant-folders"
 for arm in reference alternative
 do
   study="$EXP/pilot/$arm"
-  python 03-bids/code/02_00_prepare_bids.py "$study" "$NIFTI"
+  python 🔴03-bids/code/02_00_prepare_bids.py "$study" "$NIFTI"
 done
 ```
 
-**For DICOMs**, use the same download root but run [Step 2](../../02-dicom-to-nifti/README.md) in each arm. A managed NIfTI folder is bound to its original selection receipt. Passing one arm's managed output to the other arm will fail verification.
+**For DICOMs**, use the same download root but run [Step 2](../../🔴02-dicom-to-nifti/README.md) in each arm. A managed NIfTI folder is bound to its original selection receipt. Passing one arm's managed output to the other arm will fail verification.
 
 ```sh
 DICOM="/path/to/downloads"
@@ -119,17 +119,17 @@ for arm in reference alternative
 do
   study="$EXP/pilot/$arm"
   NIFTI_DIR="$study/nifti_from_dicom"
-  python 02-dicom-to-nifti/code/02_00_convert_dicom.py "$study" "$NIFTI_DIR" --dicom "$DICOM" &&
-  python 03-bids/code/02_00_prepare_bids.py "$study" "$NIFTI_DIR"
+  python 🔴02-dicom-to-nifti/code/02_00_convert_dicom.py "$study" "$NIFTI_DIR" --dicom "$DICOM" &&
+  python 🔴03-bids/code/02_00_prepare_bids.py "$study" "$NIFTI_DIR"
 done
 ```
 
-**For either route**, inspect both [conversion audits](../../03-bids/README.md) before [Step 4A](../../04a-preparation/README.md). Then verify the BOLD series UID, NIfTI and JSON hashes and check that the two T1w payloads differ before committing compute time.
+**For either route**, inspect both [conversion audits](../../🔴03-bids/README.md) before [Step 4A](../../🔴04-preprocessing/a-preparation/README.md). Then verify the BOLD series UID, NIfTI and JSON hashes and check that the two T1w payloads differ before committing compute time.
 
 ```sh
 for arm in reference alternative
 do
-  python 04a-preparation/code/03_00_prepare.py "$EXP/pilot/$arm"
+  python 🔴04-preprocessing/a-preparation/code/03_00_prepare.py "$EXP/pilot/$arm"
 done
 python "$CLI" verify-paired-inputs "$EXP/pilot" --out "$EXP/inputs"
 ```
@@ -142,12 +142,12 @@ LICENSE_FILE="/path/to/license.txt"
 for arm in reference alternative
 do
   study="$EXP/pilot/$arm"
-  python 04b-preprocessing/code/03_00_preprocess.py "$study" \
+  python 🔴04-preprocessing/b-preprocessing/code/03_00_preprocess.py "$study" \
     --pairs "$EXP/inputs/matched_keys.txt" --license "$LICENSE_FILE" --templateflow "$TF" --jobs 1 --dry-run
 done
 ```
 
-For an approved imaging run, repeat the [Step 4B](../../04b-preprocessing/README.md) command for each arm without `--dry-run`. Continue with [Step 5](../../05-postprocessing/README.md) on each published cohort and [Step 6](../../06-export/README.md) in the default TSV format. Use the same checkout, fixed seed 1123, pinned images, shared immutable TemplateFlow path and resource settings across arms. Check Step 5 allocation with `--max-jobs 1 --dry-run` and match the CPU and memory limits for both arms. Different effective profiles invalidate a pair. Preserve every failure and hold.
+For an approved imaging run, repeat the [Step 4B](../../🔴04-preprocessing/b-preprocessing/README.md) command for each arm without `--dry-run`. Continue with [Step 5](../../🔴05-postprocessing/README.md) on each published cohort and [Step 6](../../🔴06-export/README.md) in the default TSV format. Use the same checkout, fixed seed 1123, pinned images, shared immutable TemplateFlow path and resource settings across arms. Check Step 5 allocation with `--max-jobs 1 --dry-run` and match the CPU and memory limits for both arms. Different effective profiles invalidate a pair. Preserve every failure and hold.
 
 ```sh
 python "$CLI" prepare-paired-review "$EXP/pilot" --out "$EXP/review"
@@ -194,7 +194,7 @@ Review the logged seed, software revision, script hashes, receipt identities and
 ### 🟨 Define the analysis before examining results
 
 1. Use every BOLD in one inventory as the denominator for the policy comparison. Report absolute counts and changes from same-day selection at each stage. Treat newly selected but unprocessed acquisitions as potential gains. For observed results, state the fraction with known outcomes for each rule. The newly retained cross-date group may differ systematically from those with same-day anatomy.
-2. Within each pilot participant hold the BOLD series, NIfTI and sidecar hashes, processing settings, retained original volume indices, TR, atlas and parcel order fixed. Compare **pre-ComBat** 4S256Parcels Pearson matrices from the same seeded profile. Check the XCP-D QC status, at least 240 seconds retained, coverage of at least 0.5 in each ROI and complete finite symmetric matrices. Keep [Step 7 eligibility](../../07-quality-control/README.md) separate.
+2. Within each pilot participant hold the BOLD series, NIfTI and sidecar hashes, processing settings, retained original volume indices, TR, atlas and parcel order fixed. Compare **pre-ComBat** 4S256Parcels Pearson matrices from the same seeded profile. Check the XCP-D QC status, at least 240 seconds retained, coverage of at least 0.5 in each ROI and complete finite symmetric matrices. Keep [Step 7 eligibility](../../🔴07-quality-control/README.md) separate.
 3. For each comparable participant, average `|r_alternative − r_reference|` across the 32,640 unique upper-triangle edges, excluding the diagonal. Average those participant values with equal weights. Report the paired FC vector correlation as a secondary measure when both vectors vary, and registration Dice change as alternative minus reference. Inspect minimum coverage, mean FD, final DVARS, duration and failure reasons. Repeat the MAE summary in the subset with two passing blinded ratings. Report how many people were lost at each check.
 4. The exploratory 95% interval for the mean uses a Student t critical value and the between-person standard deviation of these participant summaries. With fewer than two people it is unavailable. Edges are dependent and do not increase the sample size. For a future study, the approximate complete-pair count is `ceil((1.96 × SD / h)²)` with a minimum of two and no estimate when SD is zero or unknown. The example half-width `h = 0.01` in raw correlation units is a planning choice. Justify the desired precision and inflate for attrition before expansion.
 5. Treat gap, phase, scanner and diagnosis comparisons as exploratory. The pilot requires both T1w options, so it cannot establish the safety of substituting anatomy in people with no same-day T1w. The anatomical scan can differ in quality and acquisition protocol as well as date. Report these limitations, missingness, and the uncertainty of small samples. A small MAE alone cannot establish interchangeability.

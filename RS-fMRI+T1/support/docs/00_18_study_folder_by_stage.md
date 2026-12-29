@@ -1,8 +1,8 @@
 # 🟥 Study folder by stage
 
-[Set up your study](../../00-installation/README.md#run) · [Stage commands](../../README.md#steps-and-commands)
+[Set up your study](../../🔴00-installation/README.md#run) · [Stage commands](../../README.md#steps-and-commands)
 
-`ADNI_WORK_DIR` is the private study folder outside this checkout. Step 2 writes participant folders to `nifti_from_dicom/` by default. Step 3 uses the last successful conversion automatically. [Step 2 commands](../../02-dicom-to-nifti/README.md#run) · [Step 3 commands](../../03-bids/README.md#run)
+`ADNI_WORK_DIR` is the private study folder outside this checkout. Step 2 writes participant folders to `nifti_from_dicom/` by default. Step 3 uses the last successful conversion automatically. [Step 2 commands](../../🔴02-dicom-to-nifti/README.md#run) · [Step 3 commands](../../🔴03-bids/README.md#run)
 
 The trees follow the synthetic participant `999_S_9999`. EPI I901 was acquired on 2020-01-01 and T1 I902 on 2020-01-04. Their mapping row has `interval_days=3`.
 
@@ -49,7 +49,7 @@ $ADNI_WORK_DIR/LONI_download/sourcedata/
     └── …
 ```
 
-Pass a common download folder or a single participant folder with `--dicom /path/to/download`. Keep the participant ID, scan date and Image ID directory names intact. [DICOM input layouts](../../01-selection/README.md#output)
+Pass a common download folder or a single participant folder with `--dicom /path/to/download`. Keep the participant ID, scan date and Image ID directory names intact. [DICOM input layouts](../../🔴01-selection/README.md#output)
 
 ### 🟨 Convert DICOM to participant folders
 
@@ -93,7 +93,7 @@ $ADNI_WORK_DIR/bids/
 
 ## 🟩 Step 4A · Prepare and verify each pair
 
-Step 4A checks the selected participant and each scan’s date, Image ID and series UID against the BIDS files, conversion hashes and image headers. It uses Step 1 QC to recover missing BOLD phase encoding and Philips slice timing when the evidence is unambiguous. The execution manifest gives the readiness decision and any reason for holding the pair. The example below shows a paired Step 3 conversion. Binding a standalone BIDS import also requires the reviewed selection and independent conversion evidence. [Pair verification guide](../../04a-preparation/docs/02_08_verify_image_pairs.md)
+Step 4A checks the selected participant and each scan’s date, Image ID and series UID against the BIDS files, conversion hashes and image headers. It uses Step 1 QC to recover missing BOLD phase encoding and Philips slice timing when the evidence is unambiguous. The execution manifest gives the readiness decision and any reason for holding the pair. The example below shows a paired Step 3 conversion. Binding a standalone BIDS import also requires the reviewed selection and independent conversion evidence. [Pair verification guide](../../🔴04-preprocessing/a-preparation/docs/02_08_verify_image_pairs.md)
 
 ```text
 $ADNI_WORK_DIR/02-bids/binding/
@@ -156,7 +156,7 @@ $ADNI_WORK_DIR/03-imaging/analysis/<config-id>/tsv/999_S_9999/EPII901T1I902/
 
 ## 🟩 Step 7 · Review cohort quality and clinical eligibility
 
-Run [Step 7](../../07-quality-control/README.md) in order. Check the cohort flags, run `preview`, edit `visual_review.tsv` and repeat the preview until review is complete. Finalize imaging decisions once, then check clinical eligibility. The retained table includes pending records. Use the audit to distinguish eligible, pending, held and excluded scans.
+Run [Step 7](../../🔴07-quality-control/README.md) in order. Check the cohort flags, run `preview`, edit `visual_review.tsv` and repeat the preview until review is complete. Finalize imaging decisions once, then check clinical eligibility. The retained table includes pending records. Use the audit to distinguish eligible, pending, held and excluded scans.
 
 ```text
 $ADNI_WORK_DIR/03-imaging/

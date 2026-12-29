@@ -1,6 +1,6 @@
 # Archived service deployment
 
-This record covers the compatibility service used while retiring the separate checkout. The [independent-runtime handoff](00_15_repository_independence.md) completed in November 2026. The commands below refer to that deployment and can start workers. Use the [current postprocessing guide](../../../05-postprocessing/README.md) for new studies.
+This record covers the compatibility service used while retiring the separate checkout. The [independent-runtime handoff](00_15_repository_independence.md) completed in November 2026. The commands below refer to that deployment and can start workers. Use the [current postprocessing guide](../../../🔴05-postprocessing/README.md) for new studies.
 
 The preprocessing queue, XCP-D controller and offloader can use this repository while existing calculations and results remain in place. The deployment manifest is private and records source hashes, legacy ownership, container identities and the exact historical XCP-D configuration hash.
 

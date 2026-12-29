@@ -113,8 +113,8 @@ def test_two_real_bindings_and_incomplete_report(study, tmp_path):
     assert (pilot / 'download_ids.txt').read_text().splitlines() == ['I100', 'I101', 'I200']
     plan, = read(pilot / 'plan.tsv')
     assert (plan['reference'], plan['alternative'], plan['signed_gap_days']) == ('100', '101', '10')
-    bids = LAB / '03-bids/code/02_00_prepare_bids.py'
-    prepare = LAB / '04a-preparation/code/03_00_prepare.py'
+    bids = LAB / '🔴03-bids/code/02_00_prepare_bids.py'
+    prepare = LAB / '🔴04-preprocessing/a-preparation/code/03_00_prepare.py'
     hashes = set()
     for arm in cohort.ARMS:
         root = pilot / arm

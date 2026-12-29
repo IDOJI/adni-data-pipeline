@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 import importlib.util
-spec = importlib.util.spec_from_file_location('integrated_offload', Path(__file__).resolve().parents[2] / '05-postprocessing/code/xcpd_integrated_qc/_04_06_offload_completed.py')
+spec = importlib.util.spec_from_file_location('integrated_offload', Path(__file__).resolve().parents[2] / '🔴05-postprocessing/code/xcpd_integrated_qc/_04_06_offload_completed.py')
 m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
 
 class OffloadTests(unittest.TestCase):

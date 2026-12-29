@@ -9,8 +9,8 @@ from test_study_commands import cli, imaging
 
 
 def test_cli_appends_failures_from_two_stages_to_one_workbook(tmp_path):
-    cli('01-selection/code/01_00_select_scans.py', tmp_path, success=False)
-    cli('04b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py', tmp_path, 'preprocess', success=False)
+    cli('🔴01-selection/code/01_00_select_scans.py', tmp_path, success=False)
+    cli('🔴04-preprocessing/b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py', tmp_path, 'preprocess', success=False)
     sheet = load_workbook(tmp_path / 'metadata/pipeline_errors.xlsx')['Errors']
     headers, *rows = sheet.values
     errors = [dict(zip(headers, row)) for row in rows]

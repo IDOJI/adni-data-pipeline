@@ -107,7 +107,7 @@ def fetch(root, cache=None, source='bundled'):
 
 
 def xcp_config():
-    cfg = json.loads((ROOT/'05-postprocessing/code/xcpd_linc.seeded.example.json').read_text())
+    cfg = json.loads((ROOT/'🔴05-postprocessing/code/xcpd_linc.seeded.example.json').read_text())
     cfg.update(_config_id='public-ds000030-fixed-seed-v1', image=IMAGES['xcpd'])
     cfg['resources'] = dict(cpus=2, omp_nthreads=1, mem_mb=12000, docker_memory='16g')
     return cfg
@@ -157,7 +157,7 @@ def docker_command(root, stage, license_file=None):
     args += mount(root/'templateflow', '/templateflow')
     args += ['--env','TEMPLATEFLOW_HOME=/templateflow','--env','OMP_NUM_THREADS='+str(omp)]
     if stage == 'xcpd':
-        pipeline = load_module('05-postprocessing/code/xcpd_integrated_qc/_04_02_run_xcpd.py')
+        pipeline = load_module('🔴05-postprocessing/code/xcpd_integrated_qc/_04_02_run_xcpd.py')
         cfg = xcp_config(); row = public_row(root, True)
         job = root/'xcpd'; (job/'derivatives').mkdir(parents=True, exist_ok=True); (job/'work').mkdir(exist_ok=True)
         write_json(job/'bids_filter.json', pipeline.bids_filter(row, cfg))
@@ -179,7 +179,7 @@ def execute(root, stage, license_file, ants_verbose=False):
     command = docker_command(root, stage, license_file)
     if ants_verbose:
         if stage != 'fmriprep': raise ValueError('--ants-verbose is only valid for fmriprep')
-        command = load_module('04b-preprocessing/code/diagnostics/_03_17_log_registration.py').augment(command, root/'logs/fmriprep')
+        command = load_module('🔴04-preprocessing/b-preprocessing/code/diagnostics/_03_17_log_registration.py').augment(command, root/'logs/fmriprep')
     subprocess.run(['docker','info','--format','{{.OSType}}'], check=True, stdout=subprocess.DEVNULL)
     image = json.loads(subprocess.check_output(['docker','image','inspect',IMAGES[stage]], text=True))[0]
     if IMAGES[stage] not in image.get('RepoDigests',[]): raise ValueError('Pulled image does not match pinned digest')
@@ -208,7 +208,7 @@ def execute(root, stage, license_file, ants_verbose=False):
 def validate(root):
     receipt = json.loads((root/'logs/xcpd_execution.json').read_text())
     if receipt.get('status') != 'success': raise ValueError('XCP-D execution did not succeed')
-    pipeline = load_module('05-postprocessing/code/xcpd_integrated_qc/_04_02_run_xcpd.py')
+    pipeline = load_module('🔴05-postprocessing/code/xcpd_integrated_qc/_04_02_run_xcpd.py')
     result = pipeline.validate_outputs(root/'xcpd', public_row(root, True), xcp_config(), 0)
     write_json(root/'xcpd/output_validation.json', result)
     print(json.dumps(result, indent=2))
@@ -224,7 +224,7 @@ def export_public(root):
         if receipt.get('status') != 'success' or receipt.get('returncode') != 0:
             raise ValueError(f'The public {stage} run is incomplete')
     validation = validate(root)
-    export = import_module('06-export.code._05_01_analysis_tables')
+    export = import_module('🔴06-export.code._05_01_analysis_tables')
 
     row = public_row(root, True)
     confounds = row['source_confounds_file']
@@ -286,8 +286,8 @@ def main():
     elif args.stage == 'validate': check_inputs(root); validate(root)
     elif args.stage == 'motion':
         check_inputs(root)
-        commands = [[os.sys.executable,str(ROOT/'07-quality-control/code/_06_02_summarize_motion_from_confounds.py'),'--derivatives-dir',str(root/'derivatives/fmriprep'),'--output-dir',str(root/'qc/8')],
-            [os.sys.executable,str(ROOT/'07-quality-control/code/06_01_motion_duration.py'),'--bids-root',str(root/'bids'),'--derivatives-root',str(root/'derivatives/fmriprep'),'--output-dir',str(root/'qc/8a')]]
+        commands = [[os.sys.executable,str(ROOT/'🔴07-quality-control/code/_06_02_summarize_motion_from_confounds.py'),'--derivatives-dir',str(root/'derivatives/fmriprep'),'--output-dir',str(root/'qc/8')],
+            [os.sys.executable,str(ROOT/'🔴07-quality-control/code/06_01_motion_duration.py'),'--bids-root',str(root/'bids'),'--derivatives-root',str(root/'derivatives/fmriprep'),'--output-dir',str(root/'qc/8a')]]
         for command in commands:
             print(shlex.join(command),flush=True)
             if args.execute: subprocess.run(command,check=True)

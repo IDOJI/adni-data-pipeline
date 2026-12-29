@@ -13,10 +13,10 @@ if not __package__:
 
 ROOT = Path(__file__).resolve().parents[2]
 from support.pipeline._shared import read, sha, unchanged, verify_bundle
-_convert_dicom = import_module('03-bids.code._02_03_convert_dicom')
+_convert_dicom = import_module('🔴03-bids.code._02_03_convert_dicom')
 original_stem = _convert_dicom.original_stem
-verify_conversion = import_module('04a-preparation.code._02_29_prepare_metadata').verify_conversion
-binding = import_module('04a-preparation.code.bids_identity._02_26_bind_pairs')
+verify_conversion = import_module('🔴04-preprocessing.a-preparation.code._02_29_prepare_metadata').verify_conversion
+binding = import_module('🔴04-preprocessing.a-preparation.code.bids_identity._02_26_bind_pairs')
 _run_synthetic_example = import_module('support.reproducibility._00_21_run_synthetic_example')
 external = _run_synthetic_example.external
 image = _run_synthetic_example.image
@@ -84,9 +84,9 @@ def make_inputs(root):
 
 def run(root):
     make_inputs(root)
-    select = ROOT / '01-selection/code/01_00_select_scans.py'
-    bids = ROOT / '03-bids/code/02_00_prepare_bids.py'
-    prepare = ROOT / '04a-preparation/code/03_00_prepare.py'
+    select = ROOT / '🔴01-selection/code/01_00_select_scans.py'
+    bids = ROOT / '🔴03-bids/code/02_00_prepare_bids.py'
+    prepare = ROOT / '🔴04-preprocessing/a-preparation/code/03_00_prepare.py'
     for command in ([select, root], [bids, root], [prepare, root]):
         subprocess.run([sys.executable, *command], check=True)
 

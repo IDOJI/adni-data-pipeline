@@ -16,7 +16,7 @@ from support.pipeline._shared import read, sha
 @pytest.fixture
 def cohort(tmp_path, monkeypatch, imaging, cfg):
     """Run real cohort aggregation against one synthetic, already processed run."""
-    xcpd = import_module('05-postprocessing.code.xcpd_integrated_qc._04_01_seeded_xcpd')
+    xcpd = import_module('🔴05-postprocessing.code.xcpd_integrated_qc._04_01_seeded_xcpd')
     folder = tmp_path / '03-imaging'
     app = xcpd.Pipeline.__new__(xcpd.Pipeline)
     app.root, app.config_id = folder, 'test'
@@ -34,7 +34,7 @@ def cohort(tmp_path, monkeypatch, imaging, cfg):
     (folder / 'xcpd.json').write_text('{}')
     flags = folder / 'cohort-iqms/all_IQMs_with_QC_flags_clean.tsv'
     xcpd.tsv(flags, [dict(sub=row['sub'], ses=row['ses'], exclude_mriqc=0)])
-    entry = imaging.LAB / '07-quality-control/code/06_00_review_cohort.py'
+    entry = imaging.LAB / '🔴07-quality-control/code/06_00_review_cohort.py'
 
     def run(*args):
         monkeypatch.setattr(sys, 'argv', [str(entry), str(tmp_path), *args])
@@ -44,7 +44,7 @@ def cohort(tmp_path, monkeypatch, imaging, cfg):
 
 
 def test_preview_then_review_small_site_and_finalize(cohort, capsys):
-    xcpd = import_module('05-postprocessing.code.xcpd_integrated_qc._04_01_seeded_xcpd')
+    xcpd = import_module('🔴05-postprocessing.code.xcpd_integrated_qc._04_01_seeded_xcpd')
     app, pointer, run = cohort
     visual = app.hub / 'visual_review.tsv'
     report = app.hub / 'review-preview.tsv'
@@ -97,7 +97,7 @@ def test_intentional_deferral_keeps_pending_runs_out_of_inclusion(cohort):
 ])
 def test_phase_review_from_bound_json_to_final_inclusion(cohort, imaging, monkeypatch, direction, decision, expected):
     from openpyxl import load_workbook
-    xcpd = import_module('05-postprocessing.code.xcpd_integrated_qc._04_01_seeded_xcpd')
+    xcpd = import_module('🔴05-postprocessing.code.xcpd_integrated_qc._04_01_seeded_xcpd')
 
     app, pointer, run = cohort
     folder, study = pointer.parent, pointer.parent.parent
@@ -108,11 +108,11 @@ def test_phase_review_from_bound_json_to_final_inclusion(cohort, imaging, monkey
     else:
         write(mayo, [mayo_phase_row('200', direction)])
     make_existing_original(study, study / 'nifti_from_dicom')
-    cli('01-selection/code/01_00_select_scans.py', study)
+    cli('🔴01-selection/code/01_00_select_scans.py', study)
     # Even explicit recovery must leave an existing, conflicting JSON direction untouched.
     options = ['--mayo-qc', mayo] if decision == 'fail' else []
-    cli('03-bids/code/02_00_prepare_bids.py', study)
-    cli('04a-preparation/code/03_00_prepare.py', study, *options)
+    cli('🔴03-bids/code/02_00_prepare_bids.py', study)
+    cli('🔴04-preprocessing/a-preparation/code/03_00_prepare.py', study, *options)
     receipt = study / '02-bids/binding/07.binding-receipt.json'
     plan, = json.loads((receipt.parent / '05.execution-plans.json').read_text())
     imaging.settings(folder / 'cohort.json', dict(receipt=receipt, sha256=sha(receipt), epi_keys=[plan['epi_key']]))
@@ -189,6 +189,6 @@ def test_nondefault_binding_requires_selection_before_preprocessing(tmp_path):
         receipt = bindings / name / '07.binding-receipt.json'
         receipt.parent.mkdir(parents=True)
         receipt.write_text('{}')
-        result = cli('04b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py', tmp_path, 'preprocess', '--dry-run', success=False)
+        result = cli('🔴04-preprocessing/b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py', tmp_path, 'preprocess', '--dry-run', success=False)
         assert '--binding' in result.stderr and 'non-default' in result.stderr
         assert not (tmp_path / '03-imaging').exists()

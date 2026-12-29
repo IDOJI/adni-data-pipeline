@@ -7,11 +7,11 @@ import pytest
 
 LAB=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(LAB/'support/workflow'))
-sys.path.insert(0,str(LAB/'04a-preparation/code/bids_identity'))
+sys.path.insert(0,str(LAB/'🔴04-preprocessing/a-preparation/code/bids_identity'))
 from support.workflow import _source_review as review
 rolling = import_module('support.workflow._00_06_rolling')
 queue = import_module('support.workflow._00_07_queue_service')
-continuation = import_module('04a-preparation.code.bids_identity._02_23_verify_continuation')
+continuation = import_module('🔴04-preprocessing.a-preparation.code.bids_identity._02_23_verify_continuation')
 source_review_metrics = import_module('support.workflow.00_20_source_review_metrics')
 
 SUB='ADNI999S0001'

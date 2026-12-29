@@ -8,7 +8,7 @@ import sys
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-STEP = ROOT / '01-selection/code/image_selection'
+STEP = ROOT / '🔴01-selection/code/image_selection'
 sys.path.insert(0, str(STEP))
 spec = importlib.util.spec_from_file_location('date_image_selection', STEP / '_01_04_select_images.py')
 selection = importlib.util.module_from_spec(spec)
@@ -45,7 +45,7 @@ def setup(tmp, rows=None, qualities=None):
 def test_collection_to_binding_and_guarded_runner(tmp_path):
     # The actual binding fixture contains synthetic NIfTI/JSON and independent hashes.
     from test_bids_binding import fixture
-    binding = import_module('04a-preparation.code.bids_identity._02_26_bind_pairs')
+    binding = import_module('🔴04-preprocessing.a-preparation.code.bids_identity._02_26_bind_pairs')
     binding_cfg, binding_path, _, _, _ = fixture(tmp_path, session='EPII200T1I100')
     cfg, path, _ = setup(tmp_path)
     summary = selection.run(path)
@@ -248,7 +248,7 @@ def test_confirmed_conversion_exclusion_cannot_reenter_reference_pool(tmp_path):
 
 
 def test_selection_source_changes_invalidate_binding_receipt(tmp_path):
-    binding = import_module('04a-preparation.code.bids_identity._02_26_bind_pairs')
+    binding = import_module('🔴04-preprocessing.a-preparation.code.bids_identity._02_26_bind_pairs')
     cfg, path, source = setup(tmp_path)
     selection.run(path)
     source.write_text('changed')
@@ -329,7 +329,7 @@ def test_date_mapping_may_not_promote_archive_or_visit_date(tmp_path):
 
 def test_missing_grades_are_listed_for_inspection_and_excluded_from_study_download(tmp_path):
     from test_bids_binding import fixture
-    binding = import_module('04a-preparation.code.bids_identity._02_26_bind_pairs')
+    binding = import_module('🔴04-preprocessing.a-preparation.code.bids_identity._02_26_bind_pairs')
     binding_cfg, binding_path, *_ = fixture(tmp_path)
     cfg, path, _ = setup(tmp_path, qualities=[
         quality('100','T1', SOURCE_QC_STATUS='pending', QC_STATUS='unknown', QUALITY='', QC_REASON='no_matched_quality_record'),

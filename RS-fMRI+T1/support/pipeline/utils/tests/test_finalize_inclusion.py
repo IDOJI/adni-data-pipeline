@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-MODULE_PATH = REPO_ROOT.parents[1] / '07-quality-control/code' / "_06_04_finalize_inclusion.py"
+MODULE_PATH = REPO_ROOT.parents[1] / '🔴07-quality-control/code' / "_06_04_finalize_inclusion.py"
 
 _spec = importlib.util.spec_from_file_location("finalize_inclusion", MODULE_PATH)
 fi = importlib.util.module_from_spec(_spec)

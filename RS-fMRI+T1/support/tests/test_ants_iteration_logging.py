@@ -12,7 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-STEP = ROOT / '04b-preprocessing/code/diagnostics'
+STEP = ROOT / '🔴04-preprocessing/b-preprocessing/code/diagnostics'
 spec = importlib.util.spec_from_file_location('ants_log_transport', STEP / '_03_17_log_registration.py')
 transport = importlib.util.module_from_spec(spec); spec.loader.exec_module(transport)
 
@@ -78,7 +78,7 @@ sys.exit(7)
 def test_queue_uses_logging_for_both_legacy_and_new_stage_dispatch():
     sys.path.insert(0,str(ROOT/'support/workflow'))
     q = import_module('support.workflow._00_07_queue_service')
-    for script in [Path('/private/frozen/run.py'),ROOT/'04b-preprocessing/code/sessionwise_preprocessing/_03_04_run_session.py']:
+    for script in [Path('/private/frozen/run.py'),ROOT/'🔴04-preprocessing/b-preprocessing/code/sessionwise_preprocessing/_03_04_run_session.py']:
         argv=q.stage_command(script,Path('/private/config.yaml'),'fmriprep','ADNI999S9999')
         assert Path(argv[1])==STEP/'_03_17_log_registration.py'
         assert argv[argv.index('--runner')+1]==str(script)

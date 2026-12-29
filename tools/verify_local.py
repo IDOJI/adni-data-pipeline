@@ -27,9 +27,9 @@ def check_snp(run, directory):
 
 
 def check_imaging(run, python):
-    run("python", "00-installation/code/00_00_check_layout.py")
+    run("python", "🔴00-installation/code/00_00_check_layout.py")
     install = ("uv", "pip", "install", "--python", str(python))
-    run(*install, "-r", "requirements.txt", "-r", "08-harmonization/code/fc_harmonization/requirements.txt")
+    run(*install, "-r", "requirements.txt", "-r", "🔴08-harmonization/code/fc_harmonization/requirements.txt")
     run("python", "support/workflow/00_03_inspect_pipeline.py", "doctor")
     run("python", "-m", "pytest", "-q")
     run("python", "-m", "pytest", "-q", "support/pipeline/utils/tests")

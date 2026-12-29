@@ -12,7 +12,7 @@ def main():
     parser.add_argument('--selection', type=Path)
     args = parser.parse_args()
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
-    source = import_module('03-bids.code._02_25_original_to_bids')
+    source = import_module('🔴03-bids.code._02_25_original_to_bids')
     selection = args.selection.resolve(strict=True) if args.selection else None
     done, total = source.convert_original_to_bids(selection, args.nifti_dir.resolve(), args.destination.resolve())
     if done != total:
