@@ -58,6 +58,7 @@ fi
 # Run MRIQC
 module load apptainer
 apptainer run \
+  --cleanenv \
   --bind "${BIDS}":/data:ro \
   --bind "${OUT}":/out \
   "${IMG}" \

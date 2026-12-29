@@ -226,7 +226,7 @@ def preprocess_storage(folder, plan, revision):
     outputs = runtime / 'derivatives'
     work = session_work(folder, plan, revision, case_session(case, plan))
     publish = [folder.parent / 'derivatives/fmriprep'] if plan.get('session_scheme') == 'image_ids' else []
-    return writable_paths([*publish, case, case / 'results' / plan['ptid'], runtime / 'templateflow',
+    return writable_paths([*publish, case, case / 'results' / plan['ptid'],
                            outputs / 'fmriprep/sourcedata/freesurfer',
                            *(outputs / stage for stage in continuation.STAGES), *work.values()])
 
@@ -348,7 +348,7 @@ def verified_handoff(folder, *, persist=True):
         completed_keys = {item['epi_key'] for item in cases if item['status'] == 'published'}
         raw = raw_reference(folder, [p for p in plans if p['epi_key'] in completed_keys], persist=persist)
         result['fmriprep_root'] = str(publish_derivatives(folder.parent, 'fmriprep', sources, persist=persist,
-                                      dataset_links={'raw': raw, 'templateflow': prep['source_templateflow']}))
+                                      dataset_links={'raw': raw, 'templateflow': prep.get('source_templateflow')}))
     if output.exists():
         if json.loads(output.read_text()) != result:
             raise ValueError(f'Preprocessing evidence changed since completion: {output}')
@@ -514,9 +514,6 @@ def preprocess(args, folder):
         return
     config = folder / 'preprocessing.yaml'
     previous = yaml.safe_load(config.read_text()) if config.exists() else {}
-    tf = Path(args.templateflow or previous.get('source_templateflow') or args.study / 'templateflow').expanduser().resolve()
-    if not tf.is_dir() or not any(tf.iterdir()):
-        raise ValueError(f'Missing populated TemplateFlow cache: {tf}')
     license_file = existing(args.license or previous.get('freesurfer_license') or args.study / 'license.txt')
     if not dry_run:
         ensure_docker_ready()
@@ -534,7 +531,7 @@ def preprocess(args, folder):
         preview('preprocess', allocation)
         return
     prep = batch['preprocessing_template']
-    prep.update(source_templateflow=str(tf), freesurfer_license=str(license_file))
+    prep['freesurfer_license'] = str(license_file)
     if plans[0].get('session_scheme') == 'image_ids':
         prep['work_root'] = str(args.study / 'work')
     if config.exists():
@@ -593,7 +590,8 @@ def postprocess(args, folder):
     stored = json.loads(config.read_text()) if config.exists() else None
     cfg = template('xcpd_linc.seeded.example.json')
     cfg['random_seed'] = stored['random_seed'] if stored else prep.get('random_seed', cfg['random_seed'])
-    tf = Path(args.templateflow or prep['source_templateflow']).expanduser().resolve()
+    cache = args.templateflow or (stored or {}).get('templateflow') or args.study / 'templateflow'
+    tf, = writable_paths([Path(cache).expanduser()])
     license_file = Path(args.license or prep['freesurfer_license']).expanduser().resolve()
     cfg.update(root=str(folder), license=str(license_file), templateflow=str(tf), verified_case_archives=True)
     if handoff.get('fmriprep_root'):
@@ -611,8 +609,8 @@ def postprocess(args, folder):
         print('Postprocessing complete. No acquisitions are pending.')
         return
     existing(license_file)
-    if not tf.is_dir():
-        raise ValueError(f'Missing TemplateFlow cache: {tf}')
+    if tf.exists() and not tf.is_dir():
+        raise ValueError(f'XCP-D TemplateFlow path must be a directory: {tf}')
     cli = [sys.executable, LAB / '🔴05-postprocessing/code/xcpd_integrated_qc/_04_01_seeded_xcpd.py', '--config', config]
     cache_mounts = writable_paths([tf, folder / 'postprocessing/cache'])
     remaining = list(expected)
@@ -651,6 +649,7 @@ def postprocess(args, folder):
     if dry_run:
         preview('postprocess', allocation)
         return
+    tf.mkdir(mode=0o700, parents=True, exist_ok=True)
     if not stored:
         cfg['resources'] = template('local_batch.seeded.example.json')['xcpd_resources']
         cfg['resources'].update(imaging_resources.tool_resources(allocation, 'mem_mb'))

@@ -127,17 +127,22 @@ def initialize(config_file):
             raise ValueError("Source configuration and completion receipt select different visits")
         if base.get("random_seed") != cfg["random_seed"]:
             raise ValueError("Keep the original source random seed")
-        # Prevent accidental roots inside any original runtime, inputs or cache.
-        for key in ("runtime", "source_bids", "source_templateflow"):
+        base.pop("source_templateflow", None)
+        for key in ("runtime", "source_bids"):
             old = Path(base[key]).resolve()
             if root.is_relative_to(old) or old.is_relative_to(root):
-                raise ValueError("Experiment overlaps an original source/runtime/cache")
+                raise ValueError("Experiment overlaps an original source/runtime")
         source_configs.append(base)
     xcfg = read(cfg["xcpd_config"])
     if xcfg.get("random_seed") != cfg["random_seed"] or xcfg.get("combine_runs") or xcfg.get("file_format") not in ("nifti", "cifti"):
         raise ValueError("Keep the source XCP-D seed, independent runs and declared file format")
     if not xcfg.get("linc_qc"):
         raise ValueError("S10 LINC output validation is required")
+    cache = None
+    if xcfg.get("templateflow") and xcfg["templateflow"] != "/ABSOLUTE/PATH/templateflow":
+        cache = Path(xcfg["templateflow"]).expanduser().resolve()
+        if root.is_relative_to(cache) or cache.is_relative_to(root) or not cache.is_dir():
+            raise ValueError("Use an existing XCP-D cache outside the experiment root")
     pinned = images({"fmriprep": source_configs[0]["images"]["fmriprep"], "xcpd": xcfg["image"]})
     for base in source_configs[1:]:
         if images({"fmriprep": base["images"]["fmriprep"]})["fmriprep"] != pinned["fmriprep"]:
@@ -155,8 +160,13 @@ def initialize(config_file):
     root.mkdir(parents=True)
     plan["runtime_device"] = root.stat().st_dev
     protect(root, plan["runtime_device"])
-    shutil.copytree(source_configs[0]["source_templateflow"], root / "templateflow", symlinks=False)
-    plan["templateflow_hashes"] = tree_hashes(root / "templateflow")
+    plan["xcpd_templateflow_hashes"] = {}
+    if cache is not None:
+        hashes = tree_hashes(cache)
+        for relative, expected in hashes.items():
+            if checked_copy(cache / relative, root / "xcpd_templateflow" / relative) != expected:
+                raise ValueError("XCP-D cache changed during initialization")
+        plan["xcpd_templateflow_hashes"] = hashes
     for case, base in zip(plan["cases"], source_configs):
         inputs = root / "inputs" / case["id"]
         original = Path(base["source_bids"])
@@ -181,7 +191,7 @@ def initialize(config_file):
         save(inputs / "preprocessing.json", base)
         case["bids_hashes"] = tree_hashes(inputs / "bids")
         case["subject"] = visit["subject"]
-        case["scientific_settings"] = {k: v for k, v in base.items() if k not in ("runtime", "source_bids", "source_manifest", "source_phase_evidence", "source_templateflow", "resources", "seed_policy", "work_revision", "freesurfer_license")}
+        case["scientific_settings"] = {k: v for k, v in base.items() if k not in ("runtime", "source_bids", "source_manifest", "source_phase_evidence", "resources", "seed_policy", "work_revision", "freesurfer_license")}
         case["scientific_settings"]["xcpd"] = plan["xcpd_settings"]
         case["snapshot_hashes"] = {str(p.relative_to(inputs)): sha(p) for p in inputs.rglob("*") if p.is_file()}
     save(root / "plan.json", plan, exclusive=True)
@@ -201,6 +211,7 @@ def verified_plan(root):
     for rel, expected in plan["source_hashes"].items():
         if sha(LAB / rel) != expected:
             raise ValueError("Frozen execution source changed: " + rel)
+    check_tree(root / "xcpd_templateflow", plan["xcpd_templateflow_hashes"])
     for case in plan["cases"]:
         inputs = root / "inputs" / case["id"]
         for rel, expected in case["snapshot_hashes"].items():
@@ -328,7 +339,6 @@ def run(root, execute=False, wait_idle=False, poll=60):
                                 return read(root / "status.json")
                             time.sleep(poll)
                         verified_plan(root)
-                        check_tree(root / "templateflow", plan["templateflow_hashes"])
                         with slots.lease(case["subject"], "reproducibility"):
                             # Recheck queue priority after obtaining a shared subject slot.
                             queue_reasons = [s for s in idle_reasons(plan) if not s.startswith("Existing shared compute reservation: " + case["subject"])]

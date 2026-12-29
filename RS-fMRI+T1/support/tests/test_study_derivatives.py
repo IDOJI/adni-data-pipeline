@@ -122,6 +122,26 @@ def test_seeded_fmriprep_mounts_study_work_and_records_effective_layout(tmp_path
     assert json.loads(recorded.read_text())['effective_command'] == argv
 
 
+@pytest.mark.parametrize(('link', 'cache'), [
+    ('https://www.templateflow.org', None), ('/home/fmriprep/.cache/templateflow', None),
+    ('/templateflow', 'legacy-cache')])
+def test_fmriprep_publishes_only_resolvable_template_links(tmp_path, pub, link, cache):
+    descriptor = {'Name': 'fMRIPrep', 'DatasetLinks': {'raw': '/data', 'templateflow': link}}
+    sub, ses, root, hashes = completed_run(tmp_path, 201, {'dataset_description.json': json.dumps(descriptor)})
+    location = tmp_path / cache if cache else None
+    data = pub(tmp_path, 'fmriprep', [(sub, ses, root, hashes)],
+               dataset_links={'raw': tmp_path / 'bids', 'templateflow': location})
+    links = json.loads((data / 'dataset_description.json').read_text())['DatasetLinks']
+    assert (data / links['raw']).resolve() == tmp_path / 'bids'
+    if cache:
+        assert (data / links['templateflow']).resolve() == location
+    elif link.startswith('/'):
+        assert 'templateflow' not in links
+    else:
+        assert links['templateflow'] == link
+    assert json.loads((root / 'dataset_description.json').read_text()) == descriptor
+
+
 def test_native_dataset_links_and_filesystem_aliases(tmp_path, pub):
     sub, ses, root, hashes = completed_run(tmp_path, 201, {
         'dataset_description.json': json.dumps({'Name':'fMRIPrep', 'DatasetType':'derivative',

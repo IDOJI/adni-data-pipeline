@@ -46,7 +46,7 @@ The publisher checks both runs and their inputs. It writes `pair_metadata.json` 
 
 ## Standalone configuration
 
-If you already maintain a standalone seeded YAML, set `source_bids`, `source_manifest`, `source_phase_evidence`, `source_templateflow`, `freesurfer_license` and a fresh `runtime` in your private copy. `runs` must match the actual subject/session, PTID, EPI image ID and study phase. Supply `images`, `output_spaces` and the [seeded resource settings](03_01_fixed_seed_settings.md). The input manifest and phase-evidence files must match the source. Run preparation and intake once.
+If you already maintain a standalone seeded YAML, set `source_bids`, `source_manifest`, `source_phase_evidence`, `freesurfer_license` and a fresh `runtime` in your private copy. `runs` must match the actual subject/session, PTID, EPI image ID and study phase. Supply `images`, `output_spaces` and the [seeded resource settings](03_01_fixed_seed_settings.md). The input manifest and phase-evidence files must match the source. Run preparation and intake once.
 
 ```sh
 export STANDALONE_CFG="$DATA/config/preprocessing-seeded.yaml"

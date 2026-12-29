@@ -9,16 +9,17 @@ Set [your input and results paths](../../../🔴00-installation/docs/00_02_manua
 | Field in the [seeded example](../code/volume_workflow/config.seeded.example.json) | What to set in your private copy |
 |---|---|
 | `paths.bids` | Root containing `dataset_description.json` |
-| `fs_license`, `paths.templateflow` | Your FreeSurfer license and a writable copy of the template cache |
+| `fs_license` | Your FreeSurfer license |
+| `paths.templateflow` (optional) | A writable XCP-D cache path. The default is `$RESULTS/xcpd_templateflow/`. |
 | `paths.fmriprep_output`, `paths.xcpd_output` | Separate derivative directories |
 | `paths.fmriprep_work`, `paths.xcpd_work`, `paths.logs` | Separate work caches and run logs under your results folder |
 | `runs` | Selected BIDS labels without `sub-` and `ses-` |
 
-The setup selects a single session automatically. For several sessions, first run `export BIDS_SESSION="sub-label/ses-label"` with the intended relative folder. Use a new `$RESULTS` directory. The script copies the cache and creates `volume.json` once, preserving the seed, images, output space and denoising settings.
+The setup selects a single session automatically. For several sessions, first run `export BIDS_SESSION="sub-label/ses-label"` with the intended relative folder. Use a new `$RESULTS` directory. The script creates `volume.json` once, preserving the seed, images, output space and denoising settings.
 
 ```sh
 python - <<'PY'
-import json, os, shutil
+import json, os
 from pathlib import Path
 data, out = Path(os.environ["DATA"]), Path(os.environ["RESULTS"])
 bids = data / "bids"
@@ -33,16 +34,14 @@ cfg["runs"] = [{"subject": session.parent.name[4:], "session": session.name[4:]}
 cfg["paths"] = {k: str(out/k) for k in cfg["paths"]}
 cfg["paths"]["bids"] = str(bids)
 cfg["fs_license"] = str(data/"license.txt")
-cache = (data/"templateflow").resolve()
-if (out/"templateflow").resolve().is_relative_to(cache):
-    raise SystemExit("Choose a results directory outside the input TemplateFlow cache.")
-shutil.copytree(cache, out/"templateflow")
 with (out/"volume.json").open("x") as f:
     json.dump(cfg, f, indent=2)
 PY
 ```
 
 ## Run fMRIPrep
+
+fMRIPrep uses the TemplateFlow defaults inside its image.
 
 Preview the [volume runner](../code/volume_workflow/03_20_seeded_volume_workflow.py) in each new terminal to restore the labels. Resolve any `ERROR` before running a container.
 

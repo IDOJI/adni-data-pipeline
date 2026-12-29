@@ -2,7 +2,7 @@
 
 ## Paths for a manual run
 
-Use these variables for standalone tools that refer to `DATA` and `RESULTS`. Choose absolute paths without commas or colons. Keep results outside Git, the input folder and the source TemplateFlow cache.
+Use these variables for standalone tools that refer to `DATA` and `RESULTS`. Choose absolute paths without commas or colons. Keep results outside Git and the input folder.
 
 ```sh
 cd "$REPO/RS-fMRI+T1" && . .venv/bin/activate
@@ -17,7 +17,7 @@ export PYTHONPATH="$ADNI_PIPELINE${PYTHONPATH:+:$PYTHONPATH}"
 
 For a new run, create the results folder once with `mkdir -m 700 "$RESULTS"` under a writable parent. To resume, restore the same variables.
 
-- `DATA` holds `license.txt` and a populated `templateflow/` cache. Ordinary BIDS runs read `$DATA/bids/`.
+- `DATA` holds `license.txt`. Ordinary BIDS runs read `$DATA/bids/`.
 - `CFG` and `CASE` point to the verified ADNI pair.
 - On Docker Desktop, share the drives and check the [profile's memory requirements](../../🔴04-preprocessing/b-preprocessing/docs/03_03_choose_fmriprep_profile.md).
 

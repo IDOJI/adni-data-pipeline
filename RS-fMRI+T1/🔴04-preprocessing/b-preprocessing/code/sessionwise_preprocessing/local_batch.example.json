@@ -17,7 +17,6 @@
     "fmriprep": "nipreps/fmriprep@sha256:bd222fba3a9f07d6ecaa680c412907945106b846a76cd4fbfd86e61667c435f8"
   },
   "preprocessing_template": {
-    "source_templateflow": "/ABS/resident-templateflow",
     "freesurfer_license": "/ABS/license.txt",
     "images": {"mriqc": "nipreps/mriqc:24.0.2", "fmriprep": "nipreps/fmriprep:25.2.7"},
     "resources": {"cpus": 2, "omp_nthreads": 2, "workflow_memory_mb": 4000, "docker_memory": "16g"},

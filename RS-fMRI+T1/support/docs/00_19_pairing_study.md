@@ -137,17 +137,16 @@ python "$CLI" verify-paired-inputs "$EXP/pilot" --out "$EXP/inputs"
 Review `inputs/input_checks.tsv`. Resolve discrepancies at the source. Keep all receipts unchanged. Stop if no pairs match. The following preview restricts both arms to exactly the same matched acquisitions.
 
 ```sh
-TF="/path/to/shared/templateflow"
 LICENSE_FILE="/path/to/license.txt"
 for arm in reference alternative
 do
   study="$EXP/pilot/$arm"
   python 🔴04-preprocessing/b-preprocessing/code/03_00_preprocess.py "$study" \
-    --pairs "$EXP/inputs/matched_keys.txt" --license "$LICENSE_FILE" --templateflow "$TF" --jobs 1 --dry-run
+    --pairs "$EXP/inputs/matched_keys.txt" --license "$LICENSE_FILE" --jobs 1 --dry-run
 done
 ```
 
-For an approved imaging run, repeat the [Step 4B](../../🔴04-preprocessing/b-preprocessing/README.md) command for each arm without `--dry-run`. Continue with [Step 5](../../🔴05-postprocessing/README.md) on each published cohort and [Step 6](../../🔴06-export/README.md) in the default TSV format. Use the same checkout, fixed seed 1123, pinned images, shared immutable TemplateFlow path and resource settings across arms. Check Step 5 allocation with `--max-jobs 1 --dry-run` and match the CPU and memory limits for both arms. Different effective profiles invalidate a pair. Preserve every failure and hold.
+For an approved imaging run, repeat the [Step 4B](../../🔴04-preprocessing/b-preprocessing/README.md) command for each arm without `--dry-run`. Continue with [Step 5](../../🔴05-postprocessing/README.md) on each published cohort and [Step 6](../../🔴06-export/README.md) in the default TSV format. Use the same checkout, fixed seed 1123, pinned images and resource settings across arms. Step 4B uses the image defaults. Step 5 creates a separate XCP-D cache in each study. Check Step 5 allocation with `--max-jobs 1 --dry-run` and match the CPU and memory limits for both arms. Different effective profiles invalidate a pair. Preserve every failure and hold.
 
 ```sh
 python "$CLI" prepare-paired-review "$EXP/pilot" --out "$EXP/review"

@@ -9,7 +9,7 @@ Before Step 2, install [dcm2niix](https://github.com/rordenlab/dcm2niix#install)
 ## Docker images
 
 1. Start Docker Desktop on macOS or Docker Engine on Linux. Check the [platform instructions](../../support/docs/00_02_platform_execution.md) for Windows and WSL 2.
-2. Put your FreeSurfer license in `$ADNI_WORK_DIR/license.txt`. Before Step 4B, populate `$ADNI_WORK_DIR/templateflow/` with the templates for your profile. Even a dry run requires a nonempty cache.
+2. Put your FreeSurfer license in `$ADNI_WORK_DIR/license.txt`.
 3. Load the pinned Linux AMD64 images for MRIQC and fMRIPrep (Step 4B) and XCP-D (Step 5).
 
 ```sh
@@ -17,7 +17,9 @@ docker info &&
 .venv/bin/python 🔴00-installation/code/00_01_load_images.py --stage all
 ```
 
-To load one stage at a time, replace `all` with `step4` for Step 4B or `step5` for Step 5. The loader verifies each image. For a different license or cache location, see [input paths](../../🔴04-preprocessing/b-preprocessing/docs/03_00_preprocess.md#input-paths).
+To load one stage at a time, replace `all` with `step4` for Step 4B or `step5` for Step 5. The loader verifies each image. For a license outside the study folder, see [Step 4B input paths](../../🔴04-preprocessing/b-preprocessing/docs/03_00_preprocess.md#input-paths).
+
+MRIQC and fMRIPrep use TemplateFlow inside their images. They may need network access to download additional files. [Step 5](../../🔴05-postprocessing/docs/04_00_postprocess.md#resources) creates a separate writable cache for XCP-D.
 
 ## Export formats
 

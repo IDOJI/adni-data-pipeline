@@ -16,8 +16,9 @@ cp 🔴04-preprocessing/b-preprocessing/code/sessionwise_preprocessing/local_bat
 cp 🔴05-postprocessing/code/xcpd_linc.seeded.example.json "$CONFIG/xcpd.json"
 ```
 
-In `batch.json`, set `root` to the absolute value of `$ROOT` and `xcpd_template` to the full path of the copied `xcpd.json`. Set handoff and binding paths, the source-review policy and its SHA-256 hash, shared compute settings, images, FreeSurfer license and TemplateFlow cache. Keep seed `1123` and `omp_nthreads=1` in both stages.
+In `batch.json`, set `root` to the absolute value of `$ROOT` and `xcpd_template` to the full path of the copied `xcpd.json`. Set handoff and binding paths, the source-review policy and its SHA-256 hash, shared compute settings, images and FreeSurfer license. Keep seed `1123` and `omp_nthreads=1` in both stages.
 
+- **Templates.** MRIQC and fMRIPrep use their image defaults. The controller creates `$ROOT/templateflow/` for XCP-D.
 - **Resources.** With `auto_resources`, preparation budgets all Docker CPUs and three quarters of its memory. The controller targets four CPUs and 16 GiB per slot, divides CPUs evenly and limits each container to 32 GiB. Handoff size and resources can reduce concurrency below five. Keep `max_subjects` at five. Use `max_cpus` and `max_memory_gib` for lower total budgets.
 - **QC policy.** The XCP-D template requires `qc_policy_version=sessionwise-euler-nss-v1`, automatic non-steady-state removal and explicit Euler reference settings. The minimum of 10 independent reference participants is a project safeguard. A missing or old policy version blocks a new XCP-D runtime.
 

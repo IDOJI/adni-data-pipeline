@@ -79,6 +79,19 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(cmd[cmd.index("--use-syn-sdc") + 1], "error")
         self.assertEqual(cmd[cmd.index("--pull") + 1], "never")
 
+    def test_template_cache_is_optional_and_only_used_by_xcpd(self):
+        self.config["paths"].pop("templateflow", None)
+        for cache in ("xcpd_templateflow", "configured"):
+            with self.subTest(cache=cache):
+                if cache == "configured":
+                    self.config["paths"]["templateflow"] = str(self.root / cache)
+                cmd = pipeline.build_command(self.config, "fmriprep", self.run)
+                self.assertFalse(any("templateflow" in arg.lower() for arg in cmd))
+                post = pipeline.build_command(self.config, "xcpd", self.run)
+                self.assertIn(f"type=bind,src={self.root.resolve() / cache},dst=/templateflow", post)
+                self.assertIn("TEMPLATEFLOW_HOME=/templateflow", post)
+                self.assertFalse((self.root / cache).exists())
+
     def test_path_overlap_and_symlink_alias_rejected(self):
         bad = copy.deepcopy(self.config)
         bad["paths"]["fmriprep_work"] = bad["paths"]["bids"] + "/work"
@@ -140,6 +153,8 @@ class PipelineTests(unittest.TestCase):
         self.assertTrue(record["input_unchanged"])
         self.assertFalse((logroot / "pipeline.lock").exists())
         self.assertNotIn("shell", docker.call_args.kwargs)
+        self.assertFalse((self.root / "templateflow").exists())
+        self.assertFalse((self.root / "xcpd_templateflow").exists())
 
     @mock.patch.object(pipeline, "resolve_image")
     @mock.patch.object(pipeline.subprocess, "run")
@@ -311,6 +326,7 @@ class PipelineTests(unittest.TestCase):
                 mock.patch.object(pipeline.xcpd_metadata, "SOURCE_BYTES", helper_source):
             self.assertEqual(pipeline.execute(self.config, self.config_path, "xcpd", self.run), 0)
         paths = pipeline.validate_paths(self.config)
+        self.assertTrue(paths["templateflow"].is_dir())
         repair.assert_called_once_with(paths["xcpd_output"], self.run["subject"], self.run["session"],
                                        paths["logs"] / "metadata_repairs", apply=True)
         replacement.assert_not_called()

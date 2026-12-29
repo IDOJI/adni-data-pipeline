@@ -71,8 +71,8 @@ PATTERNS = [
      "fMRIPrep did not find BOLD based on selection/filtering."),
 
     (re.compile(r"TemplateFlow.*(Error|not found|Could not fetch template|Dataset could not be found)", re.I),
-     "TemplateFlow cache/bind issue",
-     "Bind TEMPLATEFLOW cache or allow caching under $HOME/.cache/templateflow."),
+     "TemplateFlow resource unavailable",
+     "Check the requested template in the fMRIPrep image and network access for missing files."),
 
     (re.compile(r"antsRegistration.*Command failed|ANTs\) Exception", re.I),
      "ANTs: registration failed",

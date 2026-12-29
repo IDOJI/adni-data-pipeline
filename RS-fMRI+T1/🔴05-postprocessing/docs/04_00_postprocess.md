@@ -44,7 +44,7 @@ The first eligible run serves as a pilot. After validation, the scheduler can ru
 
 Append `--dry-run` to the [study command](../README.md#run) to preview job slots and the limiting resource. For a new study, set ceilings with `--max-cpus N`, `--max-memory-gib N` or `--max-jobs N`. The scheduler divides the available CPU budget among planned workers, reserves memory headroom and rechecks CPU, memory and free space before admitting another job. Each process uses one computational thread under the fixed-seed profile.
 
-Existing runs keep the resources recorded in `03-imaging/xcpd.json`. Step 5 reads the seed, FreeSurfer license and TemplateFlow cache from the preprocessing settings. Use `--license PATH` or `--templateflow PATH` to supply paths at setup.
+Step 5 reads the seed and FreeSurfer license from the preprocessing settings. It creates a writable TemplateFlow cache for XCP-D at `$ADNI_WORK_DIR/templateflow/` as needed. For a new run, use `--license PATH` or `--templateflow PATH` to select a different license or cache location. Existing runs keep the settings recorded in `03-imaging/xcpd.json`.
 
 After all writers stop, [pack participant archives](../../README.md#archive-commands) for cohort review.
 

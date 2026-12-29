@@ -18,7 +18,6 @@
     "fmriprep": "nipreps/fmriprep@sha256:bd222fba3a9f07d6ecaa680c412907945106b846a76cd4fbfd86e61667c435f8"
   },
   "preprocessing_template": {
-    "source_templateflow": "/ABS/resident-templateflow",
     "freesurfer_license": "/ABS/license.txt",
     "images": {
       "mriqc": "nipreps/mriqc:24.0.2",

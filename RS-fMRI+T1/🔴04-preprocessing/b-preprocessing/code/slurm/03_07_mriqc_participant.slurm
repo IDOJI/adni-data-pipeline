@@ -185,6 +185,7 @@ donefile="${donedir}/\${subid}.done"
 
 # 4. Run MRIQC
 apptainer run \\
+  --cleanenv \\
   --bind ${idir}:/data:ro \\
   --bind ${deriv_root}:/out \\
   --bind "\$workdir":/work \\
