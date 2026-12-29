@@ -1,7 +1,5 @@
 # Step 7 · Review scan quality and clinical eligibility
 
-[Guides](docs/) · [Code](code/)
-
 ## Purpose
 
 Review imaging quality across the cohort and assess clinical eligibility for included scans.
@@ -47,3 +45,7 @@ Match EPI Image IDs to [`03-imaging/inclusion/inclusion_audit.tsv`](docs/06_05_a
 ## Next
 
 [Step 8](../08-harmonization/README.md)
+
+# 🟥 References
+
+[Guides](docs/) · [Code](code/)

@@ -1,7 +1,5 @@
 # Step 3 · Build BIDS and verify pairs
 
-[Guides](docs/) · [Code](code/)
-
 ## Purpose
 
 Create one BIDS session per BOLD–T1w pair and verify both images against the selection.
@@ -28,3 +26,7 @@ Check the [sessions in `bids/`](docs/02_00_prepare_bids.md#session-layout) and `
 ## Next
 
 [Step 4](../04-preprocessing/README.md)
+
+# 🟥 References
+
+[Guides](docs/) · [Code](code/)

@@ -1,7 +1,5 @@
 # Step 2 · Convert DICOM to NIfTI
 
-[Guides](docs/) · [Code](code/)
-
 ## Purpose
 
 Convert the resting-state fMRI and T1w DICOM series selected in Step 1 to NIfTI images (`.nii.gz`) and JSON metadata (`.json`) in a separate folder for each participant.
@@ -26,3 +24,7 @@ Under [`nifti_from_dicom/<PTID>/`](docs/02_00_convert_dicom.md#participant-folde
 ## Next
 
 [Step 3](../03-bids/README.md)
+
+# 🟥 References
+
+[Guides](docs/) · [Code](code/)

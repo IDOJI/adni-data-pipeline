@@ -1,7 +1,5 @@
 # Step 6 · Export tables and connectivity matrices
 
-[Guides](docs/) · [Code](code/)
-
 ## Purpose
 
 Optionally export successful runs as TSV tables and labelled functional connectivity matrices.
@@ -26,3 +24,7 @@ Under `03-imaging/analysis/<config-id>/tsv/`, use each pair’s `scans.tsv` to [
 ## Next
 
 [Step 7](../07-quality-control/README.md)
+
+# 🟥 References
+
+[Guides](docs/) · [Code](code/)

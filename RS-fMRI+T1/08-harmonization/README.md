@@ -1,7 +1,5 @@
 # Step 8 · Harmonize connectivity with ComBat
 
-[Guides](docs/) · [Code](code/)
-
 ## Purpose
 
 Optionally adjust connectivity for scanner effects using one eligible scan per participant.
@@ -33,3 +31,7 @@ Review `decisions.tsv` and `batch_design.tsv` in `04-harmonization/audit/`. Fit 
 ## Next
 
 [Pipeline overview](../README.md#steps-and-commands)
+
+# 🟥 References
+
+[Guides](docs/) · [Code](code/)

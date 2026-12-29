@@ -1,7 +1,5 @@
 # Step 4 · Preprocess fMRI
 
-[Guides](docs/) · [Code](code/)
-
 ## Purpose
 
 Run MRIQC and fMRIPrep on verified BOLD–T1w pairs to produce quality measures, preprocessed images and confounds.
@@ -26,3 +24,7 @@ Compare `pairs` in [`03-imaging/preprocessed-pairs.json`](docs/03_00_preprocess.
 ## Next
 
 [Step 5](../05-postprocessing/README.md)
+
+# 🟥 References
+
+[Guides](docs/) · [Code](code/)
