@@ -12,6 +12,7 @@ from pydicom.uid import ExplicitVRLittleEndian
 import pytest
 
 from support.pipeline._shared import read, sha, write
+from support.start._study import STEP2_DIR
 
 
 def step2_command(tmp_path):
@@ -80,7 +81,7 @@ else:
     command = step2_command(tmp_path)
     result = subprocess.run([sys.executable, '-I', '-B', command, study], cwd=tmp_path,
                             env={'PATH': str(tmp_path)}, capture_output=True, text=True)
-    return result, dicom, study / 'Step2_dcm to nifti'
+    return result, dicom, study / STEP2_DIR
 
 
 @pytest.mark.parametrize('modality,payload', [

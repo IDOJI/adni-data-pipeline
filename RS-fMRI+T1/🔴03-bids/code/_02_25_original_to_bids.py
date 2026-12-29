@@ -252,14 +252,13 @@ def write_mapping(path, study, paths):
             raise
 
 
-def publish_layout(study, dataset, destination, paths, files, mapping):
+def publish_layout(study, dataset, destination, paths, files, mapping, *, empty_folder):
     """Publish only a complete dataset. Never move or remove the input files."""
     for source, expected in files.items():
         if source.resolve() != source or fingerprint(source) != expected:
             raise ValueError(f'Input changed during BIDS conversion: {source}')
     generated = layout_files(dataset)
     receipt = destination / EVIDENCE / 'conversion.json'
-    empty_folder = destination == study / STEP3_DIR and destination.is_dir() and not destination.is_symlink()
     write_mapping(mapping, study, paths)
     try:
         if destination.is_symlink() or (destination.exists() and (not empty_folder or any(destination.iterdir()))):
@@ -291,8 +290,9 @@ def copy_to_bids(study, original, destination):
         raise ValueError('Use a new BIDS destination without symbolic links')
     rows = discover_rows(original)
     pairs = list(filename_pairs(rows))
+    empty_folder = destination.parent == study and destination.name != 'bids' and destination.is_dir()
     new_output(destination, {original / row['PTID'] for row in rows} if original == study else [original],
-               allow_empty=destination == study / STEP3_DIR)
+               allow_empty=empty_folder)
     mapping = mapping_path(study, destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=destination.parent, prefix='.adni-bids-') as tmp:
@@ -302,5 +302,5 @@ def copy_to_bids(study, original, destination):
         plan = prepare_layout(original, dataset, pairs, sources, step2)
         paths = [(src, destination / relative, destination / backup if backup else None)
                  for src, relative, backup in plan]
-        publish_layout(study, dataset, destination, paths, files, mapping)
+        publish_layout(study, dataset, destination, paths, files, mapping, empty_folder=empty_folder)
     return len(rows), mapping

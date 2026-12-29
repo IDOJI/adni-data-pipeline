@@ -5,6 +5,8 @@ from pathlib import Path
 import subprocess
 import sys
 
+from support.start._study import STEP2_DIR, STEP3_DIR
+
 
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLE = ROOT / 'support/reproducibility/00_24_run_pairing_example.py'
@@ -25,8 +27,8 @@ def test_pairing_guide_checks_a_tie_and_two_distinct_sessions(tmp_path):
         candidates = list(csv.DictReader(stream))
     assert sorted((r['T1_IMAGE_ID'], r['SIGNED_T1_MINUS_EPI_DAYS']) for r in candidates
                   if r['EPI_IMAGE_ID'] == '200' and r['REFERENCE_ELIGIBLE'] == 'True') == [('100', '0'), ('101', '10')]
-    source_root = root / 'Step2_dcm to nifti'
-    bids_root = root / 'Step3_bids'
+    source_root = root / STEP2_DIR
+    bids_root = root / STEP3_DIR
     mapping = json.loads((root / 'metadata/bids_path_mapping.json').read_text())['files']
     assert len(mapping) == 8 and all((root / item['original']).is_file() for item in mapping)
     assert {Path(item['backup']).stem for item in mapping if 'backup' in item} == {'I100', 'I101', 'I200', 'I201'}

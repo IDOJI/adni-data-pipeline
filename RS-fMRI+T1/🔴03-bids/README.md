@@ -9,7 +9,7 @@ Copy each EPI and T1w pair into an independent BIDS session while preserving the
 [Step 2 Results](../🔴02-dicom-to-nifti/README.md#output)
 
 ```text
-Step2_dcm to nifti/
+Step02/
 ├── 999_S_0001/
 │   ├── EPI/
 │   │   ├── 999_S_0001_EPI_2020-01-01_I801449.json
@@ -30,13 +30,21 @@ Step2_dcm to nifti/
 
 ## 🟩 Run
 
-Set `ADNI_WORK_DIR` to `Step2_dcm to nifti` or its parent. The sibling `Step3_bids` destination must be absent or empty. Existing output is not overwritten.
+Use the same `BASE_DIR` as Step 2. Step 3 reads the input folder recorded in `metadata/nifti.json`. Set `STEP_NAME` to a new or empty folder inside the study.
 
 ```sh
-REPO="${REPO:-$HOME/adni-data-pipeline}"
-ADNI_WORK_DIR="${ADNI_WORK_DIR:-$HOME/adni-work}"
+# 1. Set the common parent directory
+BASE_DIR="/path/to/parent"
+
+# 2. Set the repository, study and output folder name
+REPO="$BASE_DIR/adni-data-pipeline"
+ADNI_WORK_DIR="$BASE_DIR/adni-work"
+STEP_NAME="Step03"
+
+# 3. Build the BIDS dataset
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
-  "$REPO/RS-fMRI+T1/🔴03-bids/code/02_00_prepare_bids.py" "$ADNI_WORK_DIR"
+  "$REPO/RS-fMRI+T1/🔴03-bids/code/02_00_prepare_bids.py" \
+  "$ADNI_WORK_DIR" --bids "$ADNI_WORK_DIR/$STEP_NAME"
 ```
 
 <a id="output"></a>
@@ -49,8 +57,8 @@ study/
 │   ├── nifti.json                   # When Step 2 ran in this study
 │   ├── current.json                 # Active dataset and conversion record
 │   └── bids_path_mapping.json
-├── Step2_dcm to nifti/              # Original inputs remain here
-└── Step3_bids/
+├── Step02/                          # Original inputs remain here
+└── Step03/
     ├── dataset_description.json
     ├── sourcedata/conversion/original-json/
     │   ├── I801449.json

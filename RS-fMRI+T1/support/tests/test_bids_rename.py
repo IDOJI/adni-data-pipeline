@@ -11,6 +11,7 @@ import sys
 
 import pytest
 
+from support.start._study import STEP2_DIR, STEP3_DIR
 
 MODULE = Path(__file__).resolve().parents[2]
 STEP = MODULE / '🔴03-bids'
@@ -24,14 +25,11 @@ def documented_command():
     return re.search(r'```sh\n(.*?)\n```', section, re.S).group(1)
 
 
-def run_step(study, nifti_dir=None, *, module=MODULE):
-    command = documented_command().replace(
-        '"$REPO/RS-fMRI+T1/.venv/bin/python"', shlex.quote(sys.executable), 1)
+def run_step(study, nifti_dir=None):
+    command = [sys.executable, STEP / 'code/02_00_prepare_bids.py', study]
     if nifti_dir is not None:
-        command += ' ' + shlex.quote(str(nifti_dir))
-    env = dict(os.environ, REPO=str(module.parent), ADNI_WORK_DIR=str(study), PYTHONPATH='')
-    return subprocess.run(['bash', '-eu', '-c', command], env=env,
-                          capture_output=True, text=True)
+        command.append(nifti_dir)
+    return subprocess.run(command, env=dict(os.environ, PYTHONPATH=''), capture_output=True, text=True)
 
 
 def make_inputs(study, nested):
@@ -60,34 +58,44 @@ def safe_relative(value):
     return path
 
 
-def expected_destinations():
+def expected_destinations(dataset='bids'):
     result = set()
     for participant, _, epi, t1 in PAIRS:
         subject = 'sub-' + participant.replace('_', '')
         session = f'ses-EPII{epi}T1I{t1}'
         for folder, suffix in [('func', 'task-rest_bold'), ('anat', 'T1w')]:
             for ext in ('.nii.gz', '.json'):
-                result.add(f'bids/{subject}/{session}/{folder}/{subject}_{session}_{suffix}{ext}')
+                result.add(f'{dataset}/{subject}/{session}/{folder}/{subject}_{session}_{suffix}{ext}')
     return result
 
 
-def test_documented_run_needs_only_bids_code_and_shared_helpers(tmp_path):
-    module = tmp_path / 'isolated repo' / MODULE.name
+@pytest.mark.parametrize('destination', [STEP3_DIR, 'BIDS with spaces'])
+def test_documented_run_needs_only_bids_code_and_shared_helpers(tmp_path, destination):
+    base = tmp_path / 'common parent'
+    module = base / 'adni-data-pipeline' / MODULE.name
     for path in (STEP / 'code', MODULE / 'support/start', MODULE / 'support/pipeline'):
         dst = module / path.relative_to(MODULE)
         dst.mkdir(parents=True)
         for script in path.glob('*.py'):
             shutil.copyfile(script, dst / script.name)
-    study = tmp_path / 'participants'
-    make_inputs(study, nested=False)
-    result = run_step(study, module=module)
+    study = base / 'adni-work'
+    make_inputs(study / STEP2_DIR, nested=False)
+    (study / destination).mkdir()
+    command = documented_command().replace('BASE_DIR="/path/to/parent"', 'BASE_DIR=' + shlex.quote(str(base)))
+    command = command.replace('"$REPO/RS-fMRI+T1/.venv/bin/python"', shlex.quote(sys.executable))
+    if destination != STEP3_DIR:
+        command = command.replace('STEP_NAME="Step03"', 'STEP_NAME=' + shlex.quote(destination))
+    result = subprocess.run(['bash', '-eu', '-c', command], env=dict(os.environ, PYTHONPATH=''),
+                            capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     assert (study / 'metadata/bids_path_mapping.json').is_file()
-    assert all((study / path).is_file() for path in expected_destinations())
+    assert all((study / path).is_file() for path in expected_destinations(destination))
+    assert json.loads((study / 'metadata/current.json').read_text())['root'] == str(study / destination)
+    assert not (study / destination / STEP3_DIR).exists()
 
 
 @pytest.mark.parametrize('nested', [False, True], ids=['direct', 'nifti-from-dicom'])
-def test_documented_run_retains_inputs_and_makes_independent_copies(tmp_path, nested):
+def test_standalone_run_retains_inputs_and_makes_independent_copies(tmp_path, nested):
     study = tmp_path / 'study with spaces'
     originals = make_inputs(study, nested)
     result = run_step(study)
@@ -288,9 +296,9 @@ def test_failed_copy_never_publishes_or_changes_inputs(tmp_path, monkeypatch, pr
 
 @pytest.mark.parametrize('input_directory', [True, False])
 @pytest.mark.parametrize('existing', ['absent', 'empty', 'nonempty'])
-def test_sibling_dataset_from_documented_run(tmp_path, input_directory, existing):
+def test_sibling_dataset_from_study_or_input_directory(tmp_path, input_directory, existing):
     study = tmp_path / 'study with spaces'
-    source, target = study / 'Step2_dcm to nifti', study / 'Step3_bids'
+    source, target = study / STEP2_DIR, study / STEP3_DIR
     originals = make_inputs(source, False)
     if existing != 'absent':
         target.mkdir()

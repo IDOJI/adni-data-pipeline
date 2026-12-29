@@ -2,7 +2,7 @@
 
 [Set up your study](../../🔴00-installation/README.md#run) · [Stage commands](../../README.md#steps-and-commands)
 
-`ADNI_WORK_DIR` is the private study folder outside this checkout. Step 2 writes participant folders to `Step2_dcm to nifti/` by default. Step 3 accepts that folder or its parent and copies the images into the sibling `Step3_bids/` dataset. [Step 2 commands](../../🔴02-dicom-to-nifti/README.md#run) · [Step 3 commands](../../🔴03-bids/README.md#run)
+`ADNI_WORK_DIR` is the private study folder outside this checkout. Step 2 writes participant folders to `Step02/` by default. Step 3 reads the recorded Step 2 path and copies the images into the sibling `Step03/` dataset. Set `STEP_NAME` in each command to choose a different folder name. [Step 2 commands](../../🔴02-dicom-to-nifti/README.md#run) · [Step 3 commands](../../🔴03-bids/README.md#run)
 
 The trees follow the synthetic participant `999_S_9999`. EPI I901 was acquired on 2020-01-01 and T1 I902 on 2020-01-04. Their mapping row has `interval_days=3`.
 
@@ -56,7 +56,7 @@ Pass a common download folder or a single participant folder with `--dicom /path
 `dcm2niix` converts each verified series into one compressed NIfTI image and a JSON sidecar. Both filenames retain the participant ID, modality, acquisition date and ADNI Image ID. The audit lists which series converted and which need review.
 
 ```text
-$ADNI_WORK_DIR/Step2_dcm to nifti/
+$ADNI_WORK_DIR/Step02/
 ├── 999_S_9999/
 │   ├── EPI/
 │   │   ├── 999_S_9999_EPI_2020-01-01_I901.nii.gz
@@ -80,8 +80,8 @@ study/
 │   ├── nifti.json                       # Written after Step 2
 │   ├── current.json                     # Active dataset, receipt path and hash
 │   └── bids_path_mapping.json           # Original, BIDS and JSON backup paths
-├── Step2_dcm to nifti/                 # Original inputs remain here
-└── Step3_bids/
+├── Step02/                             # Original inputs remain here
+└── Step03/
     ├── dataset_description.json
     ├── sourcedata/conversion/
     │   ├── conversion.json

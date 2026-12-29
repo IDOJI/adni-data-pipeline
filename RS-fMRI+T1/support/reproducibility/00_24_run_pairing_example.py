@@ -15,6 +15,7 @@ if not __package__:
 ROOT = Path(__file__).resolve().parents[2]
 from support.pipeline._scan_contract import bids_metadata
 from support.pipeline._shared import read, sha, unchanged, verify_bundle
+from support.start._study import STEP2_DIR, STEP2_DIRS, STEP3_DIR, study_bids
 verify_conversion = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code._02_29_prepare_metadata').verify_conversion
 binding = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_26_bind_pairs')
 _run_synthetic_example = import_module('support.reproducibility._00_21_run_synthetic_example')
@@ -66,7 +67,7 @@ def make_inputs(root):
 
         if iid == '202':
             continue
-        stem = root / 'Step2_dcm to nifti' / SUBJECT / modality / f'{SUBJECT}_{modality}_{day}_I{iid}'
+        stem = root / STEP2_DIR / SUBJECT / modality / f'{SUBJECT}_{modality}_{day}_I{iid}'
         shape = (4, 4, 4, 8) if epi else (4, 4, 4)
         image(stem.with_suffix('.nii.gz'), np.full(shape, int(iid), dtype=np.int16), tr=2.0)
         metadata = dict(**scanner, SeriesInstanceUID=uid, AcquisitionDateTime=day + 'T12:00:00')
@@ -88,7 +89,7 @@ def run(root):
     select = ROOT / '🔴01-selection/code/01_00_select_scans.py'
     bids = ROOT / '🔴03-bids/code/02_00_prepare_bids.py'
     prepare = ROOT / '🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py'
-    inputs = root / 'Step2_dcm to nifti'
+    inputs = root / STEP2_DIR
     write_json(root / 'synthetic-input-hashes.json',
                {p.relative_to(root).as_posix(): sha(p) for p in sorted(inputs.rglob('*')) if p.is_file()})
     for command in ([select, root], [bids, inputs], [prepare, root]):
@@ -116,7 +117,7 @@ def verify(root):
     expect('Held tie', [(r['EPI_IMAGE_ID'], r['T1_PAIRING_STATUS'], r['T1_TOP_CANDIDATE_IDS']) for r in review],
            [('202', 'cross_date_tie_review', '100;101')])
 
-    bids_root = root / 'Step3_bids'
+    bids_root = study_bids(root) or root / STEP3_DIR
     evidence = verify_conversion(bids_root, receipt)
     records = read(evidence)
     expect('Converted images', sorted(r['SOURCE_IMAGE_ID'] for r in records), ['100', '101', '200', '201'])
@@ -137,7 +138,7 @@ def verify(root):
         iid = record['SOURCE_IMAGE_ID']
         sidecar = (bids_root / record['BIDS_NIFTI']).with_suffix('').with_suffix('.json')
         backup = mapped[sidecar.relative_to(root).as_posix()]['backup']
-        expect('Original JSON path', backup, f'Step3_bids/sourcedata/conversion/original-json/I{iid}.json')
+        expect('Original JSON path', backup, f'{bids_root.name}/sourcedata/conversion/original-json/I{iid}.json')
         expect('Original JSON hash', sha(root / backup), record['ORIGINAL_JSON_SHA256'])
         expect('BIDS JSON hash', sha(sidecar), record['CONVERTED_JSON_SHA256'])
         row = dict(PTID=SUBJECT, IMAGE_ID=iid, MRI_STUDY_DATE=record['STUDY_DATE'], MODALITY=record['MODALITY'])
@@ -168,6 +169,7 @@ def pilot_inputs(root, pilot):
     mapping = {entry['original']: entry.get('backup', entry['bids']) for entry in
                binding.read_json(root / 'metadata/bids_path_mapping.json')['files']}
     hashes = binding.read_json(root / 'synthetic-input-hashes.json')
+    source_dir = next((name for name in STEP2_DIRS if (root / name).is_dir()), STEP2_DIR)
     copies = []
     for arm, ids in [('reference', {'200', '100'}), ('alternative', {'200', '101'})]:
         for iid, modality, day in SCANS:
@@ -175,8 +177,9 @@ def pilot_inputs(root, pilot):
                 continue
             stem = f'{SUBJECT}_{modality}_{day}_I{iid}'
             for suffix in ('.nii.gz', '.json'):
-                original = (Path('Step2_dcm to nifti') / SUBJECT / modality / (stem + suffix)).as_posix()
-                source, target = root / mapping[original], pilot / arm / original
+                relative = Path(SUBJECT) / modality / (stem + suffix)
+                original = (source_dir / relative).as_posix()
+                source, target = root / mapping[original], pilot / arm / STEP2_DIR / relative
                 expect('Synthetic source hash', sha(source), hashes[original])
                 if target.exists():
                     raise ValueError(f'Pilot input already exists: {target}')

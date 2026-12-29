@@ -17,6 +17,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'support/pipeline'))
 from support.pipeline._shared import proof_files, read, sha, write
+from support.start._study import STEP2_DIR, STEP3_DIR
 from legacy.migration.code import _02_03_convert_dicom as direct
 from support.pipeline._scan_contract import bids_sidecar
 metadata = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code._02_29_prepare_metadata')
@@ -143,7 +144,7 @@ def test_nifti_step_from_downloaded_dicom(tmp_path, participant_root):
     result = subprocess.run(args, cwd=tmp_path, text=True, capture_output=True)
     assert result.returncode == 0, result.stderr
 
-    original = tmp_path / 'chosen NIfTI folder' if participant_root else study / 'Step2_dcm to nifti'
+    original = tmp_path / 'chosen NIfTI folder' if participant_root else study / STEP2_DIR
     expected_images = {}
     step2_records = {row['SOURCE_IMAGE_ID']: row for row in read(original / direct.EVIDENCE / 'conversion-hashes.csv')}
     assert set(step2_records) == {'100', '200', '201'}
@@ -333,8 +334,8 @@ def mapped_selection(base):
 
 
 @pytest.mark.skipif(not shutil.which('dcm2niix'), reason='dcm2niix executable required')
-@pytest.mark.parametrize('direct_dicom', [False, True])
-def test_v4_pair_layout_preserves_cross_date_and_reused_t1(tmp_path, direct_dicom):
+@pytest.mark.parametrize('direct_dicom, custom_folders', [(True, False), (False, False), (False, True)])
+def test_v4_pair_layout_preserves_cross_date_and_reused_t1(tmp_path, direct_dicom, custom_folders):
     receipt = mapped_selection(tmp_path)
     dicom = tmp_path / 'downloads/batch A/ADNI'
     t1 = source(dicom, '100', StudyDate='20191230', AcquisitionDate='20191230')
@@ -343,12 +344,23 @@ def test_v4_pair_layout_preserves_cross_date_and_reused_t1(tmp_path, direct_dico
         source(dicom, iid)
     command = Path(__file__).resolve().parents[2] / '🔴03-bids/code/02_00_prepare_bids.py'
     args = [sys.executable, str(command), str(tmp_path)]
+    dataset = tmp_path / ('bids' if direct_dicom else STEP3_DIR)
     if direct_dicom:
         assert direct.convert(receipt, dicom, tmp_path / 'bids') == (3, 3)
     else:
         step2 = Path(__file__).resolve().parents[2] / '🔴02-dicom-to-nifti/code/02_00_convert_dicom.py'
-        subprocess.run([sys.executable, step2, tmp_path, '--dicom', dicom], check=True)
-        prepared = tmp_path / 'Step2_dcm to nifti/999_S_9999'
+        step2_args = [sys.executable, step2, tmp_path]
+        output = tmp_path / STEP2_DIR
+        if custom_folders:
+            output = tmp_path / 'Converted scans'
+            dataset = tmp_path / 'BIDS sessions'
+            step2_args.append(output)
+            args.extend(['--bids', dataset])
+            # Retain a previous folder while selecting the new Step 2 output.
+            (tmp_path / STEP2_DIR / '999_S_9999').mkdir(parents=True)
+        subprocess.run([*step2_args, '--dicom', dicom], check=True)
+        assert json.loads((tmp_path / 'metadata/nifti.json').read_text())['root'] == str(output)
+        prepared = output / '999_S_9999'
         assert sorted(p.name for p in prepared.glob('T1/*')) == [
             '999_S_9999_T1_2019-12-30_I100.json', '999_S_9999_T1_2019-12-30_I100.nii.gz']
         assert len(list(prepared.glob('EPI/*.nii.gz'))) == 2
@@ -364,7 +376,10 @@ def test_v4_pair_layout_preserves_cross_date_and_reused_t1(tmp_path, direct_dico
         parked = receipt.rename(tmp_path / 'parked-receipt.json')
         subprocess.run(args, check=True)
         parked.rename(receipt)
-    dataset = tmp_path / ('bids' if direct_dicom else 'Step3_bids')
+        assert json.loads((tmp_path / 'metadata/current.json').read_text())['root'] == str(dataset)
+        assert not (tmp_path / '02-bids').exists()
+        from support.workflow._study_archive import study_inputs
+        assert study_inputs(tmp_path) == (output, dataset)
     evidence = read(metadata.verify_conversion(dataset, receipt))
     assert len(evidence) == 4 and {r['SOURCE_IMAGE_ID'] for r in evidence} == {'100', '200', '201'}
     if not direct_dicom:

@@ -118,7 +118,7 @@ DICOM="/path/to/downloads"
 for arm in reference alternative
 do
   study="$EXP/pilot/$arm"
-  NIFTI_DIR="$study/Step2_dcm to nifti"
+  NIFTI_DIR="$study/Step02"
   python 🔴02-dicom-to-nifti/code/02_00_convert_dicom.py "$study" "$NIFTI_DIR" --dicom "$DICOM" &&
   python 🔴03-bids/code/02_00_prepare_bids.py "$study"
 done

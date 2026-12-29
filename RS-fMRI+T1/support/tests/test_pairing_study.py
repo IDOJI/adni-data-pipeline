@@ -11,6 +11,7 @@ import pytest
 LAB = Path(__file__).resolve().parents[2]
 tool = runpy.run_path(str(LAB / 'support/workflow/00_25_pairing_study.py'))
 from support.pipeline._shared import read, sha, write
+from support.start._study import STEP2_DIR, STEP3_DIR
 from support.workflow import _pairing_cohort as cohort
 from support.workflow import _paired_connectivity as fc
 
@@ -120,8 +121,8 @@ def test_two_real_bindings_and_incomplete_report(study, tmp_path):
                     '--root', study, '--pilot-inputs', pilot], check=True)
     for arm in cohort.ARMS:
         root = pilot / arm
-        input_root = root / 'Step2_dcm to nifti'
-        bids_root = root / 'Step3_bids'
+        input_root = root / STEP2_DIR
+        bids_root = root / STEP3_DIR
         copied = {p.relative_to(root).as_posix(): sha(p) for p in input_root.rglob('*')
                   if p.is_file()}
         assert len(copied) == 4

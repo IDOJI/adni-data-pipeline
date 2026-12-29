@@ -15,7 +15,7 @@
 In this synthetic pair, EPI I901 was acquired on January 1 and T1w I902 on January 4. The two Image IDs identify one BIDS session even when the acquisition dates differ.
 
 ```text
-Step3_bids/
+Step03/
 └── sub-999S9999/ses-EPII901T1I902/
     ├── anat/sub-999S9999_ses-EPII901T1I902_T1w.{nii.gz,json}
     └── func/sub-999S9999_ses-EPII901T1I902_task-rest_bold.{nii.gz,json}
