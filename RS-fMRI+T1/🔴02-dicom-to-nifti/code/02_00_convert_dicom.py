@@ -6,14 +6,15 @@ import sys
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from support.start._study import parser, run, stage_folder
+from support.start._study import STEP2_DIR, bids_state_dir, parser, run, stage_folder
 
 convert_images = import_module('🔴02-dicom-to-nifti.code._02_03_convert_dicom').convert_images
 
 
 def participant_folders(args):
-    with stage_folder(args.study, '02-bids'):
-        output = (args.nifti_dir or args.study / 'nifti_from_dicom').expanduser().resolve()
+    output = (args.nifti_dir or args.study / STEP2_DIR).expanduser().resolve()
+    state = 'metadata' if output == args.study / STEP2_DIR else bids_state_dir(args.study).name
+    with stage_folder(args.study, state):
         selection = args.selection or args.study / '01-selection/images/07.run-manifest.json'
         convert_images(args, output, selection.expanduser().resolve())
 
@@ -21,7 +22,7 @@ def participant_folders(args):
 def main():
     cli = parser(__doc__)
     cli.add_argument('nifti_dir', metavar='NIFTI_DIR', nargs='?', type=Path,
-                     help='NIfTI output folder (default: study/nifti_from_dicom)')
+                     help=f'NIfTI output folder (default: study/{STEP2_DIR})')
     cli.add_argument('--dicom', type=Path, help='Extracted DICOM root (default: study/LONI_download/sourcedata)')
     cli.add_argument('--selection', type=Path, help='Existing selection receipt')
     cli.set_defaults(action='nifti')

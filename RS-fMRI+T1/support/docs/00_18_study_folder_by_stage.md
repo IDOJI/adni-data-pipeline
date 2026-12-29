@@ -2,7 +2,7 @@
 
 [Set up your study](../../🔴00-installation/README.md#run) · [Stage commands](../../README.md#steps-and-commands)
 
-`ADNI_WORK_DIR` is the private study folder outside this checkout. Step 2 writes participant folders to `nifti_from_dicom/` by default. Step 3 also accepts participant folders directly under the study folder. [Step 2 commands](../../🔴02-dicom-to-nifti/README.md#run) · [Step 3 commands](../../🔴03-bids/README.md#run)
+`ADNI_WORK_DIR` is the private study folder outside this checkout. Step 2 writes participant folders to `Step2_dcm to nifti/` by default. Step 3 accepts that folder or its parent and copies the images into the sibling `Step3_bids/` dataset. [Step 2 commands](../../🔴02-dicom-to-nifti/README.md#run) · [Step 3 commands](../../🔴03-bids/README.md#run)
 
 The trees follow the synthetic participant `999_S_9999`. EPI I901 was acquired on 2020-01-01 and T1 I902 on 2020-01-04. Their mapping row has `interval_days=3`.
 
@@ -56,7 +56,7 @@ Pass a common download folder or a single participant folder with `--dicom /path
 `dcm2niix` converts each verified series into one compressed NIfTI image and a JSON sidecar. Both filenames retain the participant ID, modality, acquisition date and ADNI Image ID. The audit lists which series converted and which need review.
 
 ```text
-$ADNI_WORK_DIR/nifti_from_dicom/
+$ADNI_WORK_DIR/Step2_dcm to nifti/
 ├── 999_S_9999/
 │   ├── EPI/
 │   │   ├── 999_S_9999_EPI_2020-01-01_I901.nii.gz
@@ -72,19 +72,24 @@ $ADNI_WORK_DIR/nifti_from_dicom/
 
 ## 🟩 Step 3 · Convert NIfTI to BIDS
 
-Step 3 [pairs scans by filename](../../🔴03-bids/docs/02_00_prepare_bids.md#pair-scans-by-filename), keeps the NIfTI data unchanged and backs up the original JSON. New sidecars include `ADNISubjectID`, `ImageID` and `StudyDate`, with `TaskName: rest` for BOLD only.
+Step 3 [pairs scans by filename](../../🔴03-bids/docs/02_00_prepare_bids.md#pair-scans-by-filename), copies NIfTI images independently and preserves the Step 2 originals and original JSON backups. New sidecars include `ADNISubjectID`, `ImageID` and `StudyDate`, with `TaskName: rest` for BOLD only.
 
 ```text
-$ADNI_WORK_DIR/
+study/
 ├── metadata/
+│   ├── nifti.json                       # Written after Step 2
+│   ├── current.json                     # Active dataset, receipt path and hash
 │   └── bids_path_mapping.json           # Original, BIDS and JSON backup paths
-└── bids/
+├── Step2_dcm to nifti/                 # Original inputs remain here
+└── Step3_bids/
     ├── dataset_description.json
-    ├── participants.tsv
-    ├── task-rest_bold.json
-    ├── sourcedata/conversion/original-json/
-    │   ├── I901.json
-    │   └── I902.json
+    ├── sourcedata/conversion/
+    │   ├── conversion.json
+    │   ├── conversion-audit.tsv
+    │   ├── conversion-hashes.csv
+    │   └── original-json/
+    │       ├── I901.json
+    │       └── I902.json
     └── sub-999S9999/ses-EPII901T1I902/
         ├── func/
         │   ├── sub-999S9999_ses-EPII901T1I902_task-rest_bold.nii.gz
@@ -99,8 +104,10 @@ $ADNI_WORK_DIR/
 
 Step 4A checks the selected participant and each scan’s date, Image ID and series UID against the BIDS files, conversion hashes and image headers. It uses Step 1 QC to recover missing BOLD phase encoding and Philips slice timing when the evidence is unambiguous. The execution manifest gives the readiness decision and any reason for holding the pair. The example below shows a paired Step 3 conversion. Binding a standalone BIDS import also requires the reviewed selection and independent conversion evidence. [Pair verification guide](../../🔴04-preprocessing-fMRIPrep/a-preparation/docs/02_08_verify_image_pairs.md)
 
+Step 4A updates `metadata/current.json` with the local receipt path and hash. The receipt is in `metadata/binding/`. Legacy studies may retain `02-bids/binding/`.
+
 ```text
-$ADNI_WORK_DIR/02-bids/binding/
+$ADNI_WORK_DIR/metadata/binding/
 ├── 02.image-validation.csv
 ├── 03.file-audit.csv
 ├── 04.epi-execution-manifest.csv

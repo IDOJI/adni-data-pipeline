@@ -153,7 +153,7 @@ def test_stage_readme_is_a_complete_default_route(stage):
         assert 'LONI_download/sourcedata/' in output and '*.dcm' in output
     elif stage == '🔴02-dicom-to-nifti':
         assert 'LONI_download/sourcedata/' in inputs and '07.run-manifest.json' in inputs
-        assert all(value in output for value in ('nifti_from_dicom/<PTID>/', '`EPI/`', '`T1/`', 'matching JSON'))
+        assert all(value in output for value in ('Step2_dcm to nifti/<PTID>/', '`EPI/`', '`T1/`', 'matching JSON'))
         assert all(label in inputs for label in ('ADNI_raw_dcm/', 'Subject ID', 'Scan name', 'Acquisition date and time',
                                                   'Image ID', 'DICOM file'))
         assert 'dcm2niix' in output and 'unchanged' in output
@@ -162,6 +162,8 @@ def test_stage_readme_is_a_complete_default_route(stage):
         assert blocks[0].endswith(f'/{stage}/code/{STAGES[stage]}" "$ADNI_WORK_DIR"')
         if stage == '🔴03-bids':
             assert 'Step 2 Results' in inputs and 'Step 1' not in inputs
+            assert 'Step2_dcm to nifti/' in inputs and 'Step3_bids/' in output
+            assert 'participants.tsv' not in output and '── task-rest_bold.json' not in output
             assert 'bids_path_mapping.json' in output and 'original-json/' in output
             assert all(key in output for key in ('ADNISubjectID', 'ImageID', 'StudyDate', 'TaskName'))
             assert 'binding' not in page.lower() and 'conversion-audit.tsv' not in output
@@ -377,12 +379,12 @@ assert Path(module.__file__).resolve() == root.joinpath(*sys.argv[2].split('.'))
                    cwd=tmp_path, check=True)
     command = [sys.executable, '-I', root / '🔴03-bids/code/02_00_prepare_bids.py', study]
     subprocess.run(command, check=True)
-    assert (study / 'bids/sourcedata/conversion/conversion.json').is_file()
-    assert not (study / '02-bids/binding').exists()
+    assert (study / 'Step3_bids/sourcedata/conversion/conversion.json').is_file()
+    assert not (study / 'metadata/binding').exists()
     detached.rename(root / '🔴04-preprocessing-fMRIPrep/a-preparation')
     prepare = [sys.executable, '-I', root / '🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study]
     subprocess.run(prepare, check=True)
-    assert (study / '02-bids/binding/07.binding-receipt.json').is_file()
+    assert (study / 'metadata/binding/07.binding-receipt.json').is_file()
     assert not (root / '🔴03-bids/dcm2niix').exists()
     assert not any(p.is_symlink() for p in root.rglob('*'))
 

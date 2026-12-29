@@ -10,7 +10,7 @@ from support.pipeline import _scan_contract as _selection_identity
 MAPPING_FIELDS = _selection_identity.MAPPING_FIELDS
 image_id = _selection_identity.image_id
 from support.workflow._archive_files import SHARED, archives, checked, destination, digest, encoded, key, require, stream, unpack
-from support.workflow._study_archive import check_pair, master, owner, ptid
+from support.workflow._study_archive import OPTIONAL_BIDS_FILES, check_pair, master, owner, ptid
 
 
 def target(batch, data, name):
@@ -23,7 +23,10 @@ def target(batch, data, name):
     if first == 'bids':
         if name == 'bids/dataset_description.json':
             return records / path
-        require(len(path.parts) > 1 and path.parts[1] != 'participants.tsv', 'Invalid BIDS entry.')
+        if len(path.parts) == 2 and path.name in OPTIONAL_BIDS_FILES:
+            # Older packages stored shared task metadata at the BIDS root.
+            return records / 'evidence' / path
+        require(len(path.parts) > 1, 'Invalid BIDS entry.')
         if subject == SHARED:
             require(not path.parts[1].startswith('sub-'), 'Participant data in shared ZIP.')
         else:
@@ -74,12 +77,9 @@ class Cohort:
         require(actual == expected, f'Checksum failed: {first.name}')
         for other in new[1:]:
             other.parent.mkdir(parents=True, exist_ok=True)
-            # Recreate duplicate paths without overwriting any pre-existing file.
-            try:
-                os.link(first, other)
-            except OSError:
-                with first.open('rb') as source, other.open('xb') as output:
-                    require(stream(source, output) == expected, f'Copy failed: {other}')
+            # A restored BIDS edit must never change a Step 2 input or another session.
+            with first.open('rb') as source, other.open('xb') as output:
+                require(stream(source, output) == expected, f'Copy failed: {other}')
         return actual
 
     def register(self, batch, data):
@@ -113,7 +113,6 @@ class Cohort:
         if sub:
             require(sub.startswith('sub-') and ptid(sub) == subject and 'bids/dataset_description.json' in data['files']
                     and any(p.startswith('bids/' + sub + '/') for p in data['files']), 'Incomplete BIDS subject.')
-            require(data['participant'].get('participant_id', sub) == sub, 'Participant table mismatch.')
         sessions = set()
         for row in data['pairs']:
             check_pair(row, subject, sub or row['bids_subject_id'])
@@ -157,7 +156,7 @@ class Cohort:
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.symlink_to(os.path.relpath(root / source, dest.parent), target_is_directory=True)
         subjects = [self.subjects[k] for k in sorted(self.subjects)]
-        parts = [data['participant'] or {'participant_id': data['bids_subject']} for data in subjects if data['bids_subject']]
+        bids_count = sum(bool(data['bids_subject']) for data in subjects)
         for rel, info in self.descriptions.items():
             path = root / rel
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -165,14 +164,11 @@ class Cohort:
             info.pop('DatasetLinks', None)
             if rel.startswith('derivatives/'):
                 info['DatasetType'] = 'derivative'
-                if parts:
+                if bids_count:
                     info['DatasetLinks'] = {'raw': '../../bids'}
                     if path.parent.name == 'xcp_d' and (root / 'derivatives/fmriprep').is_dir():
                         info['DatasetLinks']['preprocessed'] = '../fmriprep'
             path.write_bytes(encoded(info))
-        if parts:
-            columns = ['participant_id', *sorted({k for row in parts for k in row} - {'participant_id'})]
-            write(root / 'bids/participants.tsv', [{k: row.get(k) or 'n/a' for k in columns} for row in parts], columns)
         metadata = root / 'metadata'
         metadata.mkdir()
         rows = [{k: row.get(k, '') for k in MAPPING_FIELDS} for data in subjects for row in data['pairs']]
@@ -180,12 +176,12 @@ class Cohort:
         master(root, subjects)
         from support.workflow._archive_review import publish
         review = publish(root, self.groups, self.subjects)
-        receipt = dict(participants=len(subjects), bids_participants=len(parts), pairs=len(rows), imaging_review=review,
+        receipt = dict(participants=len(subjects), bids_participants=bids_count, pairs=len(rows), imaging_review=review,
                        files={path.as_posix(): h for path, h in self.paths.values()})
         if review == 'pending_review':
             receipt['review_sha256'] = digest(root / '03-imaging/merged-review.json')
         (metadata / 'archive-merge.json').write_bytes(encoded(receipt))
-        print(f'{len(parts)} BIDS participants, {len(rows)} mapped pairs. Imaging review: {review}')
+        print(f'{bids_count} BIDS participants, {len(rows)} mapped pairs. Imaging review: {review}')
 
 
 def process(inputs, output=None):

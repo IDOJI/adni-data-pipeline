@@ -183,7 +183,7 @@ def initialize(config_file):
                 raise ValueError("Unsafe source manifest path")
             if checked_copy(original / relative, inputs / "bids" / relative) != entry["sha256"]:
                 raise ValueError("Original manifest hash mismatch")
-        for name in ("dataset_description.json", "participants.tsv", "participants.json", ".bidsignore"):
+        for name in ("dataset_description.json", ".bidsignore"):
             if (original / name).is_file():
                 checked_copy(original / name, inputs / "bids" / name)
         checked_copy(base["source_phase_evidence"], inputs / "phase.json")

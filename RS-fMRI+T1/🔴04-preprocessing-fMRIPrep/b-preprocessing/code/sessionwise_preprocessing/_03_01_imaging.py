@@ -15,7 +15,7 @@ import yaml
 from support.pipeline import _bound_plans as binding
 from support.pipeline._preprocessed_pairs import PINNED_IMAGES, case_evidence, handoff_evidence, pair_link
 from support.pipeline._shared import read, sha
-from support.start._study import LAB, existing, fixed_text, read_handoff, settings, template
+from support.start._study import LAB, bids_state_dir, existing, fixed_text, read_handoff, settings, template
 from support.start._imaging import (
     case_path, check_bids_root, ensure_docker_ready, intake_status, limits, preview, writable_paths,
 )
@@ -240,7 +240,7 @@ def preprocessing_inputs(args, prior):
         return receipt, root
 
     # Studies prepared before the handoff record can have several reviewed revisions.
-    folder = args.study / '02-bids'
+    folder = bids_state_dir(args.study)
     default = folder / 'binding/07.binding-receipt.json'
     candidates = list(folder.glob('*/07.binding-receipt.json'))
     if len(candidates) > 1:

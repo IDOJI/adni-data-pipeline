@@ -8,7 +8,7 @@ from itertools import count
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from support.start._study import (existing, parser, read_handoff, run, save_handoff, selection_receipt,
+from support.start._study import (bids_state_dir, existing, parser, read_handoff, run, save_handoff, selection_receipt,
                                   settings, stage_folder, study_bids)
 from support.pipeline._shared import new_output
 
@@ -78,7 +78,7 @@ def report_binding_holds(bind_dir, errors, report):
 
 
 def prepare(args):
-    with stage_folder(args.study, '02-bids') as folder:
+    with stage_folder(args.study, bids_state_dir(args.study).name) as folder:
         selection_path = args.selection or args.study / '01-selection/images/07.run-manifest.json'
         previous = None if args.bids else read_handoff(args.study)
         bids_root = previous.root if previous else args.bids or study_bids(args.study) or args.study / 'bids'

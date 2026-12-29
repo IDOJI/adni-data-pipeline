@@ -254,11 +254,9 @@ def renamed_dataset(root, *, managed=True, uid=None):
                                 BIDS_NIFTI=str(image.relative_to(dataset)), CONVERTED_JSON_SHA256=sha(sidecar),
                                 ORIGINAL_NIFTI=str(direct.original_stem(row).with_suffix('.nii.gz')),
                                 ORIGINAL_JSON_SHA256=sha(archive), DICOM_MANIFEST_SHA256=sha(manifest) if managed else ''))
-    task = dataset / 'task-rest_bold.json'
-    direct.save(task, {'TaskName': 'rest'})
     direct.write_evidence(directory, records, [], list(records[0]), direct.AUDIT_FIELDS, None, None,
                           source_layout='Renamed', session_scheme='image_ids', sidecar_fields_version=1,
-                          step2={'selection_sha256': sha(receipt)} if managed else None, task_metadata_sha256=sha(task))
+                          step2={'selection_sha256': sha(receipt)} if managed else None)
     return dataset, receipt
 
 
@@ -268,6 +266,7 @@ def test_verified_uid_recovery_precedes_timing_and_preserves_shared_t1(tmp_path)
     hashes = metadata.verify_conversion(dataset, receipt)
     prepared, sources = metadata.prepare_metadata(dataset, proof_files(receipt), hashes, tmp_path / 'binding')
     assert len(prepared) == 4
+    assert 'task_metadata' not in sources
     assert sources['archived_json_100'] == dataset / direct.EVIDENCE / 'original-json/I100.json'
     for row in read(hashes):
         original = (dataset / row['BIDS_NIFTI']).with_suffix('').with_suffix('.json')

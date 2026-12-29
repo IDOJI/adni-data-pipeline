@@ -87,7 +87,7 @@ def test_documented_run_needs_only_bids_code_and_shared_helpers(tmp_path):
 
 
 @pytest.mark.parametrize('nested', [False, True], ids=['direct', 'nifti-from-dicom'])
-def test_documented_run_moves_and_can_restore(tmp_path, nested):
+def test_documented_run_retains_inputs_and_makes_independent_copies(tmp_path, nested):
     study = tmp_path / 'study with spaces'
     originals = make_inputs(study, nested)
     result = run_step(study)
@@ -103,10 +103,12 @@ def test_documented_run_moves_and_can_restore(tmp_path, nested):
         original = study / safe_relative(entry['original'])
         target = study / safe_relative(entry['bids'])
         assert entry['bids'].startswith('bids/')
-        assert not original.exists()
+        assert (original.stat().st_ino, original.read_bytes()) == originals[entry['original']]
+        assert not original.samefile(target)
         if original.name.endswith('.json'):
             backup = study / safe_relative(entry['backup'])
-            assert (backup.stat().st_ino, backup.read_bytes()) == originals[entry['original']]
+            assert not original.samefile(backup)
+            assert backup.read_bytes() == original.read_bytes()
             metadata = json.loads(target.read_text())
             participant, kind, date, image = original.name.removesuffix('.json').rsplit('_', 3)
             assert metadata['Manufacturer'] == 'Example'
@@ -115,11 +117,11 @@ def test_documented_run_moves_and_can_restore(tmp_path, nested):
             assert metadata['StudyDate'] == date
             assert metadata.get('TaskName') == ('rest' if kind == 'EPI' else None)
         else:
-            assert (target.stat().st_ino, target.read_bytes()) == originals[entry['original']]
-    shared = json.loads((study / 'bids/task-rest_bold.json').read_text())
-    assert shared['TaskName'] == 'rest'
+            assert target.read_bytes() == original.read_bytes()
+    assert not (study / 'bids/task-rest_bold.json').exists()
+    assert not (study / 'bids/participants.tsv').exists()
     before = snapshot(study)
-    run_step(study)
+    assert run_step(study).returncode != 0
     after = snapshot(study)
     assert all(after.get(name) == value for name, value in before.items()
                if name in originals or name.startswith('bids/')
@@ -127,12 +129,9 @@ def test_documented_run_moves_and_can_restore(tmp_path, nested):
     assert {name for name in after if name.startswith('bids/')} == {
         name for name in before if name.startswith('bids/')}
     for entry in entries:
-        original = study / entry['original']
-        original.parent.mkdir(parents=True, exist_ok=True)
-        (study / entry.get('backup', entry['bids'])).rename(original)
-    for name, expected in originals.items():
-        path = study / name
-        assert (path.stat().st_ino, path.read_bytes()) == expected
+        target = study / entry.get('backup', entry['bids'])
+        target.write_bytes(b'changed copy')
+    assert snapshot(study).items() >= originals.items()
 
 
 @pytest.mark.parametrize('problem', ['missing', 'mismatched', 'duplicate-id', 'competing',
@@ -172,7 +171,7 @@ def test_ambiguous_or_conflicting_input_is_unchanged(tmp_path, problem):
     assert not any(name.startswith('bids/sub-') and name not in before for name in after)
 
 
-def test_shared_t1_maps_each_name_without_copying_or_reading_step1(tmp_path):
+def test_shared_t1_has_independent_copies_and_one_backup_without_step1(tmp_path):
     study = tmp_path / 'study'
     files = make_inputs(study, False)
     extra = study / '999_S_0001/EPI/999_S_0001_EPI_2020-01-02_I805'
@@ -192,10 +191,11 @@ def test_shared_t1_maps_each_name_without_copying_or_reading_step1(tmp_path):
             assert matching[0]['backup'] == matching[1]['backup']
             assert one.read_bytes() == two.read_bytes()
             backup = study / matching[0]['backup']
-            assert (backup.stat().st_ino, backup.read_bytes()) == files[original]
+            assert backup.read_bytes() == files[original][1] and not backup.samefile(study / original)
         else:
-            assert one.samefile(two) and not one.is_symlink() and not two.is_symlink()
-            assert (one.stat().st_ino, one.read_bytes()) == files[original]
+            assert one.read_bytes() == two.read_bytes() == files[original][1]
+        assert not one.samefile(two) and not one.is_symlink() and not two.is_symlink()
+        assert not one.samefile(study / original) and not two.samefile(study / original)
 
 
 @pytest.mark.parametrize('problem', ['two-roots', 'link', 'wrong-participant', 'wrong-modality'])
@@ -238,7 +238,7 @@ def test_recorded_custom_input_conflicts_with_default(tmp_path):
 
     result = run_step(study, study / 'nifti_from_dicom')
     assert result.returncode == 0, result.stderr
-    assert all(not (study / name).exists() for name in files)
+    assert snapshot(study).items() >= files.items()
     assert snapshot(custom) == recorded
 
 
@@ -261,42 +261,61 @@ def test_missing_recorded_evidence_never_turns_into_unmanaged_input(tmp_path, ex
     assert not (study / 'bids').exists() and not (study / 'metadata/bids_path_mapping.json').exists()
 
 
-@pytest.mark.parametrize('block_recovery', [False, True])
-def test_journal_precedes_first_move_and_protects_interrupted_files(tmp_path, monkeypatch, block_recovery):
+@pytest.mark.parametrize('problem', ['interrupted', 'corrupted'])
+def test_failed_copy_never_publishes_or_changes_inputs(tmp_path, monkeypatch, problem):
     from importlib import import_module
 
     source = import_module('🔴03-bids.code._02_25_original_to_bids')
     study = tmp_path / 'study'
     files = make_inputs(study, False)
-    mapping = study / 'metadata/bids_path_mapping.json'
-    rename = Path.rename
-    started = []
+    copy = shutil.copyfile
 
-    def interrupt(path, target):
-        if path.relative_to(study).as_posix() in files:
-            entries = json.loads(mapping.read_text())['files']
-            assert len(entries) == len(files)
-            assert any(study / e['original'] == path and study / e.get('backup', e['bids']) == target for e in entries)
-            if len(started) == 3:
-                if block_recovery:
-                    started[0].write_bytes(b'new unrelated file')
+    def interrupt(src, dst):
+        if src.name.endswith('_I902.nii.gz'):
+            if problem == 'interrupted':
                 raise OSError('interrupted')
-            started.append(path)
-        return rename(path, target)
+            dst.write_bytes(b'corrupted image')
+        else:
+            copy(src, dst)
 
-    monkeypatch.setattr(Path, 'rename', interrupt)
-    with pytest.raises((OSError, RuntimeError), match='interrupted|recovery'):
-        source.rename_to_bids(study, study, study / 'bids')
-    assert len(started) == 3 and not (study / '02-bids/current.json').exists()
-    if block_recovery:
-        assert started[0].read_bytes() == b'new unrelated file'
-        for e in json.loads(mapping.read_text())['files']:
-            old, new = study / e['original'], study / e.get('backup', e['bids'])
-            path = new if new.exists() else old
-            assert (path.stat().st_ino, path.read_bytes()) == files[e['original']]
-    else:
-        assert not mapping.exists() and not (study / 'bids').exists()
-        assert snapshot(study) == files
+    monkeypatch.setattr(shutil, 'copyfile', interrupt)
+    with pytest.raises((OSError, ValueError), match='interrupted|Copy differs'):
+        source.copy_to_bids(study, study, study / 'bids')
+    assert snapshot(study) == files
+    assert not (study / 'bids').exists()
+    assert not list(study.glob('.adni-bids-*'))
+
+
+@pytest.mark.parametrize('input_directory', [True, False])
+@pytest.mark.parametrize('existing', ['absent', 'empty', 'nonempty'])
+def test_sibling_dataset_from_documented_run(tmp_path, input_directory, existing):
+    study = tmp_path / 'study with spaces'
+    source, target = study / 'Step2_dcm to nifti', study / 'Step3_bids'
+    originals = make_inputs(source, False)
+    if existing != 'absent':
+        target.mkdir()
+    if existing == 'nonempty':
+        (target / 'existing.txt').write_text('keep')
+    result = run_step(source if input_directory else study)
+    assert snapshot(source) == originals
+    assert not (study / '02-bids').exists() and not (study / 'bids').exists()
+    if existing == 'nonempty':
+        assert result.returncode != 0
+        assert (target / 'existing.txt').read_text() == 'keep'
+        assert not (study / 'metadata/bids_path_mapping.json').exists()
+        return
+    assert result.returncode == 0, result.stderr
+    assert (target / 'dataset_description.json').is_file()
+    assert not (target / 'participants.tsv').exists() and not (target / 'task-rest_bold.json').exists()
+    assert not (target / 'bids').exists()
+    assert json.loads((study / 'metadata/current.json').read_text())['root'] == str(target)
+    entries = json.loads((study / 'metadata/bids_path_mapping.json').read_text())['files']
+    assert len(entries) == len(originals)
+    for entry in entries:
+        src = study / entry['original']
+        dst = study / entry.get('backup', entry['bids'])
+        assert src.is_relative_to(source) and dst.is_relative_to(target)
+        assert src.read_bytes() == dst.read_bytes() and not src.samefile(dst)
 
 
 @pytest.mark.parametrize('after_replace', [False, True])
@@ -321,7 +340,7 @@ def test_interrupted_current_record_preserves_a_consistent_dataset(tmp_path, mon
 
     monkeypatch.setattr(Path, 'replace', interrupt)
     with pytest.raises(KeyboardInterrupt):
-        source.rename_to_bids(study, study, study / 'bids')
+        source.copy_to_bids(study, study, study / 'bids')
     if not after_replace:
         assert not (study / 'bids').exists() and not mapping.exists()
         assert read_handoff(study) is None
@@ -332,4 +351,5 @@ def test_interrupted_current_record_preserves_a_consistent_dataset(tmp_path, mon
     for entry in json.loads(mapping.read_text())['files']:
         assert (study / entry['bids']).is_file()
         path = study / entry.get('backup', entry['bids'])
-        assert (path.stat().st_ino, path.read_bytes()) == originals[entry['original']]
+        assert path.read_bytes() == originals[entry['original']][1]
+        assert not (study / entry['original']).samefile(path)

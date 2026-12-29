@@ -10,13 +10,13 @@
 
 ## [02_00_prepare_bids.py](02_00_prepare_bids.py)
 
-Find the participant folders and choose a new BIDS destination on the same filesystem.
+Find the participant folders and choose an absent or empty BIDS destination. Step 3 copies inputs and keeps the originals.
 
 <a id="script-02-25"></a>
 
 ## [_02_25_original_to_bids.py](_02_25_original_to_bids.py)
 
-Pair scans by filename, preserve the original JSON, add BIDS metadata and rename the NIfTI files.
+Pair scans by filename, copy the images, preserve the original JSON and add metadata to each BIDS sidecar.
 
 <a id="script-02-01"></a>
 

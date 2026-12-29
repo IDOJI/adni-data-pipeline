@@ -23,7 +23,7 @@ ADNI_WORK_DIR="${ADNI_WORK_DIR:-$HOME/adni-work}"
 
 ## 🟩 Output
 
-Keep `07.binding-receipt.json` in the binding folder printed by Step 4A (`02-bids/binding/` on the first run).
+Keep `07.binding-receipt.json` in the binding folder printed by Step 4A (`metadata/binding/` by default). Legacy studies may use `02-bids/binding/`.
 
 ### 🟨 Check pair readiness
 

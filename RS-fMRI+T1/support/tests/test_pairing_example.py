@@ -25,12 +25,21 @@ def test_pairing_guide_checks_a_tie_and_two_distinct_sessions(tmp_path):
         candidates = list(csv.DictReader(stream))
     assert sorted((r['T1_IMAGE_ID'], r['SIGNED_T1_MINUS_EPI_DAYS']) for r in candidates
                   if r['EPI_IMAGE_ID'] == '200' and r['REFERENCE_ELIGIBLE'] == 'True') == [('100', '0'), ('101', '10')]
-    assert not list((root / 'nifti_from_dicom').glob('*/*/*.nii.gz'))
+    source_root = root / 'Step2_dcm to nifti'
+    bids_root = root / 'Step3_bids'
     mapping = json.loads((root / 'metadata/bids_path_mapping.json').read_text())['files']
-    assert len(mapping) == 8 and all(not (root / item['original']).exists() for item in mapping)
+    assert len(mapping) == 8 and all((root / item['original']).is_file() for item in mapping)
     assert {Path(item['backup']).stem for item in mapping if 'backup' in item} == {'I100', 'I101', 'I200', 'I201'}
-    assert all((root / item['bids']).is_file() for item in mapping)
-    assert len(list((root / 'bids').glob('sub-*/ses-*/func/*.nii.gz'))) == 2
+    for item in mapping:
+        source, target = root / item['original'], root / item['bids']
+        assert source.is_relative_to(source_root) and target.is_relative_to(bids_root)
+        assert target.is_file() and source.stat().st_ino != target.stat().st_ino
+        if item['original'].endswith('.json'):
+            backup = root / item['backup']
+            assert backup.is_file() and backup.read_bytes() == source.read_bytes()
+    assert len(list(bids_root.glob('sub-*/ses-*/func/*.nii.gz'))) == 2
+    assert len(list(bids_root.glob('sub-*/ses-*/anat/*_T1w.nii.gz'))) == 2
+    assert (root / 'metadata/binding/07.binding-receipt.json').is_file()
 
     before = {p: p.stat().st_mtime_ns for p in root.rglob('*') if p.is_file()}
     assert run(root).returncode != 0
@@ -38,7 +47,7 @@ def test_pairing_guide_checks_a_tie_and_two_distinct_sessions(tmp_path):
     assert repeat.returncode == 0, repeat.stderr
     assert before == {p: p.stat().st_mtime_ns for p in root.rglob('*') if p.is_file()}
 
-    sidecar = next((root / 'bids').glob('sub-*/ses-*/func/*.json'))
+    sidecar = next(bids_root.glob('sub-*/ses-*/func/*.json'))
     altered = sidecar.read_bytes() + b'\n'
     sidecar.write_bytes(altered)
     changed = run(root, '--verify-only')

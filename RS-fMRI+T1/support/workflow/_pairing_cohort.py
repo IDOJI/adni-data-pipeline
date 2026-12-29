@@ -8,6 +8,7 @@ import random
 import re
 
 from support.pipeline._shared import read, sha, snapshot, write
+from support.start._study import bids_state_dir
 selection = import_module('🔴01-selection.code.image_selection._01_04_select_images')
 from support.pipeline import _scan_contract as _selection_identity
 VERSION = _selection_identity.VERSION
@@ -321,7 +322,7 @@ def verify_inputs(root, out, inputs, plan):
     bound = defaultdict(dict)
     for arm in ARMS:
         study = root / arm
-        directory = study / '02-bids'
+        directory = bids_state_dir(study)
         receipt = directory / 'binding/07.binding-receipt.json'
         if any(path != receipt for path in directory.glob('*/07.binding-receipt.json')):
             raise ValueError('Use a pilot with one unambiguous Step 4A binding per arm.')

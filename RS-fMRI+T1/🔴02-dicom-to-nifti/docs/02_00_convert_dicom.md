@@ -15,10 +15,10 @@ Relative paths start in the current working directory. Use `--selection PATH` if
 
 ## Participant folders
 
-The default output is `$ADNI_WORK_DIR/nifti_from_dicom/`. Filenames retain the acquisition date and Image ID, including for repeat scans on the same day.
+The default output is `$ADNI_WORK_DIR/Step2_dcm to nifti/`. Filenames retain the acquisition date and Image ID, including for repeat scans on the same day.
 
 ```text
-nifti_from_dicom/
+Step2_dcm to nifti/
 └── 123_S_4567/
     ├── EPI/
     │   ├── 123_S_4567_EPI_2020-01-01_I801.nii.gz
@@ -30,4 +30,4 @@ nifti_from_dicom/
 
 ## Check the conversion before continuing
 
-Compare the converted count with the number of distinct selected Image IDs. Keep `sourcedata/conversion/` with the images. If the counts differ, [review the audit and retry](02_04_convert_dicom.md#review-source-and-conversion-evidence).
+Compare the converted count with the number of distinct selected Image IDs. Keep `sourcedata/conversion/` with the images and `metadata/nifti.json` in the study folder. JSON sidecars retain the original dcm2niix bytes. If the counts differ, [review the audit and retry](02_04_convert_dicom.md#review-source-and-conversion-evidence).

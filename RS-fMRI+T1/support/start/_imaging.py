@@ -151,7 +151,7 @@ def cohort_inputs(folder):
         raise ValueError('Preprocessing binding receipt changed.')
     proof = read_json(receipt)
     for name, item in proof.get('inputs', {}).items():
-        if name.startswith(('original_json_', 'prepared_json_', 'archived_json_', 'dicom_', 'task_metadata', 'preparation_')):
+        if name.startswith(('original_json_', 'prepared_json_', 'archived_json_', 'dicom_', 'preparation_')):
             path = Path(item['path'])
             if path.resolve() != path or resident_sha(path) != item['sha256']:
                 raise ValueError(f'Step 4A metadata evidence changed: {path}')

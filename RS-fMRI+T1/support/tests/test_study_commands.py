@@ -21,7 +21,7 @@ from test_source_qc import spine, quality, write
 from test_fc_harmonization import archive, config, profile
 from support.pipeline._shared import read, sha
 from support.start import _imaging as common
-from support.start._study import LAB, PIPELINE
+from support.start._study import LAB, PIPELINE, STEP2_DIR, STEP3_DIR
 
 
 @pytest.fixture
@@ -400,6 +400,12 @@ def test_session_work_cleanup_after_publication(bound_session, tmp_path, imaging
         for cache in caches:
             cache.mkdir(parents=True)
             (cache / 'scratch').touch()
+    if scenario == 'linked-output':
+        with pytest.raises(ValueError, match='Redirected derivative file'):
+            imaging.publish_case(plan, folder, receipt, config, cleanup_work=scope)
+        assert all((path / 'scratch').is_file() for path in caches)
+        assert not (folder / 'preprocessed-pairs.json').exists()
+        return
     imaging.publish_case(plan, folder, receipt, config, cleanup_work=scope)
     assert all((path / 'keep').exists() for path in other)
     assert not (folder / 'preprocessed-pairs.json').exists()
@@ -913,7 +919,7 @@ for ext in ('.nii.gz', '.json'):
     if not external_bids:
         assert not (study / 'nifti_from_dicom').exists()
     cli('🔴03-bids/code/02_00_prepare_bids.py', study, *bids_args)
-    assert not list(nifti.glob('999_S_9999/*/*'))
+    assert len(list(nifti.glob('999_S_9999/*/*'))) == 4
     if external_bids:
         managed.symlink_to(rawdata, target_is_directory=True)
     recorded = read(rawdata / 'sourcedata/conversion/conversion-hashes.csv')
@@ -992,8 +998,11 @@ for ext in ('.nii.gz', '.json'):
         cli('🔴07-quality-control/code/06_00_review_cohort.py', location, 'clinical')
     row, = read(study / '03-imaging/inclusion/inclusion_audit.tsv')
     assert row['MRI_AGE_YEARS'] == '70.0' and row['SERIES_UID'] == '1.2.200' and row['CLINICAL_STATUS'] == 'pass'
-    next(rawdata.glob('sub-*/ses-*/func/*bold.json')).write_text('{}')
+    sidecar, = rawdata.glob('sub-*/ses-*/func/*bold.json')
+    saved = sidecar.read_bytes()
+    sidecar.write_text('{}')
     assert 'changed' in cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study, *bids_args, success=False).stderr
+    sidecar.write_bytes(saved)
     if external_bids:
         managed.unlink()
         managed.symlink_to(bids, target_is_directory=True)
@@ -1146,7 +1155,7 @@ def test_bind_reports_unsigned_epi_and_restores_matched_mayo_direction(tmp_path,
         with pytest.raises(ValueError, match='changed'):
             common.phase_checks(folder, {folder: key})
     if unresolved == '':
-        for path in (bold, effective, study / 'bids/task-rest_bold.json', metadata / 'preparation.json',
+        for path in (bold, effective, metadata / 'preparation.json',
                      tables / 'MAYO_GO2.csv', tables / 'MRIQC.csv'):
             saved = path.read_bytes()
             path.write_bytes(saved + b'\n')
@@ -1289,7 +1298,7 @@ def test_revised_bids_and_binding_follow_the_study(tmp_path, imaging, monkeypatc
     preview()
     assert 'differs' in preview('--binding', local / receipt.name, success=False)
     Path(plan['epi']['BIDS_JSON_PATH']).write_text('{}')
-    assert 'fingerprint changed' in preview(success=False)
+    assert 'Verified source BIDS changed after binding' in preview(success=False)
     assert seen == [1, 1, 1, 1, 1]
     assert not (folder / 'preprocessing.yaml').exists()
 
@@ -1306,11 +1315,10 @@ def test_pair_layout_is_independent_of_nifti_directory_name(tmp_path):
     shutil.copytree(default, legacy)
     first = study / 'bids'
     cli('🔴03-bids/code/02_00_prepare_bids.py', first)
-    assert not list(default.glob('*/EPI/*')) and not list(default.glob('*/T1/*'))
-    missing = study / 'absent-default'
-    cli('🔴03-bids/code/02_00_prepare_bids.py', study, '--bids', missing, success=False)
-    assert not missing.exists()
-    outputs = [first]
+    assert len(list(default.glob('*/*/*'))) == 4
+    repeated = study / 'second-copy'
+    cli('🔴03-bids/code/02_00_prepare_bids.py', study, '--bids', repeated)
+    outputs = [first, repeated]
     for name, nifti in [('external', custom.relative_to(tmp_path)), ('older', legacy)]:
         output = study / name
         cli('🔴03-bids/code/02_00_prepare_bids.py', study, nifti, '--bids', output)
@@ -1355,7 +1363,7 @@ def test_existing_original_to_bids(tmp_path, identity):
     source_hashes = make_existing_original(tmp_path, original, identity)
     managed = study / '02-bids/rawdata'
     cli('🔴03-bids/code/02_00_prepare_bids.py', managed, original)
-    assert all(not path.exists() for path in source_hashes)
+    assert all(sha(path) == digest for path, digest in source_hashes.items())
     moved = {p: sha(p) for p in managed.glob('sub-*/ses-*/*/*') if p.is_file()}
     backups = managed / 'sourcedata/conversion/original-json'
     moved.update({p: sha(p) for p in backups.glob('*.json')})
@@ -1369,7 +1377,8 @@ def test_existing_original_to_bids(tmp_path, identity):
     t1, = managed.glob('sub-*/ses-*/anat/*.json')
     assert json.loads(t1.read_text()) == dict(json.loads((backups / 'I100.json').read_text()),
                                               ADNISubjectID='999_S_9999', ImageID='100', StudyDate='2020-01-01')
-    assert json.loads((managed / 'task-rest_bold.json').read_text()) == {'TaskName': 'rest'}
+    assert not (managed / 'task-rest_bold.json').exists()
+    assert not (managed / 'participants.tsv').exists()
     bind = cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', managed, success=identity == 'complete')
     assert all(sha(path) == digest for path, digest in moved.items())
     binding = study / '02-bids/binding'
@@ -1384,6 +1393,38 @@ def test_existing_original_to_bids(tmp_path, identity):
     assert effective == bold
     assert json.loads(effective.read_text()) == published
     assert json.loads((backups / 'I200.json').read_text()) == raw
+
+
+def test_named_dataset_only_uses_per_scan_metadata(tmp_path, imaging):
+    study = tmp_path / 'study'
+    study_inputs(study)
+    make_existing_original(tmp_path, study / STEP2_DIR)
+    cli('🔴01-selection/code/01_00_select_scans.py', study)
+    cli('🔴03-bids/code/02_00_prepare_bids.py', study / STEP2_DIR)
+    dataset = study / STEP3_DIR
+    task = dataset / 'task-rest_bold.json'
+    participants = dataset / 'participants.tsv'
+    assert not task.exists() and not participants.exists()
+    for file in (task, participants):
+        file.write_text('ignored dataset-level file')
+    prepare = '🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py'
+    cli(prepare, dataset)
+    receipt = study / 'metadata/binding/07.binding-receipt.json'
+    proof = json.loads(receipt.read_text())
+    assert 'task_metadata' not in proof['inputs']
+    assert not (study / '02-bids').exists()
+    plans = imaging.cohort_plans(receipt, None)
+    proof['inputs']['task_metadata'] = dict(path=str(task), sha256=sha(task))
+    older = tmp_path / 'older-binding.json'
+    older.write_text(json.dumps(proof))
+    task.unlink()
+    participants.unlink()
+    cli(prepare, study)
+    assert plans == imaging.cohort_plans(receipt, None) == imaging.cohort_plans(older, None)
+    sidecar, = dataset.glob('sub-*/ses-*/func/*_task-rest_bold.json')
+    sidecar.write_text('{}')
+    with pytest.raises(ValueError, match='changed'):
+        imaging.cohort_plans(older, None)
 
 
 def test_current_conversion_uses_bids_alongside_legacy_rawdata(tmp_path):
@@ -1409,7 +1450,7 @@ def test_standalone_original_without_stage_one(tmp_path):
     original = study / 'nifti_from_dicom'
     source_hashes = make_existing_original(tmp_path, original)
     cli('🔴03-bids/code/02_00_prepare_bids.py', study)
-    assert all(not path.exists() for path in source_hashes)
+    assert all(sha(path) == digest for path, digest in source_hashes.items())
     mapping = json.loads((study / 'metadata/bids_path_mapping.json').read_text())
     assert {study / entry['original']: sha(study / entry.get('backup', entry['bids']))
             for entry in mapping['files']} == source_hashes
