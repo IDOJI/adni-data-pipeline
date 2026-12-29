@@ -54,7 +54,7 @@ def inspect_protocol(root=None, *, require_clean=True):
         raise ValueError('Integrated protocol source directory is missing or redirected')
     canonical = source_layout(root)
     # Include new, unlisted code in the review boundary, even before it is staged.
-    directories = [protocol, *sorted(root.glob('0[0-8]-*/code'))]
+    directories = [protocol, *sorted(root.glob('0[0-8]*-*/code'))]
     guides = [path for path in canonical if not any(path.is_relative_to(d) for d in directories)]
     scope = [str(path.relative_to(repository)) for path in directories + guides]
     rows = _git(repository, 'ls-files', '--stage', '-z', '--', *scope).split(b'\0')

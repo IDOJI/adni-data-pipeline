@@ -4,14 +4,15 @@
 
 Use [Steps 0–8](../../README.md#steps-and-commands) for a study. The method IDs below refer to the underlying protocol.
 
-For new Step 4 and 5 studies, the automatic CPU budget is the full available allocation. After Step 5 or the optional Step 6 export, [pack, verify and merge](../../README.md#archive-commands) complete studies to run joint Step 7 imaging QC. Storage-only transfers preserve available files and carry no new processing authorization.
+For new Step 4B and 5 studies, the automatic CPU budget is the full available allocation. After Step 5 or the optional Step 6 export, [pack, verify and merge](../../README.md#archive-commands) complete studies to run joint Step 7 imaging QC. Storage-only transfers preserve available files and carry no new processing authorization.
 
 | Study step | Method IDs | Check before continuing |
 |---|---|---|
 | [1 · Select scans](../../01-selection/README.md) | 3.A, 3.B | Check both acquisition dates in the mapping and resolve uncertain pairs. |
 | [2 · Convert DICOM](../../02-dicom-to-nifti/README.md) | 4 | Confirm the selected Image IDs have corresponding NIfTI/JSON files. Skip this step if they already exist. |
-| [3 · Build and verify BIDS](../../03-bids/README.md) | 4, 4.B, 5.D | Use the BOLD JSON direction by default. Request optional recovery with `convert --mayo-qc PATH`. Check the execution manifest and `metadata/pipeline_errors.xlsx` for skipped pairs. |
-| [4 · Preprocess](../../04-preprocessing/README.md) | 6, 7.B | Use the Step 3 binding and verified JSON. [Optional work cleanup](../../04-preprocessing/docs/03_00_preprocess.md#cleanup-work) runs after each session’s published outputs pass verification. Review MRIQC and fMRIPrep reports. |
+| [3 · Build BIDS](../../03-bids/README.md) | 4 | Check the Image ID sessions and conversion audit. |
+| [4A · Prepare inputs](../../04a-preparation/README.md) | 4.B, 5.D | Check evidence for any metadata repairs and review `PREPROCESSING_READY` in the execution manifest. |
+| [4B · Preprocess](../../04b-preprocessing/README.md) | 6, 7.B | Use the Step 4A binding and verified JSON. [Optional work cleanup](../../04b-preprocessing/docs/03_00_preprocess.md#cleanup-work) runs after each session’s published outputs pass verification. Review MRIQC and fMRIPrep reports. |
 | [5 · Denoise and compute FC](../../05-postprocessing/README.md) | 8, 10 | Check run status and skipped acquisitions before using derivatives. |
 | [6 · Export](../../06-export/README.md) | 12 | Check the index and ROI order. Exported scans still need cohort review. |
 | [7 · Review the cohort](../../07-quality-control/README.md) | 8, 9.A, 9.B, 10 | Preview cohort flags and JSON–Mayo comparisons. Resolve direction mismatches and visual reviews before inclusion. Retained rows can include pending cases. |
@@ -42,17 +43,17 @@ This reference includes manual portal tasks, optional analyses and historical me
 | 3 | Inventory downloaded DICOMs | Inventory CSV and subject list | [DICOM inventory](../../02-dicom-to-nifti/docs/02_02_download_images.md#inventory-a-batch) |
 | 3.A | Check source QC, NFQ and image identity | image_qc.tsv | [Source QC](../../01-selection/docs/01_02_check_source_quality.md) |
 | 3.B | Select unique QC-qualified EPI–T1 pairs using both acquisition dates | Approved pairs, Image ID session mapping, deduplicated download list and held candidates | [Scan selection](../../01-selection/docs/01_03_pair_epi_t1w.md) |
-| 4 | Convert selected DICOM series to participant NIfTI/JSON folders, then organize the pairs as BIDS. | Participant folders and BIDS with conversion records | [Step 2 · Convert DICOM](../../02-dicom-to-nifti/docs/02_00_convert_dicom.md) · [Step 3 · Build and verify BIDS](../../03-bids/docs/02_00_prepare_bids.md) |
-| 4.B | Fill verified Philips SliceTiming | Updated sidecars and audit TSV | [Philips slice timing](../../03-bids/docs/02_05_restore_philips_slice_timing.md) |
+| 4 | Convert selected DICOM series to participant NIfTI/JSON folders, then organize the pairs as BIDS. | Participant folders and BIDS with conversion records | [Step 2 · Convert DICOM](../../02-dicom-to-nifti/docs/02_00_convert_dicom.md) · [Step 3 · Build BIDS](../../03-bids/docs/02_00_prepare_bids.md) |
+| 4.B | Fill verified Philips SliceTiming | Prepared sidecars and repair evidence | [Philips slice timing](../../04a-preparation/docs/02_05_restore_philips_slice_timing.md) |
 | 5 · historical | Clinica conversion review retained for reference | Historical mastersheet and conversion heuristics | [Archived Clinica conversion review](../../legacy/clinica/docs/02_06_review_clinica_conversion.md) |
-| 5.C | Audit source eligibility and generate session lists | Subject/session CSVs | [Handoff audit](../../03-bids/docs/02_07_validate_session_lists.md) |
-| 5.D | Verify both selected Image IDs, their individual acquisition dates, file fingerprints and scanner consistency | Binding receipt and prepared runtime | [BIDS identity](../../03-bids/docs/02_08_verify_image_pairs.md) |
-| 6 | Measure image quality | IQM tables and HTML reports | [MRIQC](../../04-preprocessing/docs/03_02_measure_image_quality.md) |
-| 7 | Preprocess T1w and BOLD | Aligned images, confounds and reports | [Choose the fMRIPrep profile](../../04-preprocessing/docs/03_03_choose_fmriprep_profile.md) |
-| 7.A | Run the alternative volume/aCompCor profile | Volume derivatives and denoised BOLD | [Volume workflow](../../04-preprocessing/docs/03_06_run_volume_profile.md) |
-| 7.B | Run sessionwise preprocessing and deliver the pair | Validated `derivatives/fmriprep/`, including volume, surface/CIFTI and FreeSurfer outputs | [Sessionwise preprocessing](../../04-preprocessing/docs/03_04_process_sessionwise.md) |
-| 7.C | Record ANTs registration progress | Iteration logs and progress.json | [ANTs logging](../../04-preprocessing/docs/03_05_log_ants_iterations.md) |
-| 7.D | Summarize processing time | attempts.tsv, cases.tsv, summary.json | [Processing times](../../04-preprocessing/docs/03_10_summarize_processing_times.md) |
+| 5.C | Audit source eligibility and generate session lists | Subject/session CSVs | [Handoff audit](../../04a-preparation/docs/02_07_validate_session_lists.md) |
+| 5.D | Verify both selected Image IDs, their individual acquisition dates, file fingerprints and scanner consistency | Binding receipt and pair decisions | [BIDS identity](../../04a-preparation/docs/02_08_verify_image_pairs.md) |
+| 6 | Measure image quality | IQM tables and HTML reports | [MRIQC](../../04b-preprocessing/docs/03_02_measure_image_quality.md) |
+| 7 | Preprocess T1w and BOLD | Aligned images, confounds and reports | [Choose the fMRIPrep profile](../../04b-preprocessing/docs/03_03_choose_fmriprep_profile.md) |
+| 7.A | Run the alternative volume/aCompCor profile | Volume derivatives and denoised BOLD | [Volume workflow](../../04b-preprocessing/docs/03_06_run_volume_profile.md) |
+| 7.B | Run sessionwise preprocessing and deliver the pair | Validated `derivatives/fmriprep/`, including volume, surface/CIFTI and FreeSurfer outputs | [Sessionwise preprocessing](../../04b-preprocessing/docs/03_04_process_sessionwise.md) |
+| 7.C | Record ANTs registration progress | Iteration logs and progress.json | [ANTs logging](../../04b-preprocessing/docs/03_05_log_ants_iterations.md) |
+| 7.D | Summarize processing time | attempts.tsv, cases.tsv, summary.json | [Processing times](../../04b-preprocessing/docs/03_10_summarize_processing_times.md) |
 | 8 | Summarize motion and FreeSurfer Euler values | motion_summary.tsv, euler_summary.tsv | [Imaging quality](../../07-quality-control/docs/06_02_review_imaging_quality.md) |
 | 8.A | Check retained low-motion duration | paper_motion_summary.tsv and frame masks | [Retained duration](../../07-quality-control/docs/06_01_check_retained_duration.md) |
 | 9 | Join imaging and cognitive scores | Merged CSV and clinical HTML plots | [Imaging and clinical scores](../../07-quality-control/docs/06_03_link_clinical_scores.md) |
@@ -72,13 +73,13 @@ Start with [installation and your two paths](../../00-installation/docs/00_02_ma
 
 ### Route A — Verified ADNI pair
 
-[5.D · match the EPI and T1w and check intake](../../03-bids/docs/02_08_verify_image_pairs.md) → [6 · run MRIQC](../../04-preprocessing/docs/03_02_measure_image_quality.md) → [7.B · run fMRIPrep](../../04-preprocessing/docs/03_04_process_sessionwise.md) (or [7.C · run it with registration logs](../../04-preprocessing/docs/03_05_log_ants_iterations.md)) → [8 · inspect motion and surfaces](../../07-quality-control/docs/06_02_review_imaging_quality.md) → [8.A · check retained time](../../07-quality-control/docs/06_01_check_retained_duration.md) → [7.B · publish the completed pair locally](../../04-preprocessing/docs/03_04_process_sessionwise.md#publish-the-completed-pair) → [10 · denoise and verify outputs](../../05-postprocessing/docs/04_01_denoise_and_check_results.md).
+[4A · prepare and verify each pair](../../04a-preparation/README.md) → [6 · run MRIQC](../../04b-preprocessing/docs/03_02_measure_image_quality.md) → [7.B · run fMRIPrep](../../04b-preprocessing/docs/03_04_process_sessionwise.md) (or [7.C · run it with registration logs](../../04b-preprocessing/docs/03_05_log_ants_iterations.md)) → [8 · inspect motion and surfaces](../../07-quality-control/docs/06_02_review_imaging_quality.md) → [8.A · check retained time](../../07-quality-control/docs/06_01_check_retained_duration.md) → [7.B · publish the completed pair locally](../../04b-preprocessing/docs/03_04_process_sessionwise.md#publish-the-completed-pair) → [10 · denoise and verify outputs](../../05-postprocessing/docs/04_01_denoise_and_check_results.md).
 
-Use this route for surface-enabled preprocessing and 36P denoising with global signal regression. See [how method 7.B corrects distortion and builds surfaces](../../04-preprocessing/docs/03_04_process_sessionwise.md#what-the-fmriprep-options-do) and [how method 10 models noise, censors frames and computes connectivity](../../05-postprocessing/docs/04_01_denoise_and_check_results.md#what-the-xcp-d-options-do). For new DICOM downloads, begin at [Step 1 · Select scans](../../01-selection/README.md). An existing managed cohort uses its [batch controller](../../04-preprocessing/docs/03_09_run_local_batch.md).
+Use this route for surface-enabled preprocessing and 36P denoising with global signal regression. See [how method 7.B corrects distortion and builds surfaces](../../04b-preprocessing/docs/03_04_process_sessionwise.md#what-the-fmriprep-options-do) and [how method 10 models noise, censors frames and computes connectivity](../../05-postprocessing/docs/04_01_denoise_and_check_results.md#what-the-xcp-d-options-do). For new DICOM downloads, begin at [Step 1 · Select scans](../../01-selection/README.md). An existing managed cohort uses its [batch controller](../../04b-preprocessing/docs/03_09_run_local_batch.md).
 
 ### Route B — One-session BIDS dataset
 
-Follow [7.A · volume-only fMRIPrep and aCompCor XCP-D](../../04-preprocessing/docs/03_06_run_volume_profile.md) for a BIDS session with T1w and resting BOLD. The preview guides cover [fMRIPrep volume preprocessing](../../04-preprocessing/docs/03_06_run_volume_profile.md#what-the-volume-fmriprep-options-do) and [XCP-D aCompCor denoising](../../04-preprocessing/docs/03_06_run_volume_profile.md#what-the-volume-xcp-d-options-do).
+Follow [7.A · volume-only fMRIPrep and aCompCor XCP-D](../../04b-preprocessing/docs/03_06_run_volume_profile.md) for a BIDS session with T1w and resting BOLD. The preview guides cover [fMRIPrep volume preprocessing](../../04b-preprocessing/docs/03_06_run_volume_profile.md#what-the-volume-fmriprep-options-do) and [XCP-D aCompCor denoising](../../04b-preprocessing/docs/03_06_run_volume_profile.md#what-the-volume-xcp-d-options-do).
 
 Use the optional [thread reproducibility experiment](../../05-postprocessing/docs/04_07_compare_thread_settings.md)
 to measure other OMP/ITK limits in isolated runs before changing production.
@@ -93,9 +94,9 @@ Keep data, private configuration and results outside this repository, for exampl
 | Task | Configuration / guide |
 |---|---|
 | Collection metadata and date-based T1 proposals | [Step 1 code index](../../01-selection/code/README.md) · [policy and evidence](../../01-selection/docs/01_04_pairing_criteria.md) |
-| New local batch: preprocessing + XCP-D | [local_batch.seeded.example.json](../../04-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json) · [commands](../../04-preprocessing/docs/03_09_run_local_batch.md) |
+| New local batch: preprocessing + XCP-D | [local_batch.seeded.example.json](../../04b-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json) · [commands](../../04b-preprocessing/docs/03_09_run_local_batch.md) |
 | XCP-D for completed pairs | [xcpd_linc.seeded.example.json](../../05-postprocessing/code/xcpd_linc.seeded.example.json) |
-| Alternative volume profile | [config.seeded.example.json](../../04-preprocessing/code/volume_workflow/config.seeded.example.json) |
+| Alternative volume profile | [config.seeded.example.json](../../04b-preprocessing/code/volume_workflow/config.seeded.example.json) |
 | Post-XCP-D FC harmonization | [fc_harmonization.example.json](../../08-harmonization/code/fc_harmonization.example.json) · [methods and sources](../../08-harmonization/docs/07_02_fc_harmonization_evidence.md) |
 | Optional thread/tolerance experiment | [thread_reproducibility.example.json](../../05-postprocessing/code/thread_reproducibility.example.json) |
 | Shared paths for optional utilities | [lab_config.example.yaml](../config/lab_config.example.yaml) · [generate YAML](../../00-installation/docs/00_02_manual_setup.md#configuration) |
@@ -108,4 +109,4 @@ S10 uses `dummy_scans=auto` and the explicit `sessionwise-euler-nss-v1` policy i
 
 [Stage evidence and policy](00_09_stage_evidence.md) · [Studies using fMRIPrep and XCP-D](../../05-postprocessing/docs/04_08_preprocessing_postprocessing_evidence.md)
 
-[Seed settings](../../04-preprocessing/docs/03_01_fixed_seed_settings.md) · [Host requirements](00_02_platform_execution.md) · [Validation](00_10_validation.md) · [Updates](00_14_update_guide.md)
+[Seed settings](../../04b-preprocessing/docs/03_01_fixed_seed_settings.md) · [Host requirements](00_02_platform_execution.md) · [Validation](00_10_validation.md) · [Updates](00_14_update_guide.md)

@@ -31,7 +31,7 @@
 
 ## [04_00_postprocess.py](04_00_postprocess.py)
 
-Verified Step 4 derivatives → XCP-D results and QC.
+Verified Step 4B derivatives → XCP-D results and QC.
 
 <a id="script-04-01"></a>
 

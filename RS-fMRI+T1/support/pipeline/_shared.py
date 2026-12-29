@@ -2,6 +2,7 @@
 import csv
 import hashlib
 import json
+import os
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
@@ -13,6 +14,45 @@ def sha(path):
         for block in iter(lambda: stream.read(1024 * 1024), b''):
             h.update(block)
     return h.hexdigest()
+
+
+def resident(path):
+    try:
+        s = Path(path).stat()
+        return Path(path).is_file() and not (getattr(s, 'st_flags', 0) & 0x40000000)
+    except OSError:
+        return False
+
+
+def resident_sha(path):
+    if not resident(path):
+        raise ValueError(f'File unavailable or cloud-only: {path}')
+    h = hashlib.sha256()
+    with Path(path).open('rb') as stream:
+        if getattr(os.fstat(stream.fileno()), 'st_flags', 0) & 0x40000000:
+            raise ValueError('File became cloud-only')
+        for block in iter(lambda: stream.read(8 << 20), b''):
+            h.update(block)
+    return h.hexdigest()
+
+
+def read_json(path):
+    if not resident(path):
+        raise ValueError(f'Unavailable JSON: {path}')
+    return json.loads(Path(path).read_text())
+
+
+def true(v):
+    return str(v).lower() in ('true', '1', 'yes')
+
+
+def proof_files(receipt):
+    x = read_json(receipt)
+    for kind in ('inputs', 'outputs'):
+        for meta in x[kind].values():
+            if resident_sha(meta['path']) != meta['sha256']:
+                raise ValueError(f'{kind} evidence fingerprint changed: {meta["path"]}')
+    return x
 
 
 def read(path, required=()):

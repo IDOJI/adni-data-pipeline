@@ -95,7 +95,7 @@ def study_fixture(tmp):
 
 
 def export(study):
-    return subprocess.run([sys.executable, ROOT / "04-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py", study, "export"],
+    return subprocess.run([sys.executable, ROOT / "04b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py", study, "export"],
                           text=True, capture_output=True)
 
 

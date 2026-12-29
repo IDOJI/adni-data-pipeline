@@ -7,10 +7,9 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from support.start._study import existing, parser, run, settings, stage_folder
-from support.pipeline._shared import read, snapshot, verify_bundle
+from support.pipeline._shared import proof_files, read, snapshot, verify_bundle
 qc = import_module('01-selection.code.source_qc._01_01_audit_source_qc')
 selection = import_module('01-selection.code.image_selection._01_04_select_images')
-proof_files = import_module('03-bids.code.bids_identity._02_26_bind_pairs').proof_files
 
 
 def select(args):

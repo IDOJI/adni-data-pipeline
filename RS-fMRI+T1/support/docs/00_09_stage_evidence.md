@@ -52,9 +52,9 @@ Method guides link to their evidence entries here. These method IDs preserve the
 
 ### Stage 4 — s4_dcm2niix
 
-The converter reads one selected IDA series at a time. `nifti` uses dcm2niix to extract the NIfTI and acquisition metadata into participant folders. The next command, `convert`, organizes these pairs as BIDS and records the original Image ID, DICOM instance hashes, series UID and NIfTI hash. Each selected ID gets an audit row. [Converter and options](https://github.com/rordenlab/dcm2niix) · [BIDS MRI specification](https://bids-specification.readthedocs.io/en/stable/modality-specific-files/magnetic-resonance-imaging-data.html) · [DICOM conversion records](../../02-dicom-to-nifti/docs/02_04_convert_dicom.md) · [BIDS conversion and verification](../../03-bids/docs/02_00_prepare_bids.md)
+The converter reads one selected IDA series at a time. `nifti` uses dcm2niix to extract the NIfTI and acquisition metadata into participant folders. Step 3 organizes these pairs as BIDS and records the original Image ID, DICOM instance hashes, series UID and NIfTI hash. Each selected ID gets an audit row. [Converter and options](https://github.com/rordenlab/dcm2niix) · [BIDS MRI specification](https://bids-specification.readthedocs.io/en/stable/modality-specific-files/magnetic-resonance-imaging-data.html) · [DICOM conversion records](../../02-dicom-to-nifti/docs/02_04_convert_dicom.md) · [BIDS conversion](../../03-bids/docs/02_00_prepare_bids.md) · [Input preparation](../../04a-preparation/docs/03_00_prepare.md)
 
-The project assigns separate Image ID sessions to distinct selected EPI acquisitions on the same day and holds ambiguous outputs for review. Published ADNI workflows provide historical context for auditing scan retention. [Rutherford et al., Step 4](#p01) · [Routier et al.](#p03)
+The project assigns separate Image ID sessions to distinct selected EPI acquisitions on the same day. Step 4A holds ambiguous pairs for review. Published ADNI workflows provide historical context for auditing scan retention. [Rutherford et al., Step 4](#p01) · [Routier et al.](#p03)
 
 <a id="stage-4-b"></a>
 

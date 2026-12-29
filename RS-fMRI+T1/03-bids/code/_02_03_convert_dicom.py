@@ -15,19 +15,13 @@ from tempfile import TemporaryDirectory
 import nibabel as nib
 import pydicom
 
-from support.pipeline._shared import new_output, read, sha, write
+from support.pipeline._shared import new_output, proof_files, read, sha, true, write
 _selection_identity = import_module('01-selection.code.image_selection._01_05_selection_identity')
 SELECTION_VERSION = _selection_identity.VERSION
 MAPPING_FIELDS = _selection_identity.MAPPING_FIELDS
 image_id = _selection_identity.image_id
 pair_session_id = _selection_identity.pair_session_id
 scan_date = _selection_identity.scan_date
-_restore_phase_encoding = import_module('03-bids.code._02_27_restore_phase_encoding')
-phase_repairs = _restore_phase_encoding.phase_repairs
-verify_mayo_source = _restore_phase_encoding.verify_mayo_source
-binding = import_module('03-bids.code.bids_identity._02_26_bind_pairs')
-
-
 EVIDENCE = Path('sourcedata/conversion')
 GENERATOR = 'ADNI Image ID conversion'
 TIERS = {'source_qc_pass', 'for_qc_review'}
@@ -51,7 +45,7 @@ def save(path, value):
 def selected_rows(proof):
     registry = read(proof['outputs']['candidates']['path'])
     if proof.get('kind') == SELECTION_VERSION:
-        rows = [r for r in registry if binding.true(r['PAIR_SELECTED'])]
+        rows = [r for r in registry if true(r['PAIR_SELECTED'])]
         if any(r['DOWNLOAD_TIER'] != 'source_qc_pass' for r in rows):
             raise ValueError('Selected pair contains a source-QC hold.')
     else:
@@ -314,75 +308,6 @@ def publish_pairs(dataset, mapping, evidence, audits):
     return published, reports, scans
 
 
-def philips_repairs(dataset, proof, records, nfq_path, *, recorded=None):
-    """Prepare or replay only a mapped EPI's missing SliceTiming from a pinned Stage 1 NFQ table."""
-    timing = import_module('03-bids.code._02_04_insert_philips_slicetiming')
-    if proof.get('kind') != SELECTION_VERSION:
-        raise ValueError('Philips timing repair requires a paired Stage 1 selection.')
-    qc = binding.read_json(proof['inputs']['source_qc_receipt']['path'])
-    nfq_path = Path(nfq_path).expanduser().resolve()
-    digest = sha(nfq_path)
-    if qc['inputs_sha256'].get(str(nfq_path)) != digest:
-        raise ValueError('Philips timing table differs from the Stage 1 QC input.')
-    index = timing.load_metadata_index(nfq_path, ['Philips'])
-    pairs = {p['epi_image_id'][1:]: p for p in pair_mapping(proof, selected_rows(proof))}
-    repairs = {}
-    for record in records:
-        if record['MODALITY'] != 'EPI':
-            continue
-        iid = record['SOURCE_IMAGE_ID']
-        entry = recorded['repairs'].get(iid) if recorded is not None else None
-        if recorded is not None and entry is None:
-            continue
-        pair = pairs[iid]
-        stem = pair_stem(pair, 'EPI')
-        if str(stem.with_suffix('.nii.gz')) != record['BIDS_NIFTI']:
-            raise ValueError('Philips repair path differs from the selected pair.')
-        sidecar = dataset / stem.with_suffix('.json')
-        original = dataset / EVIDENCE / 'series' / f'I{iid}.before-timing.json'
-        source = original if entry else sidecar
-        if source.resolve() != source:
-            raise ValueError('Redirected Philips sidecar.')
-        raw = source.read_bytes()
-        before = hashlib.sha256(raw).hexdigest()
-        if before != (entry['original_json_sha256'] if entry else record['CONVERTED_JSON_SHA256']):
-            raise ValueError('Original Philips sidecar changed.')
-        meta = json.loads(raw)
-        if not entry and meta.get('PhaseEncodingDirection') not in ('i', 'i-', 'j', 'j-', 'k', 'k-'):
-            continue  # Binding records the unverified direction and holds only this pair.
-        if 'philips' not in str(meta.get('Manufacturer', '')).lower() or meta.get('SliceTiming'):
-            if entry:
-                raise ValueError('Unexpected repair of an existing timing or non-Philips scan.')
-            continue
-        uid, day = record['SERIES_UID'], pair['epi_date']
-        if (not uid or meta.get('SeriesInstanceUID') != uid or meta.get('ImageID') != iid
-                or record['STUDY_DATE'] != day):
-            raise ValueError('Philips Image ID, date or series UID differs from the mapped scan.')
-        rid = int(pair['subject_id'].split('_')[-1])
-        matches = [r for r in index.get((rid, day.replace('-', '')), []) if r.scan_date == day and r.series_uid == uid]
-        nfq, reason = timing.choose_record(matches, str(meta.get('SeriesNumber', '')).strip() or None,
-                                           None, None, 0.1, series_uid=uid, scan_date=day)
-        if nfq is None:
-            raise ValueError(f'No unique NFQ timing for I{iid}: {reason}')
-        if (not math.isfinite(nfq.tr_s) or nfq.tr_s <= 0 or abs(nfq.tr_s - meta['RepetitionTime']) > 0.1):
-            raise ValueError('Philips NFQ and BOLD repetition times disagree.')
-        updated = {**meta, 'SliceTiming': nfq.rel_times}
-        binding.inspect_header(dataset / record['BIDS_NIFTI'], updated, 'EPI')
-        if entry:
-            if binding.read_json(sidecar) != updated:
-                raise ValueError('Philips sidecar differs from the verified NFQ repair.')
-        else:
-            original.write_bytes(raw)
-            save(sidecar, updated)
-        after = sha(sidecar)
-        record['CONVERTED_JSON_SHA256'] = after
-        repairs[iid] = dict(original_json_sha256=before, repaired_json_sha256=after, nfq_row=nfq.source_row)
-    result = dict(path=str(nfq_path), sha256=digest, repairs=repairs)
-    if sha(nfq_path) != digest or (recorded is not None and result != recorded):
-        raise ValueError('Philips NFQ input or repair evidence changed.')
-    return result
-
-
 def write_bids_metadata(dataset, scans, generators, *, paired=False):
     for (sub, ses), files in scans.items():
         write(dataset / sub / ses / f'{sub}_{ses}_scans.tsv', files)
@@ -409,15 +334,11 @@ def write_evidence(out, rows_evidence, audits, hash_fields, audit_fields, receip
          **provenance))
 
 
-def convert(receipt, dicom, destination, *, original=False, philips_nfq=None, mayo_qc=None):
+def convert(receipt, dicom, destination, *, original=False):
     selection_hash = sha(receipt)
-    proof = binding.proof_files(receipt)
-    if philips_nfq and (original or proof.get('kind') != SELECTION_VERSION):
-        raise ValueError('--philips-nfq applies when preparing a new mapped BIDS dataset.')
+    proof = proof_files(receipt)
     rows = selected_rows(proof)
     mapping = pair_mapping(proof, rows) if not original else None
-    if mayo_qc:
-        verify_mayo_source(mayo_qc, proof, mapping)
     new_output(destination, [dicom, receipt.parent])
     exe = shutil.which('dcm2niix')
     if not exe:
@@ -475,12 +396,10 @@ def convert(receipt, dicom, destination, *, original=False, philips_nfq=None, ma
         if not original:
             write_bids_metadata(dataset, scans, [{'Name': GENERATOR}, {'Name': 'dcm2niix', 'Version': match.group()}],
                                 paired=mapping is not None)
-        phase = phase_repairs(dataset, dataset / EVIDENCE, proof, evidence) if mayo_qc else None
-        repairs = philips_repairs(dataset, proof, evidence, philips_nfq) if philips_nfq else None
         write_evidence(dataset / EVIDENCE, evidence, audits, hash_fields, audit_fields, receipt, selection_hash,
-                       executable=exe, version=match.group(), phase_encoding=phase, philips_nfq=repairs,
+                       executable=exe, version=match.group(),
                        session_scheme='image_ids' if mapping is not None else None)
-        binding.proof_files(receipt)
+        proof_files(receipt)
         if sha(receipt) != selection_hash or destination.exists():
             raise ValueError('Selection changed or output already exists. Use a fresh conversion directory.')
         dataset.rename(destination)
@@ -492,14 +411,13 @@ def convert_images(args, bids_root, nifti_dir, selection):
 
     writing_nifti = args.action == 'nifti'
     destination = nifti_dir if writing_nifti else bids_root
-    options = dict(philips_nfq=args.philips_nfq, mayo_qc=args.mayo_qc)
     if writing_nifti or args.dicom:
         receipt, _ = selection_receipt(args.study, selection)
         dicom = (args.dicom or args.study / 'LONI_download/sourcedata').expanduser().resolve()
-        done, total = convert(receipt, dicom, destination, original=writing_nifti, **options)
+        done, total = convert(receipt, dicom, destination, original=writing_nifti)
     else:
         from_nifti = import_module('03-bids.code._02_25_original_to_bids')
-        done, total = from_nifti.convert_original_to_bids(selection, nifti_dir, destination, **options)
+        done, total = from_nifti.convert_original_to_bids(selection, nifti_dir, destination)
     audit = destination / EVIDENCE / 'conversion-audit.tsv'
     for row in read(audit):
         if row['status'] != 'converted':
@@ -510,47 +428,3 @@ def convert_images(args, bids_root, nifti_dir, selection):
     if done != total:
         raise ValueError('Some images are held or missing. Review the conversion audit.')
     save_handoff(args.study, args.action, destination, destination / EVIDENCE / 'conversion.json')
-
-
-def verify_conversion(dataset, receipt):
-    directory = dataset / EVIDENCE
-    run = binding.read_json(directory / 'conversion.json')
-    hashes = directory / 'conversion-hashes.csv'
-    if run.get('source_layout') == 'Original' and not run.get('selection_sha256'):
-        raise ValueError('BIDS was organized without a Stage 1 selection. Convert the NIfTI files into a fresh '
-                         'BIDS directory with the selection receipt before binding.')
-    if (sha(receipt) != run['selection_sha256'] or sha(hashes) != run['evidence_sha256']
-            or sha(directory / 'conversion-audit.tsv') != run['audit_sha256']):
-        raise ValueError('Direct conversion evidence or selection receipt changed.')
-    evidence = read(hashes, HASH_FIELDS)
-    phase = run.get('phase_encoding')
-    if phase and phase['repairs']:
-        phase_repairs(dataset, directory, binding.proof_files(receipt), evidence,
-                      recorded=phase, timing=run.get('philips_nfq'))
-    if run.get('philips_nfq'):
-        audit = run['philips_nfq']
-        # Re-read the Stage 1 NFQ row and reproduce the only allowed metadata change.
-        philips_repairs(dataset, binding.proof_files(receipt), [dict(r) for r in evidence], audit['path'], recorded=audit)
-    for row in evidence:
-        iid = image_id(row['SOURCE_IMAGE_ID'])
-        output = dataset / row['BIDS_NIFTI']
-        if not output.resolve().is_relative_to(dataset.resolve()) or not output.is_file():
-            raise ValueError('Recorded BIDS file is missing or moved for I' + iid)
-        meta = binding.read_json(output.with_suffix('').with_suffix('.json'))
-        if meta.get('ImageID') != iid or meta.get('SeriesInstanceUID', '') != row['SERIES_UID']:
-            raise ValueError('Image ID or series UID changed at the recorded BIDS path for I' + iid)
-        if run.get('session_scheme') == 'image_ids':
-            if sha(output) != row['NIFTI_SHA256'] or sha(output.with_suffix('').with_suffix('.json')) != row['CONVERTED_JSON_SHA256']:
-                raise ValueError('Image or sidecar changed at the recorded pair path for I' + iid)
-        if run.get('source_layout') == 'Original':
-            if run.get('session_scheme') != 'image_ids' and sha(output) != row['NIFTI_SHA256']:
-                raise ValueError('Original-to-BIDS image changed for I' + iid)
-            if not row['DICOM_MANIFEST_SHA256']:
-                continue  # An externally prepared Original pair has no DICOM instance manifest.
-        path = directory / 'series' / ('I' + iid + '.json')
-        if sha(path) != row['DICOM_MANIFEST_SHA256']:
-            raise ValueError('DICOM source evidence changed for I' + iid)
-        source = binding.read_json(path)
-        if (source['image_id'], source['series_uid']) != (iid, row['SERIES_UID']) or not source['instances']:
-            raise ValueError('DICOM source identity differs for I' + iid)
-    return hashes

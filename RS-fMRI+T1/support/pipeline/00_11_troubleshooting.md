@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Use the current [eight stage READMEs](../../README.md#steps-and-commands) for commands and expected outputs. Keep the repository checkout separate from the private study folder.
+Use the current [stage READMEs](../../README.md#steps-and-commands) for commands and expected outputs. Keep the repository checkout separate from the private study folder.
 
 ## Setup and inputs
 
@@ -11,13 +11,15 @@ Use the current [eight stage READMEs](../../README.md#steps-and-commands) for co
 ## Steps 1–3 · Selection, conversion and BIDS
 
 - **A selected Image ID is missing or held.** Check the Step 1 download candidates and extracted series folder. Review `sourcedata/conversion/conversion-audit.tsv` in the NIfTI output or BIDS dataset, plus the adjacent `series/I<number>.log`. Correct the input and use a fresh destination for a new conversion. See the [Step 2 guide](../../02-dicom-to-nifti/docs/02_00_convert_dicom.md).
-- **A BIDS pair is not ready.** Review the Step 3 binding manifest and `metadata/pipeline_errors.xlsx`. Missing or invalid BOLD `PhaseEncodingDirection` is recorded as a skip. Use the documented [phase-encoding recovery](../../03-bids/docs/02_00_prepare_bids.md#restore-a-missing-phase-encoding-direction) only when its evidence supports it.
-- **Philips slice timing is missing.** dcm2niix may not recover Philips timing from DICOM. Use the current [Step 3 BIDS guide](../../03-bids/README.md) and inspect its audit before preprocessing.
+## Step 4A · Input preparation
 
-## Steps 4–5 · Preprocessing and denoising
+- **A BIDS pair is on hold.** Review the [Step 4A decision](../../04a-preparation/docs/02_08_verify_image_pairs.md#read-the-decision) and `metadata/pipeline_errors.xlsx`. Check the [phase-encoding evidence](../../04a-preparation/docs/03_00_prepare.md#restore-a-missing-phase-encoding-direction) for the BOLD Image ID.
+- **Philips slice timing is missing.** Check the [NFQ match and slice axis](../../04a-preparation/docs/02_05_restore_philips_slice_timing.md) in Step 4A before preprocessing.
+
+## Steps 4B–5 · Preprocessing and denoising
 
 - **Docker cannot start or an image is missing.** Check `docker info`, the Step 0 pinned image setup and available disk/memory. The image loader verifies the expected digest and `linux/amd64` architecture.
-- **MRIQC cohort flags fail due to R packages.** Step 7 cohort flags require R with tidyverse, ggrain, shadowtext, patchwork and `rrobot` exposing `SHASH_out(..., iso_seed=...)`. See [fixed-seed settings](../../04-preprocessing/docs/03_01_fixed_seed_settings.md).
+- **MRIQC cohort flags fail due to R packages.** Step 7 cohort flags require R with tidyverse, ggrain, shadowtext, patchwork and `rrobot` exposing `SHASH_out(..., iso_seed=...)`. See [fixed-seed settings](../../04b-preprocessing/docs/03_01_fixed_seed_settings.md).
 - **A session fails in fMRIPrep or XCP-D.** Inspect its execution receipt, crash report and container log. Check the FreeSurfer license, populated TemplateFlow cache, available resources and BIDS inputs before creating a fresh attempt. Do not reuse a working directory after changing scientific settings.
 
 ## Steps 6–8 · Export, review and harmonization

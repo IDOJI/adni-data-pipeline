@@ -24,8 +24,8 @@ def config(path):
 
 
 def module(name, relative):
-    if relative == '03-bids/code/bids_identity/_02_21_prepare_pair.py':
-        relative = '03-bids/code/bids_identity/_02_22_prepare_seeded_pair.py'
+    if relative == '04a-preparation/code/bids_identity/_02_21_prepare_pair.py':
+        relative = '04a-preparation/code/bids_identity/_02_22_prepare_seeded_pair.py'
     if relative == '05-postprocessing/code/xcpd_integrated_qc/_04_02_run_xcpd.py':
         relative = '05-postprocessing/code/xcpd_integrated_qc/_04_01_seeded_xcpd.py'
     return original_module(name, relative)
@@ -39,7 +39,7 @@ def bind_prepared_routes(root):
     for route in registry['subjects'].values():
         if list(Path(route['runtime']).glob('logs/**/run.json')):
             raise ValueError('Cannot rebind a previously executed route')
-        backend = base.LAB/'04-preprocessing/code/sessionwise_preprocessing/_03_03_run_seeded_session.py'
+        backend = base.LAB/'04b-preprocessing/code/sessionwise_preprocessing/_03_03_run_seeded_session.py'
         route.update(backend=str(backend), backend_sha256=base.sha(backend))
     base.save(registry_path, registry)
     manifest_path = root/'control/manifest.json'

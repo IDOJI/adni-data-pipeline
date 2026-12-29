@@ -2,7 +2,7 @@
 
 This document records the former Clinica-era method for joining DICOM/BIDS metadata and applying scan/session heuristics. Its reported outputs were a mastersheet, `final_heuristics.tsv`, `missing_t1w.tsv` and `missing_data.tsv`.
 
-The method is archived and is not part of current execution. Its code and related records are under [`legacy/clinica`](../). Do not follow old installation commands or treat its outputs as current binding evidence. Current selected-pair verification is in [Step 3](../../../03-bids/docs/02_08_verify_image_pairs.md#bind-an-existing-dataset).
+The method is archived and is not part of current execution. Its code and related records are under [`legacy/clinica`](../). Do not follow old installation commands or treat its outputs as current binding evidence. Current selected-pair verification is in [Step 4A](../../../04a-preparation/docs/02_08_verify_image_pairs.md#bind-an-existing-dataset).
 
 <a id="evidence-and-limits"></a>
 

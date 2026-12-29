@@ -1,6 +1,6 @@
 # Review motion and anatomical quality
 
-The motion script reads framewise displacement (FD) and DVARS from fMRIPrep confounds. The Euler script reads left and right hemisphere values from FreeSurfer reconstruction logs. Run these after [preprocessing](../../04-preprocessing/docs/03_04_process_sessionwise.md) succeeds.
+The motion script reads framewise displacement (FD) and DVARS from fMRIPrep confounds. The Euler script reads left and right hemisphere values from FreeSurfer reconstruction logs. Run these after [preprocessing](../../04b-preprocessing/docs/03_04_process_sessionwise.md) succeeds.
 
 ## Motion
 

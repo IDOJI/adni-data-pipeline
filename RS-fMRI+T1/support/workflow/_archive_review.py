@@ -9,7 +9,7 @@ from support.workflow._archive_files import checked, digest, encoded, require
 from support.pipeline._shared import read
 
 
-def capture(folder, people, shared, datasets):
+def capture(folder, people, shared, datasets, prepared):
     """Check native receipts on the source host before recording portable evidence."""
     from support.start import _imaging as imaging
     xcpd = import_module('05-postprocessing.code.xcpd_integrated_qc._04_01_seeded_xcpd')
@@ -36,9 +36,13 @@ def capture(folder, people, shared, datasets):
             scan = plan[role]
             require(Path(scan['BIDS_ROOT']).resolve() == datasets[subject].resolve(),
                     'Use --bids with the dataset recorded in the preprocessing binding.')
-            for kind in ('JSON', 'NIFTI'):
-                relative = Path(scan['BIDS_' + kind + '_PATH']).relative_to(scan['BIDS_ROOT'])
-                raw_hashes['bids/' + str(relative)] = scan[kind + '_SHA256']
+            image = Path(scan['BIDS_NIFTI_PATH'])
+            raw = Path(str(image).removesuffix('.gz')).with_suffix('.json')
+            effective, before, after = prepared.get(raw, (raw, scan['JSON_SHA256'], scan['JSON_SHA256']))
+            require(effective == Path(scan['BIDS_JSON_PATH']) and after == scan['JSON_SHA256'],
+                    'BOLD or T1w sidecar differs from the verified preparation.')
+            for path, expected in ((image, scan['NIFTI_SHA256']), (raw, before)):
+                raw_hashes['bids/' + str(path.relative_to(scan['BIDS_ROOT']))] = expected
         people[subject].expected.update(raw_hashes)
         stage = app.stage_dir(pair)
         ready = xcpd.load(stage / 'archive_ready.json')
@@ -112,6 +116,9 @@ def open_review(folder, xcpd):
     pairs, phases, stages = {}, {}, {}
     snapshots = folder / 'merged-inputs' / config_id
     for name, expected in receipt['files'].items():
+        if name.startswith('archive-records/') and '/evidence/02-bids/binding/metadata/' in name:
+            path = root / checked(name)
+            require(path.resolve() == path and digest(path) == expected, 'Archived preparation evidence changed.')
         if name.startswith('03-imaging/results/') and (
                 name.endswith('/pair_metadata.json') or ('/mriqc/' in name and name.endswith('.json'))):
             require(digest(root / checked(name)) == expected, 'Archived acquisition or MRIQC data changed.')

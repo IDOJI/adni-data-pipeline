@@ -16,7 +16,7 @@ import nibabel as nib
 from pydicom.uid import RE_VALID_UID
 
 scan_date = import_module('01-selection.code.image_selection._01_05_selection_identity').scan_date
-from support.pipeline._shared import new_output, read, sha
+from support.pipeline._shared import new_output, proof_files, read, read_json, sha
 _convert_dicom = import_module('03-bids.code._02_03_convert_dicom')
 AUDIT_FIELDS = _convert_dicom.AUDIT_FIELDS
 EVIDENCE = _convert_dicom.EVIDENCE
@@ -27,17 +27,12 @@ HeldSeries = _convert_dicom.HeldSeries
 conversion_stems = _convert_dicom.conversion_stems
 original_stem = _convert_dicom.original_stem
 pair_mapping = _convert_dicom.pair_mapping
-philips_repairs = _convert_dicom.philips_repairs
 publish_pairs = _convert_dicom.publish_pairs
 save = _convert_dicom.save
 selected_rows = _convert_dicom.selected_rows
 validate_image = _convert_dicom.validate_image
 write_bids_metadata = _convert_dicom.write_bids_metadata
 write_evidence = _convert_dicom.write_evidence
-_restore_phase_encoding = import_module('03-bids.code._02_27_restore_phase_encoding')
-phase_repairs = _restore_phase_encoding.phase_repairs
-verify_mayo_source = _restore_phase_encoding.verify_mayo_source
-binding = import_module('03-bids.code.bids_identity._02_26_bind_pairs')
 
 
 def discover_rows(original):
@@ -70,7 +65,7 @@ def managed_records(original, selection_hash):
     audit = directory / 'conversion-audit.tsv'
     if any(p.resolve() != p or not p.is_file() for p in (manifest, hashes, audit)):
         raise ValueError('Incomplete or redirected Original conversion evidence')
-    run = binding.read_json(manifest)
+    run = read_json(manifest)
     if (selection_hash != run['selection_sha256'] or sha(hashes) != run['evidence_sha256']
             or sha(audit) != run['audit_sha256']):
         raise ValueError('Original conversion evidence or Stage 1 selection changed')
@@ -199,18 +194,14 @@ def import_pair(original, dataset, row, bids_stem, managed, work):
                 ORIGINAL_NIFTI=str(relative), ORIGINAL_JSON_SHA256=json_hash)
 
 
-def convert_original_to_bids(receipt, original, destination, *, philips_nfq=None, mayo_qc=None):
+def convert_original_to_bids(receipt, original, destination):
     if not original.is_dir():
         raise ValueError(f'Missing NIfTI directory: {original}')
     new_output(destination, [original, receipt.parent] if receipt else [original])
     selection_hash = sha(receipt) if receipt else None
-    proof = binding.proof_files(receipt) if receipt else None
+    proof = proof_files(receipt) if receipt else None
     rows = selected_rows(proof) if proof else discover_rows(original)
     mapping = pair_mapping(proof, rows) if proof else None
-    if philips_nfq and mapping is None:
-        raise ValueError('--philips-nfq requires a Stage 1 Image ID mapping.')
-    if mayo_qc:
-        verify_mayo_source(mayo_qc, proof, mapping)
     managed = managed_records(original, selection_hash)
     uid_counts = Counter(r['SERIES_UID'] for r in rows)
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -240,13 +231,11 @@ def convert_original_to_bids(receipt, original, destination, *, philips_nfq=None
             records, audits, scans = publish_pairs(dataset, mapping, records, audits)
             audit_fields.append('bids_session_id')
         write_bids_metadata(dataset, scans, [{'Name': GENERATOR}], paired=mapping is not None)
-        phase = phase_repairs(dataset, directory, proof, records) if mayo_qc else None
-        repairs = philips_repairs(dataset, proof, records, philips_nfq) if philips_nfq else None
         write_evidence(directory, records, audits, [*HASH_FIELDS, 'ORIGINAL_NIFTI', 'ORIGINAL_JSON_SHA256'],
                        audit_fields, receipt, selection_hash, source_layout='Original', original=str(original),
-                       phase_encoding=phase, philips_nfq=repairs, session_scheme='image_ids' if mapping is not None else None)
+                       session_scheme='image_ids' if mapping is not None else None)
         if receipt:
-            binding.proof_files(receipt)
+            proof_files(receipt)
         if (receipt and sha(receipt) != selection_hash) or destination.exists():
             raise ValueError('Selection changed or BIDS destination already exists')
         dataset.rename(destination)

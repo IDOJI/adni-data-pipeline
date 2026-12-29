@@ -1,5 +1,4 @@
 """Shared file layout and command handling for the numbered study commands."""
-from importlib import import_module
 import sys
 from pathlib import Path
 import argparse
@@ -102,7 +101,7 @@ def use_managed_bids(args, study, dataset):
         return  # This step only needs the study root, even before a BIDS dataset exists.
     linked = dataset.is_symlink()
     if action == 'convert' and (linked or dataset.exists()):
-        raise ValueError('Conversion requires a new BIDS destination. Use bind for an existing dataset.')
+        raise ValueError('Conversion requires a new BIDS destination. Run Step 4A for an existing dataset.')
     planned = action in (None, 'convert') and not linked and not dataset.exists()
     if not planned and not (dataset / 'dataset_description.json').is_file():
         raise ValueError(f'Missing BIDS dataset_description.json: {dataset}')
@@ -206,7 +205,7 @@ def settings(path, values):
 
 def template(name):
     templates = {
-        'local_batch.seeded.example.json': '04-preprocessing/code/sessionwise_preprocessing',
+        'local_batch.seeded.example.json': '04b-preprocessing/code/sessionwise_preprocessing',
         'xcpd_linc.seeded.example.json': '05-postprocessing/code',
     }
     return json.loads((LAB / templates[name] / name).read_text())
@@ -220,7 +219,7 @@ def existing(path):
 
 
 def selection_receipt(study, override=None):
-    proof_files = import_module('03-bids.code.bids_identity._02_26_bind_pairs').proof_files
+    from support.pipeline._shared import proof_files
     path = existing(override or study / '01-selection/images/07.run-manifest.json')
     return path, proof_files(path)
 

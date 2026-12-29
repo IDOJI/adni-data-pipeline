@@ -18,7 +18,7 @@ if not __package__:
 HERE = Path(__file__).resolve().parent
 from support.pipeline._shared import finish, new_output, read, sha, snapshot, unchanged, verify_bundle, write
 from support.workflow._pairing_cohort import ARMS, PLAN_FIELDS, RECEIPT, SEED, compare, pilot, verify_inputs
-proof_files = import_module('03-bids.code.bids_identity._02_26_bind_pairs').proof_files
+proof_files = import_module('04a-preparation.code.bids_identity._02_26_bind_pairs').proof_files
 
 
 def directory(path):
@@ -43,9 +43,9 @@ def parser():
     b.add_argument('--prior-study', type=directory, action='append', default=[], help='Additional study to check')
     b.add_argument('--target', type=int, default=20)
     b.add_argument('--seed', type=int, default=SEED)
-    check = action('verify-paired-inputs', 'Match the two Step 3 bindings and source hashes before preprocessing.')
+    check = action('verify-paired-inputs', 'Match the two Step 4A bindings and source hashes before preprocessing.')
     check.add_argument('plan', type=directory)
-    review = action('prepare-paired-review', 'Prepare masked inspection panels after Step 4.')
+    review = action('prepare-paired-review', 'Prepare masked inspection panels after Step 4B.')
     review.add_argument('plan', type=directory)
     c = action('evaluate-paired-fc', 'Verify the two Step 6 exports and compare pre-ComBat 4S256 FC.')
     c.add_argument('plan', type=directory)

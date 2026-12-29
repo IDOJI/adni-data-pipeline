@@ -19,7 +19,7 @@ For a new run, create the results folder once with `mkdir -m 700 "$RESULTS"` und
 
 - `DATA` holds `license.txt` and a populated `templateflow/` cache. Ordinary BIDS runs read `$DATA/bids/`.
 - `CFG` and `CASE` point to the verified ADNI pair.
-- On Docker Desktop, share the drives and check the [profile's memory requirements](../../04-preprocessing/docs/03_03_choose_fmriprep_profile.md).
+- On Docker Desktop, share the drives and check the [profile's memory requirements](../../04b-preprocessing/docs/03_03_choose_fmriprep_profile.md).
 
 ## Read a Docker preview
 
@@ -39,7 +39,7 @@ Keep scientific settings fixed when reproducing a profile. Use fresh results and
 
 ## Configuration
 
-For utilities that use a private YAML file, start from the [lab example](../../support/config/lab_config.example.yaml). For local Docker batches, use the [batch JSON](../../04-preprocessing/docs/03_09_run_local_batch.md).
+For utilities that use a private YAML file, start from the [lab example](../../support/config/lab_config.example.yaml). For local Docker batches, use the [batch JSON](../../04b-preprocessing/docs/03_09_run_local_batch.md).
 
 ```sh
 mkdir -p "$DATA/config" &&
@@ -55,4 +55,4 @@ export PIPELINE_CONFIG="$DATA/config/run-001/pipeline.yaml" &&
 export ADNI_CONFIG="$PIPELINE_CONFIG"
 ```
 
-[Host requirements](../../04-preprocessing/docs/03_00_preprocess.md) · [Seed settings](../../04-preprocessing/docs/03_01_fixed_seed_settings.md)
+[Host requirements](../../04b-preprocessing/docs/03_00_preprocess.md) · [Seed settings](../../04b-preprocessing/docs/03_01_fixed_seed_settings.md)

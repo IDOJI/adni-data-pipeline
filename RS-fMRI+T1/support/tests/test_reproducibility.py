@@ -41,15 +41,15 @@ def test_manual_publication_requires_completed_pair(tmp_path):
     toy.run(fixture, '5d')
     binding = fixture / 'outputs/5d'
     plan, = json.loads((binding / '05.execution-plans.json').read_text())
-    template = json.loads((ROOT / '04-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json').read_text())['preprocessing_template']
+    template = json.loads((ROOT / '04b-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json').read_text())['preprocessing_template']
     (tmp_path / 'cache').mkdir()
     (tmp_path / 'license.txt').write_text('Synthetic fixture')
     template.update(source_templateflow=str(tmp_path / 'cache'), freesurfer_license=str(tmp_path / 'license.txt'))
     config = tmp_path / 'template.yaml'
     config.write_text(yaml.safe_dump(template))
-    guard = toy.load_module('03-bids/code/bids_identity/_02_22_prepare_seeded_pair.py')
+    guard = toy.load_module('04a-preparation/code/bids_identity/_02_22_prepare_seeded_pair.py')
     guard.prepare(binding / '07.binding-receipt.json', plan['epi_key'], tmp_path / 'pair', config)
-    publisher = ROOT / '04-preprocessing/code/sessionwise_preprocessing/_03_06_publish_pairs.py'
+    publisher = ROOT / '04b-preprocessing/code/sessionwise_preprocessing/_03_06_publish_pairs.py'
     result = subprocess.run([sys.executable, str(publisher), '--root', str(tmp_path)], capture_output=True, text=True)
     assert result.returncode != 0 and 'Complete mriqc successfully' in result.stderr
     assert not (tmp_path / 'runs').exists()

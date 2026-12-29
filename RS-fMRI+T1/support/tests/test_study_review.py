@@ -111,8 +111,8 @@ def test_phase_review_from_bound_json_to_final_inclusion(cohort, imaging, monkey
     cli('01-selection/code/01_00_select_scans.py', study)
     # Even explicit recovery must leave an existing, conflicting JSON direction untouched.
     options = ['--mayo-qc', mayo] if decision == 'fail' else []
-    cli('03-bids/code/02_00_prepare_bids.py', study, 'convert', *options)
-    cli('03-bids/code/02_00_prepare_bids.py', study, 'bind')
+    cli('03-bids/code/02_00_prepare_bids.py', study)
+    cli('04a-preparation/code/03_00_prepare.py', study, *options)
     receipt = study / '02-bids/binding/07.binding-receipt.json'
     plan, = json.loads((receipt.parent / '05.execution-plans.json').read_text())
     imaging.settings(folder / 'cohort.json', dict(receipt=receipt, sha256=sha(receipt), epi_keys=[plan['epi_key']]))
@@ -189,6 +189,6 @@ def test_nondefault_binding_requires_selection_before_preprocessing(tmp_path):
         receipt = bindings / name / '07.binding-receipt.json'
         receipt.parent.mkdir(parents=True)
         receipt.write_text('{}')
-        result = cli('04-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py', tmp_path, 'preprocess', '--dry-run', success=False)
+        result = cli('04b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py', tmp_path, 'preprocess', '--dry-run', success=False)
         assert '--binding' in result.stderr and 'non-default' in result.stderr
         assert not (tmp_path / '03-imaging').exists()

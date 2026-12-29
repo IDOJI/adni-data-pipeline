@@ -179,7 +179,7 @@ def execute(root, stage, license_file, ants_verbose=False):
     command = docker_command(root, stage, license_file)
     if ants_verbose:
         if stage != 'fmriprep': raise ValueError('--ants-verbose is only valid for fmriprep')
-        command = load_module('04-preprocessing/code/diagnostics/_03_17_log_registration.py').augment(command, root/'logs/fmriprep')
+        command = load_module('04b-preprocessing/code/diagnostics/_03_17_log_registration.py').augment(command, root/'logs/fmriprep')
     subprocess.run(['docker','info','--format','{{.OSType}}'], check=True, stdout=subprocess.DEVNULL)
     image = json.loads(subprocess.check_output(['docker','image','inspect',IMAGES[stage]], text=True))[0]
     if IMAGES[stage] not in image.get('RepoDigests',[]): raise ValueError('Pulled image does not match pinned digest')

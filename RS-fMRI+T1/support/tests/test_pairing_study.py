@@ -114,11 +114,12 @@ def test_two_real_bindings_and_incomplete_report(study, tmp_path):
     plan, = read(pilot / 'plan.tsv')
     assert (plan['reference'], plan['alternative'], plan['signed_gap_days']) == ('100', '101', '10')
     bids = LAB / '03-bids/code/02_00_prepare_bids.py'
+    prepare = LAB / '04a-preparation/code/03_00_prepare.py'
     hashes = set()
     for arm in cohort.ARMS:
         root = pilot / arm
-        subprocess.run([sys.executable, bids, root, 'convert', study / 'nifti_from_dicom'], check=True)
-        subprocess.run([sys.executable, bids, root, 'bind'], check=True)
+        subprocess.run([sys.executable, bids, root, study / 'nifti_from_dicom'], check=True)
+        subprocess.run([sys.executable, prepare, root], check=True)
         receipt, = (root / '02-bids/binding').glob('*receipt.json')
         bound = fc.binding.verify_plan(receipt, PERSON + ':2020-01-01:I200')
         assert bound['t1_image_id'] == plan[arm]

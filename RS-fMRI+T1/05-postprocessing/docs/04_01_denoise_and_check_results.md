@@ -1,6 +1,6 @@
 # XCP-D outputs and quality checks
 
-Use the [study command](../README.md#run) with verified Step 4 derivatives. For separately published pairs, use the [manual route](04_02_xcpd_execution_routes.md).
+Use the [study command](../README.md#run) with verified Step 4B derivatives. For separately published pairs, use the [manual route](04_02_xcpd_execution_routes.md).
 
 ## Verify
 

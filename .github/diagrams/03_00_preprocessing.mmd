@@ -12,7 +12,7 @@ config:
     wrappingWidth: 135
 ---
 flowchart TD
-    A["Check resources and verify the BOLD–T1w pair"] --> B{"Eligible for preprocessing?"}
+    A["Check resources and consume the verified BOLD–T1w pair"] --> B{"Verified and ready?"}
     B -->|No| C["Record the reason"]
     B -->|Yes| D["MRIQC · measure image quality"]
     D --> E["T1w · extract brain, segment tissue and reconstruct surfaces"]

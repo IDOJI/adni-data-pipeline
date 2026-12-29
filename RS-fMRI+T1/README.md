@@ -9,14 +9,15 @@ Use the same private study folder (`ADNI_WORK_DIR`) throughout. Follow **Run** a
 - [0 · Install the pipeline](00-installation/README.md)
 - [1 · Select BOLD and T1w scans](01-selection/README.md)
 - [2 · Convert DICOM to NIfTI](02-dicom-to-nifti/README.md)
-- [3 · Build BIDS and verify pairs](03-bids/README.md)
-- [4 · Run MRIQC and fMRIPrep](04-preprocessing/README.md)
+- [3 · Build BIDS](03-bids/README.md)
+- [4A · Prepare inputs and check pair readiness](04a-preparation/README.md)
+- [4B · Run MRIQC and fMRIPrep](04b-preprocessing/README.md)
 - [5 · Denoise and compute connectivity](05-postprocessing/README.md)
 - [6 · Export tables and matrices](06-export/README.md)
 - [7 · Review imaging and clinical eligibility](07-quality-control/README.md)
 - [8 · Harmonize connectivity with ComBat](08-harmonization/README.md)
 
-For preprocessed images and confounds, stop after Step 4. Step 6 is optional. Step 7 requires human review. Step 8 applies to eligible cross-sectional cohorts.
+For preprocessed images and confounds, stop after Step 4B. Step 6 is optional. Step 7 requires human review. Step 8 applies to eligible cross-sectional cohorts.
 
 <a id="archive-commands"></a>
 

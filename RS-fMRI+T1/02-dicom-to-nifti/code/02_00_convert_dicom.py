@@ -24,7 +24,7 @@ def main():
                      help='NIfTI output folder (default: study/nifti_from_dicom)')
     cli.add_argument('--dicom', type=Path, help='Extracted DICOM root (default: study/LONI_download/sourcedata)')
     cli.add_argument('--selection', type=Path, help='Existing selection receipt')
-    cli.set_defaults(action='nifti', philips_nfq=None, mayo_qc=None)
+    cli.set_defaults(action='nifti')
     args = cli.parse_intermixed_args()
     run(cli, participant_folders, args=args, stage='02-dicom-to-nifti')
 

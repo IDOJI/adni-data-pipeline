@@ -3,11 +3,10 @@ from importlib import import_module
 from pathlib import Path
 import json
 
-from support.pipeline._shared import sha
+from support.pipeline._shared import proof_files, sha
 _selection_identity = import_module('01-selection.code.image_selection._01_05_selection_identity')
 image_id = _selection_identity.image_id
 scan_date = _selection_identity.scan_date
-binding = import_module('03-bids.code.bids_identity._02_26_bind_pairs')
 
 
 def study_selection(study):
@@ -17,7 +16,7 @@ def study_selection(study):
         receipt = Path(record['receipt'])
         if sha(receipt) != record['sha256']:
             raise ValueError('The cohort binding receipt changed')
-        bound = binding.proof_files(receipt)
+        bound = proof_files(receipt)
         return Path(bound['inputs']['pairing_receipt']['path'])
     return study / '01-selection/images/07.run-manifest.json'
 
@@ -29,7 +28,7 @@ def session_index(study, sessions):
     receipt = study_selection(study)
     if not receipt.is_file():
         return None
-    proof = binding.proof_files(receipt)
+    proof = proof_files(receipt)
     if proof.get('kind') != 'image_pair_selection_v4':
         return None
     _convert_dicom = import_module('03-bids.code._02_03_convert_dicom')

@@ -13,7 +13,7 @@ _selection_identity = import_module('01-selection.code.image_selection._01_05_se
 VERSION = _selection_identity.VERSION
 image_id = _selection_identity.image_id
 scan_date = _selection_identity.scan_date
-_bind_pairs = import_module('03-bids.code.bids_identity._02_26_bind_pairs')
+_bind_pairs = import_module('04a-preparation.code.bids_identity._02_26_bind_pairs')
 proof_files = _bind_pairs.proof_files
 verify_plan = _bind_pairs.verify_plan
 
@@ -326,11 +326,11 @@ def verify_inputs(root, out, inputs, plan):
         directory = study / '02-bids'
         receipt = directory / 'binding/07.binding-receipt.json'
         if any(path != receipt for path in directory.glob('*/07.binding-receipt.json')):
-            raise ValueError('Use a pilot with one unambiguous Step 3 binding per arm.')
+            raise ValueError('Use a pilot with one unambiguous Step 4A binding per arm.')
         inputs.update(snapshot([receipt]))
         proof = proof_files(receipt)
         if proof['inputs']['pairing_receipt']['sha256'] != sha(study / RECEIPT):
-            raise ValueError('Different pilot selection in Step 3 binding.')
+            raise ValueError('Different pilot selection in Step 4A binding.')
         for entry in json.loads(Path(proof['outputs']['plans']['path']).read_text()):
             key = entry['epi_key']
             if key not in expected or arm in bound[key]:
@@ -339,7 +339,7 @@ def verify_inputs(root, out, inputs, plan):
             item = verify_plan(receipt, key)
             if (item['ptid'], item['date'], item['epi_image_id'], item['t1_image_id'], item['t1_date']) != (
                     p['ptid'], p['epi_date'], p['epi_image_id'], p[arm], p[arm + '_date']):
-                raise ValueError('Step 3 acquisition differs from pilot plan.')
+                raise ValueError('Step 4A acquisition differs from pilot plan.')
             bound[key][arm] = item
     rows, matched = [], []
     for key in expected:

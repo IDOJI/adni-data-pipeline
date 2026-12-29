@@ -32,7 +32,7 @@ mkdir -p "$ADNI_WORK_DIR/collections" "$ADNI_WORK_DIR/metadata" "$ADNI_WORK_DIR/
 
 Check for `RS-fMRI+T1 study directories verified.` and the `collections/` folder in `$ADNI_WORK_DIR`.
 
-Install [dcm2niix](docs/00_01_software.md#dcm2niix) for Step 2, [Docker images, license and templates](docs/00_01_software.md#docker-images) for Steps 4–5, and [R packages](docs/00_01_software.md#r-packages) for Step 7.
+Install [dcm2niix](docs/00_01_software.md#dcm2niix) for Step 2, [Docker images, license and templates](docs/00_01_software.md#docker-images) for Steps 4B–5, and [R packages](docs/00_01_software.md#r-packages) for Step 7.
 
 ## Next
 

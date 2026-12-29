@@ -25,19 +25,20 @@ flowchart TB
         merge("Merge arrays and run final QC")
         input --> before --> server --> after --> compare --> merge
     end
-    subgraph MRI["Resting-state fMRI + T1w"]
+    subgraph MRI["RS-fMRI + T1w"]
         direction TB
         pairs("1 · Select BOLD–T1w pairs")
         convert("2 · Convert DICOM to NIfTI")
-        verify("3 · Build BIDS and verify pairs")
-        prep("4 · MRIQC and fMRIPrep")
+        bids("3 · Convert to BIDS")
+        verify("4A · Prepare and verify pairs")
+        prep("4B · MRIQC and fMRIPrep")
         fc("5 · XCP-D connectivity")
         exportFC("6 · Export tables and matrices")
         review("7 · Imaging and clinical QC")
         combat("8 · ComBat (optional)")
-        pairs -->|DICOM| convert --> verify
-        pairs -->|Existing NIfTI| verify
-        verify --> prep --> fc
+        pairs -->|DICOM| convert --> bids
+        pairs -->|Existing NIfTI| bids
+        bids --> verify --> prep --> fc
         fc --> exportFC
         fc --> review --> combat
     end
@@ -46,7 +47,7 @@ flowchart TB
     classDef extract fill:#D7F2E6,stroke:#288368,color:#114535
     classDef reviewStep fill:#FFEDD5,stroke:#B66E2E,color:#683709
     classDef result fill:#EDE9FE,stroke:#7753AD,color:#422970
-    class convert,prep,server,input process
+    class convert,bids,prep,server,input process
     class pairs select
     class fc extract
     class verify,review,before,after,compare reviewStep
