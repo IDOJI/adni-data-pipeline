@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 from support.pipeline._shared import proof_files, read, read_json, sha, unchanged
 
 conversion = import_module('🔴03-bids.code._02_03_convert_dicom')
+original = import_module('🔴03-bids.code._02_25_original_to_bids')
 EVIDENCE = conversion.EVIDENCE
 HASH_FIELDS = conversion.HASH_FIELDS
 image_id = conversion.image_id
@@ -15,6 +16,40 @@ timing_source = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.
 philips_repairs = timing_source.philips_repairs
 
 
+def _shared_task(dataset, run):
+    path = dataset / 'task-rest_bold.json'
+    if (path.resolve() != path or sha(path) != run['task_metadata_sha256']
+            or read_json(path) != {'TaskName': 'rest'}):
+        raise ValueError('Shared resting-task metadata changed or is invalid.')
+    return path
+
+
+def _selected_paths(dataset, proof, evidence):
+    """Rebuild every session from Step 1, including each copy of a shared T1w."""
+    if proof.get('kind') != conversion.SELECTION_VERSION:
+        raise ValueError('Renamed images require a current Step 1 selection receipt.')
+    rows = conversion.selected_rows(proof)
+    by_id = {row['IMAGE_ID']: row for row in rows}
+    uids = {row['SERIES_UID'] for row in rows}
+    if not rows or len(uids) != len(rows) or '' in uids:
+        raise ValueError('Missing or ambiguous Step 1 series UID.')
+    expected = {}
+    for pair in conversion.pair_mapping(proof, rows):
+        for modality in ('EPI', 'T1'):
+            iid = pair[modality.lower() + '_image_id'][1:]
+            path = conversion.pair_stem(pair, modality).with_suffix('.nii.gz')
+            expected[str(path)] = by_id[iid]
+    if len(evidence) != len(expected) or {row['BIDS_NIFTI'] for row in evidence} != expected.keys():
+        raise ValueError('BIDS paths differ from the Step 1 selected pairs.')
+    files = set(expected)
+    files.update(path.removesuffix('.nii.gz') + '.json' for path in expected)
+    actual = {str(path.relative_to(dataset)) for path in dataset.glob('sub-*/ses-*/*/*')
+              if path.name.endswith(('.nii.gz', '.nii', '.json'))}
+    if actual != files:
+        raise ValueError('Missing or unexpected BIDS files for the Step 1 selected pairs.')
+    return expected
+
+
 def verify_conversion(dataset, receipt):
     directory = dataset / EVIDENCE
     run = read_json(directory / 'conversion.json')
@@ -22,10 +57,24 @@ def verify_conversion(dataset, receipt):
     if run.get('source_layout') == 'Original' and not run.get('selection_sha256'):
         raise ValueError('BIDS was organized without a Stage 1 selection. Convert the NIfTI files into a fresh '
                          'BIDS directory with the selection receipt before binding.')
-    if (sha(receipt) != run['selection_sha256'] or sha(hashes) != run['evidence_sha256']
+    renamed = run.get('source_layout') == 'Renamed'
+    provenance = run['step2'] if renamed else run
+    if renamed and receipt is None:
+        raise ValueError('Renamed images require a current Step 1 selection receipt.')
+    if (provenance is not None and sha(receipt) != provenance['selection_sha256']
+            or sha(hashes) != run['evidence_sha256']
             or sha(directory / 'conversion-audit.tsv') != run['audit_sha256']):
         raise ValueError('Direct conversion evidence or selection receipt changed.')
-    evidence = read(hashes, HASH_FIELDS)
+    if renamed:
+        if (run.get('session_scheme') != 'image_ids' or run['selection'] is not None
+                or run['selection_sha256'] is not None or run.get('phase_encoding') or run.get('philips_nfq')):
+            raise ValueError('Unexpected selection or repair records for renamed images.')
+        _shared_task(dataset, run)
+        evidence = read(hashes, [*HASH_FIELDS, 'ORIGINAL_NIFTI', 'ORIGINAL_JSON_SHA256'])
+        selected = _selected_paths(dataset, proof_files(receipt), evidence)
+        signatures = {}
+    else:
+        evidence = read(hashes, HASH_FIELDS)
     previous = run.get('phase_encoding')
     if previous and previous['repairs']:
         phase_repairs(dataset, directory, proof_files(receipt), evidence,
@@ -42,7 +91,21 @@ def verify_conversion(dataset, receipt):
                 or not output.is_file() or not sidecar.is_file()):
             raise ValueError('Recorded BIDS file is missing or moved for I' + iid)
         meta = read_json(sidecar)
-        if meta.get('ImageID') != iid or meta.get('SeriesInstanceUID', '') != row['SERIES_UID']:
+        if renamed:
+            source = selected[row['BIDS_NIFTI']]
+            if (row['SOURCE_IMAGE_ID'] != source['IMAGE_ID'] or row['SOURCE_PTID'] != source['PTID']
+                    or row['STUDY_DATE'] != source['MRI_STUDY_DATE'] or row['MODALITY'] != source['MODALITY']
+                    or row['ORIGINAL_NIFTI'] != str(conversion.original_stem(source).with_suffix('.nii.gz'))
+                    or row['ORIGINAL_JSON_SHA256'] != row['CONVERTED_JSON_SHA256']):
+                raise ValueError('Original acquisition or sidecar differs from the selected pair for I' + iid)
+            if (not isinstance(meta, dict) or meta.get('SeriesInstanceUID') != source['SERIES_UID']
+                    or row['SERIES_UID'] != source['SERIES_UID']):
+                raise ValueError('Missing or conflicting SeriesInstanceUID for I' + iid)
+            signature = row['NIFTI_SHA256'], row['CONVERTED_JSON_SHA256'], row['DICOM_MANIFEST_SHA256']
+            if signatures.setdefault(iid, signature) != signature:
+                raise ValueError('Conflicting copies of the same acquisition for I' + iid)
+            original.bids_sidecar(output, meta, source, external=provenance is None)
+        elif meta.get('ImageID') != iid or meta.get('SeriesInstanceUID', '') != row['SERIES_UID']:
             raise ValueError('Image ID or series UID changed at the recorded BIDS path for I' + iid)
         if run.get('session_scheme') == 'image_ids':
             if sha(output) != row['NIFTI_SHA256'] or sha(sidecar) != row['CONVERTED_JSON_SHA256']:
@@ -52,8 +115,10 @@ def verify_conversion(dataset, receipt):
                 raise ValueError('Original-to-BIDS image changed for I' + iid)
             if not row['DICOM_MANIFEST_SHA256']:
                 continue  # An externally prepared Original pair has no DICOM instance manifest.
+        if renamed and provenance is None and not row['DICOM_MANIFEST_SHA256']:
+            continue
         path = directory / 'series' / ('I' + iid + '.json')
-        if sha(path) != row['DICOM_MANIFEST_SHA256']:
+        if path.resolve() != path or sha(path) != row['DICOM_MANIFEST_SHA256']:
             raise ValueError('DICOM source evidence changed for I' + iid)
         source = read_json(path)
         if (source['image_id'], source['series_uid']) != (iid, row['SERIES_UID']) or not source['instances']:
@@ -90,7 +155,10 @@ def prepare_metadata(dataset, proof, hashes, out, *, philips_nfq=None):
     dataset, out = Path(dataset).resolve(), Path(out).resolve()
     if out.is_relative_to(dataset) or dataset.is_relative_to(out):
         raise ValueError('Keep preparation outputs separate from the BIDS dataset.')
-    records = [r for r in read(hashes, HASH_FIELDS) if r['MODALITY'] == 'EPI']
+    evidence = read(hashes, HASH_FIELDS)
+    records = [r for r in evidence if r['MODALITY'] == 'EPI']
+    run = read_json(dataset / EVIDENCE / 'conversion.json')
+    shared = _shared_task(dataset, run) if run.get('source_layout') == 'Renamed' else None
     out.mkdir(parents=True, exist_ok=True)
     target = out / 'metadata'
     prepared, originals = {}, {}
@@ -109,6 +177,13 @@ def prepare_metadata(dataset, proof, hashes, out, *, philips_nfq=None):
             originals[rel] = record['CONVERTED_JSON_SHA256']
             if sha(copy) != originals[rel]:
                 raise ValueError('BOLD sidecar changed before preparation.')
+            if shared:
+                meta = read_json(copy)
+                if 'ImageID' not in meta or not meta.get('TaskName'):
+                    meta.setdefault('ImageID', record['SOURCE_IMAGE_ID'])
+                    meta['TaskName'] = meta.get('TaskName') or 'rest'
+                    conversion.save(copy, meta)
+                    record['CONVERTED_JSON_SHA256'] = sha(copy)
         direction = phase_repairs(stage, stage / EVIDENCE, proof, records, images_root=dataset)
         timing = philips_repairs(stage, proof, records, philips_nfq, images_root=dataset)
         tables = _repair_sources(direction, timing, proof)
@@ -131,6 +206,12 @@ def prepare_metadata(dataset, proof, hashes, out, *, philips_nfq=None):
             publish.rename(target)
         _check_files(target, expected)
         sources = {'preparation_0': target / 'preparation.json'}
+        if shared:
+            sources['task_metadata'] = shared
+            for row in evidence:
+                if row['DICOM_MANIFEST_SHA256']:
+                    iid = row['SOURCE_IMAGE_ID']
+                    sources[f'dicom_{iid}'] = dataset / EVIDENCE / 'series' / f'I{iid}.json'
         for n, path in enumerate(sorted(tables)):
             sources[f'repair_source_{n}'] = Path(path)
         for n, (raw, updated) in enumerate(prepared.items()):

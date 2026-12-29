@@ -10,7 +10,7 @@ Run from `RS-fMRI+T1/` with the [Python environment](../../🔴00-installation/R
 
 ## Offline Image ID pairing example
 
-Start here to follow one synthetic participant from the [Step 1 selection](../../🔴01-selection/README.md) to [Step 3 BIDS conversion](../../🔴03-bids/README.md) and [Step 4A pair verification](../../🔴04-preprocessing-fMRIPrep/a-preparation/README.md). The example creates the collection and QC tables and five tiny NIfTI/JSON pairs. It skips DICOM conversion and stops before preprocessing.
+Start here to follow one synthetic participant from the [Step 1 selection](../../🔴01-selection/README.md) to [Step 3 BIDS conversion](../../🔴03-bids/README.md) and [Step 4A pair verification](../../🔴04-preprocessing-fMRIPrep/a-preparation/README.md). The example creates the collection and QC tables and four selected tiny NIfTI/JSON pairs; the held I202 appears only in the selection tables. It skips DICOM conversion and stops before preprocessing.
 
 ```sh
 export PAIR_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/adni-pairing.XXXXXX")/study"

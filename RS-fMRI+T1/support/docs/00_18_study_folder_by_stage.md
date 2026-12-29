@@ -2,7 +2,7 @@
 
 [Set up your study](../../🔴00-installation/README.md#run) · [Stage commands](../../README.md#steps-and-commands)
 
-`ADNI_WORK_DIR` is the private study folder outside this checkout. Step 2 writes participant folders to `nifti_from_dicom/` by default. Step 3 uses the last successful conversion automatically. [Step 2 commands](../../🔴02-dicom-to-nifti/README.md#run) · [Step 3 commands](../../🔴03-bids/README.md#run)
+`ADNI_WORK_DIR` is the private study folder outside this checkout. Step 2 writes participant folders to `nifti_from_dicom/` by default. Step 3 also accepts participant folders directly under the study folder. [Step 2 commands](../../🔴02-dicom-to-nifti/README.md#run) · [Step 3 commands](../../🔴03-bids/README.md#run)
 
 The trees follow the synthetic participant `999_S_9999`. EPI I901 was acquired on 2020-01-01 and T1 I902 on 2020-01-04. Their mapping row has `interval_days=3`.
 
@@ -27,7 +27,7 @@ $ADNI_WORK_DIR/
     ├── source-qc/image_qc.tsv
     └── images/
         ├── 05.pairing-review.csv
-        ├── 07.run-manifest.json         # Selection receipt for Steps 2 and 3
+        ├── 07.run-manifest.json         # Selection receipt for Steps 2 and 4A
         └── 09.download-candidates.txt
 ```
 
@@ -72,23 +72,24 @@ $ADNI_WORK_DIR/nifti_from_dicom/
 
 ## 🟩 Step 3 · Convert NIfTI to BIDS
 
-Step 3 reads the Step 1 mapping, copies the EPI and T1 into their shared Image ID session, and writes BIDS sidecars and evidence. A repeated EPI gets its own session. If two EPIs use one T1, each session receives its own copy. Check the conversion audit for missing or conflicting acquisitions.
+Step 3 [pairs scans by filename](../../🔴03-bids/docs/02_00_prepare_bids.md#pair-scans-by-filename), records their paths, then moves each NIfTI and JSON file into BIDS without changing its contents.
 
 ```text
-$ADNI_WORK_DIR/bids/
-├── dataset_description.json
-├── participants.tsv
-├── sub-999S9999/ses-EPII901T1I902/
-│   ├── func/
-│   │   ├── sub-999S9999_ses-EPII901T1I902_task-rest_bold.nii.gz
-│   │   └── sub-999S9999_ses-EPII901T1I902_task-rest_bold.json
-│   ├── anat/
-│   │   ├── sub-999S9999_ses-EPII901T1I902_T1w.nii.gz
-│   │   └── sub-999S9999_ses-EPII901T1I902_T1w.json
-│   └── sub-999S9999_ses-EPII901T1I902_scans.tsv
-└── sourcedata/conversion/
-    ├── conversion-audit.tsv
-    └── conversion-hashes.csv            # Maps each original Image ID to its BIDS path
+$ADNI_WORK_DIR/
+├── metadata/
+│   └── bids_path_mapping.json           # Original and BIDS path for each moved file
+└── bids/
+    ├── dataset_description.json
+    ├── participants.tsv
+    ├── task-rest_bold.json
+    └── sub-999S9999/ses-EPII901T1I902/
+        ├── func/
+        │   ├── sub-999S9999_ses-EPII901T1I902_task-rest_bold.nii.gz
+        │   └── sub-999S9999_ses-EPII901T1I902_task-rest_bold.json
+        ├── anat/
+        │   ├── sub-999S9999_ses-EPII901T1I902_T1w.nii.gz
+        │   └── sub-999S9999_ses-EPII901T1I902_T1w.json
+        └── sub-999S9999_ses-EPII901T1I902_scans.tsv
 ```
 
 ## 🟩 Step 4A · Prepare and verify each pair

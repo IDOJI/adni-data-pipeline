@@ -317,8 +317,8 @@ def write_bids_metadata(dataset, scans, generators, *, paired=False):
         subjects = sorted({sub for sub, _ in scans})
         write(dataset / 'participants.tsv', [{'participant_id': s} for s in subjects], ['participant_id'])
         (dataset / 'README').write_text(
-            'Each session contains the Stage 1 selected resting BOLD and T1w, identified by both ADNI Image IDs. '
-            'See the private study metadata/bids_session_mapping.tsv for the two acquisition dates and visits.\n')
+            'Each session contains resting BOLD and T1w scans identified by their ADNI Image IDs. '
+            'See sourcedata/conversion/conversion-audit.tsv for the acquisition dates.\n')
         return
     (dataset / 'README').write_text(
         'Private ADNI structural T1w and resting-state BOLD acquisitions. Sessions use the original scan date. '
@@ -406,18 +406,12 @@ def convert(receipt, dicom, destination, *, original=False):
     return len({r['SOURCE_IMAGE_ID'] for r in evidence}), len(rows)
 
 
-def convert_images(args, bids_root, nifti_dir, selection):
+def convert_images(args, destination, selection):
     from support.start._study import save_handoff, selection_receipt
 
-    writing_nifti = args.action == 'nifti'
-    destination = nifti_dir if writing_nifti else bids_root
-    if writing_nifti or args.dicom:
-        receipt, _ = selection_receipt(args.study, selection)
-        dicom = (args.dicom or args.study / 'LONI_download/sourcedata').expanduser().resolve()
-        done, total = convert(receipt, dicom, destination, original=writing_nifti)
-    else:
-        from_nifti = import_module('🔴03-bids.code._02_25_original_to_bids')
-        done, total = from_nifti.convert_original_to_bids(selection, nifti_dir, destination)
+    receipt, _ = selection_receipt(args.study, selection)
+    dicom = (args.dicom or args.study / 'LONI_download/sourcedata').expanduser().resolve()
+    done, total = convert(receipt, dicom, destination, original=True)
     audit = destination / EVIDENCE / 'conversion-audit.tsv'
     for row in read(audit):
         if row['status'] != 'converted':

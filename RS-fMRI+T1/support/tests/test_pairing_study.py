@@ -116,9 +116,19 @@ def test_two_real_bindings_and_incomplete_report(study, tmp_path):
     bids = LAB / '🔴03-bids/code/02_00_prepare_bids.py'
     prepare = LAB / '🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py'
     hashes = set()
+    subprocess.run([sys.executable, LAB / 'support/reproducibility/00_24_run_pairing_example.py',
+                    '--root', study, '--pilot-inputs', pilot], check=True)
     for arm in cohort.ARMS:
         root = pilot / arm
-        subprocess.run([sys.executable, bids, root, study / 'nifti_from_dicom'], check=True)
+        copied = {p.relative_to(root).as_posix(): sha(p) for p in (root / 'nifti_from_dicom').rglob('*')
+                  if p.is_file()}
+        assert len(copied) == 4
+        subprocess.run([sys.executable, bids, root], check=True)
+        arm_mapping = json.loads((root / 'metadata/bids_path_mapping.json').read_text())['files']
+        assert {entry['original'] for entry in arm_mapping} == set(copied)
+        for entry in arm_mapping:
+            assert not (root / entry['original']).exists()
+            assert sha(root / entry['bids']) == copied[entry['original']]
         subprocess.run([sys.executable, prepare, root], check=True)
         receipt, = (root / '02-bids/binding').glob('*receipt.json')
         bound = fc.binding.verify_plan(receipt, PERSON + ':2020-01-01:I200')

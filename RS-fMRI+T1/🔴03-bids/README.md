@@ -2,7 +2,7 @@
 
 ## 🟩 Purpose
 
-Organize the selected BOLD and T1w images and their sidecars into one BIDS session per pair.
+Move each EPI and T1w pair into a BIDS session without changing the NIfTI or JSON contents.
 
 ## 🟩 Input
 
@@ -48,7 +48,7 @@ $ADNI_WORK_DIR/
 └── bids/
     ├── dataset_description.json
     ├── participants.tsv
-    ├── task-rest_bold.json             # Optional shared task metadata
+    ├── task-rest_bold.json
     ├── sub-999S0001/
     │   └── ses-EPII801T1I902/
     │       ├── func/
@@ -77,7 +77,7 @@ $ADNI_WORK_DIR/
 | T1-weighted MRI | `T1/` | `anat/…_T1w` |
 | Scan date | `2020-01-01` | Recorded in `conversion-audit.tsv` |
 
-The proposed `bids_path_mapping.json` would link each BIDS path to its original path so you could restore the original file and folder names.
+`bids_path_mapping.json` records each original path and its BIDS destination before the move so you can restore the original names and folders.
 
 ## 🟩 Next
 

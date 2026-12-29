@@ -26,9 +26,10 @@ python support/reproducibility/00_24_run_pairing_example.py --root "$TOY_ROOT"
 python "$CLI" compare-pairing "$TOY_ROOT" --out "$EXP/comparison"
 printf 'ptid\tstatus\tevidence\tadvisory_clear\n999_S_9999\tunprocessed\tsynthetic\tyes\n' > "$EXP/history.tsv"
 python "$CLI" plan-paired-pilot "$TOY_ROOT" --history "$EXP/history.tsv" --out "$EXP/pilot"
+python support/reproducibility/00_24_run_pairing_example.py --root "$TOY_ROOT" --pilot-inputs "$EXP/pilot"
 for arm in reference alternative
 do
-  python 🔴03-bids/code/02_00_prepare_bids.py "$EXP/pilot/$arm" "$TOY_ROOT/nifti_from_dicom" &&
+  python 🔴03-bids/code/02_00_prepare_bids.py "$EXP/pilot/$arm" &&
   python 🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py "$EXP/pilot/$arm"
 done
 python "$CLI" verify-paired-inputs "$EXP/pilot" --out "$EXP/inputs"
@@ -100,18 +101,17 @@ Two independent Step 1 studies live under `pilot/reference/` and `pilot/alternat
 
 Choose one route. Keep anatomy-dependent derivatives separate. Use the same source BOLD scan, modality metadata and conversion settings throughout.
 
-**For external NIfTI/JSON files**, use one input folder containing the BOLD and both T1w scans.
+**For external NIfTI/JSON files**, prepare a separate input folder under each arm's study using only the planned BOLD and that arm's T1w for each participant. Preserve the Step 2 naming and folder layout. Use independent copies of the shared BOLD and sidecar, since Step 3 moves its inputs.
 
 ```sh
-NIFTI="/path/to/participant-folders"
 for arm in reference alternative
 do
   study="$EXP/pilot/$arm"
-  python 🔴03-bids/code/02_00_prepare_bids.py "$study" "$NIFTI"
+  python 🔴03-bids/code/02_00_prepare_bids.py "$study"
 done
 ```
 
-**For DICOMs**, use the same download root but run [Step 2](../../🔴02-dicom-to-nifti/README.md) in each arm. A managed NIfTI folder is bound to its original selection receipt. Passing one arm's managed output to the other arm will fail verification.
+**For DICOMs**, use the same download root but run [Step 2](../../🔴02-dicom-to-nifti/README.md) independently in each arm. Check that each output contains only the images selected for that arm before running Step 3.
 
 ```sh
 DICOM="/path/to/downloads"
@@ -120,7 +120,7 @@ do
   study="$EXP/pilot/$arm"
   NIFTI_DIR="$study/nifti_from_dicom"
   python 🔴02-dicom-to-nifti/code/02_00_convert_dicom.py "$study" "$NIFTI_DIR" --dicom "$DICOM" &&
-  python 🔴03-bids/code/02_00_prepare_bids.py "$study" "$NIFTI_DIR"
+  python 🔴03-bids/code/02_00_prepare_bids.py "$study"
 done
 ```
 

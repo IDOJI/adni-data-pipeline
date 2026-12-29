@@ -1,64 +1,55 @@
-"""Organize selected BOLD and T1w images into BIDS sessions."""
+"""Rename participant NIfTI/JSON pairs as BIDS sessions without rewriting the files."""
 from importlib import import_module
-import sys
 from pathlib import Path
+import sys
 
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from support.pipeline._shared import read_json
-from support.start._study import existing, parser, read_handoff, run, stage_folder
+from support.start._study import parser, read_handoff, run, stage_folder
 
-SELECTION_VERSION = import_module('🔴01-selection.code.image_selection._01_05_selection_identity').VERSION
-_convert_dicom = import_module('🔴03-bids.code._02_03_convert_dicom')
-EVIDENCE = _convert_dicom.EVIDENCE
-convert_images = _convert_dicom.convert_images
+source = import_module('🔴03-bids.code._02_25_original_to_bids')
 
 
-def input_paths(args):
-    nifti_dir = args.nifti_dir
-    if not args.dicom and not nifti_dir:
-        previous = read_handoff(args.study, nifti=True)
-        if previous:
-            nifti_dir = previous.root
-    nifti_dir = (nifti_dir or args.study / 'nifti_from_dicom').expanduser().resolve()
-    receipt = args.selection or args.study / '01-selection/images/07.run-manifest.json'
-    if not args.selection and not receipt.is_file() and not args.dicom:
-        manifest = nifti_dir / EVIDENCE / 'conversion.json'
-        if manifest.is_file():
-            receipt = existing(read_json(manifest)['selection'])
-    return nifti_dir, receipt.expanduser().resolve()
-
-
-def conversion_inputs(args, selection):
-    if not selection.is_file() or read_json(selection).get('kind') != SELECTION_VERSION:
-        raise ValueError('BIDS conversion requires the Step 1 Image ID mapping. Run Step 1 or supply its receipt with --selection.')
-    return args.bids or args.study / 'bids', existing(selection)
+def input_folder(study, explicit):
+    if explicit:
+        root = explicit.expanduser().absolute()
+        read_handoff(study, nifti=True, pinned=str(root / source.EVIDENCE / 'conversion.json'))
+        return root
+    nested = study / 'nifti_from_dicom'
+    previous = read_handoff(study, nifti=True)
+    candidates = [study, nested]
+    if previous and previous.root not in candidates:
+        candidates.append(previous.root)
+    roots = [root for root in candidates if source.has_participants(root)]
+    if len(roots) > 1:
+        raise ValueError('Participant folders found in multiple input locations. Specify NIFTI_DIR.')
+    if roots:
+        return roots[0]
+    return previous.root if previous else nested
 
 
 def bids(args):
-    with stage_folder(args.study, '02-bids'):
-        nifti_dir, selection_path = input_paths(args)
-        bids_root, receipt = conversion_inputs(args, selection_path)
-        bids_root = bids_root.expanduser()
-        if bids_root.is_symlink():
-            raise ValueError('Conversion requires a new BIDS destination. Run Step 4A for an existing dataset.')
-        convert_images(args, bids_root.resolve(), nifti_dir, receipt)
+    study = args.study
+    for path in (study / 'metadata', study / '02-bids', study / '02-bids/.running.lock'):
+        if path.is_symlink():
+            raise ValueError(f'Redirected study path: {path}')
+    with stage_folder(study, '02-bids'):
+        original = input_folder(study, args.nifti_dir)
+        destination = (args.bids or study / 'bids').expanduser().absolute()
+        count, mapping = source.rename_to_bids(study, original, destination)
+        print(f'Renamed {count} acquisitions. See {mapping}')
 
 
 def main():
     cli = parser(__doc__)
     cli.set_defaults(action='convert')
     cli.add_argument('nifti_dir', metavar='NIFTI_DIR', nargs='?', type=Path,
-                     help='Participant NIfTI input (default: study/nifti_from_dicom)')
-    cli.add_argument('--selection', type=Path, help='Step 1 selection receipt')
-    cli.add_argument('--dicom', type=Path, help='Extracted DICOM root for direct conversion')
-    cli.add_argument('--bids', type=Path, help='New BIDS destination')
+                     help='Participant folders (auto-detected in the study or the recorded Step 2 output)')
+    cli.add_argument('--bids', type=Path, help='New BIDS destination on the same filesystem')
     args = cli.parse_intermixed_args()
     if str(args.nifti_dir) in ('original', 'nifti', 'convert', 'bind') and not args.nifti_dir.is_dir():
-        cli.error('Step 3 takes the study folder and optionally a NIfTI directory. Run Step 4A to verify pairs.')
-    if args.nifti_dir is not None and args.dicom:
-        cli.error('Choose one conversion source: NIFTI_DIR or --dicom.')
+        cli.error('Step 3 takes the study folder and optionally a NIfTI directory.')
     run(cli, bids, args=args, stage='03-bids')
 
 

@@ -320,7 +320,7 @@ def test_v4_pair_layout_preserves_cross_date_and_reused_t1(tmp_path, direct_dico
     command = Path(__file__).resolve().parents[2] / '🔴03-bids/code/02_00_prepare_bids.py'
     args = [sys.executable, str(command), str(tmp_path)]
     if direct_dicom:
-        subprocess.run([*args, '--dicom', dicom], check=True)
+        assert direct.convert(receipt, dicom, tmp_path / 'bids') == (3, 3)
     else:
         step2 = Path(__file__).resolve().parents[2] / '🔴02-dicom-to-nifti/code/02_00_convert_dicom.py'
         subprocess.run([sys.executable, step2, tmp_path, '--dicom', dicom], check=True)
@@ -328,7 +328,17 @@ def test_v4_pair_layout_preserves_cross_date_and_reused_t1(tmp_path, direct_dico
         assert sorted(p.name for p in prepared.glob('T1/*')) == [
             '999_S_9999_T1_2019-12-30_I100.json', '999_S_9999_T1_2019-12-30_I100.nii.gz']
         assert len(list(prepared.glob('EPI/*.nii.gz'))) == 2
+        manifest = prepared.parent / direct.EVIDENCE / 'conversion.json'
+        saved = manifest.read_bytes()
+        manifest.write_bytes(saved + b' ')
+        failure = subprocess.run(args, text=True, capture_output=True)
+        assert failure.returncode and 'Study output changed' in failure.stderr
+        assert not (tmp_path / 'metadata/bids_path_mapping.json').exists()
+        manifest.write_bytes(saved)
+        # Even managed Step 2 results can be renamed while Step 1 is unavailable.
+        parked = receipt.rename(tmp_path / 'parked-receipt.json')
         subprocess.run(args, check=True)
+        parked.rename(receipt)
     dataset = tmp_path / 'bids'
     evidence = read(metadata.verify_conversion(dataset, receipt))
     assert len(evidence) == 4 and {r['SOURCE_IMAGE_ID'] for r in evidence} == {'100', '200', '201'}
@@ -364,7 +374,6 @@ def test_philips_repair_is_pinned_to_mapped_epi_and_stage_one_nfq(tmp_path, use_
     from test_image_selection import collection, selection
     from test_source_qc import quality, spine, step
 
-    convert_original_to_bids = import_module('🔴03-bids.code._02_25_original_to_bids').convert_original_to_bids
     binding = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_26_bind_pairs')
     _, _, _, _, template = fixture(tmp_path)
     original = tmp_path / 'nifti_from_dicom'
@@ -411,7 +420,8 @@ def test_philips_repair_is_pinned_to_mapped_epi_and_stage_one_nfq(tmp_path, use_
     receipt = selected / selection.NAMES['receipt']
 
     dataset = tmp_path / 'bids'
-    assert convert_original_to_bids(receipt, original, dataset) == (3, 3)
+    step3 = Path(__file__).resolve().parents[2] / '🔴03-bids/code/02_00_prepare_bids.py'
+    subprocess.run([sys.executable, step3, tmp_path], check=True)
     hashes = metadata.verify_conversion(dataset, receipt)
     assert 'philips_nfq' not in json.loads((dataset / direct.EVIDENCE / 'conversion.json').read_text())
     raw, = dataset.glob('sub-*/ses-EPII200T1I100/func/*.json')
@@ -427,7 +437,8 @@ def test_philips_repair_is_pinned_to_mapped_epi_and_stage_one_nfq(tmp_path, use_
     subprocess.run(args, check=True)
     out = tmp_path / '02-bids/binding'
     prepared = out / 'metadata'
-    evidence = json.loads((prepared / 'preparation.json').read_text())['philips_nfq']
+    report = json.loads((prepared / 'preparation.json').read_text())
+    evidence = report['philips_nfq']
     audit = evidence['repairs']['200']
     assert set(evidence['repairs']) == {'200', '201'} and evidence['sha256'] == sha(nfq)
     assert not evidence['unresolved']
@@ -435,10 +446,14 @@ def test_philips_repair_is_pinned_to_mapped_epi_and_stage_one_nfq(tmp_path, use_
     target = prepared / raw.relative_to(dataset)
     held = json.loads((prepared / unsigned.relative_to(dataset)).read_text())
     assert 'PhaseEncodingDirection' not in held and held['SliceTiming'] == [0, .5, 1, 1.5]
-    assert audit['nfq_row'] == 2 and audit['original_json_sha256'] == sha(raw)
+    staged = {**json.loads(raw.read_text()), 'TaskName': 'rest'}
+    direct.save(tmp_path / 'before-timing.json', staged)
+    sidecar = report['sidecars'][str(raw.relative_to(dataset))]
+    assert sidecar == dict(original_json_sha256=sha(raw), repaired_json_sha256=sha(target))
+    assert audit['nfq_row'] == 2 and audit['original_json_sha256'] == sha(tmp_path / 'before-timing.json')
     assert audit['repaired_json_sha256'] == sha(target)
     content = target.read_bytes()
-    assert json.loads(content) == {**json.loads(raw.read_text()), 'SliceTiming': [0, .5, 1, 1.5]}
+    assert json.loads(content) == {**staged, 'SliceTiming': [0, .5, 1, 1.5]}
     assert not list(prepared.rglob('*.nii*')) and not list(prepared.rglob('*.before-*.json'))
     plan, = json.loads((out / binding.NAMES['plans']).read_text())
     verified = binding.verify_plan(out / binding.NAMES['receipt'], plan['epi_key'])
@@ -471,8 +486,8 @@ def test_philips_repair_is_pinned_to_mapped_epi_and_stage_one_nfq(tmp_path, use_
         metadata.prepare_metadata(dataset, proof, hashes, out, philips_nfq=source)
     with pytest.raises(ValueError, match='fingerprint changed'):
         binding.verify_plan(out / binding.NAMES['receipt'], plan['epi_key'])
-    src, = original.glob('*/EPI/*I200.json')
-    assert 'SliceTiming' not in json.loads(src.read_text())
+    assert not list(original.glob('*/EPI/*I200.json'))
+    assert 'SliceTiming' not in json.loads(raw.read_text())
     assert {p: sha(p) for p in dataset.rglob('*') if p.is_file()} == baseline
 
 
