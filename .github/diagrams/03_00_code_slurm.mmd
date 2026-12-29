@@ -14,7 +14,6 @@ config:
 flowchart TB
     participant["03_07<br/>MRIQC arrays"]
     group["03_08<br/>Group report"]
-    outliers["03_09<br/>Outlier flags"]
     filter["03_10<br/>BIDS filters"]
     jobs["03_11<br/>fMRIPrep arrays"]
     errors["03_12<br/>Classify failures"]
@@ -23,7 +22,6 @@ flowchart TB
     nosyn["03_15<br/>Retry without SyN"]
 
     participant -. results .-> group
-    participant -. pooled IQMs .-> outliers
     filter -. filters .-> jobs
     jobs -. job logs .-> errors
     errors -. failure report .-> retry
@@ -31,4 +29,4 @@ flowchart TB
     retry -. split retry list .-> nosyn
 
     classDef statmind fill:#AFE1A6,stroke:#38723F,color:#16391B,stroke-width:2px
-    class participant,group,outliers,filter,jobs,errors,retry,syn,nosyn statmind
+    class participant,group,filter,jobs,errors,retry,syn,nosyn statmind

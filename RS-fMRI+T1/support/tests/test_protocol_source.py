@@ -27,7 +27,8 @@ def checkout(tmp_path):
     # also lists files that were subsequently archived or replaced.
     stage_roots = sorted(path.name for path in ROOT.glob('🔴0[0-8]-*') if path.is_dir())
     pins = {}
-    for entry in git(ROOT, 'ls-files', '--stage', '-z', '--', 'support/pipeline/', *stage_roots).split(b'\0'):
+    for entry in git(ROOT, 'ls-files', '--stage', '-z', '--', 'support/pipeline/', 'support/reproducibility/thread_trials/',
+                     'support/docs/00_21_compare_thread_settings.md', *stage_roots).split(b'\0'):
         if entry.startswith(b'160000 '):
             header, name = entry.decode().split('\t', 1)
             pins[name] = header.split()[1]
@@ -58,7 +59,7 @@ def test_fresh_native_checkout_needs_no_upstream_git_or_network(checkout):
     assert result['distribution'] == 'integrated-source'
     assert result['protocol_clean']
     assert result['protocol_files'] == source.inspect_protocol(ROOT)['protocol_files']
-    assert (root / '🔴03-bids/code/_02_03_convert_dicom.py').is_file()
+    assert (root / '🔴02-dicom-to-nifti/code/_02_03_convert_dicom.py').is_file()
     assert not (root / '🔴03-bids/dcm2niix').exists()
     assert not (root / '🔴01-selection/setup_account').exists()
     atlas = root / '🔴05-postprocessing-XCP-D/code/atlas_bold'
@@ -93,7 +94,7 @@ def test_current_sources_have_one_stable_identity_and_ignore_navigation(checkout
     repo, root = checkout
     before = source.inspect_protocol(root)
     names = source.source_layout(root)
-    assert names[root / '🔴03-bids/code/_02_03_convert_dicom.py'].endswith('/convert.py')
+    assert names[root / '🔴02-dicom-to-nifti/code/_02_03_convert_dicom.py'].endswith('/convert.py')
     assert all(path.is_file() and not path.is_symlink() for path in names)
     (root / '🔴01-selection/README.md').write_text('# Navigation only\\n')
     assert before == source.inspect_protocol(root)
@@ -116,7 +117,7 @@ def test_provenance_rejects_invalid_and_ambiguous_names(checkout):
 
 def test_redirected_source_cannot_stand_in_for_a_real_module(checkout):
     repo, root = checkout
-    path = root / '🔴03-bids/code/_02_03_convert_dicom.py'
+    path = root / '🔴02-dicom-to-nifti/code/_02_03_convert_dicom.py'
     target = repo / 'copy.py'
     path.rename(target)
     path.symlink_to(target)
@@ -132,7 +133,7 @@ def test_untracked_source_and_staged_deletion_are_rejected(checkout):
     with pytest.raises(ValueError, match='uncommitted source'):
         source.inspect_protocol(root)
     extra.unlink()
-    for name in ('🔴01-selection/code/source_qc', '🔴04-preprocessing-fMRIPrep/a-preparation/code/session_qc',
+    for name in ('🔴01-selection/code/source_qc', '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/session_qc',
                  '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing'):
         extra = root / name / 'unreviewed.py'
         extra.write_text('# Synthetic unreviewed module in a canonical method directory.\n')

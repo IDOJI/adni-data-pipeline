@@ -18,7 +18,7 @@ if not __package__:
 HERE = Path(__file__).resolve().parent
 from support.pipeline._shared import finish, new_output, read, sha, snapshot, unchanged, verify_bundle, write
 from support.workflow._pairing_cohort import ARMS, PLAN_FIELDS, RECEIPT, SEED, compare, pilot, verify_inputs
-proof_files = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_26_bind_pairs').proof_files
+from support.pipeline._shared import proof_files
 
 
 def directory(path):

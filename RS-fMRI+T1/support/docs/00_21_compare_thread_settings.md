@@ -2,9 +2,13 @@
 
 Compare OpenMP and ITK thread limits across full sessionwise fMRIPrep and XCP-D runs. The optional experiment uses isolated copies and leaves the production `fixed-seed-v1` settings intact.
 
+[![The trial runner executes and compares thread settings. The priority launcher can start a frozen copy of the runner.](../../../.github/diagrams/04_00_code_threads.png)](../../../.github/diagrams/04_00_code_threads.png)
+
+[Mermaid source](../../../.github/diagrams/04_00_code_threads.mmd) · [Thread trial code](../reproducibility/thread_trials/)
+
 ## Prepare the experiment
 
-Copy the [example configuration](../code/thread_reproducibility.example.json) outside the repository. Set a new external `root`, a shared compute root with the five-subject limit, and the production status files. For each representative case, supply a one-visit configuration, its matching manifest and a successful fMRIPrep receipt with zero exit code and unchanged inputs. Supply the XCP-D configuration, FreeSurfer license and installed digest-pinned images.
+Copy the [example configuration](../reproducibility/thread_trials/thread_reproducibility.example.json) outside the repository. Set a new external `root`, a shared compute root with the five-subject limit, and the production status files. For each representative case, supply a one-visit configuration, its matching manifest and a successful fMRIPrep receipt with zero exit code and unchanged inputs. Supply the XCP-D configuration, FreeSurfer license and installed digest-pinned images.
 
 Keep input data, seeds including skull stripping, scientific settings, templates, atlas, image digests, CPU budget and memory fixed. Change only `--omp-nthreads`, `OMP_NUM_THREADS` and `ITK_GLOBAL_DEFAULT_NUMBER_OF_THREADS`. BLAS and NumExpr stay at one thread. With a 12-CPU budget, `[1, 2, 4, 8, 12]` is an example candidate list. Even one numerical thread permits parallel workflow processes.
 
@@ -17,7 +21,7 @@ Reserve space for all derivatives and one trial’s scratch. Each trial gets fre
 From `RS-fMRI+T1/`, initialize once, then inspect the plan and blockers. The root must match the configuration.
 
 ```sh
-runner=🔴05-postprocessing-XCP-D/code/reproducibility/04_13_test_threads.py
+runner=support/reproducibility/thread_trials/00_27_test_threads.py
 experiment=/ABS/new-thread-experiment
 python "$runner" init --config /ABS/experiment.json &&
 python "$runner" run --root "$experiment"
@@ -39,11 +43,11 @@ Preserve the Python environment and frozen source hashes. Review controller and 
 
 ## Optional priority admission
 
-Use the recorded frozen runner with the [priority launcher](../code/reproducibility/04_14_priority.py). Confirm the old worker has released its lock. Review the plan before adding `--execute`.
+Use the recorded frozen runner with the [priority launcher](../reproducibility/thread_trials/00_28_priority.py). Confirm the old worker has released its lock. Review the plan before adding `--execute`.
 
 ```sh
-priority=🔴05-postprocessing-XCP-D/code/reproducibility/04_14_priority.py
-frozen=/ABS/frozen-source/🔴05-postprocessing-XCP-D/code/reproducibility/04_13_test_threads.py
+priority=support/reproducibility/thread_trials/00_28_priority.py
+frozen=/ABS/frozen-source/support/reproducibility/thread_trials/00_27_test_threads.py
 python "$priority" --root "$experiment" --runner "$frozen"
 ```
 

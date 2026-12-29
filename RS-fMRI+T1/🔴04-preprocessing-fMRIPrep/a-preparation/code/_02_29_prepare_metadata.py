@@ -1,12 +1,12 @@
 """Validate the conversion and prepare only evidence-backed sidecars outside the BIDS dataset."""
 from importlib import import_module
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from support.pipeline import _scan_contract as conversion
 from support.pipeline._shared import proof_files, read, read_json, sha, unchanged
 
-conversion = import_module('🔴03-bids.code._02_03_convert_dicom')
-original = import_module('🔴03-bids.code._02_25_original_to_bids')
 EVIDENCE = conversion.EVIDENCE
 HASH_FIELDS = conversion.HASH_FIELDS
 image_id = conversion.image_id
@@ -50,6 +50,30 @@ def _selected_paths(dataset, proof, evidence):
     return expected
 
 
+def _verify_enrichment(directory, row, source, meta):
+    """Replay the exact Step 3 additions from the archived converter output."""
+    iid = row['SOURCE_IMAGE_ID']
+    path = directory / 'original-json' / f'I{iid}.json'
+    if path.resolve() != path or not path.is_file() or sha(path) != row['ORIGINAL_JSON_SHA256']:
+        raise ValueError('Original JSON changed or is missing for I' + iid)
+    raw = read_json(path)
+    if not isinstance(raw, dict):
+        raise ValueError('Expected an original JSON object for I' + iid)
+    expected = conversion.bids_metadata(raw, source)
+    if json.dumps(expected, sort_keys=True, allow_nan=False) != json.dumps(meta, sort_keys=True, allow_nan=False):
+        raise ValueError('BIDS sidecar differs from the verified Step 3 fields for I' + iid)
+
+
+def _verify_dicom(directory, row):
+    iid = row['SOURCE_IMAGE_ID']
+    path = directory / 'series' / f'I{iid}.json'
+    if path.resolve() != path or not path.is_file() or sha(path) != row['DICOM_MANIFEST_SHA256']:
+        raise ValueError('DICOM source evidence changed for I' + iid)
+    source = read_json(path)
+    if (source['image_id'], source['series_uid']) != (iid, row['SERIES_UID']) or not source['instances']:
+        raise ValueError('DICOM source identity differs for I' + iid)
+
+
 def verify_conversion(dataset, receipt):
     directory = dataset / EVIDENCE
     run = read_json(directory / 'conversion.json')
@@ -58,6 +82,9 @@ def verify_conversion(dataset, receipt):
         raise ValueError('BIDS was organized without a Stage 1 selection. Convert the NIfTI files into a fresh '
                          'BIDS directory with the selection receipt before binding.')
     renamed = run.get('source_layout') == 'Renamed'
+    version = run.get('sidecar_fields_version', 0)
+    if type(version) is not int or version not in (0, 1) or (version and not renamed):
+        raise ValueError('Unsupported Step 3 sidecar fields version.')
     provenance = run['step2'] if renamed else run
     if renamed and receipt is None:
         raise ValueError('Renamed images require a current Step 1 selection receipt.')
@@ -96,15 +123,20 @@ def verify_conversion(dataset, receipt):
             if (row['SOURCE_IMAGE_ID'] != source['IMAGE_ID'] or row['SOURCE_PTID'] != source['PTID']
                     or row['STUDY_DATE'] != source['MRI_STUDY_DATE'] or row['MODALITY'] != source['MODALITY']
                     or row['ORIGINAL_NIFTI'] != str(conversion.original_stem(source).with_suffix('.nii.gz'))
-                    or row['ORIGINAL_JSON_SHA256'] != row['CONVERTED_JSON_SHA256']):
+                    or (not version and row['ORIGINAL_JSON_SHA256'] != row['CONVERTED_JSON_SHA256'])):
                 raise ValueError('Original acquisition or sidecar differs from the selected pair for I' + iid)
-            if (not isinstance(meta, dict) or meta.get('SeriesInstanceUID') != source['SERIES_UID']
+            can_restore = version == 1 and provenance is not None and row['DICOM_MANIFEST_SHA256']
+            if (not isinstance(meta, dict) or ('SeriesInstanceUID' not in meta and not can_restore)
+                    or meta.get('SeriesInstanceUID', source['SERIES_UID']) != source['SERIES_UID']
                     or row['SERIES_UID'] != source['SERIES_UID']):
                 raise ValueError('Missing or conflicting SeriesInstanceUID for I' + iid)
-            signature = row['NIFTI_SHA256'], row['CONVERTED_JSON_SHA256'], row['DICOM_MANIFEST_SHA256']
+            if version:
+                _verify_enrichment(directory, row, source, meta)
+            signature = (row['NIFTI_SHA256'], row['ORIGINAL_JSON_SHA256'],
+                         row['CONVERTED_JSON_SHA256'], row['DICOM_MANIFEST_SHA256'])
             if signatures.setdefault(iid, signature) != signature:
                 raise ValueError('Conflicting copies of the same acquisition for I' + iid)
-            original.bids_sidecar(output, meta, source, external=provenance is None)
+            conversion.bids_sidecar(output, meta, source, external=provenance is None)
         elif meta.get('ImageID') != iid or meta.get('SeriesInstanceUID', '') != row['SERIES_UID']:
             raise ValueError('Image ID or series UID changed at the recorded BIDS path for I' + iid)
         if run.get('session_scheme') == 'image_ids':
@@ -117,12 +149,7 @@ def verify_conversion(dataset, receipt):
                 continue  # An externally prepared Original pair has no DICOM instance manifest.
         if renamed and provenance is None and not row['DICOM_MANIFEST_SHA256']:
             continue
-        path = directory / 'series' / ('I' + iid + '.json')
-        if path.resolve() != path or sha(path) != row['DICOM_MANIFEST_SHA256']:
-            raise ValueError('DICOM source evidence changed for I' + iid)
-        source = read_json(path)
-        if (source['image_id'], source['series_uid']) != (iid, row['SERIES_UID']) or not source['instances']:
-            raise ValueError('DICOM source identity differs for I' + iid)
+        _verify_dicom(directory, row)
     return hashes
 
 
@@ -151,7 +178,7 @@ def _repair_sources(direction, timing, proof):
 
 
 def prepare_metadata(dataset, proof, hashes, out, *, philips_nfq=None):
-    """Stage BOLD JSON only. Keep original images and the conversion receipt unchanged."""
+    """Stage verified sidecar changes outside BIDS, including missing acquisition UIDs."""
     dataset, out = Path(dataset).resolve(), Path(out).resolve()
     if out.is_relative_to(dataset) or dataset.is_relative_to(out):
         raise ValueError('Keep preparation outputs separate from the BIDS dataset.')
@@ -159,25 +186,39 @@ def prepare_metadata(dataset, proof, hashes, out, *, philips_nfq=None):
     records = [r for r in evidence if r['MODALITY'] == 'EPI']
     run = read_json(dataset / EVIDENCE / 'conversion.json')
     shared = _shared_task(dataset, run) if run.get('source_layout') == 'Renamed' else None
+    enriched = shared and run.get('sidecar_fields_version') == 1
+    staged = evidence if enriched else records
+    if enriched:
+        selected = _selected_paths(dataset, proof, evidence)
     out.mkdir(parents=True, exist_ok=True)
     target = out / 'metadata'
     prepared, originals = {}, {}
     with TemporaryDirectory(dir=out, prefix='.prepare-') as tmp:
         stage, publish = Path(tmp) / 'work', Path(tmp) / 'metadata'
         publish.mkdir()
-        for record in records:
+        for record in staged:
             rel = Path(record['BIDS_NIFTI']).with_suffix('').with_suffix('.json')
             source = dataset / rel
+            suffix = '_bold.json' if record['MODALITY'] == 'EPI' else '_T1w.json'
             if (rel.is_absolute() or '..' in rel.parts or source.resolve() != source or rel in originals
-                    or not rel.name.endswith('_bold.json') or not record['SOURCE_IMAGE_ID'].isdecimal()):
-                raise ValueError('Unexpected or duplicate BOLD path in the conversion evidence.')
+                    or not rel.name.endswith(suffix) or not record['SOURCE_IMAGE_ID'].isdecimal()):
+                raise ValueError('Unexpected or duplicate sidecar path in the conversion evidence.')
             copy = stage / rel
             copy.parent.mkdir(parents=True, exist_ok=True)
             copy.write_bytes(source.read_bytes())
             originals[rel] = record['CONVERTED_JSON_SHA256']
             if sha(copy) != originals[rel]:
-                raise ValueError('BOLD sidecar changed before preparation.')
-            if shared:
+                raise ValueError('Sidecar changed before preparation.')
+            if enriched:
+                meta = read_json(copy)
+                if 'SeriesInstanceUID' not in meta:
+                    uid = selected[record['BIDS_NIFTI']]['SERIES_UID']
+                    if run['step2'] is None or not record['DICOM_MANIFEST_SHA256'] or record['SERIES_UID'] != uid:
+                        raise ValueError('Missing independent evidence for SeriesInstanceUID.')
+                    _verify_dicom(dataset / EVIDENCE, record)
+                    conversion.save(copy, {**meta, 'SeriesInstanceUID': uid})
+                    record['CONVERTED_JSON_SHA256'] = sha(copy)
+            elif shared:
                 meta = read_json(copy)
                 if 'ImageID' not in meta or not meta.get('TaskName'):
                     meta.setdefault('ImageID', record['SOURCE_IMAGE_ID'])
@@ -188,13 +229,13 @@ def prepare_metadata(dataset, proof, hashes, out, *, philips_nfq=None):
         timing = philips_repairs(stage, proof, records, philips_nfq, images_root=dataset)
         tables = _repair_sources(direction, timing, proof)
         changed = {}
-        for record in records:
+        for record in staged:
             rel = Path(record['BIDS_NIFTI']).with_suffix('').with_suffix('.json')
             before, after = originals[rel], record['CONVERTED_JSON_SHA256']
             if before == after:
                 continue
             if sha(stage / rel) != after or sha(dataset / rel) != before:
-                raise ValueError('BOLD sidecar changed during preparation.')
+                raise ValueError('Sidecar changed during preparation.')
             (publish / rel).parent.mkdir(parents=True, exist_ok=True)
             (stage / rel).rename(publish / rel)
             prepared[dataset / rel] = target / rel
@@ -209,8 +250,10 @@ def prepare_metadata(dataset, proof, hashes, out, *, philips_nfq=None):
         if shared:
             sources['task_metadata'] = shared
             for row in evidence:
+                iid = row['SOURCE_IMAGE_ID']
+                if enriched:
+                    sources[f'archived_json_{iid}'] = dataset / EVIDENCE / 'original-json' / f'I{iid}.json'
                 if row['DICOM_MANIFEST_SHA256']:
-                    iid = row['SOURCE_IMAGE_ID']
                     sources[f'dicom_{iid}'] = dataset / EVIDENCE / 'series' / f'I{iid}.json'
         for n, path in enumerate(sorted(tables)):
             sources[f'repair_source_{n}'] = Path(path)

@@ -6,29 +6,21 @@ config:
     fontSize: "18px"
   flowchart:
     diagramPadding: 8
-    nodeSpacing: 10
-    rankSpacing: 26
+    nodeSpacing: 20
+    rankSpacing: 34
     padding: 7
-    wrappingWidth: 160
+    wrappingWidth: 235
 ---
 flowchart TB
-    A["06_00<br/>Review cohort"] --> B["03_01<br/>Dispatch"]
-    B -->|iqms| IQ["imaging.py<br/>cohort_iqms"]
-    B -->|preview or finalize| FI["imaging.py<br/>review_cohort"]
-    B -->|clinical| CL["03_01<br/>clinical_qc"]
-    IQ --> SE["00_19<br/>IQM runner"]
-    SE --> R["03_09<br/>Flag IQMs"]
-    FI --> S["04_01<br/>Load QC backend"]
-    S --> P["04_02<br/>Aggregate"]
-    P -->|Euler QC| EU["06_04<br/>Euler flags"]
-    P --> VE["Review list<br/>and preview"]
-    VE -->|finalize only| FI_OUT["Final imaging<br/>decisions"]
-    FI_OUT -. included runs .-> V
-    CL --> V["06_06<br/>Match visits"]
-    CL --> U["06_07<br/>Audit cohort"]
-    V -. matches .-> U
+    start["06_00 · Review cohort"] --> dispatch["06_11 · Choose a review"]
+    dispatch -->|iqms| runner["00_19 · Run IQM checks"]
+    dispatch -->|preview or finalize| review["Read XCP-D results<br/>and imaging metrics"]
+    dispatch -->|clinical| visits["06_06 · Match visits"]
+    runner --> flags["06_08 · Flag outliers"]
+    review -. decisions .-> audit["06_07 · Audit inclusion"]
+    visits -. matches .-> audit
 
     classDef statmind fill:#AFE1A6,stroke:#38723F,color:#16391B,stroke-width:2px
-    class R,EU statmind
+    class flags statmind
     classDef project fill:#FFEB91,stroke:#846914,color:#3E3106,stroke-width:2px
-    class A,B,IQ,FI,CL,SE,S,P,V,U,VE,FI_OUT project
+    class start,dispatch,runner,review,visits,audit project

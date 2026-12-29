@@ -10,13 +10,13 @@
 
 Step 4A reads the last successful [BIDS conversion](../../../🔴03-bids/README.md) and the [Step 1 QC records](../../../🔴01-selection/docs/01_02_check_source_quality.md). For an [existing dataset](02_08_verify_image_pairs.md#bind-an-existing-dataset), supply the BIDS path and conversion evidence.
 
-1. Check the selected images against the conversion records and inspect the BOLD sidecars. Recover a missing phase-encoding direction or [Philips slice timing](02_05_restore_philips_slice_timing.md) only when the source evidence supports a unique result. The raw BIDS files stay intact.
+1. Check the selected images against the conversion records. For new Step 3 datasets, verify the original JSON hashes and reproduce the added fields. Restore a missing series UID in a working copy only when Step 1 and the Step 2 DICOM evidence agree.
 2. Verify each BOLD–T1w pair against the selected Image IDs, acquisition dates, series UIDs and file hashes. Record the verified inputs in a binding receipt.
 3. [Read the decision](02_08_verify_image_pairs.md#read-the-decision) for each pair. Step 4B uses only pairs marked `PREPROCESSING_READY`.
 
 ## Review the metadata
 
-For paired Step 3 conversions, check `metadata/preparation.json` in the binding folder for repair evidence. Step 4A copies only repaired sidecars to `metadata/`. Step 4B uses these copies when staging the corresponding pairs.
+Step 4A recovers a missing BOLD phase-encoding direction or [Philips slice timing](02_05_restore_philips_slice_timing.md) only when the evidence supports a unique result. Check `metadata/preparation.json` in the binding folder. Step 4B uses the prepared BOLD or T1w sidecar copies from `metadata/` when available. The BIDS files stay intact.
 
 Step 4A finds the source tables automatically. To check specific source paths, append `--mayo-qc PATH` or `--philips-nfq PATH` to the [Step 4A command](../README.md#run). Each file must match the Step 1 record. All recorded NFQ exports are checked for conflicting matches. Use a fresh `--binding-dir` when changing the settings of an existing preparation.
 
@@ -28,4 +28,4 @@ Step 4A checks the recorded Mayo GO/2 and MRIQC rows against the Image ID, parti
 
 ## Source
 
-The Philips timing parser and the session QC tools used in Step 4B include code from the [statMIND ADNI fMRI protocol](https://github.com/statMINDlab/ADNI_fMRI_protocol/tree/e8ed72ce1bd4e471a422ec4886ea536f5bb6f5c3). See the [project adaptations](../../../support/NOTICE.md).
+The Philips timing parser includes code from the [statMIND ADNI fMRI protocol](https://github.com/statMINDlab/ADNI_fMRI_protocol/tree/e8ed72ce1bd4e471a422ec4886ea536f5bb6f5c3). See the [project adaptations](../../../support/NOTICE.md).

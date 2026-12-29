@@ -1,0 +1,210 @@
+"""Convert selected DICOM series and preserve dcm2niix sidecars byte for byte."""
+from collections import Counter, defaultdict
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+from tempfile import TemporaryDirectory
+
+import pydicom
+
+from support.pipeline._scan_contract import (
+    AUDIT_FIELDS, EVIDENCE, ORIGINAL_HASH_FIELDS, PARTICIPANT, HeldSeries,
+    image_id, original_stem, save, scan_date, selected_rows, validate_image, write_evidence,
+)
+from support.pipeline._shared import new_output, proof_files, read, sha
+from support.start._study import save_handoff, selection_receipt
+
+HEADER_TAGS = ['SeriesInstanceUID', 'SOPInstanceUID', 'Modality', 'PatientID', 'StudyDate',
+               'AcquisitionDate', 'AcquisitionDateTime']
+
+
+def source_index(root, ids):
+    if not root.is_dir():
+        raise ValueError(f'Missing extracted DICOM directory: {root}')
+    locations = defaultdict(list)
+
+    def report_error(error):
+        raise error  # An unreadable branch could contain a second copy of a selected series.
+
+    for parent, directories, _ in os.walk(root, onerror=report_error):
+        for name in directories:
+            if re.fullmatch(r'[Ii]?[0-9]+', name):
+                iid = image_id(name)
+                if iid in ids:
+                    path = Path(parent) / name
+                    # A bare number can also name a delivery batch above the participant.
+                    if name.isdigit() and not any(PARTICIPANT.fullmatch(part) for part in
+                                                  (root.name, *path.parent.relative_to(root).parts)):
+                        continue
+                    locations[iid].append(path)
+    return locations
+
+
+def check_source_path(root, src, row):
+    """Identify the participant and scan date within the supplied download tree."""
+    parts = (root.name, *src.parent.relative_to(root).parts)
+    participants = {part for part in parts if PARTICIPANT.fullmatch(part)}
+    if src.resolve() != src or participants != {row['PTID']}:
+        raise HeldSeries('Source path is redirected or its participant identity disagrees with Stage 1')
+    dates = set()
+    for part in parts[parts.index(row['PTID']) + 1:]:
+        try:
+            dates.add(scan_date(part.split('_', 1)[0]))
+        except ValueError:
+            continue  # Series names and download wrappers can occur at any depth.
+    if dates != {row['MRI_STUDY_DATE']}:
+        raise HeldSeries('Missing, conflicting or mismatched acquisition date in the source path')
+
+
+def snapshot_series(src, inputs, row):
+    """Stage the exact bytes to convert and check every instance against the source registry."""
+    inputs.mkdir()
+    evidence = []
+    instances = set()
+    for path in sorted(src.rglob('*')):
+        if any(p.startswith('.') for p in path.relative_to(src).parts) or path.name.upper() == 'DICOMDIR':
+            continue
+        if path.is_symlink():
+            raise HeldSeries('Unexpected symbolic link in the source series')
+        if path.is_dir() and re.fullmatch(r'[Ii][0-9]+', path.name):
+            raise HeldSeries('Nested Image ID folder inside the source series')
+        if not path.is_file() or path.suffix.lower() in ('.txt', '.xml', '.json', '.csv'):
+            continue
+        staged = inputs / f'{len(evidence):07}.dcm'
+        shutil.copyfile(path, staged)
+        try:
+            header = pydicom.dcmread(staged, stop_before_pixels=True, specific_tags=HEADER_TAGS, force=True)
+            uid = str(header.SeriesInstanceUID or '')
+            instance = str(header.SOPInstanceUID or '')
+            dates = {scan_date(str(header[k].value)[:8]) for k in
+                     ('StudyDate', 'AcquisitionDate', 'AcquisitionDateTime') if k in header and header[k].value}
+        except (AttributeError, ValueError, EOFError) as exc:
+            raise HeldSeries(f'Unreadable DICOM identity in {path.name}') from exc
+        if (header.get('Modality') != 'MR' or uid != row['SERIES_UID'] or not uid or not header.SeriesInstanceUID.is_valid
+                or not instance or not header.SOPInstanceUID.is_valid or instance in instances):
+            raise HeldSeries('DICOM modality, series UID or unique instance identity disagrees')
+        if dates and dates != {row['MRI_STUDY_DATE']}:
+            raise HeldSeries('DICOM date differs from Stage 1')
+        patient = re.fullmatch(r'(?:ADNI[_-]?)?(\d{3})_?S_?(\d{4,})', str(header.get('PatientID', '')), re.I)
+        if patient and '_S_'.join(patient.groups()) != row['PTID']:
+            raise HeldSeries('DICOM participant differs from Stage 1')
+        filename_id = re.search(r'(?:^|_)I(\d+)(?:\.|$)', path.name, re.I)
+        if filename_id and image_id(filename_id[1]) != row['IMAGE_ID']:
+            raise HeldSeries('DICOM filename Image ID differs from its IDA folder')
+        instances.add(instance)
+        evidence.append(dict(file=str(path.relative_to(src)), sop_instance_uid=instance, sha256=sha(staged)))
+    if not evidence:
+        raise HeldSeries('No DICOM instances')
+    return evidence
+
+
+def reject_nonfinite(value):
+    raise ValueError(f'Non-finite JSON number: {value}')
+
+
+def convert_one(exe, src, row, work, logs, dataset, stem):
+    inputs, products = work / 'inputs', work / 'outputs'
+    files = snapshot_series(src, inputs, row)
+    products.mkdir()
+    options = ['-g', 'i', '-b', 'y', '-ba', 'y', '-z', 'y', '-w', '2', '-f', '%j']
+    with (logs / ('I' + row['IMAGE_ID'] + '.log')).open('w') as log:
+        result = subprocess.run([exe, *options, '-o', products, inputs], stdout=log, stderr=subprocess.STDOUT)
+    if result.returncode:
+        raise HeldSeries(f'dcm2niix exited with code {result.returncode}')
+    images = list(products.glob('*.nii*'))
+    if len(images) != 1 or not images[0].name.endswith('.nii.gz') or list(products.glob('*.bv*')):
+        raise HeldSeries('Expected one compressed MR image; review split, diffusion or missing outputs')
+    nii = images[0]
+    sidecar = nii.with_suffix('').with_suffix('.json')
+    # %j is read independently by dcm2niix from the input DICOMs.
+    if (not re.fullmatch(re.escape(row['SERIES_UID']) + r'(?:_[A-Za-z0-9_-]+)?', nii.name[:-7])
+            or set(products.glob('*.json')) != {sidecar}):
+        raise HeldSeries('Converter output UID or matching sidecar is ambiguous')
+    try:
+        meta = json.loads(sidecar.read_text(encoding='utf-8'), parse_constant=reject_nonfinite)
+    except ValueError as exc:
+        raise HeldSeries('Invalid converter sidecar JSON') from exc
+    validate_image(nii, meta, row)
+    source_record = logs / ('I' + row['IMAGE_ID'] + '.json')
+    save(source_record, dict(image_id=row['IMAGE_ID'], source_dir=str(src), series_uid=row['SERIES_UID'],
+                             options=options, instances=files))
+    output = dataset / (str(stem) + '.nii.gz')
+    output.parent.mkdir(parents=True, exist_ok=True)
+    nii.rename(output)
+    json_output = sidecar.rename(dataset / (str(stem) + '.json'))
+    return dict(ORIGINAL_NIFTI=str(output.relative_to(dataset)),
+                SOURCE_PTID=row['PTID'], STUDY_DATE=row['MRI_STUDY_DATE'], MODALITY=row['MODALITY'],
+                SOURCE_IMAGE_ID=row['IMAGE_ID'], SERIES_UID=row['SERIES_UID'],
+                NIFTI_SHA256=sha(output), CONVERTED_JSON_SHA256=sha(json_output), DICOM_MANIFEST_SHA256=sha(source_record))
+
+
+def convert(receipt, dicom, destination):
+    selection_hash = sha(receipt)
+    proof = proof_files(receipt)
+    rows = selected_rows(proof)
+    new_output(destination, [dicom, receipt.parent])
+    exe = shutil.which('dcm2niix')
+    if not exe:
+        raise ValueError('Install dcm2niix and put its executable on PATH.')
+    version = subprocess.run([exe, '--version'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    match = re.search(r'v?1\.0\.\d{8}', version.stdout)
+    if not match:
+        raise ValueError('Could not identify the installed dcm2niix version.')
+    locations = source_index(dicom, {r['IMAGE_ID'] for r in rows})
+    uids = Counter(r['SERIES_UID'] for r in rows)
+    audit_fields = [*AUDIT_FIELDS[:-1], 'original_nifti', 'dicom_source_dirs']
+    evidence, audits = [], []
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=destination.parent, prefix='.adni-convert-') as tmp:
+        dataset = Path(tmp) / 'dataset'
+        logs = dataset / EVIDENCE / 'series'
+        logs.mkdir(parents=True)
+        for row in rows:
+            iid = row['IMAGE_ID']
+            report = {key: row[key] for key in AUDIT_FIELDS[:5]}
+            report.update(status='held', reason='', original_nifti='')
+            matches = locations[iid]
+            report['dicom_source_dirs'] = json.dumps([str(p) for p in sorted(matches)], ensure_ascii=False)
+            audits.append(report)
+            try:
+                if not matches:
+                    report['status'] = 'missing_dicom'
+                    raise HeldSeries('Selected Image ID was not found in the download')
+                if len(matches) != 1:
+                    raise HeldSeries('Multiple source folders for the same Image ID')
+                src = matches[0]
+                check_source_path(dicom, src, row)
+                if not row['SERIES_UID'] or uids[row['SERIES_UID']] != 1:
+                    raise HeldSeries('Stage 1 series UID missing or ambiguous')
+                with TemporaryDirectory(dir=tmp) as work:
+                    record = convert_one(exe, src, row, Path(work), logs, dataset, original_stem(row))
+            except HeldSeries as exc:
+                report['reason'] = str(exc)
+                continue
+            evidence.append(record)
+            report.update(status='converted', original_nifti=record['ORIGINAL_NIFTI'])
+        write_evidence(dataset / EVIDENCE, evidence, audits, ORIGINAL_HASH_FIELDS, audit_fields,
+                       receipt, selection_hash, executable=exe, version=match.group(), session_scheme=None)
+        proof_files(receipt)
+        if sha(receipt) != selection_hash or destination.exists():
+            raise ValueError('Selection changed or output already exists. Use a fresh conversion directory.')
+        dataset.rename(destination)
+    return len(evidence), len(rows)
+
+
+def convert_images(args, destination, selection):
+    receipt, _ = selection_receipt(args.study, selection)
+    dicom = (args.dicom or args.study / 'LONI_download/sourcedata').expanduser().resolve()
+    done, total = convert(receipt, dicom, destination)
+    audit = destination / EVIDENCE / 'conversion-audit.tsv'
+    for row in read(audit):
+        if row['status'] != 'converted':
+            image = {'epi' if row['MODALITY'] == 'EPI' else 't1': row['IMAGE_ID']}
+            args.errors.add(row['reason'], status='Held', subject=row['PTID'], evidence=audit, **image)
+    print(f'Converted {done}/{total} Image IDs. See {audit}')
+    if done != total:
+        raise ValueError('Some images are held or missing. Review the conversion audit.')
+    save_handoff(args.study, args.action, destination, destination / EVIDENCE / 'conversion.json')

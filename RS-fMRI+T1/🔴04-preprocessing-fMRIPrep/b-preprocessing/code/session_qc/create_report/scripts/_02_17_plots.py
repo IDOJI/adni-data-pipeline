@@ -4,7 +4,7 @@ from pathlib import Path
 import plotly.express as px
 import ast
 import pandas as pd
-CONFIG = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.session_qc.create_report.scripts._02_15_report_config').CONFIG
+CONFIG = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.session_qc.create_report.scripts._02_15_report_config').CONFIG
 import os
 
 # Optional notebook-only dependencies

@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-STAGE = ROOT / "🔴05-postprocessing-XCP-D/code/reproducibility"
+STAGE = ROOT / "support/reproducibility/thread_trials"
 
 
 def load(name):
@@ -23,10 +23,17 @@ def load(name):
     return obj
 
 
-cmp = load("_04_16_compare_thread_trials.py")
-runner = load("04_13_test_threads.py")
-execution = load("_04_15_execute_thread_trials.py")
-priority = load("04_14_priority.py")
+cmp = load("_00_30_compare_thread_trials.py")
+runner = load("00_27_test_threads.py")
+execution = load("_00_29_execute_thread_trials.py")
+priority = load("00_28_priority.py")
+
+
+def test_frozen_sources_include_the_thread_trial_tools():
+    hashes = runner.source_files()
+    for tool in (runner, priority, execution, cmp):
+        path = Path(tool.__file__).resolve()
+        assert hashes[str(path.relative_to(ROOT))] == cmp.sha(path)
 
 
 def test_priority_capacity_preserves_five_and_checks_memory():
@@ -336,7 +343,7 @@ def test_idle_gate_respects_pending_queue_and_unknown_status(tmp_path, monkeypat
 
 
 def test_configuration_rejects_oversubscription_and_unreviewed_margins():
-    cfg = cmp.read(ROOT / "🔴05-postprocessing-XCP-D/code/thread_reproducibility.example.json")
+    cfg = cmp.read(STAGE / "thread_reproducibility.example.json")
     assert runner.validate_config(cfg)
     cfg["threads"] = [1, 16]
     with pytest.raises(ValueError, match="CPU budget"):
@@ -370,7 +377,7 @@ def test_report_selects_only_measured_passing_and_unconfounded_candidates(tmp_pa
 
 @pytest.mark.parametrize("cache", [None, "/ABSOLUTE/PATH/templateflow", "prepared"])
 def test_trial_inputs_use_only_optional_xcpd_templates(tmp_path, monkeypatch, cache):
-    cfg = cmp.read(STAGE.parent / "thread_reproducibility.example.json")
+    cfg = cmp.read(STAGE / "thread_reproducibility.example.json")
     cfg.update(root=str(tmp_path / "experiment"), shared_compute_root=str(tmp_path / "shared"),
                xcpd_config=str(tmp_path / "xcpd.json"))
     case, = cfg["cases"]
@@ -425,7 +432,7 @@ def test_trial_inputs_use_only_optional_xcpd_templates(tmp_path, monkeypatch, ca
 
 
 def test_dry_run_cannot_start_imaging(tmp_path, monkeypatch):
-    cfg = cmp.read(ROOT / "🔴05-postprocessing-XCP-D/code/thread_reproducibility.example.json")
+    cfg = cmp.read(STAGE / "thread_reproducibility.example.json")
     monkeypatch.setattr(runner, "verified_plan", lambda root: cfg)
     monkeypatch.setattr(runner, "idle_reasons", lambda plan: ["existing production"])
     monkeypatch.setattr(runner, "run_trial", lambda *a: pytest.fail("Dry run started imaging"))

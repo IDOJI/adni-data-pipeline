@@ -9,7 +9,7 @@ import json
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'support/pipeline'))
-_selection_identity = import_module('🔴01-selection.code.image_selection._01_05_selection_identity')
+from support.pipeline import _scan_contract as _selection_identity
 VERSION = _selection_identity.VERSION
 image_id = _selection_identity.image_id
 scan_date = _selection_identity.scan_date

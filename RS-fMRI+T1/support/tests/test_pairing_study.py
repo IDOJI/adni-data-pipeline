@@ -128,7 +128,19 @@ def test_two_real_bindings_and_incomplete_report(study, tmp_path):
         assert {entry['original'] for entry in arm_mapping} == set(copied)
         for entry in arm_mapping:
             assert not (root / entry['original']).exists()
-            assert sha(root / entry['bids']) == copied[entry['original']]
+            assert ('backup' in entry) == entry['original'].endswith('.json')
+            assert sha(root / entry.get('backup', entry['bids'])) == copied[entry['original']]
+        for record in read(root / 'bids/sourcedata/conversion/conversion-hashes.csv'):
+            iid = record['SOURCE_IMAGE_ID']
+            backup = root / f'bids/sourcedata/conversion/original-json/I{iid}.json'
+            sidecar = (root / 'bids' / record['BIDS_NIFTI']).with_suffix('').with_suffix('.json')
+            assert sha(backup) == record['ORIGINAL_JSON_SHA256']
+            assert sha(sidecar) == record['CONVERTED_JSON_SHA256']
+            expected = dict(json.loads(backup.read_text()), ADNISubjectID=PERSON, ImageID=iid,
+                            StudyDate=record['STUDY_DATE'])
+            if record['MODALITY'] == 'EPI':
+                expected['TaskName'] = 'rest'
+            assert json.loads(sidecar.read_text()) == expected
         subprocess.run([sys.executable, prepare, root], check=True)
         receipt, = (root / '02-bids/binding').glob('*receipt.json')
         bound = fc.binding.verify_plan(receipt, PERSON + ':2020-01-01:I200')

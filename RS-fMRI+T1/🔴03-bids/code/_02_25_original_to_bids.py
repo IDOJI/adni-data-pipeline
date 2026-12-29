@@ -1,29 +1,20 @@
-"""Build Image ID sessions from NIfTI and JSON paths. Keep the source bytes intact."""
+"""Build Image ID sessions and preserve the original NIfTI and JSON bytes."""
 from collections import defaultdict
 from contextlib import suppress
-from importlib import import_module
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import gzip
 import hashlib
 import json
-import math
 import os
 import re
-import zlib
 
-import nibabel as nib
-from pydicom.uid import RE_VALID_UID
+from support.pipeline import _scan_contract as conversion
+from support.pipeline._shared import REPO, new_output, read, read_json, sha, write
+from support.start._study import read_handoff, save_handoff
 
-from support.pipeline._shared import REPO, new_output, read, read_json, sha
-from support.start._study import save_handoff
-
-conversion = import_module('🔴03-bids.code._02_03_convert_dicom')
 AUDIT_FIELDS = conversion.AUDIT_FIELDS
 EVIDENCE = conversion.EVIDENCE
-HeldSeries = conversion.HeldSeries
 original_stem = conversion.original_stem
-validate_image = conversion.validate_image
 SUFFIXES = ('.nii.gz', '.json')
 
 
@@ -95,54 +86,6 @@ def validate_dicom_record(original, row, rec, relative, nifti_hash, json_hash):
     return record_path, record_data
 
 
-def verify_payload(image_path):
-    """Check the gzip CRC and the entire voxel extent without loading the scan into memory."""
-    image = nib.load(image_path)
-    expected_bytes = image.dataobj.offset + math.prod(image.shape) * image.get_data_dtype().itemsize
-    with gzip.open(image_path, 'rb') as stream:
-        size = 0
-        while chunk := stream.read(1024 * 1024):
-            size += len(chunk)
-    if size < expected_bytes:
-        raise HeldSeries('Original NIfTI payload is shorter than its header declares')
-
-
-def bids_sidecar(staged, meta, row, external):
-    try:
-        if not isinstance(meta, dict):
-            raise HeldSeries('Expected a JSON object')
-        if meta.get('Modality', 'MR') != 'MR':
-            raise HeldSeries('Non-MR sidecar in the NIfTI input directory')
-        patient = re.fullmatch(r'(?:ADNI[_-]?)?(\d{3})_?S_?(\d{4,})', str(meta.get('PatientID', '')), re.I)
-        if patient and '_S_'.join(patient.groups()) != row['PTID']:
-            raise HeldSeries('Original sidecar participant differs from the Original file name')
-        if row['MODALITY'] == 'EPI' and meta.get('TaskName'):
-            task = re.sub(r'[-_\s]+', '', str(meta['TaskName']).casefold())
-            if not re.fullmatch(r'(rest(ing)?(state)?(fmri|bold)?|rsfmri)((with)?eyes(open|closed))?', task):
-                raise HeldSeries('Original sidecar TaskName conflicts with resting BOLD')
-        uid = meta.get('SeriesInstanceUID')
-        if uid is not None:
-            if not isinstance(uid, str) or len(uid) > 64 or not re.fullmatch(r'[0-9]+(?:\.[0-9]+)+', uid):
-                raise HeldSeries('Invalid Original sidecar series UID')
-            # Some archived ADNI UIDs contain padded components. Keep them verbatim
-            # only when they match the series already verified by Step 1.
-            if uid != row['SERIES_UID'] and not RE_VALID_UID.fullmatch(uid):
-                raise HeldSeries('Invalid Original sidecar series UID')
-        expected = row if row['SERIES_UID'] is not None else {**row, 'SERIES_UID': uid}
-        normalized = validate_image(staged, dict(meta), expected)
-        for field in ('PatientName', 'PatientID', 'PatientBirthDate', 'PatientBirthTime',
-                      'PatientAddress', 'PatientTelephoneNumbers', 'OtherPatientIDs', 'OtherPatientNames'):
-            normalized.pop(field, None)
-        if not uid and external:
-            # A file name alone cannot corroborate the UID used by downstream binding.
-            normalized.pop('SeriesInstanceUID', None)
-        if external:
-            verify_payload(staged)
-        return normalized
-    except (ValueError, TypeError, EOFError, OSError, zlib.error) as exc:
-        raise HeldSeries(str(exc)) from exc
-
-
 def filename_pairs(rows):
     """Resolve only pairs determined by participant, date and the files present."""
     participants = defaultdict(list)
@@ -202,8 +145,10 @@ def source_files(original, rows, dataset):
         meta = read_json(sidecar)
         if not isinstance(meta, dict):
             raise ValueError(f'Expected a JSON object: {sidecar}')
-        uid = meta.get('SeriesInstanceUID', '')
         record = managed[iid] if managed is not None else None
+        uid = record['SERIES_UID'] if record else meta.get('SeriesInstanceUID', '')
+        if record and meta.get('SeriesInstanceUID', uid) != uid:
+            raise ValueError(f'Step 2 series UID differs from the sidecar for I{iid}')
         relative = image.relative_to(original)
         if record is not None:
             path, data = validate_dicom_record(original, dict(row, SERIES_UID=uid), record, relative,
@@ -213,9 +158,20 @@ def source_files(original, rows, dataset):
         sources[iid] = dict(SOURCE_PTID=row['PTID'], STUDY_DATE=row['MRI_STUDY_DATE'], MODALITY=row['MODALITY'],
                             SOURCE_IMAGE_ID=iid, SERIES_UID=uid, NIFTI_SHA256=nifti_hash,
                             ORIGINAL_NIFTI=str(relative), ORIGINAL_JSON_SHA256=json_hash,
-                            CONVERTED_JSON_SHA256=json_hash,
                             DICOM_MANIFEST_SHA256=record['DICOM_MANIFEST_SHA256'] if record else '')
     return files, sources, step2
+
+
+def write_bids_metadata(dataset, scans):
+    for (sub, ses), files in scans.items():
+        write(dataset / sub / ses / f'{sub}_{ses}_scans.tsv', files)
+    conversion.save(dataset / 'dataset_description.json', dict(Name='ADNI resting-state study', BIDSVersion='1.10.0',
+         DatasetType='raw', GeneratedBy=[{'Name': conversion.GENERATOR}]))
+    subjects = sorted({sub for sub, _ in scans})
+    write(dataset / 'participants.tsv', [{'participant_id': s} for s in subjects], ['participant_id'])
+    (dataset / 'README').write_text(
+        'Each session contains resting BOLD and T1w scans identified by their ADNI Image IDs. '
+        'See sourcedata/conversion/conversion-audit.tsv for the acquisition dates.\n')
 
 
 def prepare_layout(original, dataset, pairs, sources, step2):
@@ -229,14 +185,22 @@ def prepare_layout(original, dataset, pairs, sources, step2):
         for row in (epi, t1):
             stem = conversion.pair_stem(pair, row['MODALITY'])
             (dataset / stem.parent).mkdir(parents=True)
-            for ext in SUFFIXES:
-                moves.append((original / original_stem(row).with_suffix(ext), stem.with_suffix(ext)))
+            iid = row['IMAGE_ID']
+            source = original / original_stem(row)
             image = stem.with_suffix('.nii.gz')
+            sidecar = source.with_suffix('.json')
+            published = stem.with_suffix('.json')
+            backup = EVIDENCE / 'original-json' / f'I{iid}.json'
+            (dataset / backup.parent).mkdir(parents=True, exist_ok=True)
+            conversion.save(dataset / published, conversion.bids_metadata(read_json(sidecar), row))
+            moves.append((source.with_suffix('.nii.gz'), image, None))
+            moves.append((sidecar, published, backup))
             scans[sub, ses].append(dict(filename=str(image.relative_to(Path(sub, ses)))))
-            records.append(dict(sources[row['IMAGE_ID']], BIDS_NIFTI=str(image)))
+            records.append(dict(sources[iid], BIDS_NIFTI=str(image),
+                                CONVERTED_JSON_SHA256=sha(dataset / published)))
             audits.append(dict({key: row[key] for key in AUDIT_FIELDS[:5]}, status='converted', reason='',
                                bids_nifti=str(image), bids_session_id=ses))
-    conversion.write_bids_metadata(dataset, scans, [{'Name': conversion.GENERATOR}], paired=True)
+    write_bids_metadata(dataset, scans)
     task = dataset / 'task-rest_bold.json'
     conversion.save(task, {'TaskName': 'rest'})
     directory = dataset / EVIDENCE
@@ -245,7 +209,7 @@ def prepare_layout(original, dataset, pairs, sources, step2):
                               [*conversion.HASH_FIELDS, 'ORIGINAL_NIFTI', 'ORIGINAL_JSON_SHA256'],
                               [*AUDIT_FIELDS, 'bids_session_id'], None, None,
                               source_layout='Renamed', session_scheme='image_ids', original=str(original),
-                              step2=step2, task_metadata_sha256=sha(task))
+                              step2=step2, sidecar_fields_version=1, task_metadata_sha256=sha(task))
     return moves
 
 
@@ -267,7 +231,12 @@ def write_mapping(path, study, moves):
     def name(file):
         return str(file.relative_to(study) if file.is_relative_to(study) else file)
 
-    entries = [dict(original=name(src), bids=name(dst)) for src, dst in moves]
+    entries = []
+    for src, dst, backup in moves:
+        entry = dict(original=name(src), bids=name(dst))
+        if backup:
+            entry['backup'] = name(backup)
+        entries.append(entry)
     path.parent.mkdir(mode=0o700, exist_ok=True)
     with path.open('x', encoding='utf-8') as stream:
         try:
@@ -280,11 +249,20 @@ def write_mapping(path, study, moves):
             raise
 
 
-def move_files(study, destination, moves, files, mapping):
+def publish_layout(study, dataset, destination, paths, files, mapping):
     """Keep the mapping if any recovery fails. Never overwrite a restored path."""
+    # One T1 may be used in several sessions. It needs only one JSON backup.
+    moves = list(dict.fromkeys((src, backup or dst) for src, dst, backup in paths))
+    generated = layout_files(dataset)
+    receipt = destination / EVIDENCE / 'conversion.json'
     first = {}
     completed = []
+    publishing = False
+    write_mapping(mapping, study, paths)
     try:
+        if destination.exists() or destination.is_symlink():
+            raise ValueError('BIDS destination already exists')
+        dataset.rename(destination)
         for src, dst in moves:
             current = first.get(src, src)
             if (current.resolve() != current or fingerprint(current) != files[src]
@@ -296,8 +274,13 @@ def move_files(study, destination, moves, files, mapping):
                 src.rename(dst)
                 first[src] = dst
             completed.append((src, dst))
-        save_handoff(study, 'convert', destination, destination / EVIDENCE / 'conversion.json')
+        publishing = True
+        save_handoff(study, 'convert', destination, receipt)
     except BaseException:
+        # An interruption immediately after the atomic replace can leave a valid
+        # current.json. Never roll back the files of an already published study.
+        if publishing and read_handoff(study, pinned=str(receipt)) is not None:
+            raise
         for src, dst in reversed(completed):
             if (dst.resolve() != dst or fingerprint(dst) != files[src]
                     or src.resolve() != src or src.exists()):
@@ -306,6 +289,11 @@ def move_files(study, destination, moves, files, mapping):
                 dst.rename(src)
             else:
                 dst.unlink()
+        if not dataset.exists():
+            if layout_files(destination) != generated:
+                raise RuntimeError(f'Preserve both folders for recovery using {mapping}')
+            destination.rename(dataset)
+        mapping.unlink()
         raise
 
 
@@ -328,22 +316,9 @@ def rename_to_bids(study, original, destination):
         dataset.mkdir(mode=0o700)
         files, sources, step2 = source_files(original, rows, dataset)
         plan = prepare_layout(original, dataset, pairs, sources, step2)
-        moves = [(src, destination / relative) for src, relative in plan]
-        generated = layout_files(dataset)
-        write_mapping(mapping, study, moves)
-        try:
-            if destination.exists() or destination.is_symlink():
-                raise ValueError('BIDS destination already exists')
-            dataset.rename(destination)
-            move_files(study, destination, moves, files, mapping)
-        except BaseException:
-            if not dataset.exists():
-                # Only return the generated metadata to temporary cleanup after a complete rollback.
-                if layout_files(destination) != generated:
-                    raise RuntimeError(f'Preserve both folders for recovery using {mapping}')
-                destination.rename(dataset)
-            mapping.unlink()
-            raise
+        paths = [(src, destination / relative, destination / backup if backup else None)
+                 for src, relative, backup in plan]
+        publish_layout(study, dataset, destination, paths, files, mapping)
     folders = {p.parent for p in files} | {p.parent.parent for p in files}
     for folder in sorted(folders, key=lambda p: len(p.parts), reverse=True):
         with suppress(OSError):

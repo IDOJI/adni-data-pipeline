@@ -18,6 +18,8 @@ For a paired Step 3 conversion, pass `--bids` alone to use its conversion record
 
 Step 4A prints the binding folder. The first run uses `02-bids/binding/`. A new dataset gets `binding-2/`, `binding-3/` and so on. Use `--binding-dir` to choose a fresh folder for revised settings.
 
+The receipt records which scripts produced the plans. Later commands verify the recorded inputs, outputs and shared validation modules without opening the Step 4A scripts.
+
 ## Read the decision
 
 In the folder printed by Step 4A, check `PREPROCESSING_READY` and `READINESS_BLOCKERS` in `04.epi-execution-manifest.csv`. For `exact_pair_BIDS_identity_pending`, find the Image ID and `REASON` in `03.file-audit.csv`.

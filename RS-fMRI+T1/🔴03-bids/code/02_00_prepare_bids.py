@@ -1,4 +1,4 @@
-"""Rename participant NIfTI/JSON pairs as BIDS sessions without rewriting the files."""
+"""Rename NIfTI files, preserve original JSON and add study fields to BIDS sidecars."""
 from importlib import import_module
 from pathlib import Path
 import sys

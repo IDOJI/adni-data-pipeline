@@ -9,12 +9,12 @@ config:
     nodeSpacing: 10
     rankSpacing: 26
     padding: 7
-    wrappingWidth: 105
+    wrappingWidth: 165
 ---
 flowchart TB
-    W["04_14<br/>Priority runner"] -->|frozen runner| T["04_13<br/>Thread trials"]
-    T -->|run trials| E["04_15<br/>Run trials"]
-    T -->|compare| C["04_16<br/>Compare"]
+    W["00_28<br/>Priority runner"] -->|frozen runner| T["00_27<br/>Thread trials"]
+    T -->|run trials| E["00_29<br/>Run trials"]
+    T -->|compare| C["00_30<br/>Compare"]
     E -->|record evidence| C
 
     classDef project fill:#FFEB91,stroke:#846914,color:#3E3106,stroke-width:2px

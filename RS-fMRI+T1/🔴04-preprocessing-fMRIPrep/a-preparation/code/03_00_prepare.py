@@ -12,8 +12,8 @@ from support.start._study import (existing, parser, read_handoff, run, save_hand
                                   settings, stage_folder, study_bids)
 from support.pipeline._shared import new_output
 
-SELECTION_VERSION = import_module('🔴01-selection.code.image_selection._01_05_selection_identity').VERSION
-_convert_dicom = import_module('🔴03-bids.code._02_03_convert_dicom')
+from support.pipeline._scan_contract import VERSION as SELECTION_VERSION
+from support.pipeline import _scan_contract as _convert_dicom
 EVIDENCE = _convert_dicom.EVIDENCE
 GENERATOR = _convert_dicom.GENERATOR
 metadata = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code._02_29_prepare_metadata')

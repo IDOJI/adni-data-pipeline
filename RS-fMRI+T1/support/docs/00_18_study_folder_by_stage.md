@@ -72,16 +72,19 @@ $ADNI_WORK_DIR/nifti_from_dicom/
 
 ## 🟩 Step 3 · Convert NIfTI to BIDS
 
-Step 3 [pairs scans by filename](../../🔴03-bids/docs/02_00_prepare_bids.md#pair-scans-by-filename), records their paths, then moves each NIfTI and JSON file into BIDS without changing its contents.
+Step 3 [pairs scans by filename](../../🔴03-bids/docs/02_00_prepare_bids.md#pair-scans-by-filename), keeps the NIfTI data unchanged and backs up the original JSON. New sidecars include `ADNISubjectID`, `ImageID` and `StudyDate`, with `TaskName: rest` for BOLD only.
 
 ```text
 $ADNI_WORK_DIR/
 ├── metadata/
-│   └── bids_path_mapping.json           # Original and BIDS path for each moved file
+│   └── bids_path_mapping.json           # Original, BIDS and JSON backup paths
 └── bids/
     ├── dataset_description.json
     ├── participants.tsv
     ├── task-rest_bold.json
+    ├── sourcedata/conversion/original-json/
+    │   ├── I901.json
+    │   └── I902.json
     └── sub-999S9999/ses-EPII901T1I902/
         ├── func/
         │   ├── sub-999S9999_ses-EPII901T1I902_task-rest_bold.nii.gz
@@ -104,7 +107,7 @@ $ADNI_WORK_DIR/02-bids/binding/
 ├── 05.execution-plans.json
 ├── 07.binding-receipt.json              # Input to preprocessing
 └── metadata/
-    └── preparation.json                 # Evidence for repaired BOLD sidecars
+    └── preparation.json                 # Evidence for prepared sidecars
 ```
 
 <a id="stage-03"></a>

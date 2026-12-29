@@ -27,7 +27,7 @@ Step 4B schedules only pairs marked `PREPROCESSING_READY`. For a held pair, [rev
 
 ## Follow one pair
 
-The worker mounts an isolated copy of the verified files read-only at `/data`. When Step 4A recovered missing metadata, it uses the repaired BOLD sidecar from the binding folder. MRIQC and fMRIPrep use only this pair’s T1w, even if the same participant has other anatomical scans. Older studies retain their recorded session scheme.
+The worker mounts an isolated copy of the verified files read-only at `/data`. When Step 4A recovered missing metadata, the worker uses the prepared BOLD or T1w sidecar from the binding folder. MRIQC and fMRIPrep use only this pair’s T1w, even if the same participant has other anatomical scans. Older studies retain their recorded session scheme.
 
 Each container uses its own TemplateFlow defaults. Step 4B runs without a host cache mount or a `TEMPLATEFLOW_HOME` override.
 

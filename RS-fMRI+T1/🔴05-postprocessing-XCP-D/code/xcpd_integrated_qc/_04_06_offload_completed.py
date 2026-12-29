@@ -8,19 +8,23 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import fcntl
-import hashlib
 import json
 import os
 from pathlib import Path
 import plistlib
-import re
 import shutil
 import stat
 import subprocess
+import sys
 import time
 import unicodedata
 import uuid
 
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
+from support.pipeline._completed_pair import verify_completed_pair
+from support.pipeline._shared import sha
 
 
 def now():return dt.datetime.now(dt.timezone.utc).isoformat()
@@ -28,12 +32,6 @@ def now():return dt.datetime.now(dt.timezone.utc).isoformat()
 def save(p,value):
     p=Path(p);p.parent.mkdir(parents=True,exist_ok=True)
     tmp=p.with_name(p.name+'.writing');tmp.write_text(json.dumps(value,ensure_ascii=False,indent=2)+'\n');tmp.replace(p)
-
-def sha(p):
-    h=hashlib.sha256()
-    with Path(p).open('rb') as f:
-        for b in iter(lambda:f.read(8*1024*1024),b''):h.update(b)
-    return h.hexdigest()
 
 def nfc(value):return unicodedata.normalize('NFC',str(value))
 
@@ -76,47 +74,9 @@ def copy_entry(source,destination):
         if destination.exists() and not destination.is_symlink() and destination.stat().st_size==source.stat().st_size and sha(destination)==sha(source):return
         shutil.copy2(source,destination)
 
-def successful(record):
-    return record.get('status')=='execution_completed_QC_required' and record.get('exit_code')==0 and record.get('input_unchanged') is True
-
 def active_subjects():
     names=subprocess.check_output(['docker','ps','--format','{{.Names}}'],text=True,timeout=25).splitlines()
     return {p for name in names if name.startswith(('statmind-','adni-xcpd-')) for p in name.split('-') if p.startswith('ADNI')}
-
-def latest_stage(root,subject,stage):
-    paths=sorted((Path(root)/'runs'/subject/'logs').glob(f'*_{stage}_sub-{subject}_ses-*/run.json'))
-    if not paths:raise ValueError('Missing stage execution record')
-    return json.loads(paths[-1].read_text())
-
-def verify_completed_pair(root,source,active=()):
-    root,source=Path(root),Path(source)
-    meta=json.loads((source/'pair_metadata.json').read_text());sub=meta['subject']
-    if not re.fullmatch(r'\d{3}_S_\d{4,}',meta['ptid']):
-        raise ValueError('Invalid pair identity')
-    expected_subject = meta['ptid'].replace('_', '')
-    if meta.get('session_scheme') == 'image_ids':
-        ids = [str(meta.get(k, '')) for k in ('epi_image_id', 'mt1_image_id')]
-        if not all(re.fullmatch(r'0|[1-9][0-9]*', image) for image in ids):
-            raise ValueError('Invalid pair Image IDs')
-        expected_pair = f'EPII{ids[0]}T1I{ids[1]}'
-        if meta['pair_id'] != expected_pair or meta['execution_session_label'] != expected_pair:
-            raise ValueError('Pair identity differs from Image IDs')
-    else:
-        expected_subject = 'ADNI' + expected_subject
-        if not re.fullmatch(r'EPI_\d{8}_MT1_\d{8}',meta['pair_id']):
-            raise ValueError('Invalid pair identity')
-    if sub!=expected_subject or source!=root/'results'/meta['ptid']/meta['pair_id']:
-        raise ValueError('Source path is not the exact registered pair')
-    if sub in active:raise ValueError('Subject still has an active container')
-    if meta.get('delivery_status')!='processing_complete_QC_pending':raise ValueError('Pair is not published complete')
-    if source.name!=meta['pair_id'] or source.parent.name!=meta['ptid']:raise ValueError('Pair path/identity mismatch')
-    for stage in ['mriqc','fmriprep']:
-        record=latest_stage(root,sub,stage)
-        if not successful(record):raise ValueError('Both stages must be complete with unchanged inputs')
-        expected=meta['execution_identity'][stage]
-        for key in ['started_at','runner_sha256','image']:
-            if record.get(key)!=expected.get(key):raise ValueError('Published execution identity mismatch')
-    return meta
 
 class Offloader:
     def __init__(self,root,settings,volume_check=None):

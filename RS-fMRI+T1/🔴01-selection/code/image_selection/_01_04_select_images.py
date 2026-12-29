@@ -28,7 +28,7 @@ _series_evidence = import_module('🔴01-selection.code.image_selection._01_06_s
 equipment = _series_evidence.equipment
 series_class = _series_evidence.series_class
 
-_selection_identity = import_module('🔴01-selection.code.image_selection._01_05_selection_identity')
+from support.pipeline import _scan_contract as _selection_identity
 MAPPING_FIELDS = _selection_identity.MAPPING_FIELDS
 VERSION = _selection_identity.VERSION
 image_id = _selection_identity.image_id
@@ -397,7 +397,8 @@ def run(config, *, metadata_dir=None):
         receipt = {'kind': VERSION, 'created_utc': datetime.now(timezone.utc).isoformat(),
                    'inputs': {k: {'path': str(p), 'sha256': hashes[str(p)]} for k, p in inputs.items()},
                    'outputs': {k: {'path': str(paths[k]), 'sha256': sha(stage / name)} for k, name in NAMES.items() if k != 'receipt'},
-                   'implementation_sha256': {**{name: sha(Path(__file__).with_name(name)) for name in ('_01_04_select_images.py', '_01_07_pair_scans.py', '_01_06_series_evidence.py', '_01_05_selection_identity.py')},
+                   'implementation_sha256': {**{name: sha(Path(__file__).with_name(name)) for name in ('_01_04_select_images.py', '_01_07_pair_scans.py', '_01_06_series_evidence.py')},
+                                             '_scan_contract.py': sha(Path(_selection_identity.__file__)),
                                              '../_scanner_evidence.py': sha(Path(__file__).resolve().parents[3] / 'support/pipeline/_scanner_evidence.py')},
                    'analysis_ready': False, 'summary': summary}
         (stage / NAMES['receipt']).write_text(json.dumps(receipt, indent=2) + '\n')

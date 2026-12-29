@@ -137,12 +137,12 @@ def mriqc_exclude_series(mq, exclude_col: str):
 
 def run_s5_pipeline(mastersheet_csv: Path):
     """Import and run the Step-5 SessionFilterPipeline on the mastersheet."""
-    report_dir = REPO_ROOT.parents[1] / "🔴04-preprocessing-fMRIPrep/a-preparation/code/session_qc" / "create_report"
+    report_dir = REPO_ROOT.parents[1] / "🔴04-preprocessing-fMRIPrep/b-preprocessing/code/session_qc" / "create_report"
     for p in (report_dir, report_dir / "scripts"):
         if str(p) not in sys.path:
             sys.path.insert(0, str(p))
     try:
-        SessionFilterPipeline = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.session_qc.create_report.scripts._02_18_session_pipeline').SessionFilterPipeline
+        SessionFilterPipeline = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.session_qc.create_report.scripts._02_18_session_pipeline').SessionFilterPipeline
     except Exception as e:  # noqa: BLE001
         raise RuntimeError(
             "Could not import the Step-5 SessionFilterPipeline "

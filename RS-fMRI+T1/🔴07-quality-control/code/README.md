@@ -3,11 +3,13 @@
 | Origin<br>🟢 statMIND<br>🟡 Project | Script | Use | Role |
 |:---:|---|---|---|
 | 🟡 | [06_00_review_cohort.py](06_00_review_cohort.py) | **Default** · entry point | [Compute MRIQC flags, preview or finalize imaging review, or check clinical eligibility.](#script-06-00) |
-| 🟢 | [_06_02_summarize_motion_from_confounds.py](_06_02_summarize_motion_from_confounds.py) | **Default** · Step 5 | [Summarize framewise displacement for each fMRIPrep run.](#script-06-02) |
-| 🟢 | [_06_03_extract_euler_from_freesurfer.py](_06_03_extract_euler_from_freesurfer.py) | **Default** · Step 5 | [Extract a FreeSurfer Euler number for each hemisphere.](#script-06-03) |
-| 🟢 | [_06_04_finalize_inclusion.py](_06_04_finalize_inclusion.py) | **Default** · Steps 5 and 7 | [Combine motion, Euler numbers and MRIQC flags into session inclusion decisions.](#script-06-04) |
+| 🟡 | [_06_11_cohort_review.py](_06_11_cohort_review.py) | **Default** | [Prepare cohort IQMs, apply review decisions and link included scans to clinical records.](#script-06-11) |
+| 🟢 | [06_08_mriqc_outliers.R](06_08_mriqc_outliers.R) | **Default** · IQMs | [Flag session-level outliers in cohort MRIQC metrics.](#script-06-08) |
 | 🟡 | [_06_06_validate_clinical.py](_06_06_validate_clinical.py) | **Default** | [Match included scans to clinical assessments by participant and date.](#script-06-06) |
 | 🟡 | [_06_07_validate_inclusion.py](_06_07_validate_inclusion.py) | **Default** | [Audit eligibility using source QC, clinical matches and confirmed exclusions.](#script-06-07) |
+| 🟢 | [_06_02_summarize_motion_from_confounds.py](_06_02_summarize_motion_from_confounds.py) | As needed · Standalone motion QC | [Summarize framewise displacement for each fMRIPrep run.](#script-06-02) |
+| 🟢 | [_06_03_extract_euler_from_freesurfer.py](_06_03_extract_euler_from_freesurfer.py) | As needed · Standalone Euler QC | [Extract a FreeSurfer Euler number for each hemisphere.](#script-06-03) |
+| 🟢 | [_06_04_finalize_inclusion.py](_06_04_finalize_inclusion.py) | As needed · Standalone imaging QC | [Combine motion, Euler numbers and MRIQC flags into session inclusion decisions.](#script-06-04) |
 | 🟡 | [06_01_motion_duration.py](06_01_motion_duration.py) | As needed · Standalone motion QC | [Calculate usable scan duration and frame masks from motion confounds.](#script-06-01) |
 | 🟢 | [06_05_build_imaging_input.py](06_05_build_imaging_input.py) | As needed · Standalone clinical linkage | [Add participant IDs, scan dates and nearest diagnoses to included sessions.](#script-06-05) |
 | 🟢 | [_06_09_make_sample_size_table.py](_06_09_make_sample_size_table.py) | As needed · Cohort counts | [Tabulate participants and sessions retained or dropped at each stage.](#script-06-09) |
@@ -18,6 +20,18 @@
 ## [06_00_review_cohort.py](06_00_review_cohort.py)
 
 Cohort derivatives and reviews → QC and inclusion records.
+
+<a id="script-06-11"></a>
+
+## [_06_11_cohort_review.py](_06_11_cohort_review.py)
+
+Cohort evidence and reviewed flags → Imaging decisions and clinical eligibility.
+
+<a id="script-06-08"></a>
+
+## [06_08_mriqc_outliers.R](06_08_mriqc_outliers.R)
+
+Cohort IQMs → Outlier flags.
 
 <a id="script-06-02"></a>
 

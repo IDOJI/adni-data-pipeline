@@ -12,10 +12,11 @@ import sys
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
+from support.pipeline._scan_contract import bids_sidecar
 from support.pipeline._shared import new_output, proof_files, sha
 
 source = import_module('🔴03-bids.code._02_25_original_to_bids')
-_convert_dicom = import_module('🔴03-bids.code._02_03_convert_dicom')
+from legacy.migration.code import _02_03_convert_dicom as _convert_dicom
 AUDIT_FIELDS = _convert_dicom.AUDIT_FIELDS
 EVIDENCE = _convert_dicom.EVIDENCE
 GENERATOR = _convert_dicom.GENERATOR
@@ -61,7 +62,12 @@ def import_pair(original, dataset, row, bids_stem, managed, work):
         meta = json.loads(data)
     except ValueError as exc:
         raise HeldSeries('Invalid Original sidecar JSON') from exc
-    normalized = source.bids_sidecar(staged, meta, row, external=rec is None)
+    normalized = bids_sidecar(staged, meta, row, external=rec is None)
+    if row['SERIES_UID']:
+        normalized['SeriesInstanceUID'] = row['SERIES_UID']
+    normalized['ImageID'] = iid
+    if row['MODALITY'] == 'EPI':
+        normalized['TaskName'] = 'rest'
     output = dataset / bids_stem.with_suffix('.nii.gz')
     output.parent.mkdir(parents=True, exist_ok=True)
     staged.rename(output)

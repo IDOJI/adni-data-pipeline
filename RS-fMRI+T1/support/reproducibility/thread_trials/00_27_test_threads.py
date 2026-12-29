@@ -28,7 +28,7 @@ if not __package__:
 
 from support.workflow._protocol_source import stage_code_directories
 
-_compare_thread_trials = import_module('🔴05-postprocessing-XCP-D.code.reproducibility._04_16_compare_thread_trials')
+_compare_thread_trials = import_module('support.reproducibility.thread_trials._00_30_compare_thread_trials')
 calibrate = _compare_thread_trials.calibrate
 compare = _compare_thread_trials.compare
 completed = _compare_thread_trials.completed
@@ -38,7 +38,7 @@ protect = _compare_thread_trials.protect
 read = _compare_thread_trials.read
 save = _compare_thread_trials.save
 sha = _compare_thread_trials.sha
-_execute_thread_trials = import_module('🔴05-postprocessing-XCP-D.code.reproducibility._04_15_execute_thread_trials')
+_execute_thread_trials = import_module('support.reproducibility.thread_trials._00_29_execute_thread_trials')
 LAB = _execute_thread_trials.LAB
 checked_copy = _execute_thread_trials.checked_copy
 check_tree = _execute_thread_trials.check_tree
@@ -89,7 +89,8 @@ def validate_config(cfg):
 
 def source_files():
     candidates = []
-    folders = [LAB / "support/workflow", LAB / "support/pipeline", *stage_code_directories(LAB)]
+    folders = [Path(__file__).resolve().parent, LAB / "support/workflow", LAB / "support/pipeline",
+               *stage_code_directories(LAB)]
     for folder in folders:
         for directory, subdirs, filenames in os.walk(folder):
             subdirs[:] = [name for name in subdirs if name not in {"01_sources", "__pycache__"}]

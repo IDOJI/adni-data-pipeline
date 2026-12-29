@@ -12,9 +12,9 @@ from support.pipeline._shared import read
 def capture(folder, people, shared, datasets, prepared):
     """Check native receipts on the source host before recording portable evidence."""
     from support.start import _imaging as imaging
-    xcpd = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_01_seeded_xcpd')
+    from support.pipeline import _xcpd_review as xcpd
 
-    app = xcpd.Pipeline.completed_study(folder / 'xcpd.json')
+    app = xcpd.XcpdReview.completed_study(folder / 'xcpd.json')
     identities = imaging.qc_pairs(folder, app)
     checks = imaging.phase_checks(folder, identities)
     if not checks:
@@ -154,7 +154,7 @@ def open_review(folder, xcpd):
         (snapshots / rel).mkdir(parents=True, exist_ok=True)
         settings(snapshots / rel / 'pre_qc.json', dict(rows=rows, config_id=config_id))
 
-    class JointReview(xcpd.Pipeline):
+    class JointReview(xcpd.XcpdReview):
         def pairs(self):
             return list(pairs)
 
@@ -185,7 +185,7 @@ def open_review(folder, xcpd):
         def verify_final_output_files(self, row):
             original = copy(self)
             original.config_id = row['source_config_id']
-            xcpd.Pipeline.verify_final_output_files(original, row)
+            xcpd.XcpdReview.verify_final_output_files(original, row)
 
     app = JointReview.__new__(JointReview)
     app.root, app.config_id = folder, config_id

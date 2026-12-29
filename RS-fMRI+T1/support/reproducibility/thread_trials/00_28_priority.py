@@ -201,7 +201,7 @@ def install(base, root, existing_estimate_mb=4000):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True)
-    parser.add_argument("--runner", type=Path, required=True, help="The recorded, frozen S13 run.py")
+    parser.add_argument("--runner", type=Path, required=True, help="The recorded, frozen 00_27_test_threads.py")
     parser.add_argument("--execute", action="store_true")
     parser.add_argument("--report-only", action="store_true")
     parser.add_argument("--existing-memory-mb", type=int, default=4000)

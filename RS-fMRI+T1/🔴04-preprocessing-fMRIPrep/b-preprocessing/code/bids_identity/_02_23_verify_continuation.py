@@ -14,14 +14,13 @@ import yaml
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 
-binding = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_26_bind_pairs')
-_prepare_pair = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_21_prepare_pair')
+from support.pipeline import _bound_plans as binding
+from support.pipeline._completed_pair import FIELDS, check_record, completed, latest, output_evidence
+_prepare_pair = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.bids_identity._02_21_prepare_pair')
 execution_session = _prepare_pair.execution_session
 verified_pair_dates = _prepare_pair.verified_pair_dates
 
 STAGES = ('mriqc', 'fmriprep')
-FIELDS = {'bold': ('epi', 'NIFTI_SHA256'), 'bold_json': ('epi', 'JSON_SHA256'),
-          't1w': ('t1', 'NIFTI_SHA256'), 't1w_json': ('t1', 'JSON_SHA256')}
 
 
 def load_registry(path, digest):
@@ -31,49 +30,6 @@ def load_registry(path, digest):
     if data.get('schema') != 1 or not data.get('hold_unregistered', False):
         raise ValueError('Continuation scope must hold unregistered pairs')
     return data
-
-
-def latest(runtime, subject, stage):
-    paths = sorted((Path(runtime) / 'logs').glob(f'*_{stage}_sub-{subject}_ses-*/run.json'))
-    return (paths[-1], binding.read_json(paths[-1])) if paths else (None, None)
-
-
-def completed(record):
-    return bool(record and record.get('status') == 'execution_completed_QC_required'
-                and record.get('exit_code') == 0 and record.get('input_unchanged') is True)
-
-
-def check_record(record, paths, plan, runtime, *, config=None):
-    """Prove pair identity from recorded inputs, independently of visit labels."""
-    case = record['case']
-    if case.get('ptid') != plan['ptid'] or str(case.get('bold_image_id')) != plan['epi_image_id']:
-        raise ValueError('Recorded execution belongs to a different EPI')
-    recorded_config = record.get('config') or {}
-    if config is not None and 'execution_session_scheme' in config and recorded_config != config:
-        raise ValueError('Recorded execution configuration differs from the prepared pair')
-    if 'execution_session_scheme' in recorded_config and case.get('session') != execution_session(plan, recorded_config):
-        raise ValueError('Recorded execution belongs to a different BIDS session')
-    before = record.get('input_before', {})
-    expected = {str(p.resolve().relative_to(Path(runtime).resolve())): plan[FIELDS[k][0]][FIELDS[k][1]] for k, p in paths.items()}
-    if any(before.get(k) != v for k, v in expected.items()):
-        raise ValueError('Recorded EPI/T1 input fingerprints differ')
-    if completed(record) and (record.get('input_after') != before):
-        raise ValueError('Completed execution lacks matching final input evidence')
-
-
-def output_evidence(runtime, subject, stage):
-    root = Path(runtime) / 'derivatives' / stage
-    patterns = (['**/*_T1w.json', '**/*_bold.json', '*_T1w.html', '*_bold.html']
-                if stage == 'mriqc' else
-                ['**/*desc-preproc_bold.nii.gz', '**/*desc-confounds_timeseries.tsv',
-                 '**/*desc-preproc_T1w.nii.gz', f'sub-{subject}.html'])
-    evidence = []
-    for pattern in patterns:
-        matches = sorted(p for p in root.glob(pattern) if p.is_file() and p.stat().st_size > 0)
-        if not matches:
-            raise ValueError('Completed execution is missing required output: ' + pattern)
-        evidence.extend({'path': str(p), 'bytes': p.stat().st_size} for p in matches)
-    return evidence
 
 
 def verify_route(registry, subject, config=None, script=None, row=None):
@@ -91,7 +47,7 @@ def verify_route(registry, subject, config=None, script=None, row=None):
     if script is not None and Path(script).resolve() != Path(route['backend']).resolve():
         raise ValueError('Queue backend differs from registered continuation')
     if route.get('receipt_type') == 'technical_review_continuation':
-        review_continuation = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_24_review_continuation')
+        review_continuation = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.bids_identity._02_24_review_continuation')
         plan = review_continuation.verify_plan(route['receipt'], route['epi_key'])
     else:
         plan = binding.verify_plan(route['receipt'], route['epi_key'])

@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """Date- and identity-aware validation of clinical data for included imaging runs."""
-from importlib import import_module
 import sys
 from pathlib import Path
 import argparse
@@ -13,7 +12,7 @@ import re
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-canonical_id = import_module('🔴01-selection.code.image_selection._01_05_selection_identity').image_id
+from support.pipeline._scan_contract import image_id as canonical_id
 from support.pipeline._shared import finish, new_output, read, snapshot, unchanged, write, sha
 
 STAGES = {'1': 'CN', '2': 'MCI', '3': 'Dementia'}

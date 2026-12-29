@@ -32,7 +32,7 @@ from support.workflow import _source_review as source_review
 
 LAB=Path(__file__).resolve().parents[2]
 STEP=LAB/'🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing'
-guarded_runner = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_21_prepare_pair')
+guarded_runner = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.bids_identity._02_21_prepare_pair')
 HERE=ROOT=DEPLOYMENT=None
 PY=Path(sys.executable)
 ORIGINAL=set()
@@ -143,7 +143,7 @@ class Queue:
         scope = self.settings.get('verified_continuation')
         if not scope:
             return None, None
-        adapter = load_module('verified_pair_continuation', LAB/'🔴04-preprocessing-fMRIPrep/a-preparation/code/bids_identity/_02_23_verify_continuation.py')
+        adapter = load_module('verified_pair_continuation', LAB/'🔴04-preprocessing-fMRIPrep/b-preprocessing/code/bids_identity/_02_23_verify_continuation.py')
         registry = adapter.load_registry(scope['path'], scope['sha256'])
         return adapter, registry
 
@@ -154,7 +154,7 @@ class Queue:
         if subject not in registry['subjects']:
             raise ValueError('Unverified pair held outside continuation scope')
         scope = self.settings['verified_continuation']
-        return [str(PY), str(LAB/'🔴04-preprocessing-fMRIPrep/a-preparation/code/bids_identity/_02_23_verify_continuation.py'),
+        return [str(PY), str(LAB/'🔴04-preprocessing-fMRIPrep/b-preprocessing/code/bids_identity/_02_23_verify_continuation.py'),
                 '--registry', scope['path'], '--registry-sha256', scope['sha256'],
                 '--subject', subject, '--stage', stage]
 

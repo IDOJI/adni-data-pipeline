@@ -20,18 +20,22 @@ from test_image_selection import collection
 from test_source_qc import spine, quality, write
 from test_fc_harmonization import archive, config, profile
 from support.pipeline._shared import read, sha
-
-LAB = Path(__file__).resolve().parents[2]
+from support.start import _imaging as common
+from support.start._study import LAB, PIPELINE
 
 
 @pytest.fixture
-def imaging(monkeypatch):
-    from support.start import _imaging as imaging
-    return imaging
+def imaging():
+    return import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.sessionwise_preprocessing._03_01_imaging')
+
+
+@pytest.fixture
+def postprocessing():
+    return import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_17_postprocessing')
 
 
 @pytest.mark.parametrize('already_running', [True, False])
-def test_docker_readiness_only_launches_when_needed(imaging, monkeypatch, already_running):
+def test_docker_readiness_only_launches_when_needed(monkeypatch, already_running):
     calls = []
     results = [0] if already_running else [1, 0, 1, 0]
 
@@ -39,16 +43,16 @@ def test_docker_readiness_only_launches_when_needed(imaging, monkeypatch, alread
         calls.append(argv)
         return subprocess.CompletedProcess(argv, results.pop(0), 'linux' if argv[0] == 'docker' else '', '')
 
-    monkeypatch.setattr(imaging.subprocess, 'run', command)
-    monkeypatch.setattr(imaging, 'sys', SimpleNamespace(platform='darwin'))
-    monkeypatch.setattr(imaging, 'time', SimpleNamespace(monotonic=lambda: 0, sleep=lambda delay: None))
-    imaging.ensure_docker_ready()
+    monkeypatch.setattr(common.subprocess, 'run', command)
+    monkeypatch.setattr(common, 'sys', SimpleNamespace(platform='darwin'))
+    monkeypatch.setattr(common, 'time', SimpleNamespace(monotonic=lambda: 0, sleep=lambda delay: None))
+    common.ensure_docker_ready()
     probe = ['docker', 'info', '--format', '{{.OSType}}']
     launch = ['/usr/bin/open', '-g', '-j', '-b', 'com.docker.docker']
     assert calls == ([probe] if already_running else [probe, launch, probe, probe])
 
 
-def test_docker_start_times_out_and_reports_last_engine_error(imaging, monkeypatch):
+def test_docker_start_times_out_and_reports_last_engine_error(monkeypatch):
     clock = 0
 
     def sleep(seconds):
@@ -60,26 +64,26 @@ def test_docker_start_times_out_and_reports_last_engine_error(imaging, monkeypat
             return subprocess.CompletedProcess(argv, 1, '', 'Docker engine is unavailable')
         return subprocess.CompletedProcess(argv, 0, '', '')
 
-    monkeypatch.setattr(imaging.subprocess, 'run', command)
-    monkeypatch.setattr(imaging, 'sys', SimpleNamespace(platform='darwin'))
-    monkeypatch.setattr(imaging, 'time', SimpleNamespace(monotonic=lambda: clock, sleep=sleep))
+    monkeypatch.setattr(common.subprocess, 'run', command)
+    monkeypatch.setattr(common, 'sys', SimpleNamespace(platform='darwin'))
+    monkeypatch.setattr(common, 'time', SimpleNamespace(monotonic=lambda: clock, sleep=sleep))
     with pytest.raises(ValueError, match='180 seconds.*Docker engine is unavailable'):
-        imaging.ensure_docker_ready()
+        common.ensure_docker_ready()
     assert clock == 180
 
 
-def test_imaging_requires_linux_containers(imaging, monkeypatch):
+def test_imaging_requires_linux_containers(monkeypatch):
     def command(argv, **kwargs):
         assert argv[:2] == ['docker', 'info']
         return subprocess.CompletedProcess(argv, 0, 'windows', '')
 
-    monkeypatch.setattr(imaging.subprocess, 'run', command)
+    monkeypatch.setattr(common.subprocess, 'run', command)
     with pytest.raises(ValueError, match='running Linux containers'):
-        imaging.ensure_docker_ready()
+        common.ensure_docker_ready()
 
 
 def test_imaging_checks_docker_before_creating_processing_settings(imaging, monkeypatch, tmp_path):
-    monkeypatch.setattr(imaging, 'sys', SimpleNamespace(platform='darwin'))
+    monkeypatch.setattr(common, 'sys', SimpleNamespace(platform='darwin'))
     monkeypatch.setattr(imaging, 'cohort_plans', lambda receipt, pairs, bids: [])
     monkeypatch.setattr(imaging, 'template', lambda name: {})
     (tmp_path / 'receipt.json').touch()
@@ -93,14 +97,14 @@ def test_imaging_checks_docker_before_creating_processing_settings(imaging, monk
         assert argv[0] == '/usr/bin/open'
         return subprocess.CompletedProcess(argv, 1, '', 'Docker Desktop is missing')
 
-    monkeypatch.setattr(imaging.subprocess, 'run', command)
+    monkeypatch.setattr(common.subprocess, 'run', command)
     with pytest.raises(ValueError, match='Could not start Docker: Docker Desktop is missing'):
-        imaging.run_images(args, tmp_path)
+        imaging.preprocess(args, tmp_path)
     assert not (tmp_path / 'preprocessing.yaml').exists()
 
 
 @pytest.mark.parametrize('custom_cache', [False, True])
-def test_imaging_split_keeps_independent_resource_settings(imaging, monkeypatch, tmp_path, custom_cache):
+def test_imaging_split_keeps_independent_resource_settings(imaging, postprocessing, monkeypatch, tmp_path, custom_cache):
     xcpd = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_01_seeded_xcpd')
 
     folder = tmp_path / '03-imaging'
@@ -121,6 +125,8 @@ def test_imaging_split_keeps_independent_resource_settings(imaging, monkeypatch,
         cfgs.append((stage, fixed_resources, pending, kw.get('jobs')))
         return dict(cpus_per_job=kw['max_cpus'], memory_gib_per_job=kw['max_memory_gib'], concurrent_jobs=1)
     monkeypatch.setattr(imaging, 'allocate_stage', allocate)
+    monkeypatch.setattr(postprocessing, 'allocate_stage', allocate)
+    monkeypatch.setattr(postprocessing, 'ensure_docker_ready', lambda: None)
     batch = imaging.template('local_batch.seeded.example.json')
     images = dict(zip(batch['preprocessing_template']['images'].values(), batch['pinned_images'].values()))
     monkeypatch.setattr(imaging.gate, 'backend', lambda: SimpleNamespace(image_record=lambda tag: dict(resolved=images[tag])))
@@ -131,7 +137,9 @@ def test_imaging_split_keeps_independent_resource_settings(imaging, monkeypatch,
             for item in items:
                 worker(item)
     monkeypatch.setattr(imaging, 'run_jobs', dispatch)
-    monkeypatch.setattr(imaging, 'verified_handoff', lambda *a, **kw: {'pairs': [str(link)]})
+    monkeypatch.setattr(postprocessing, 'run_jobs', dispatch)
+    for stage in (imaging, postprocessing):
+        monkeypatch.setattr(stage, 'verified_handoff', lambda *a, **kw: {'pairs': [str(link)]})
 
     cache = tmp_path / ('separate cache' if custom_cache else 'templateflow')
     imaging.preprocess(args, folder)
@@ -151,23 +159,23 @@ def test_imaging_split_keeps_independent_resource_settings(imaging, monkeypatch,
                           latest=lambda row: (None, None), stage_dir=lambda pair: hub, attempt_root=lambda row: hub, config_id='cfg')
     monkeypatch.setattr(xcpd, 'Pipeline', lambda cfg: app)
     commands = []
-    monkeypatch.setattr(imaging.subprocess, 'run', lambda argv, **kw: commands.append(argv[-1]))
-    monkeypatch.setattr(imaging, 'verify_processed', lambda *a: None)
+    monkeypatch.setattr(postprocessing.subprocess, 'run', lambda argv, **kw: commands.append(argv[-1]))
+    monkeypatch.setattr(postprocessing, 'verify_processed', lambda *a: None)
     args.max_cpus, args.max_memory_gib = 4, 12
     args.templateflow = cache if custom_cache else None
     args.dry_run = True
-    monkeypatch.setattr(imaging, 'preview', lambda *_: None)
-    imaging.postprocess(args, folder)
+    monkeypatch.setattr(postprocessing, 'preview', lambda *_: None)
+    postprocessing.postprocess(args, folder)
     assert not cache.exists() and not (folder / 'xcpd.json').exists()
     args.dry_run = False
-    imaging.postprocess(args, folder)
+    postprocessing.postprocess(args, folder)
     assert cache.is_dir() and json.loads((folder / 'xcpd.json').read_text())['templateflow'] == str(cache)
     args.templateflow = None  # Reuse the persisted XCP-D location on retry.
     assert commands == ['preflight', 'collect']
     assert allocated == [('preprocess', 1), ('postprocess', 1), ('postprocess', 2)]
     assert json.loads((folder / 'xcpd.json').read_text())['resources'] == dict(
         cpus=4, omp_nthreads=1, docker_memory='12g', mem_mb=9216)
-    imaging.postprocess(args, folder)
+    postprocessing.postprocess(args, folder)
     assert cfgs == [('preprocess', None, 1, 2), ('postprocess', None, 1, None), ('postprocess', None, 1, None),
                     ('postprocess', dict(cpus=4, omp_nthreads=1, docker_memory='12g', mem_mb=9216), 1, None)]
 
@@ -272,8 +280,9 @@ def bound_session(tmp_path, imaging):
                    epi_manifest=str(selected / selection.NAMES['epi']),
                    pairing_receipt=str(selected / selection.NAMES['receipt']))
     path.write_text(json.dumps(binding))
-    imaging.binding.run(path)
-    receipt = Path(binding['output_dir']) / imaging.binding.NAMES['receipt']
+    bind = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_26_bind_pairs')
+    bind.run(path)
+    receipt = Path(binding['output_dir']) / bind.NAMES['receipt']
     plan, = imaging.cohort_plans(receipt, None)
     folder = tmp_path / '03-imaging'
     folder.mkdir()
@@ -305,7 +314,7 @@ def test_preprocess_cleanup_cli(bound_session, imaging, monkeypatch, flags, scop
         assert not commands and not (folder / 'preprocessing.yaml').exists()
     else:
         command, = commands
-        assert command[1:3] == ['-m', 'support.start._imaging']
+        assert command[1:3] == ['-m', '🔴04-preprocessing-fMRIPrep.b-preprocessing.code.sessionwise_preprocessing._03_01_imaging']
         assert command[6:] == (['--cleanup-work', scope] if scope else [])
         assert 'cleanup_work' not in yaml.safe_load((folder / 'preprocessing.yaml').read_text())
 
@@ -323,7 +332,8 @@ def test_preprocess_rejects_conflicting_cleanup_options(tmp_path, monkeypatch, c
     (scenario, scope) for scope in ('fmriprep', 'all')
     for scenario in ('clean', 'held', 'failed', 'redirected', 'mismatch', 'linked-output')
 ])
-def test_session_work_cleanup_after_publication(bound_session, tmp_path, imaging, monkeypatch, capsys, scenario, scope):
+def test_session_work_cleanup_after_publication(bound_session, tmp_path, imaging, postprocessing,
+                                                monkeypatch, capsys, scenario, scope):
     folder, receipt, plan = bound_session
     imaging.settings(folder / 'cohort.json', dict(receipt=receipt, sha256=sha(receipt), epi_keys=[plan['epi_key']]))
     batch = imaging.template('local_batch.seeded.example.json')
@@ -411,6 +421,8 @@ def test_session_work_cleanup_after_publication(bound_session, tmp_path, imaging
     assert verified['acquisitions'][0]['status'] == 'published'
     assert imaging.pending_preprocessing(folder, [plan]) == []
     assert imaging.verified_handoff(folder) == verified
+    if scenario in ('clean', 'keep'):
+        assert postprocessing.verified_handoff(folder) == verified
 
 
 @pytest.mark.parametrize('flag', ['--cleanup', '--cleanup-xcpd'])
@@ -427,13 +439,13 @@ def test_xcpd_cleanup_requires_explicit_option(tmp_path, monkeypatch, capsys, fl
     'keep', 'clean', 'legacy', 'dry-run', 'redirected', 'mount-mismatch', 'linked-output', 'corrupt',
     'failed', 'partial', 'skipped_insufficient_time', 'existing-work', 'prepared', 'running', 'different-attempt',
 ])
-def test_xcpd_work_cleanup_cli(imaging, tmp_path, monkeypatch, capsys, scenario):
+def test_xcpd_work_cleanup_cli(postprocessing, tmp_path, monkeypatch, capsys, scenario):
     xcpd = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_01_seeded_xcpd')
     folder = tmp_path / '03-imaging'
     folder.mkdir()
     license_file = tmp_path / 'license.txt'
     license_file.touch()
-    imaging.settings(folder / 'preprocessing.yaml', dict(freesurfer_license=license_file))
+    postprocessing.settings(folder / 'preprocessing.yaml', dict(freesurfer_license=license_file))
     pairs = []
     for epi in (201, 202):
         pair = folder / 'results/999_S_9999' / f'EPII{epi}T1I101'
@@ -441,7 +453,7 @@ def test_xcpd_work_cleanup_cli(imaging, tmp_path, monkeypatch, capsys, scenario)
         target.mkdir(parents=True)
         pair.parent.mkdir(parents=True, exist_ok=True)
         pair.symlink_to(target, target_is_directory=True)
-        imaging.settings(pair / 'pair_metadata.json', dict(subject='999S9999', execution_session_label=pair.name))
+        postprocessing.settings(pair / 'pair_metadata.json', dict(subject='999S9999', execution_session_label=pair.name))
         pairs.append(pair)
     handoff = dict(pairs=list(map(str, pairs)))
     if scenario != 'legacy':
@@ -513,11 +525,11 @@ def test_xcpd_work_cleanup_cli(imaging, tmp_path, monkeypatch, capsys, scenario)
         (app.hub / 'pilot_success.json').touch()
         return 'success'
 
-    monkeypatch.setattr(imaging, 'verified_handoff', lambda *a, **kw: handoff)
-    monkeypatch.setattr(imaging, 'ensure_docker_ready', lambda: None)
-    monkeypatch.setattr(imaging, 'allocate_stage', lambda *a, **kw: dict(memory_gib_per_job=8, cpus_per_job=2))
-    monkeypatch.setattr(imaging, 'subprocess', SimpleNamespace(run=lambda *a, **kw: None))
-    monkeypatch.setattr(imaging, 'run_jobs', lambda stage, root, items, plan, worker, **kw: list(map(worker, items)))
+    monkeypatch.setattr(postprocessing, 'verified_handoff', lambda *a, **kw: handoff)
+    monkeypatch.setattr(postprocessing, 'ensure_docker_ready', lambda: None)
+    monkeypatch.setattr(postprocessing, 'allocate_stage', lambda *a, **kw: dict(memory_gib_per_job=8, cpus_per_job=2))
+    monkeypatch.setattr(postprocessing, 'subprocess', SimpleNamespace(run=lambda *a, **kw: None))
+    monkeypatch.setattr(postprocessing, 'run_jobs', lambda stage, root, items, plan, worker, **kw: list(map(worker, items)))
     monkeypatch.setattr(xcpd._backend, 'inspect_protocol', lambda root: dict(repository_commit='synthetic'))
     monkeypatch.setattr(xcpd.Pipeline, 'prepare', prepare)
     monkeypatch.setattr(xcpd.Pipeline, 'run_one', execute)
@@ -562,7 +574,7 @@ def test_xcpd_work_cleanup_cli(imaging, tmp_path, monkeypatch, capsys, scenario)
 
 
 @pytest.mark.parametrize('last_status', ['success', 'skipped_insufficient_time', 'partial'])
-def test_xcpd_cleanup_waits_for_all_session_workers(imaging, monkeypatch, tmp_path, last_status):
+def test_xcpd_cleanup_waits_for_all_session_workers(postprocessing, monkeypatch, tmp_path, last_status):
     pair = tmp_path / 'pair'
     rows = [dict(source_pair=str(pair), run=n) for n in range(4)]
     pending = rows[1:]  # Run zero succeeded on a previous invocation.
@@ -588,11 +600,11 @@ def test_xcpd_cleanup_waits_for_all_session_workers(imaging, monkeypatch, tmp_pa
         assert target == pair and verified == rows
         events.append(sorted(row['run'] for row, attempt, work in completed))
 
-    monkeypatch.setattr(imaging, 'verified_xcpd_rows', verify)
-    monkeypatch.setattr(imaging, 'cleanup_xcpd_work', cleanup)
+    monkeypatch.setattr(postprocessing, 'verified_xcpd_rows', verify)
+    monkeypatch.setattr(postprocessing, 'cleanup_xcpd_work', cleanup)
     app = SimpleNamespace(mark_ready=mark_ready, cfg={}, latest=lambda row: (None, None),
                           plan_attempt=lambda row: (pair / str(row['run']) / 'attempt-001', 'job'))
-    worker = imaging.xcpd_cleanup_worker(app, [(pair, rows)], pending, run)
+    worker = postprocessing.xcpd_cleanup_worker(app, [(pair, rows)], pending, run)
     assert worker(pending.pop(0)) == 'success' and not events
     with ThreadPoolExecutor(max_workers=2) as pool:
         assert list(pool.map(worker, pending)) == ['success', last_status]
@@ -603,7 +615,7 @@ def test_xcpd_cleanup_waits_for_all_session_workers(imaging, monkeypatch, tmp_pa
 
 
 def test_completed_postprocessing_uses_frozen_id_across_checkouts(imaging, tmp_path):
-    xcpd = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_01_seeded_xcpd')
+    from support.pipeline import _xcpd_review as xcpd
 
     cfg = imaging.template('xcpd_linc.seeded.example.json')
     cfg.update(root=str(tmp_path), verified_case_archives=True)
@@ -614,15 +626,15 @@ def test_completed_postprocessing_uses_frozen_id_across_checkouts(imaging, tmp_p
     hub.mkdir(parents=True)
     snapshot = imaging.settings(hub / 'configuration.json', dict(identity, _config_id=config_id))
     imaging.settings(tmp_path / 'processed-pairs.json', dict(config_id=config_id, pairs=[]))
-    app = xcpd.Pipeline.completed_study(config)
+    app = xcpd.XcpdReview.completed_study(config)
     assert app.config_id == config_id
-    assert app.cfg['repo'] == str(imaging.PIPELINE.resolve())
+    assert app.cfg['repo'] == str(PIPELINE.resolve())
     assert list(hub.parent.iterdir()) == [hub]
     data = json.loads(snapshot.read_text())
     data['fd_threshold'] = 0.1
     snapshot.write_text(json.dumps(data))
     with pytest.raises(ValueError, match='frozen study'):
-        xcpd.Pipeline.completed_study(config)
+        xcpd.XcpdReview.completed_study(config)
 
 
 def test_preprocess_storage_resolves_redirected_work_mounts(imaging, tmp_path):
@@ -645,10 +657,10 @@ def test_preprocess_storage_resolves_redirected_work_mounts(imaging, tmp_path):
     ('linux', 'unix:///home/user/.docker/desktop/docker.sock', ['--user', 'start', 'docker-desktop']),
     ('microsoft-standard-WSL2', None, None),
 ])
-def test_docker_launch_selects_engine_for_linux_or_wsl(imaging, monkeypatch, kernel, endpoint, service):
-    monkeypatch.setattr(imaging, 'sys', SimpleNamespace(platform='linux'))
-    monkeypatch.setattr(imaging.platform, 'release', lambda: kernel)
-    monkeypatch.setattr(imaging.shutil, 'which', lambda name: name)
+def test_docker_launch_selects_engine_for_linux_or_wsl(monkeypatch, kernel, endpoint, service):
+    monkeypatch.setattr(common, 'sys', SimpleNamespace(platform='linux'))
+    monkeypatch.setattr(common.platform, 'release', lambda: kernel)
+    monkeypatch.setattr(common.shutil, 'which', lambda name: name)
     monkeypatch.delenv('DOCKER_HOST', raising=False)
     monkeypatch.delenv('DOCKER_CONTEXT', raising=False)
 
@@ -656,10 +668,10 @@ def test_docker_launch_selects_engine_for_linux_or_wsl(imaging, monkeypatch, ker
         assert argv[:3] == ['docker', 'context', 'inspect'] and endpoint is not None
         return subprocess.CompletedProcess(argv, 0, endpoint, '')
 
-    monkeypatch.setattr(imaging.subprocess, 'run', inspect)
+    monkeypatch.setattr(common.subprocess, 'run', inspect)
     expected = (['docker.exe', 'desktop', 'start', '--detach'] if service is None else
                 ['systemctl', '--no-ask-password', '--no-block', *service])
-    assert imaging.docker_start_command() == expected
+    assert common.docker_start_command() == expected
 
 
 @pytest.mark.parametrize('platform_name', sorted({'linux', sys.platform}))
@@ -855,6 +867,11 @@ def test_study_select_convert_bind_clinical(tmp_path, imaging, external_bids):
         cli('🔴01-selection/code/01_00_select_scans.py', location)
     assert set((study / '01-selection/images/09.download-candidates.txt').read_text().split()) == {'I100', 'I200'}
     _, _, _, _, bids = make_bids(tmp_path)
+    # Simulate anonymized converter sidecars without series UIDs.
+    for sidecar in bids.glob('sub-*/ses-*/*/*.json'):
+        metadata = json.loads(sidecar.read_text())
+        del metadata['SeriesInstanceUID']
+        sidecar.write_text(json.dumps(metadata))
     from test_direct_conversion import source
     review = study / 'review'
     review.mkdir()
@@ -890,6 +907,9 @@ for ext in ('.nii.gz', '.json'):
         selection_args = ['--selection', moved]
     cli('🔴02-dicom-to-nifti/code/02_00_convert_dicom.py', study, nifti, *selection_args, env=env)
     assert len(list(nifti.glob('999_S_9999/*/*.nii.gz'))) == 2
+    originals = {path.stem.rsplit('_I', 1)[1]: path.read_bytes() for path in nifti.glob('999_S_9999/*/*.json')}
+    assert set(originals) == {'100', '200'}
+    assert all('SeriesInstanceUID' not in json.loads(data) for data in originals.values())
     if not external_bids:
         assert not (study / 'nifti_from_dicom').exists()
     cli('🔴03-bids/code/02_00_prepare_bids.py', study, *bids_args)
@@ -897,6 +917,15 @@ for ext in ('.nii.gz', '.json'):
     if external_bids:
         managed.symlink_to(rawdata, target_is_directory=True)
     recorded = read(rawdata / 'sourcedata/conversion/conversion-hashes.csv')
+    for record in recorded:
+        iid = record['SOURCE_IMAGE_ID']
+        backup = rawdata / f'sourcedata/conversion/original-json/I{iid}.json'
+        sidecar = (rawdata / record['BIDS_NIFTI']).with_suffix('').with_suffix('.json')
+        assert backup.read_bytes() == originals[iid]
+        assert sha(backup) == record['ORIGINAL_JSON_SHA256']
+        assert sha(sidecar) == record['CONVERTED_JSON_SHA256']
+        assert 'SeriesInstanceUID' not in json.loads(sidecar.read_text())
+        assert record['DICOM_MANIFEST_SHA256'] == sha(rawdata / f'sourcedata/conversion/series/I{iid}.json')
     assert {r['SOURCE_IMAGE_ID']: r['NIFTI_SHA256'] for r in recorded} == {
         r['SOURCE_IMAGE_ID'].lstrip('I'): r['NIFTI_SHA256'] for r in read(tmp_path / 'hashes.csv')}
     assert 'Verified pairs: 1' in cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study, *bids_args).stdout
@@ -906,6 +935,13 @@ for ext in ('.nii.gz', '.json'):
     assert plans == imaging.cohort_plans(receipt, None)
     plan, = plans
     assert plan['session'] == 'EPII200T1I100'
+    for role, iid in [('epi', '200'), ('t1', '100')]:
+        effective = Path(plan[role]['BIDS_JSON_PATH'])
+        assert effective.is_relative_to(receipt.parent / 'metadata')
+        sidecar = rawdata / effective.relative_to(receipt.parent / 'metadata')
+        published = json.loads(sidecar.read_text())
+        assert 'SeriesInstanceUID' not in published
+        assert json.loads(effective.read_text()) == {**published, 'SeriesInstanceUID': '1.2.' + iid}
     assert imaging.gate.execution_session(plan) == plan['session']
     template = imaging.template('local_batch.seeded.example.json')['preprocessing_template']
     template['freesurfer_license'] = str(study / 'license.txt')
@@ -932,10 +968,10 @@ for ext in ('.nii.gz', '.json'):
                 epi_date=plan['date'], mt1_image_id='100', mt1_date=plan['t1_date'])
     (qc_folder / 'processed-pairs.json').write_text(json.dumps(dict(config_id='review', pairs=[str(pair)])))
     qc = SimpleNamespace(config_id='review', pairs=lambda: [pair], verify_complete_pair=lambda path: meta)
-    assert imaging.qc_pairs(qc_folder, qc) == {pair: label}
+    assert common.qc_pairs(qc_folder, qc) == {pair: label}
     meta['mt1_date'] = '2019-12-31'
     with pytest.raises(ValueError, match='T1 identity or acquisition date'):
-        imaging.qc_pairs(qc_folder, qc)
+        common.qc_pairs(qc_folder, qc)
     with pytest.raises(ValueError, match='does not match the verified pairs'):
         imaging.cohort_plans(receipt, None, study)
     assert cli('🔴03-bids/code/02_00_prepare_bids.py', study, *bids_args, env=env, success=False).returncode == 1
@@ -953,7 +989,7 @@ for ext in ('.nii.gz', '.json'):
     shutil.copy(pt, tables / 'PTDEMOG.csv')
     (review / 'confirmed-st-absence.csv').write_text('IMAGE_ID,PTID,MRI_STUDY_DATE,ST_STATUS,EVIDENCE_REF\n')
     for location in (study, managed):
-        cli('🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py', location, 'clinical')
+        cli('🔴07-quality-control/code/06_00_review_cohort.py', location, 'clinical')
     row, = read(study / '03-imaging/inclusion/inclusion_audit.tsv')
     assert row['MRI_AGE_YEARS'] == '70.0' and row['SERIES_UID'] == '1.2.200' and row['CLINICAL_STATUS'] == 'pass'
     next(rawdata.glob('sub-*/ses-*/func/*bold.json')).write_text('{}')
@@ -962,9 +998,9 @@ for ext in ('.nii.gz', '.json'):
         managed.unlink()
         managed.symlink_to(bids, target_is_directory=True)
         (bids / 'dataset_description.json').write_text('{}')
-        result = cli('🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py', study, 'preprocess', '--dry-run', success=False)
+        result = cli('🔴04-preprocessing-fMRIPrep/b-preprocessing/code/03_00_preprocess.py', study, '--dry-run', success=False)
         assert 'does not match the verified pairs' in result.stderr
-        result = cli('🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py', managed, 'clinical', success=False)
+        result = cli('🔴07-quality-control/code/06_00_review_cohort.py', managed, 'clinical', success=False)
         assert 'does not match the verified pairs' in result.stderr
 
 
@@ -1078,9 +1114,11 @@ def test_bind_reports_unsigned_epi_and_restores_matched_mayo_direction(tmp_path,
     plans = json.loads((study / '02-bids/binding/05.execution-plans.json').read_text())
     assert [plan['epi_image_id'] for plan in plans] == ['200']
     effective = Path(plans[0]['epi']['BIDS_JSON_PATH'])
-    assert effective == metadata / bold.relative_to(study / 'bids')
-    assert 'TaskName' not in json.loads(bold.read_text())
-    assert json.loads(effective.read_text()) == {**meta, 'ImageID': '200', 'PhaseEncodingDirection': 'j', 'TaskName': 'rest'}
+    assert effective == (metadata / bold.relative_to(study / 'bids') if recover else bold)
+    expected = dict(meta, ADNISubjectID='999_S_9999', ImageID='200', StudyDate='2020-01-01', TaskName='rest')
+    published = json.loads(bold.read_text())
+    assert published == (expected if recover else {**expected, 'PhaseEncodingDirection': 'j'})
+    assert json.loads(effective.read_text()) == {**expected, 'PhaseEncodingDirection': 'j'}
     assert imaging.binding.verify_plan(study / '02-bids/binding/07.binding-receipt.json', plans[0]['epi_key']) == plans[0]
     from openpyxl import load_workbook
     sheet = load_workbook(study / 'metadata/pipeline_errors.xlsx')['Errors']
@@ -1098,7 +1136,7 @@ def test_bind_reports_unsigned_epi_and_restores_matched_mayo_direction(tmp_path,
     receipt = study / '02-bids/binding/07.binding-receipt.json'
     imaging.settings(folder / 'cohort.json', dict(receipt=receipt, sha256=sha(receipt), epi_keys=[plans[0]['epi_key']]))
     key = 'sub-999S9999', 'ses-EPII200T1I100'
-    epi, t1, comparison = imaging.phase_checks(folder, {folder: key})[key]
+    epi, t1, comparison = common.phase_checks(folder, {folder: key})[key]
     assert (epi, t1) == ('200', '100')
     assert comparison['phase_qc_status'] == ('restored' if recover else 'mismatch')
     assert comparison['phase_json_direction'] == ('' if recover else 'j')
@@ -1106,7 +1144,7 @@ def test_bind_reports_unsigned_epi_and_restores_matched_mayo_direction(tmp_path,
     if not recover:
         bold.write_text('{}')
         with pytest.raises(ValueError, match='changed'):
-            imaging.phase_checks(folder, {folder: key})
+            common.phase_checks(folder, {folder: key})
     if unresolved == '':
         for path in (bold, effective, study / 'bids/task-rest_bold.json', metadata / 'preparation.json',
                      tables / 'MAYO_GO2.csv', tables / 'MRIQC.csv'):
@@ -1139,6 +1177,10 @@ def test_new_bids_destination_keeps_previous_binding(tmp_path):
         entries = json.loads(mapping.read_text())['files']
         assert len(entries) == 4
         assert all((study / entry['bids']).resolve().is_relative_to(dataset) for entry in entries)
+        for entry in entries:
+            assert ('backup' in entry) == entry['original'].endswith('.json')
+            if 'backup' in entry:
+                assert (study / entry['backup']).parent == dataset / 'sourcedata/conversion/original-json'
         saved[mapping] = sha(mapping)
         output = folder / ('binding' if number == 1 else f'binding-{number}')
         for _ in range(2):
@@ -1315,10 +1357,18 @@ def test_existing_original_to_bids(tmp_path, identity):
     cli('🔴03-bids/code/02_00_prepare_bids.py', managed, original)
     assert all(not path.exists() for path in source_hashes)
     moved = {p: sha(p) for p in managed.glob('sub-*/ses-*/*/*') if p.is_file()}
-    assert sorted(moved.values()) == sorted(source_hashes.values())
+    backups = managed / 'sourcedata/conversion/original-json'
+    moved.update({p: sha(p) for p in backups.glob('*.json')})
+    originals = [digest for p, digest in moved.items() if p.name.endswith('.nii.gz') or p.parent == backups]
+    assert sorted(originals) == sorted(source_hashes.values())
     bold, = managed.glob('sub-*/ses-*/func/*.json')
-    raw = json.loads(bold.read_text())
+    raw = json.loads((backups / 'I200.json').read_text())
     assert 'TaskName' not in raw and 'ImageID' not in raw
+    published = dict(raw, ADNISubjectID='999_S_9999', ImageID='200', StudyDate='2020-01-01', TaskName='rest')
+    assert json.loads(bold.read_text()) == published
+    t1, = managed.glob('sub-*/ses-*/anat/*.json')
+    assert json.loads(t1.read_text()) == dict(json.loads((backups / 'I100.json').read_text()),
+                                              ADNISubjectID='999_S_9999', ImageID='100', StudyDate='2020-01-01')
     assert json.loads((managed / 'task-rest_bold.json').read_text()) == {'TaskName': 'rest'}
     bind = cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', managed, success=identity == 'complete')
     assert all(sha(path) == digest for path, digest in moved.items())
@@ -1331,9 +1381,9 @@ def test_existing_original_to_bids(tmp_path, identity):
     assert 'Verified pairs: 1' in bind.stdout
     plan, = json.loads((binding / '05.execution-plans.json').read_text())
     effective = Path(plan['epi']['BIDS_JSON_PATH'])
-    assert effective == binding / 'metadata' / bold.relative_to(managed)
-    assert json.loads(effective.read_text()) == {**raw, 'ImageID': '200', 'TaskName': 'rest'}
-    assert json.loads(bold.read_text()) == raw
+    assert effective == bold
+    assert json.loads(effective.read_text()) == published
+    assert json.loads((backups / 'I200.json').read_text()) == raw
 
 
 def test_current_conversion_uses_bids_alongside_legacy_rawdata(tmp_path):
@@ -1361,7 +1411,8 @@ def test_standalone_original_without_stage_one(tmp_path):
     cli('🔴03-bids/code/02_00_prepare_bids.py', study)
     assert all(not path.exists() for path in source_hashes)
     mapping = json.loads((study / 'metadata/bids_path_mapping.json').read_text())
-    assert {study / entry['original']: sha(study / entry['bids']) for entry in mapping['files']} == source_hashes
+    assert {study / entry['original']: sha(study / entry.get('backup', entry['bids']))
+            for entry in mapping['files']} == source_hashes
     prepare = '🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py'
     assert '07.run-manifest.json' in cli(prepare, study, success=False).stderr
     assert not (study / '02-bids/binding').exists()
@@ -1411,7 +1462,7 @@ def test_harmonize_existing_finalization_audit_and_fit(tmp_path):
 
 
 def test_study_routes_visit_to_its_own_execution_records(tmp_path):
-    Pipeline = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_02_run_xcpd').Pipeline
+    from support.pipeline._xcpd_review import XcpdReview
     root = tmp_path
     app = SimpleNamespace(root=root, cfg={'verified_case_archives': True})
     sub, ptid = 'ADNI999S9999', '999_S_9999'
@@ -1433,11 +1484,11 @@ def test_study_routes_visit_to_its_own_execution_records(tmp_path):
         link = root / 'results' / ptid / pairid
         link.parent.mkdir(parents=True, exist_ok=True)
         link.symlink_to(pair)
-        assert Pipeline.verify_complete_pair(app, link)['epi_image_id'] == iid
+        assert XcpdReview.verify_complete_pair(app, link)['epi_image_id'] == iid
     (log / 'run.json').write_text('{}')
     with pytest.raises(ValueError, match='Both stages'):
-        Pipeline.verify_complete_pair(app, link)
+        XcpdReview.verify_complete_pair(app, link)
 
 
 def test_finalize_requires_explicit_review(tmp_path):
-    assert '--cohort-complete' in cli('🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py', tmp_path, 'finalize', success=False).stderr
+    assert '--cohort-complete' in cli('🔴07-quality-control/code/06_00_review_cohort.py', tmp_path, 'finalize', success=False).stderr

@@ -5,13 +5,13 @@
 After [MRIQC and intake](03_02_measure_image_quality.md), use the same `$CFG` to preview the command. The runner mounts the verified pair read-only at `/data` and writes derivatives to `/out`.
 
 ```sh
-python 🔴04-preprocessing-fMRIPrep/a-preparation/code/bids_identity/_02_22_prepare_seeded_pair.py dry-run --stage fmriprep --config "$CFG"
+python 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/bids_identity/_02_22_prepare_seeded_pair.py dry-run --stage fmriprep --config "$CFG"
 ```
 
 Confirm the subject, session and [options](#what-the-fmriprep-options-do). Launch once per attempt. For iteration traces, use the [ANTs logging launcher](03_05_log_ants_iterations.md) in place of the next command.
 
 ```sh
-python 🔴04-preprocessing-fMRIPrep/a-preparation/code/bids_identity/_02_22_prepare_seeded_pair.py run --stage fmriprep --config "$CFG"
+python 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/bids_identity/_02_22_prepare_seeded_pair.py run --stage fmriprep --config "$CFG"
 ```
 
 Check the native HTML report, `*_desc-preproc_bold.nii.gz` and `*_desc-confounds_timeseries.tsv` in `$CASE/derivatives/fmriprep/`. The latest fMRIPrep attempt under `$CASE/logs/` records the Docker command, source, exit code and input checks in `run.json`. Look for `execution_completed_QC_required`, `exit_code: 0` and `input_unchanged: true`. Then inspect [motion and Euler values](../../../🔴07-quality-control/docs/06_02_review_imaging_quality.md) and [retained duration](../../../🔴07-quality-control/docs/06_01_check_retained_duration.md).

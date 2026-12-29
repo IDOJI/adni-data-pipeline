@@ -12,10 +12,9 @@ config:
     wrappingWidth: 155
 ---
 flowchart TB
-    entry["05_00 · Export study"] --> dispatcher["03_01 · Imaging dispatcher"]
-    dispatcher -->|export| tables["05_01 · Analysis tables"]
+    entry["05_00 · Export study"] --> tables["05_01 · Analysis tables"]
     tables -->|FreeSurfer helpers| stats["05_03 · Row and freesurfer"]
     tables -->|RDS format only| rds["05_02 · R serializer"]
 
     classDef project fill:#FFEB91,stroke:#846914,color:#3E3106,stroke-width:2px
-    class entry,dispatcher,tables,stats,rds project
+    class entry,tables,stats,rds project

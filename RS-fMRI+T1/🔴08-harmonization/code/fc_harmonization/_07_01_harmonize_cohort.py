@@ -11,11 +11,8 @@ import tempfile
 import numpy as np
 
 from support.pipeline._shared import finish, new_output, read, snapshot, verify_bundle, write
-_selection_identity = import_module('🔴01-selection.code.image_selection._01_05_selection_identity')
-image_id = _selection_identity.image_id
-scan_date = _selection_identity.scan_date
-participant = import_module('🔴07-quality-control.code._06_07_validate_inclusion').participant
-s10 = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_02_run_xcpd')
+from support.pipeline._scan_contract import image_id, participant, scan_date
+from support.pipeline import _xcpd_contract as s10
 _connectome = import_module('🔴08-harmonization.code.fc_harmonization._07_02_connectome')
 ATLAS = _connectome.ATLAS
 UPPER = _connectome.UPPER

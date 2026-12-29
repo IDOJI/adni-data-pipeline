@@ -1,6 +1,5 @@
 """Policy-bound isolated-pair adapter for Step 7.B; existing live runners stay intact."""
 from __future__ import annotations
-from importlib import import_module
 import sys
 from pathlib import Path
 import argparse
@@ -15,71 +14,16 @@ import yaml
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 
-binding = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_26_bind_pairs')
+from support.pipeline import _bound_plans as binding
 
 
-PAIRED_SESSION_SCHEME = 'paired-acquisition-dates-v2'
-IMAGE_ID_SCHEME = 'image_ids'
-
-
-def _acquisition_date(value):
-    try:
-        if date.fromisoformat(value).isoformat() == value:
-            return value
-    except (TypeError, ValueError):
-        pass
-    raise ValueError('Expected an actual acquisition date in YYYY-MM-DD format')
-
-
-def verified_pair_dates(plan):
-    """Return the acquisition date of each image in the verified pair."""
-    epi = _acquisition_date(plan['epi'].get('MRI_STUDY_DATE'))
-    t1 = _acquisition_date(plan['t1'].get('MRI_STUDY_DATE'))
-    if plan.get('date', epi) != epi:
-        raise ValueError('EPI acquisition date differs from the verified plan')
-    if plan.get('t1_date', t1) != t1:
-        raise ValueError('T1 acquisition date differs from the verified plan')
-    return epi, t1
-
-
-def paired_session_label(epi_date, t1_date):
-    epi = _acquisition_date(epi_date).replace('-', '')
-    t1 = _acquisition_date(t1_date).replace('-', '')
-    # The validator bundled with fMRIPrep 25.2.7 treats any 'T1w' in a BOLD filename as anatomical.
-    return f'EPI{epi}T1W{t1}'
-
-
-def execution_session(plan, cfg=None):
-    """Name a new pair, or verify the session recorded in an existing runtime."""
-    if plan.get('session_scheme') == IMAGE_ID_SCHEME:
-        verified_pair_dates(plan)
-        epi, t1 = plan['epi_image_id'], plan['t1_image_id']
-        if not all(re.fullmatch(r'[0-9]+', value) for value in (epi, t1)):
-            raise ValueError('Invalid Image ID in the verified pair')
-        expected = f'EPII{epi}T1I{t1}'
-        if plan['session'] != expected or (cfg is not None and cfg.get('execution_session_scheme') != IMAGE_ID_SCHEME):
-            raise ValueError('Image ID session differs from the verified pair')
-    elif cfg is None or cfg.get('execution_session_scheme') == PAIRED_SESSION_SCHEME:
-        expected = paired_session_label(*verified_pair_dates(plan))
-    elif cfg.get('execution_session_scheme') == 'paired-acquisition-dates-v1':
-        expected = paired_session_label(*verified_pair_dates(plan)).replace('T1W', 'T1w')
-    elif 'execution_session_scheme' not in cfg:
-        expected = plan.get('session')
-        if not isinstance(expected, str) or not re.fullmatch(r'[A-Za-z0-9]+', expected):
-            raise ValueError('Invalid original BIDS session in the verified plan')
-    else:
-        raise ValueError('Unknown execution session scheme')
-    if cfg is not None:
-        runs = cfg.get('runs', [])
-        if not isinstance(runs, list) or len(runs) != 1:
-            raise ValueError('One isolated EPI/T1 pair per runtime is required')
-        if runs[0].get('session') != expected:
-            raise ValueError('Configuration session does not match the verified EPI/T1 pairing')
-    return expected
+from support.pipeline._session_mapping import (
+    IMAGE_ID_SCHEME, PAIRED_SESSION_SCHEME, execution_session, paired_session_label, verified_pair_dates,
+)
 
 
 def backend():
-    path = Path(__file__).resolve().parents[4] / '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_04_run_session.py'
+    path = Path(__file__).resolve().parents[1] / 'sessionwise_preprocessing/_03_04_run_session.py'
     spec = importlib.util.spec_from_file_location('binding_step7b', path)
     mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
     return mod

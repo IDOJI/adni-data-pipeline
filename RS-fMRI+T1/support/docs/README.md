@@ -15,6 +15,7 @@
 - [Check selection and eligibility rules](00_08_research_validation_rules.md)
 - [Find evidence for a processing decision](00_09_stage_evidence.md)
 - [Check validation coverage](00_10_validation.md)
+- [Compare thread settings](00_21_compare_thread_settings.md)
 
 ## Maintain the pipeline
 
