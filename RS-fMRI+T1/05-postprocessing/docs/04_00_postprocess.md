@@ -1,15 +1,15 @@
-# 04.00 · XCP-D postprocessing scripts
+# XCP-D inputs and processing
 
-[Run postprocessing and find the results](../README.md#run).
+[Run Step 5](../README.md#run) · [Check results](04_01_denoise_and_check_results.md#verify)
 
 <a id="input"></a><a id="input-paths"></a>
 
-## 🟩 Input paths
+## Study folder
 
-The BIDS path identifies the study. Step 5 checks the Step 4 handoff and mounts the complete `derivatives/fmriprep/` dataset read-only at `/input`. Each job selects its recorded subject, session and BOLD run. After validation, the session’s outputs are available in `derivatives/xcp_d/`. The per-attempt archive records the inputs, container invocation, QC and output hashes.
+Pass the study folder or its BIDS path. Step 5 reads the verified Step 4 pairs and mounts the complete fMRIPrep dataset read-only at `/input`. Each job selects one recorded subject, session and resting BOLD run. Earlier studies use the derivative paths recorded with their pairs.
 
 ```text
-study/
+$ADNI_WORK_DIR/
 ├── derivatives/
 │   ├── fmriprep/
 │   │   ├── dataset_description.json
@@ -20,57 +20,58 @@ study/
 │       ├── sub-999S9999.html
 │       └── sub-999S9999/ses-EPII901T1I902/func/
 ├── work/xcp_d/
-└── 03-imaging/processed-pairs.json
+└── 03-imaging/
+    ├── preprocessed-pairs.json
+    ├── xcpd.json
+    ├── processed-pairs.json
+    ├── cases/I<image-id>/
+    └── postprocessing/<config-id>/
 ```
 
-Each participant report links to the individual session reports. Historical studies continue using the fMRIPrep and XCP-D locations recorded with the completed pairs.
+Step 5 publishes `derivatives/xcp_d/` only when at least one run succeeds. Each participant report links to session reports. The case archive preserves inputs, container arguments, QC and output hashes for each attempt.
 
 <a id="processing-order"></a>
 
-## 🟩 Processing order
+## Processing order
 
 [![Runs that pass motion and duration checks proceed to denoising, censoring, regional measures and connectivity.](../../../.github/diagrams/04_00_postprocessing.png)](../../../.github/diagrams/04_00_postprocessing.png)
 
 [Mermaid source](../../../.github/diagrams/04_00_postprocessing.mmd)
 
-The study profile uses an FD threshold of 0.3 mm and requires 240 seconds of retained data. Step 7 records final cohort inclusion. [XCP-D 26.2.0 methods](https://xcp-d.readthedocs.io/en/26.2.0/workflows.html)
+The first eligible run serves as a pilot. After validation, the scheduler can run other pairs concurrently. XCP-D censors frames with framewise displacement (FD) above 0.3 mm and requires at least 240 seconds of retained data. [XCP-D 26.2.0 methods](https://xcp-d.readthedocs.io/en/26.2.0/workflows.html)
 
-Add `--dry-run` to preview available slots and the limiting resource. Cap this run with `--max-cpus`, `--max-memory-gib` or `--max-jobs`. The scheduler measures the first eligible acquisition and rechecks CPU, memory and free space before starting another.
+## Resources
 
-New studies divide available CPU capacity evenly across planned workers. The scheduler reserves memory headroom and respects resource reservations. One thread per process preserves the fixed-seed profile. Completed studies can be [packed for cohort review](../../README.md#archive-commands) after all writers have stopped.
+Append `--dry-run` to the [study command](../README.md#run) to preview job slots and the limiting resource. For a new study, set ceilings with `--max-cpus N`, `--max-memory-gib N` or `--max-jobs N`. The scheduler divides the available CPU budget among planned workers, reserves memory headroom and rechecks CPU, memory and free space before admitting another job. Each process uses one computational thread under the fixed-seed profile.
+
+Existing runs keep the resources recorded in `03-imaging/xcpd.json`. Step 5 reads the seed, FreeSurfer license and TemplateFlow cache from the preprocessing settings. Use `--license PATH` or `--templateflow PATH` to supply paths at setup.
+
+After all writers stop, [pack participant archives](../../README.md#archive-commands) for cohort review.
 
 <a id="scripts"></a>
 
 [Script roles, inputs and outputs](../code/README.md)
 
-## 🟩 Code relationships
+## Code relationships
 
-Yellow nodes show project scripts. Gray nodes show data and external tools.
+Yellow nodes mark project scripts. Gray nodes mark data and external tools. Solid arrows show code dependencies. Dotted arrows show data or configuration passed between tools.
 
-Solid arrows show code dependencies. Dotted arrows show data or configuration passed between tools.
+### XCP-D
 
-### 🟨 XCP-D
-
-The stage command uses Docker. A separately launched Slurm task shares its backend. The backend uses 04_06 to verify pairs.
+The Docker runner and the optional Slurm task share the XCP-D backend. It verifies pair checksums through `04_06` and reads motion and Euler measures from adapted [statMIND protocol](https://github.com/statMINDlab/ADNI_fMRI_protocol/tree/e8ed72ce1bd4e471a422ec4886ea536f5bb6f5c3) scripts.
 
 [![The postprocessing entry reaches the XCP-D backend through the imaging dispatcher and seeded runner. The backend checks pairs, launches the container and writes QC reports.](../../../.github/diagrams/04_00_code_xcpd.png)](../../../.github/diagrams/04_00_code_xcpd.png)
 
 [Mermaid source](../../../.github/diagrams/04_00_code_xcpd.mmd) · [Dispatcher](../../04-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py) · [Shared coordinator](../../support/start/_imaging.py)
 
-### 🟨 Optional atlas analysis
-
-Atlas extraction uses a catalog, frame mappings and spatial checks. The coverage diagnostic reads the extraction results.
+### Optional atlas analysis
 
 [![Atlas extraction uses the catalog, optional frame and run mappings, and shared spatial checks. The coverage diagnostic reads the extraction results.](../../../.github/diagrams/04_00_code_atlas.png)](../../../.github/diagrams/04_00_code_atlas.png)
 
 [Mermaid source](../../../.github/diagrams/04_00_code_atlas.mmd) · [Atlas code](../code/atlas_bold/)
 
-### 🟨 Optional thread trials
-
-The trial runner compares thread settings. A priority wrapper can launch a frozen copy of the runner.
+### Optional thread trials
 
 [![The trial runner executes and compares thread settings. A priority wrapper can launch a frozen copy of the runner.](../../../.github/diagrams/04_00_code_threads.png)](../../../.github/diagrams/04_00_code_threads.png)
 
 [Mermaid source](../../../.github/diagrams/04_00_code_threads.mmd) · [Thread trial code](../code/reproducibility/)
-
-[All stage guides](./)

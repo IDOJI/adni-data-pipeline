@@ -5,8 +5,8 @@ Use the current [eight stage READMEs](../../README.md#steps-and-commands) for co
 ## Setup and inputs
 
 - **A command uses the wrong Python environment.** From `RS-fMRI+T1/`, activate `.venv` with `. .venv/bin/activate`. Recheck setup with `python support/workflow/00_03_inspect_pipeline.py doctor`.
-- **A stage cannot find files.** Pass the same absolute study folder to each stage command. Step 1 reads `collections/` and `LONI_download/clindata/`; Step 2 reads extracted series under `LONI_download/sourcedata/`. Review the [study-folder guide](../../00-installation/README.md#prepare-the-private-study-folder) for exact locations.
-- **Step 2 cannot find dcm2niix.** Install it as described in [Step 0](../../00-installation/README.md#stage-software), then check `command -v dcm2niix`.
+- **A stage cannot find files.** Pass the same absolute study folder to each stage command. Step 1 reads `collections/` and `LONI_download/clindata/`; Step 2 reads extracted series under `LONI_download/sourcedata/`. Review the [study-folder guide](../../00-installation/README.md#run) for exact locations.
+- **Step 2 cannot find dcm2niix.** Install it as described in [Step 0](../../00-installation/docs/00_01_software.md#dcm2niix), then check `command -v dcm2niix`.
 
 ## Steps 1–3 · Selection, conversion and BIDS
 

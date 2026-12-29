@@ -1,25 +1,36 @@
-# Atlas library and extraction boundaries
+# Choosing a volume atlas
 
-The optional Step 11 library pins Neuroparc, CBIG, Nilearn and the TemplateFlow archive as separate Git submodules under `05-postprocessing/code/atlas_bold/01_sources/`. See the [step contract and commands](04_06_extract_regional_timeseries.md).
+XCP-D already computes 4S256 regional signals and connectivity. For another parcellation, use the [optional extractor](04_06_extract_regional_timeseries.md) on reviewed BOLD.
+
+## Match the template
+
+Choose the exact template space in the BOLD filename. The sessionwise XCP-D profile uses `MNI152NLin6Asym`. The [volume profile](../../04-preprocessing/docs/03_06_run_volume_profile.md) uses `MNI152NLin2009cAsym`. Matching dimensions and affines alone cannot establish registration. Grid resampling requires a shared template.
+
+The extractor supports discrete volume labels. CIFTI, fsLR, fsaverage, probabilistic maps and coordinate spheres require separate validated methods.
+
+## Install a source
+
+From `RS-fMRI+T1/`, list matching [catalog](../code/atlas_bold/catalog.json) entries, then install the selected source. This example uses CBIG.
+
+```sh
+atlas_code=05-postprocessing/code/atlas_bold
+python "$atlas_code/_04_11_extract_atlas_signals.py" list --space MNI152NLin6Asym --source CBIG
+python "$atlas_code/_04_07_atlas_sources.py" install --source CBIG
+python "$atlas_code/_04_07_atlas_sources.py" status --source CBIG
+```
+
+The catalog lists source and expected label counts. Check `pinned_clean` before extraction. Source checkout uses the commits and sparse patterns in [sources.lock.json](../code/atlas_bold/sources.lock.json) under `code/atlas_bold/01_sources/`. For TemplateFlow, [fetch the label files](04_04_cache_public_atlases.md) separately.
 
 | Source | Purpose | Pin and payload policy |
 |---|---|---|
-| Neuroparc | Standardized human label images and source metadata | Pinned commit; exact source space remains MNI152NLin6 without inferred aliases |
-| CBIG | Author-distributed Schaefer volume variants | Pinned commit; sparse checkout only of reviewed MNI parcellations and metadata |
-| Nilearn | Fetcher/masker source reference | Pinned commit; runtime installation remains independent |
-| TemplateFlow | Exact template identities and associated atlases | Archive commit plus nested MNI6Asym/2009cAsym commits; real data explicitly fetched and checksum verified |
+| Neuroparc | Standardized human label images and source metadata | Pinned commit. Preserve MNI152NLin6 as the exact space. |
+| CBIG | Author-distributed Schaefer volume variants | Pinned commit. Sparse checkout of reviewed MNI parcellations and metadata. |
+| Nilearn | Fetcher/masker source reference | Pinned commit. Install the runtime independently. |
+| TemplateFlow | Exact template identities and associated atlases | Archive and nested MNI6Asym/2009cAsym commits. Fetch and verify label files separately. |
 
-## Reproducible setup
+## Review a source update
 
-The core ADNI protocol is included for ordinary tests. Install optional atlas sources explicitly with `sources.py install`; this uses pinned commits and sparse patterns from `sources.lock.json`, never `--remote`. TemplateFlow installs only the two reviewed nested template datasets. Run `fetch-templateflow` separately to materialize the pinned NIfTI data. Git-annex/LFS pointers are not valid extraction inputs.
-
-Review a source update by changing its pin on a test branch, inspecting licenses, metadata, observed labels and expected labels, rebuilding the catalog to a new path, and rerunning synthetic and actual-atlas tests. Catalog generation never proves scientific registration. Do not replace MNI152NLin6Asym with MNI152NLin2009cAsym based on shape/affine similarity.
-
-## Connection to the existing workflow
-
-S10 already computes configured ROI/FC products internally. Step 11 is a separate explicitly selected atlas extractor; it does not overwrite those outputs or reapply XCP-D cleaning. After imaging-QC review, 9.A and 9.B, select the intended denoised BOLD and its matching-grid mask. Pass 9.B plus the actual image ID/run mapping. Pending source quality is preserved as pending; excluded/held images cannot enter extraction through that gate.
-
-The 7.A volume profile uses MNI152NLin2009cAsym, whereas S10's configured volume space is MNI152NLin6Asym. Select a matching catalog entry for each profile. Volumetric labels are supported; CIFTI/fsLR/fsaverage, probabilistic maps and coordinate spheres require separate validated extractors.
+Change the pin on a test branch. Review licenses, metadata and observed versus expected labels. Rebuild the catalog to a new path with `python "$atlas_code/04_08_atlas_catalog.py" --output /ABS/new-catalog.json`. Repeat synthetic and actual-atlas tests. Review registration separately. Keep private BOLD, IDs, time series and execution files outside Git. Public validation records aggregate counts only.
 
 ## Evidence
 
@@ -28,5 +39,3 @@ The 7.A volume profile uses MNI152NLin2009cAsym, whereas S10's configured volume
 - [Nilearn dataset documentation](https://nilearn.github.io/stable/modules/datasets.html).
 - [TemplateFlow client and lazy data loading](https://www.templateflow.org/usage/client/).
 - [TemplateFlow MNI6Asym description](https://github.com/templateflow/tpl-MNI152NLin6Asym).
-
-Public validation records aggregate counts only. Private BOLD inputs, participant IDs, time series and execution artifacts stay outside the repository.

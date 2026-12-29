@@ -1,29 +1,66 @@
-# XCP-D execution routes
+# XCP-D on published pairs
 
-Use the [Step 5 command](../README.md#run) with the verified sessionwise derivatives from Step 4. The XCP-D profile needs FreeSurfer outputs for Euler QC. The optional aCompCor volume profile omits FreeSurfer.
+Use the [study command](../README.md#run) for a standard study. If several acquisitions share a dated output, select the reviewed EPI keys at [Step 4](../../04-preprocessing/README.md#run) using `--pairs` with one verified key per line. Step 5 processes the resulting handoff.
 
-## Execution order and research decisions
+For the optional manual route, start with a [published sessionwise pair](../../04-preprocessing/docs/03_04_process_sessionwise.md#publish-the-completed-pair) or [batch output](../../04-preprocessing/docs/03_09_run_local_batch.md). The runner checks BOLD, confounds, MRIQC measures, FreeSurfer evidence and execution receipts. The [volume aCompCor route](../../04-preprocessing/docs/03_06_run_volume_profile.md) omits the FreeSurfer reconstruction required for Euler QC. Use its separate XCP-D workflow.
 
-Upstream 1–7 → S8/8.A metrics/review and S10 pre-QC → provisional XCP-D candidates → collect/human review → cohort-based S10 imaging-QC finalization → S9/9.A clinical validation → study-specific source/imaging/clinical inclusion checks.
+## Configure a manual run
 
-S10 can start independently for pairs completed by S7. S9 clinical linkage can also run separately; revalidate 9.A against the selected runs if the S10 final imaging list changes. Step numbers identify roles rather than requiring strictly numerical execution.
-
-Select both files in the 9.A handoff example from the same S10 finalization directory:
+Work from `RS-fMRI+T1/` with the [manual paths](../../00-installation/docs/00_02_manual_setup.md#paths-for-a-manual-run). Set `RESULTS` to the private root containing `results/` and `runs/`. For a batch runtime, use `XCFG="$RESULTS/config/xcpd.json"`. For an existing manual setup, reuse its configuration. For a new manual pair, create a private [seeded profile](../code/xcpd_linc.seeded.example.json) once.
 
 ```sh
-python 07-quality-control/code/_06_06_validate_clinical.py \
-  --included /ABSOLUTE/PATH/finalization/final_included_runs.tsv \
-  --scan-links /ABSOLUTE/PATH/finalization/clinical_scan_links.tsv \
-  --dxsum /ABSOLUTE/PATH/DXSUM.csv --ptdemog /ABSOLUTE/PATH/PTDEMOG.csv \
-  --output-dir /ABSOLUTE/PATH/clinical/run-001
+export XCFG="$RESULTS/xcpd.json"
+python - <<'PY'
+import json, os
+from pathlib import Path
+import yaml
+
+cfg = json.loads(Path("05-postprocessing/code/xcpd_linc.seeded.example.json").read_text())
+batch = json.loads(Path("04-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json").read_text())
+prep = yaml.safe_load(Path(os.environ["CFG"]).read_text())
+cfg.update(root=os.environ["RESULTS"], license=prep["freesurfer_license"],
+           templateflow=str(Path(os.environ["CASE"]) / "templateflow"),
+           random_seed=prep["random_seed"], resources=batch["xcpd_resources"])
+with Path(os.environ["XCFG"]).open("x") as f:
+    json.dump(cfg, f, indent=2)
+PY
 ```
 
-## Use existing study results
+The manual batch settings use `--nprocs 2 --omp-nthreads 1 --mem-mb 4000` with a 16 GiB container limit. The runner passes `--random-seed 1123` by default and supplies the master seed in a [read-only TOML](../../support/workflow/_seed_policy.py). It mounts `--fs-license-file /license.txt`, uses `--work-dir /job/work` and sets `--stop-on-first-crash --notrack`. [Docker options](../../00-installation/docs/00_02_manual_setup.md#read-a-docker-preview)
 
-After completing Step 4, run `python 05-postprocessing/code/04_00_postprocess.py "$ADNI_WORK_DIR"`. If multiple acquisitions share a dated output, review the scans and pass a text file with one reviewed EPI key per line via `--pairs`. Find per-scan logs under `03-imaging/cases/I<image-id>/` in the study folder.
+## Preview and run
 
-If the cohort quality flags are already reviewed, pass their TSV via `--mriqc-flags` to `finalize`. To run `clinical` from existing outputs, pass the cohort's finalized `final_qc_master.tsv` via `--final-qc`, the source-QC directory via `--source-qc`, and the audited image-date links with ages via `--scan-links`.
+Keep one processing owner per root. The [seeded runner](../code/xcpd_integrated_qc/_04_01_seeded_xcpd.py) checks paths and the installed XCP-D version before preparing candidate runs.
 
-## Scope not yet generalized
+```sh
+xcpd_run() {
+  python 05-postprocessing/code/xcpd_integrated_qc/_04_01_seeded_xcpd.py --config "$XCFG" "$@"
+}
+xcpd_run preflight && xcpd_run dry-run
+```
 
-The live S6/S7 queue, raw-zip staging, flat-derivative-to-published-pair adapters, automatic intersections of source QC/8.A/clinical criteria for an actual cohort, and real Slurm/CIFTI execution require separate work. Do not bypass pair-receipt contracts or fabricate metadata to label previous calculations successful. Step 7.A (no FreeSurfer) and S10 (Euler required) are not directly compatible profiles.
+Open the `mapping` path printed by the preview, `postprocessing/<config-id>/dry_run.json`. Expect one candidate per eligible run. Check the `bids_filter` and the `command` arguments after `/input /job/derivatives participant`. For zero candidates, inspect the pair’s `s10/<config-id>/pre_qc.json` and the controller’s `events.jsonl`. [XCP-D options](04_01_denoise_and_check_results.md#what-the-xcp-d-options-do)
+
+Run the first candidate and collect results. The manual runner keeps validated images under each attempt’s `derivatives/`.
+
+```sh
+xcpd_run pilot && xcpd_run collect
+```
+
+Check [run-level evidence](04_01_denoise_and_check_results.md#verify) and `postprocessing/<config-id>/final_qc_master.tsv`. After pilot validation, use `xcpd_run once` for current pairs or `xcpd_run watch` for arriving pairs. Run `xcpd_run collect` again to refresh summaries.
+
+## Finalize manual imaging QC
+
+Stop the watcher. Check the complete cohort and resolve all visual reviews before finalizing with the reviewed MRIQC flags.
+
+```sh
+xcpd_run finalize --cohort-complete --mriqc-flags "$DATA/review/cohort-mriqc-flags.tsv"
+```
+
+Use `final_included_runs.tsv` and `clinical_scan_links.tsv` from the same `finalizations/<timestamp>/` for [clinical validation](../../07-quality-control/docs/06_04_validate_clinical_matches.md). Repeat validation whenever the imaging list changes. For [study-level clinical checks](../../07-quality-control/README.md), existing evidence can be supplied with `--final-qc`, `--source-qc` and `--scan-links` for the finalized master table, source QC directory and audited image-date links with ages.
+
+## Separate execution paths
+
+The seeded runner uses Docker. The [standalone backend](../code/xcpd_integrated_qc/_04_02_run_xcpd.py) offers a `slurm` action that exports an array for [manual cluster review](../code/xcpd_integrated_qc/04_04_slurm_task.py). Cluster execution and CIFTI require separate validation.
+
+Raw ZIP staging, live preprocessing queues, conversion of flat derivatives to verified pairs and automatic intersection of source, duration and clinical criteria require separate workflows. Preserve original pair receipts and metadata.

@@ -1,6 +1,6 @@
-# Step 3 · Build BIDS and verify BOLD–T1w pairs
+# Build and repair a BIDS dataset
 
-[Run Step 3](../README.md#run) · [Script reference](../code/README.md)
+[Run Step 3](../README.md#run) · [Scripts](../code/)
 
 ## Conversion and binding
 
@@ -16,7 +16,29 @@
 
 If a recorded output has changed or moved, check the original paths before retrying. The command stops when it cannot verify the recorded output.
 
+## Session layout
+
+A session label records the EPI and T1w Image IDs. For example, `ses-EPII801T1I902` pairs EPI I801 with T1w I902.
+
+```text
+bids/
+├── dataset_description.json
+├── participants.tsv
+└── sub-123S4567/
+    └── ses-EPII801T1I902/
+        ├── func/
+        │   ├── sub-123S4567_ses-EPII801T1I902_task-rest_bold.nii.gz
+        │   └── sub-123S4567_ses-EPII801T1I902_task-rest_bold.json
+        └── anat/
+            ├── sub-123S4567_ses-EPII801T1I902_T1w.nii.gz
+            └── sub-123S4567_ses-EPII801T1I902_T1w.json
+```
+
+The first `bind` writes `02-bids/binding/07.binding-receipt.json`. [Review the manifest](02_08_verify_image_pairs.md#read-the-decision) in the same folder.
+
 ## Restore a missing phase-encoding direction
+
+A missing or invalid BOLD `PhaseEncodingDirection` skips the pair. Check `metadata/pipeline_errors.xlsx`. Only a missing value can be recovered.
 
 For a fresh conversion, append `--mayo-qc "$ADNI_WORK_DIR/LONI_download/clindata/MAYO_GO2.csv"` using the exact table from Step 1. For [missing Philips slice timing](02_05_restore_philips_slice_timing.md), use `--philips-nfq`.
 
@@ -41,4 +63,8 @@ Review `$BIDS/sourcedata/conversion/conversion-audit.tsv`. The next command read
   "$REPO/RS-fMRI+T1/03-bids/code/02_00_prepare_bids.py" "$ADNI_WORK_DIR" bind
 ```
 
-The first dataset uses `02-bids/binding/`. A new destination gets `binding-2/`, `binding-3/` and so on. Repeating `bind` rechecks the same folder. Earlier results stay intact.
+Each new destination gets `binding-2/`, `binding-3/` and so on. Repeating `bind` rechecks the same folder. Earlier results stay intact.
+
+## Source
+
+The DICOM inventory, Philips timing and session QC tools include code from the [statMIND ADNI fMRI protocol](https://github.com/statMINDlab/ADNI_fMRI_protocol/tree/e8ed72ce1bd4e471a422ec4886ea536f5bb6f5c3).

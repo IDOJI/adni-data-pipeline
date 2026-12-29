@@ -1,22 +1,18 @@
-# 03.00 · Preprocess fMRI with fMRIPrep
-
-[Run preprocessing and find the results](../README.md#run).
+# Verified pairs and study recovery
 
 <a id="input"></a><a id="input-paths"></a>
 
-## 🟩 Input paths
+## Select the binding
 
-### 🟨 Choose the verified pair list
+[Run Step 4](../README.md#run) with the study folder. Step 3 records the active binding in `02-bids/current.json`. Run `bind` after each new conversion. The default receipt is `02-bids/binding/07.binding-receipt.json`.
 
-Use the study folder alone. A successful `bind` records the receipt in `02-bids/current.json`. A fresh conversion must be bound before use. A resumed study keeps the receipt recorded in `03-imaging/cohort.json`.
+- If several receipts exist without an active record, add `--binding "/path/to/07.binding-receipt.json"`. An explicit `--bids` must match the verified dataset.
+- To process a subset, add `--pairs "/path/to/keys.txt"` on the first run. Use one verified `EPI_KEY` per line from the [Step 3 execution manifest](../../03-bids/docs/02_08_verify_image_pairs.md).
+- For a license or populated cache outside the study folder, supply `--license "/path/to/license.txt"` or `--templateflow "/path/to/templateflow"`. Check [installation and images](../../00-installation/docs/00_01_software.md#docker-images) first.
 
-If no active record exists and several receipts are present, append `--binding "/path/to/07.binding-receipt.json"`. An optional `--bids` path must match the receipt. Use a fresh study for a different cohort.
+## Check the BIDS session
 
-### 🟨 Raw BIDS input
-
-The runner uses the BOLD JSON verified at binding. A missing or invalid `PhaseEncodingDirection` removes that pair from the Step 4 execution plan. Check `metadata/pipeline_errors.xlsx` for the `Skipped` entry and both Image IDs. To [request Mayo recovery](../../03-bids/docs/02_00_prepare_bids.md#restore-a-missing-phase-encoding-direction), run a fresh Step 3 conversion and bind it. Editing a bound sidecar invalidates its recorded hash.
-
-Step 3 records the exact files and their acquisition dates in `02-bids/binding/07.binding-receipt.json` under the study folder. For the synthetic pair below, EPI I901 was acquired on January 1 and T1 I902 on January 4. Both files belong to one session in the raw BIDS dataset. [License and TemplateFlow setup](../../00-installation/README.md) · [Verify existing BIDS](../../03-bids/docs/02_08_verify_image_pairs.md)
+In this synthetic pair, EPI I901 was acquired on January 1 and T1w I902 on January 4. The two Image IDs identify one BIDS session even when the acquisition dates differ.
 
 ```text
 bids/
@@ -25,32 +21,49 @@ bids/
     └── func/sub-999S9999_ses-EPII901T1I902_task-rest_bold.{nii.gz,json}
 ```
 
-### 🟨 Processing one verified pair
-
-The runner mounts an isolated read-only copy of the four verified files at `/data`. The subject and session retain their raw BIDS labels. MRIQC and fMRIPrep use the selected T1, including when other sessions from the same participant use a different T1. After validation, functional derivatives appear under `derivatives/fmriprep/sub-999S9999/ses-EPII901T1I902/func/`. Historical bindings use the execution scheme recorded with their own runtime.
-
-The imported Step 5 intake code also puts the execution label (for example, `EPII901T1I902`) in its internal `VISCODE` column to group processing jobs. Its `identity_map.tsv` retains the historical wording “BIDS date session” for that column. For clinical joins, use the EPI Image ID and its acquisition date in `metadata/bids_session_mapping.tsv` and the ADNI visit evidence from Step 1. A clinical visit code such as `bl` or `m24` comes from the study records.
-
-The sessionwise fMRIPrep profile stores each T1 reconstruction in `sub-<subject>/ses-<pair>/anat/` and its FreeSurfer subject in `sourcedata/freesurfer/sub-<subject>_ses-<pair>/` within the derivative dataset. The participant HTML index links to the original report for each pair, including the figures from that execution. [fMRIPrep 25.2.7 processing workflow](https://github.com/nipreps/fmriprep/blob/25.2.7/fmriprep/workflows/base.py)
+A missing or invalid BOLD `PhaseEncodingDirection` keeps the pair out of the execution plan. Look up both Image IDs and the `Skipped` entry in `metadata/pipeline_errors.xlsx`. To [request Mayo recovery](../../03-bids/docs/02_00_prepare_bids.md#restore-a-missing-phase-encoding-direction), convert to a fresh destination and bind again. Editing a bound sidecar invalidates its recorded hash.
 
 <a id="processing-order"></a>
 
-## 🟩 Processing order
+## Follow one pair
 
-Use `--dry-run` to inspect `cpu_limits`, `cpus_per_job` and `concurrent_jobs`. New automatic studies divide all available CPU slots equally among workers. The first acquisition calibrates memory and disk use. System, Docker, Slurm and explicit limits remain effective. Fixed-seed jobs use `--nprocs` for parallel processes and one OpenMP thread per process. The saved allocation governs resumed jobs.
+The worker mounts an isolated copy of the verified files read-only at `/data`. MRIQC and fMRIPrep use only this pair’s T1w, even if the same participant has other anatomical scans. Older studies retain their recorded session scheme.
 
 [![MRIQC checks each eligible pair. fMRIPrep processes T1w and BOLD images, aligns them and publishes the verified outputs.](../../../.github/diagrams/03_00_preprocessing.png)](../../../.github/diagrams/03_00_preprocessing.png)
 
-[Mermaid source](../../../.github/diagrams/03_00_preprocessing.mmd)
+[Mermaid source](../../../.github/diagrams/03_00_preprocessing.mmd) · [fMRIPrep 25.2.7 methods](https://fmriprep.org/en/25.2.7/workflows.html) · [NiPreps source](https://github.com/nipreps/fmriprep/tree/25.2.7)
 
-[fMRIPrep 25.2.7 methods](https://fmriprep.org/en/25.2.7/workflows.html) · [NiPreps source](https://github.com/nipreps/fmriprep/tree/25.2.7)
+<a id="resume"></a>
+
+## Resume an interrupted run
+
+Run the same command against the original study. Add `--dry-run` first to [preview resource limits](03_12_script_reference.md#resource-limits). The runner rechecks the receipt and EPI keys saved in `03-imaging/cohort.json` and reuses the per-pair allocation. Use a fresh study for a different cohort.
+
+- **Held at intake.** Check `03-imaging/cases/I901/pair/processing/results/step5/intake_decisions.tsv` for `phase_supported_upstream` and `failed_checks`. A held pair stays outside the published set.
+- **Failed attempt.** Inspect the latest `run.json` and `console.log` under the case’s `pair/processing/logs/`. Correct the failure before retrying. If the cache signature differs, preserve the cache and check the recorded inputs and settings before starting a fresh study. The worker checks completed stages and retries a failed stage.
+- **Uncertain container state.** Check Docker and the attempt log before starting another worker. A running or unresolved record stops a retry. Preserve the lock, logs and cache while investigating. The [queue service](../../support/workflow/_00_07_queue_service.py) uses the [session observer](../code/sessionwise_preprocessing/_03_05_observe_session.py) to recover a live container or a preserved exit receipt after losing its host runner.
+
+<a id="pair-archives"></a>
+
+## Locate the published pair
+
+In `03-imaging/preprocessed-pairs.json`, `acquisitions` records held and published cases. Only published pairs appear in `pairs`. Each `03-imaging/results/<PTID>/<pair>/` link points to the case archive with `pair_metadata.json`, `mriqc/` and `fmriprep/`. The example pair is `EPII901T1I902`. Older date-based archives use `EPI_YYYYMMDD_MT1_YYYYMMDD`.
+
+In `derivatives/fmriprep/`, open the participant HTML index for each session’s original report and figures. Find functional data and T1w reconstructions under `sub-999S9999/ses-EPII901T1I902/{func,anat}/` and [FreeSurfer outputs](https://github.com/nipreps/fmriprep/blob/25.2.7/fmriprep/workflows/base.py) under `sourcedata/freesurfer/sub-999S9999_ses-EPII901T1I902/`.
+
+The intake code uses the execution label in its internal `VISCODE` column. Its `identity_map.tsv` calls this a “BIDS date session”. For clinical joins, use the EPI Image ID and date in `metadata/bids_session_mapping.tsv` with Step 1 visit evidence. Clinical codes such as `bl` or `m24` come from study records.
 
 <a id="cleanup-work"></a>
 
-## 🟩 Optional session cleanup
+## Remove intermediate files
 
-With [`--cleanup-work`](../README.md#cleanup-work), each worker checks both execution records and compares its published MRIQC and fMRIPrep files with the runtime outputs before freeing space. This happens while the worker holds the session lock, before the full cohort finishes. The cohort receipt and image QC follow separately.
+**`--cleanup-work` permanently deletes each newly published session’s MRIQC and fMRIPrep work directories.** The default keeps them. Repeat the option on resume to clean up newly completed sessions. Omit it to reuse caches or [archive them with `--include-work`](../../support/docs/00_20_archive.md).
 
-For Image ID sessions the worker removes only `work/mriqc/<revision>/sub-<subject>/ses-<pair>/` and `work/fmriprep/<revision>/sub-<subject>/ses-<pair>/`. Older bindings use the equivalent paths under the case’s `pair/processing/work/`. The worker checks both cache signatures against the recorded commands and inputs. A redirected directory, an unverified cache or a derivative linked to that work prevents cleanup. Check the terminal for each removed path or a cleanup warning.
+Before the cohort finishes, each worker holds its session lock, checks both execution records and compares published files with runtime outputs. It verifies the recorded commands, inputs and cache signatures before deleting only the following directories.
 
-Keep `03-imaging/` and `derivatives/fmriprep/` for Step 5, which creates its own work directory. To reuse the preprocessing caches or include them in an archive, omit the flag.
+```text
+work/mriqc/<revision>/sub-<subject>/ses-<pair>/
+work/fmriprep/<revision>/sub-<subject>/ses-<pair>/
+```
+
+Older bindings keep these caches under the case’s `pair/processing/work/`. A redirected path, an unverified cache or a derivative linked to the work directory blocks cleanup. Check the terminal for removed paths or warnings. Keep `03-imaging/` and `derivatives/fmriprep/` for Step 5, which has its own work directory. Cohort verification and image review remain separate.

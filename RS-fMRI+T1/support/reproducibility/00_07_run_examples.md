@@ -1,6 +1,6 @@
 # Runnable examples
 
-Run from `RS-fMRI+T1/` with the [Python environment](../../00-installation/README.md#install-the-python-environment) activated. Use a new external directory for each run.
+Run from `RS-fMRI+T1/` with the [Python environment](../../00-installation/README.md#run) activated. Use a new external directory for each run.
 
 | Goal | Example | Requirements after Python setup |
 |---|---|---|

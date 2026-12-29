@@ -1,52 +1,52 @@
-# Stage 7.B — Sessionwise preprocessing
-
-Use this route for surface-enabled ADNI processing after [5.D intake](../../03-bids/docs/02_08_verify_image_pairs.md) and [6 · MRIQC](03_02_measure_image_quality.md). fMRIPrep performs sessionwise anatomical reconstruction, motion and SyN distortion correction, and alignment to the output spaces. It produces preprocessed volumes, confounds, FreeSurfer surfaces and 91k CIFTI.
+# Sessionwise fMRIPrep for one pair
 
 ## Run fMRIPrep
 
-`--config "$CFG"` selects the pair prepared in 5.D. Keep `--stage fmriprep`. Preview the command first:
+After [MRIQC and intake](03_02_measure_image_quality.md), use the same `$CFG` to preview the command. The runner mounts the verified pair read-only at `/data` and writes derivatives to `/out`.
 
 ```sh
 python 03-bids/code/bids_identity/_02_22_prepare_seeded_pair.py dry-run --stage fmriprep --config "$CFG"
 ```
 
-Read the preview from left to right. Docker mounts the verified input as `/data` and the derivatives as `/out`. After the image name, `/data /out participant` tells fMRIPrep to process the selected participant. The [option table](#what-the-fmriprep-options-do) explains the arguments that follow. For another pair, use its generated `CFG`.
-
-For standard logging, run the block below. To record ANTs iterations, choose the [7.C launch command](03_05_log_ants_iterations.md) instead. Launch fMRIPrep once per attempt.
+Confirm the subject, session and [options](#what-the-fmriprep-options-do). Launch once per attempt. For iteration traces, use the [ANTs logging launcher](03_05_log_ants_iterations.md) in place of the next command.
 
 ```sh
 python 03-bids/code/bids_identity/_02_22_prepare_seeded_pair.py run --stage fmriprep --config "$CFG"
 ```
 
-Check the native HTML report, `*_desc-preproc_bold.nii.gz` and `*_desc-confounds_timeseries.tsv` in `$CASE/derivatives/fmriprep/`. The latest fMRIPrep attempt under `$CASE/logs/` records the Docker command, source, exit code and input checks in `run.json`. Look for `execution_completed_QC_required`, `exit_code: 0` and `input_unchanged: true`. Then inspect [8 · motion and Euler values](../../07-quality-control/docs/06_02_review_imaging_quality.md) and [8.A · retained duration](../../07-quality-control/docs/06_01_check_retained_duration.md).
+Check the native HTML report, `*_desc-preproc_bold.nii.gz` and `*_desc-confounds_timeseries.tsv` in `$CASE/derivatives/fmriprep/`. The latest fMRIPrep attempt under `$CASE/logs/` records the Docker command, source, exit code and input checks in `run.json`. Look for `execution_completed_QC_required`, `exit_code: 0` and `input_unchanged: true`. Then inspect [motion and Euler values](../../07-quality-control/docs/06_02_review_imaging_quality.md) and [retained duration](../../07-quality-control/docs/06_01_check_retained_duration.md).
 
-## What the fMRIPrep options do
+<a id="what-the-fmriprep-options-do"></a>
 
-| Option in the 7.B preview | What it does to this session |
+## fMRIPrep options
+
+| Preview option | What it does to this session |
 |---|---|
-| `--participant-label`, `--task-id rest`, `--bids-filter-file /config/filter.json` | Select the participant and resting BOLD. The generated filter selects BOLD and T1w from the [verified pair’s execution session](../README.md#paired-session-at-data). |
-| `--subject-anatomical-reference sessionwise` | Builds this visit's anatomical reference from its T1w input. fMRIPrep aligns the visit's BOLD to that reference. |
-| `--ignore fieldmaps`, `--force syn-sdc`, `--use-syn-sdc error` | Excludes acquired field maps, explicitly requests anatomy-based SyN distortion correction and treats an unavailable requested correction as an error. This addresses EPI stretching or compression along the phase-encoding axis. Check the corrected BOLD-to-anatomy alignment in the report. |
-| `--output-spaces MNI152NLin6Asym:res-2 MNI152NLin2009cAsym fsnative fsaverage:den-10k func` | Writes the BOLD in the requested coordinate systems. Step 10 reads the 2 mm MNI152NLin6Asym volume. The other requests cover a second MNI template, individual and standard cortical surfaces, and native functional space. `res-2` selects the output grid. |
-| `--fs-license-file /license.txt`, `--fs-subjects-dir /fsdir` | Supplies the license and the persistent directory for FreeSurfer reconstruction. The cortical surfaces support surface sampling and the Euler check in Step 8. |
-| `--cifti-output 91k` | Also samples BOLD at about 91,000 cortical surface and subcortical volume locations in a CIFTI dense time series (`*.dtseries.nii`). Step 10's published profile uses the NIfTI volume. |
-| `--random-seed 1123`, `--skull-strip-fixed-seed` | Fixes the run seed and the initialization used for anatomical brain extraction. Review the extracted brain boundary on the T1w report. |
+| `--participant-label`, `--task-id rest`, `--bids-filter-file /config/filter.json` | Select the participant and resting BOLD. The generated filter selects BOLD and T1w from the [verified pair’s execution session](03_00_preprocess.md#processing-order). |
+| `--subject-anatomical-reference sessionwise` | Align the visit’s BOLD to its own T1w reference. |
+| `--ignore fieldmaps`, `--force syn-sdc`, `--use-syn-sdc error` | Ignore field maps and require anatomy-based SyN correction for stretching or compression along the phase-encoding axis. An unavailable correction stops processing. |
+| `--output-spaces MNI152NLin6Asym:res-2 MNI152NLin2009cAsym fsnative fsaverage:den-10k func` | Write the 2 mm MNI152NLin6Asym grid for Step 5 plus a second MNI template, individual and standard cortical surfaces, and native functional space. |
+| `--fs-license-file /license.txt`, `--fs-subjects-dir /fsdir` | Supply the license and preserve FreeSurfer reconstructions for surface sampling and the Step 7 Euler check. |
+| `--cifti-output 91k` | Sample BOLD at about 91,000 cortical and subcortical locations in a CIFTI dense time series (`*.dtseries.nii`). |
+| `--random-seed 1123`, `--skull-strip-fixed-seed` | Fix the run seed and brain extraction initialization. Check the extracted boundary on the T1w report. |
 
-Head-motion estimation and BOLD-to-anatomy registration are part of the workflow. Slice-timing correction depends on usable `SliceTiming` metadata. Those times describe when each slice was acquired. `PhaseEncodingDirection` identifies an axis and sign used for distortion correction. Check the run report to see which corrections were actually applied. [fMRIPrep 25.2.7 processing details](https://fmriprep.org/en/25.2.7/workflows.html) · [Option reference](https://fmriprep.org/en/25.2.7/usage.html)
+Inspect motion estimates and corrected BOLD-to-T1w alignment in the report. Slice-timing correction requires usable `SliceTiming` acquisition times. `PhaseEncodingDirection` supplies the axis and sign for distortion correction. [fMRIPrep 25.2.7 processing details](https://fmriprep.org/en/25.2.7/workflows.html) · [Option reference](https://fmriprep.org/en/25.2.7/usage.html)
 
-**Where the values come from.** The private 5.D YAML supplies `runs`, `output_spaces` and `resources`. The [command builder](../code/sessionwise_preprocessing/_03_04_run_session.py) sets the field-map policy and CIFTI request. The [seed policy](../../support/workflow/_seed_policy.py) adds the skull-stripping flag. The published local profile uses `--nprocs 2 --omp-nthreads 1 --mem-mb 4000`. For the meaning of those settings, `-w`, `--notrack`, `--stop-on-first-crash` and the Docker flags, see [execution controls](../../00-installation/docs/README.md#read-a-docker-preview).
+The private pair YAML supplies `runs`, `output_spaces` and `resources`. The [command builder](../code/sessionwise_preprocessing/_03_04_run_session.py) sets the field-map policy and CIFTI request. The [seed policy](../../support/workflow/_seed_policy.py) adds the skull-stripping flag. The manual template uses `--nprocs 2 --omp-nthreads 1 --mem-mb 4000`. See [Docker and execution controls, including `-w`, `--notrack` and `--stop-on-first-crash`](../../00-installation/docs/00_02_manual_setup.md#read-a-docker-preview).
 
 ## Publish the completed pair
 
-For the manual 5.D route, `--root` is the results folder containing `pair/verified-config.yaml`. Run this after MRIQC and fMRIPrep succeed. The [publisher](../code/sessionwise_preprocessing/_03_06_publish_pairs.py) verifies both runs and their inputs, then writes `results/<PTID>/<scan-date-pair>/pair_metadata.json` and both derivative trees under that root. It uses clone copy on macOS and copies files on Linux and WSL 2. Use a filesystem supporting symbolic links. Keep the original work folders and logs for [10 · XCP-D](../../05-postprocessing/docs/04_01_denoise_and_check_results.md). The [managed batch](03_09_run_local_batch.md) publishes its own pairs.
+Run the [publisher](../code/sessionwise_preprocessing/_03_06_publish_pairs.py) only for a manually verified pair after both tools succeed. `$RESULTS` must contain `pair/verified-config.yaml`. The standard study runner and [managed batch](03_09_run_local_batch.md) publish their own pairs.
 
 ```sh
 python 04-preprocessing/code/sessionwise_preprocessing/_03_06_publish_pairs.py --root "$RESULTS"
 ```
 
+The publisher checks both runs and their inputs. It writes `pair_metadata.json` and both derivative trees under `results/<PTID>/<pair>/` using the [verified archive label](03_00_preprocess.md#pair-archives). It uses clone copies on macOS and regular copies on Linux and WSL 2. Use a filesystem supporting symbolic links and keep `runs/`, work folders and logs for [manual postprocessing](../../05-postprocessing/docs/04_01_denoise_and_check_results.md).
+
 ## Standalone configuration
 
-If you already maintain a standalone seeded YAML, set `source_bids`, `source_manifest`, `source_phase_evidence`, `source_templateflow`, `freesurfer_license` and a fresh `runtime` in your private copy. `runs` must match the actual subject/session, PTID, EPI image ID and study phase. Supply `images`, `output_spaces` and the [seeded resource settings](03_01_fixed_seed_settings.md). The input manifest and phase-evidence files must match the source. Run preparation and intake once:
+If you already maintain a standalone seeded YAML, set `source_bids`, `source_manifest`, `source_phase_evidence`, `source_templateflow`, `freesurfer_license` and a fresh `runtime` in your private copy. `runs` must match the actual subject/session, PTID, EPI image ID and study phase. Supply `images`, `output_spaces` and the [seeded resource settings](03_01_fixed_seed_settings.md). The input manifest and phase-evidence files must match the source. Run preparation and intake once.
 
 ```sh
 export STANDALONE_CFG="$DATA/config/preprocessing-seeded.yaml"
@@ -67,8 +67,6 @@ python 04-preprocessing/code/sessionwise_preprocessing/_03_03_run_seeded_session
   run --stage fmriprep --subject "$SUB"
 ```
 
-The manual publisher above expects the verified 5.D layout.
+The manual publisher requires the verified pair layout and binding evidence.
 
-## Evidence and limits
-
-Sources: [Esteban et al. (2019)](https://doi.org/10.1038/s41592-018-0235-4); [ADNI EPI–T1 pairing answer](https://adni.loni.usc.edu/support/experts-knowledge-base/question/?QID=434). The [Stage 7.B evidence record](../../support/docs/00_09_stage_evidence.md#stage-7-b) identifies the relevant answer/section and separates direct evidence from project policy and engineering controls. These references do not certify the current configuration or any individual image as analysis-ready.
+[Esteban et al. (2019)](https://doi.org/10.1038/s41592-018-0235-4) · [ADNI guidance on EPI–T1 pairing](https://adni.loni.usc.edu/support/experts-knowledge-base/question/?QID=434) · [Evidence and project policy](../../support/docs/00_09_stage_evidence.md#stage-7-b)

@@ -1,36 +1,21 @@
-# Fixed-seed execution
+# Fixed seeds and thread limits
 
-New local runs use **master seed 1123**, **OMP1** and the `fixed-seed-v1` profile. fMRIPrep remains **25.2.7**; skull stripping is enabled.
+New local runs use `fixed-seed-v1`, master seed `1123` and one OpenMP thread per process. Parallel workflow tasks can still run together. Historical and Slurm runners require separate verification.
 
-To test other OMP/ITK limits, use [S13](../../05-postprocessing/docs/04_07_compare_thread_settings.md)
-with new isolated runtimes. The experiment fixes BLAS at one, measures actual
-preprocessing and XCP-D wall times, and compares derivatives against frozen
-case-specific repeat-run envelopes. It does not relax this production profile or
-establish scientific equivalence automatically.
+## Check the effective settings
 
-## Seed controls by stage
-
-| Stage | Control |
+| Program | Seed controls |
 |---|---|
-| MRIQC | Python/NumPy/ANTs seed 1123; deterministic enhancement and Atropos initialization |
-| fMRIPrep | `--random-seed 1123 --skull-strip-fixed-seed --omp-nthreads 1` |
-| XCP-D | `--random-seed 1123 --omp-nthreads 1` |
-| R cohort fitting | `set.seed(1123)` and explicit isotree seed support |
+| MRIQC | Python, NumPy and ANTs use 1123. The adapter controls enhancement and Atropos initialization. |
+| fMRIPrep 25.2.7 | `--random-seed 1123 --skull-strip-fixed-seed --omp-nthreads 1` with skull stripping enabled |
+| XCP-D 26.2.0 | `--random-seed 1123 --omp-nthreads 1` plus `seeds.master` in the [mounted TOML configuration](../../support/workflow/_seed_policy.py) |
+| [Cohort fitting in R](03_02_measure_image_quality.md#fit-cohort-iqm-thresholds) | `set.seed(1123)` plus explicit `iso_seed` support in `rrobot::SHASH_out` |
 
-Existing internal constants remain fixed: MRIQC QI2 `1191935`, FreeSurfer `1234`, R isotree `123456` and R example selection `1`. Every algorithm need not share the same number. Container numerical thread limits are also fixed to one.
+Internal seeds remain fixed at `1191935` for MRIQC QI2, `1234` for FreeSurfer, `123456` for R isotree and `1` for R example selection. The [MRIQC adapter](../../support/workflow/fixed_seed_v1/seed_policy.py) accepts only the audited image digest. The `24.0.2` image tag contains package version `24.1.0.dev0+gd5b13cb5.d20240826`.
 
-## Run
+## Configure a standalone session
 
-Use the [local batch runner](03_09_run_local_batch.md) or the seeded stage entry points:
-
-| Task | Entry point / configuration |
-|---|---|
-| Exact pair | `03-bids/code/bids_identity/_02_22_prepare_seeded_pair.py` |
-| Sessionwise MRIQC/fMRIPrep | `04-preprocessing/code/sessionwise_preprocessing/_03_03_run_seeded_session.py` |
-| Volume/aCompCor | `04-preprocessing/code/volume_workflow/03_20_seeded_volume_workflow.py` + its `config.seeded.example.json` |
-| XCP-D | `05-postprocessing/code/xcpd_integrated_qc/_04_01_seeded_xcpd.py` + `05-postprocessing/code/xcpd_linc.seeded.example.json` |
-
-For a standalone preprocessing YAML, include:
+Use these fields in a [private preprocessing YAML](03_04_process_sessionwise.md#standalone-configuration). The [managed batch](03_09_run_local_batch.md) and [volume runner](03_06_run_volume_profile.md) have their own seeded templates.
 
 ```yaml
 seed_policy: fixed-seed-v1
@@ -43,13 +28,8 @@ resources:
   docker_memory: 16g
 ```
 
-R fitting requires `rrobot` exposing `SHASH_out(..., iso_seed=...)`:
+## Compare runs
 
-```sh
-python support/workflow/_00_19_iqm_seeded.py \
-  --config /ABS/iqm-cohort.yaml --out-dir /ABS/new-iqm-results --execute
-```
+The runtime’s `seed_policy/` folder preserves the policy and implementation. Check stage logs and cache signatures for the actual command. Use a new runtime when changing the seed or implementation. Floating-point results may differ across machines even with [identical seeds](../../support/reproducibility/00_07_run_examples.md#compare-two-runs).
 
-**Records:** `<runtime>/seed_policy/` stores the policy and frozen implementation; stage logs/cache signatures store the effective command. A changed seed or implementation requires a new runtime.
-
-The MRIQC adapter accepts only the audited image digest in `workflow/_seed_policy.py`; its package reports `24.1.0.dev0+gd5b13cb5.d20240826` despite the historical `24.0.2` tag. Historical/Slurm entry points do not automatically enable this profile. Fixed seeds do not guarantee identical floating-point results across machines; use the [comparison commands](../../support/reproducibility/00_07_run_examples.md#compare-two-runs).
+The [thread comparison experiment](../../05-postprocessing/docs/04_07_compare_thread_settings.md) varies OpenMP and ITK limits in isolated runtimes while keeping BLAS at one thread. It measures preprocessing and XCP-D wall time and compares derivatives with frozen ranges from repeat runs of each case. Assess scientific equivalence separately.

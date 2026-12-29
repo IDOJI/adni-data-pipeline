@@ -1,8 +1,8 @@
-# 🟥 05 · Export analysis tables and connectivity matrices
+# Step 6 · Export guides
 
-## 🟩 Documents
+[Run Step 6](../README.md#run) · [Scripts](../code/)
 
-| Document | Use | Contents |
-|---|---|---|
-| [05_00_export.md](05_00_export.md) | **Default** · start here | Export script flow for scan tables, ROI time series and FC matrices. |
-| [05_01_load_analysis_outputs.md](05_01_load_analysis_outputs.md) | **Default** · load exported results | Load exports in R or Python and summarize archived scans. |
+## Work with exported data
+
+- [Load tables, matrices and archive summaries](05_01_load_analysis_outputs.md)
+- [Trace the export workflow](05_00_export.md)

@@ -1,62 +1,70 @@
-# Step 14 · Harmonize resting-state functional connectivity across scanners
+# Prepare scanner labels and interpret ComBat results
 
-[Stage 07 audit and fit commands](../README.md)
-
-Use this cohort-level stage for cross-sectional group comparisons after [final imaging QC in Step 10](../../05-postprocessing/docs/04_01_denoise_and_check_results.md) and [clinical eligibility in Step 9.B](../../07-quality-control/docs/06_05_audit_eligibility.md). It fits empirical-Bayes, parametric location-and-scale ComBat using a reviewed site/scanner batch, continuous scan age and categorical sex and diagnosis. It reads the archived XCP-D 4S256Parcels Pearson connectome and coverage file for each included resting-state run. Steps 11–13 are independent branches.
+[Run Step 8](../README.md#run) · [Study design and evidence](07_02_fc_harmonization_evidence.md)
 
 ## Prepare private inputs
 
-Copy [the example JSON](../code/fc_harmonization.example.json) outside the repository. Use absolute paths for all inputs and a fresh output directory for each run.
-
-| Field | Input |
-|---|---|
-| `inclusion_dir` | Step 9.B directory containing the hash-covered `inclusion_audit.tsv` and its `artifact.json` |
-| `final_qc` | Step 10 cohort-finalized `postprocessing/<config_id>/finalizations/<timestamp>/final_qc_master.tsv` and its sibling `summary.json` with completed cohort finalization and matching counts |
-| `config_id` | Exact archived Step 10 configuration ID shared by the cohort |
-| `scanner_map` | Private tab-separated table with the columns below. Preserve leading zeros in site codes. |
-| `min_batch_size` | Minimum participants per site/scanner batch after all eligibility and visit checks. The example uses five as a study setting. The model requires at least two per batch. |
-| `output_dir` | New analysis directory outside the repository, inputs and pair archives |
-
-The scanner table must have one reviewed record per EPI Image ID. Use scanner logs or validated acquisition metadata to identify a physical scanner or a documented scanner epoch. Record the equipment/protocol evidence in `review_ref`. Use `preprocessing_profile` for the reviewed common fMRIPrep settings, including output space, resolution and processing options. Use the same label only after comparing those settings. The code also compares the published fMRIPrep runner hash and container digest, and reads the XCP-D configuration from each archived pair.
-
-Synthetic scanner TSV example (the last two columns are optional):
+Save one reviewed row per EPI Image ID in `review/scanners.tsv`. Use the [final imaging decisions](../../07-quality-control/docs/06_00_review_cohort.md), [clinical eligibility](../../07-quality-control/docs/06_05_audit_eligibility.md) and [verified XCP-D results](../../05-postprocessing/docs/04_01_denoise_and_check_results.md#verify) from the same cohort.
 
 ```tsv
 image_id	ptid	date	site	scanner	review_ref	preprocessing_profile	pair_dir	tie_choice_ref
 I901	999_S_9999	2020-01-01	999	scanner-A	review/log-001	surface-seed1123-omp1	/private/synthetic/pair-001	review/tie-001
 ```
 
-Use `pair_dir` when the completed archive has moved from the master table's `source_pair`. S14 matches participant, Image ID and acquisition date independently of the folder name. It verifies the pair metadata, run/session, attempt, configuration digest and archived hashes for the execution, validation, FC and coverage. A historical metadata-only 9.B export can have artificial session labels. These rows still require an independent match on participant, Image ID and scan date as well as the verified S10 run.
+- Keep leading zeros in `site`. Identify the physical scanner or scanner epoch from logs or validated acquisition metadata. Record that evidence in `review_ref`.
+- Use the same `preprocessing_profile` only after comparing fMRIPrep space, resolution and processing options. The program checks the runner hash, container digest and XCP-D configuration.
+- The last two columns are optional. Supply `pair_dir` for a moved archive. Use `tie_choice_ref` on the chosen acquisition when two eligible scans tie for the earliest date.
 
-## Run from RS-fMRI+T1
+## Review the audit
 
-```sh
-python -m pip install -r requirements.txt -r 08-harmonization/code/fc_harmonization/requirements.txt
-python support/workflow/00_03_inspect_pipeline.py harmonize-fc --config /private/study/audit.json --audit-only
-python support/workflow/00_03_inspect_pipeline.py harmonize-fc --config /private/study/fit.json
-```
+1. **Identity** — Match participant, Image ID and date to the archived run, even for older session labels. Check `decisions.tsv` for clinical, imaging, identity or file verification failures.
+2. **Connectivity** — Require the 256 labels in order, adequate archived coverage, symmetry, a unit diagonal and finite correlations. An off-diagonal value of ±1 blocks the Fisher transform and holds the observation.
+3. **Selection** — Check the earliest eligible acquisition per participant. Unresolved date ties hold the participant. Resolve ambiguous runs for the same Image ID at the source.
+4. **Design** — Require at least two site/scanner groups with at least five selected participants each. Inspect age ranges and sex and diagnosis counts in `batch_design.tsv`. Check design rank, residual degrees of freedom, covariate variation and edge variance. A full-rank model can still have poor overlap.
 
-Set a different `output_dir` in `fit.json`. Review the audit first. The audit can report missing final QC or scanner tables when the 9.B bundle is available. Inspect `artifact.json → summary.status` for `blocked` or `audit_passed`. A blocked fit returns a nonzero exit status. A successful fit returns `fitted`.
-
-## How scans enter the model
-
-1. Require 9.B eligibility, passing source and clinical QC, S10 final inclusion and successful validated XCP-D outputs. Verify the reviewed scanner and age, sex and diagnosis for that acquisition. Missing or conflicting evidence appears in `decisions.tsv`.
-2. Check all 256 labels, their order, coverage against the archived threshold, symmetry, unit diagonal and finite correlations. Exact off-diagonal ±1 has no finite Fisher transform. The stage holds that observation and records the reason.
-3. Select the earliest eligible acquisition per participant. If distinct eligible acquisitions tie on that date, supply one documented `tie_choice_ref` on the chosen scanner-map row. An unresolved tie holds the participant. An Image ID with multiple ambiguous runs requires upstream resolution.
-4. Check at least two batches, the configured batch size, variation in the biological terms, rank of the batch/covariate design, residual degrees of freedom and edge variance. Inspect the age ranges and diagnosis/sex counts per batch. A full-rank design can still have little overlap.
-5. Fit one model on the 32,640 unique off-diagonal Fisher-z edges per participant. Diagnosis is included for cross-sectional group inference. Prediction requires a separate within-training-fold design with covariates available at prediction time. Repeated-visit analyses require a longitudinal design.
+A blocked audit records the reasons in `artifact.json`. Use `--inclusion`, `--final-qc` or `--scanners` to change input locations. For every repeated audit or fit, select a fresh destination, for example `audit --output "$ADNI_WORK_DIR/04-harmonization/audit-2"`.
 
 ## Outputs and interpretation
 
-| File | Contents |
+The cross-sectional model fits parametric empirical-Bayes ComBat to 32,640 unique Fisher-z edges per participant. It models scanner location and scale while preserving continuous age and categorical sex and diagnosis. [Prediction and repeated visits](07_02_fc_harmonization_evidence.md#adni-batch-and-covariate-design) need separate designs.
+
+| File | Check |
 |---|---|
-| `decisions.tsv`, `cohort.tsv` | All audited EPI decisions and reasons, then the exact participant and row order used for the model |
-| `attrition.tsv`, `batch_design.tsv` | Row and distinct participant counts by site, scanner, diagnosis and decision/reason. Counts across strata can include the same participant. Batch design gives selected sex/diagnosis counts and age ranges. Blank scanner means identity was unavailable. |
-| `edges.tsv`, `fc.npz` | Zero-based upper-triangle ROI pair order. Arrays have participants × edges dimensions. `raw_r`, `raw_z`, `adjusted_z` and `adjusted_r` preserve the inputs and adjusted values. Mirror edges and set the diagonal to 1 for a symmetric r matrix. Edgewise adjustment can yield a matrix with negative eigenvalues. |
-| `model.npz` | Upstream ComBat estimates, including batch levels, estimated location and scale |
-| `diagnostics.json`, `edge_coefficients.npz` | Before/after batch and biological coefficients and within-batch residual dispersion. Compare scanner reduction with retention of effects of interest. These descriptive results do not establish scientific acceptance. |
-| `artifact.json` | Status, block reasons, source commit, versions, input/output SHA-256 hashes and cohort design |
+| `decisions.tsv`, `attrition.tsv` | Decisions and counts by site, scanner and diagnosis. Counts across strata may overlap. A blank scanner indicates missing identity. |
+| `cohort.tsv`, `edges.tsv` | Participant order and zero-based upper-triangle edge order. |
+| `fc.npz` | Participant × edge arrays `raw_r`, `raw_z`, `adjusted_z` and `adjusted_r`. |
+| `model.npz` | Batch levels and ComBat location and scale estimates. |
+| `diagnostics.json`, `edge_coefficients.npz` | Batch and biological coefficients before and after adjustment, and within-batch residual dispersion. |
+| `artifact.json` | Status, blocking reasons, cohort design, versions, source revision and file hashes. |
 
-## Evidence
+To reconstruct a correlation matrix, mirror the edges and set its diagonal to 1. Check for negative eigenvalues before using a method that requires a positive semidefinite matrix. [Evaluate the fit](07_02_fc_harmonization_evidence.md#harmonization-evaluation-and-acceptance) against the study aims.
 
-See the [stage source register](../../support/docs/00_09_stage_evidence.md#stage-14) and [method comparison, ADNI applications and software repositories](07_02_fc_harmonization_evidence.md). The baseline calls [neuroCombat](https://github.com/Jfortin1/neuroCombat) 0.2.12. Only synthetic data are used to test the model in this repository.
+## Run a standalone configuration
+
+For the optional standalone command, copy the [example JSON](../code/fc_harmonization.example.json) outside Git. Use absolute paths. Prepare `audit.json` and `fit.json` with matching inputs and separate, new `output_dir` folders outside the inputs and pair archives.
+
+| Field | Value |
+|---|---|
+| `inclusion_dir` | Folder containing `inclusion_audit.tsv` and its `artifact.json`. |
+| `final_qc` | Finalized `final_qc_master.tsv` beside `summary.json` with matching counts. |
+| `config_id` | Shared archived XCP-D configuration ID. |
+| `scanner_map` | Path to the reviewed scanner TSV. |
+| `min_batch_size` | Five in the study command. Standalone configurations require a justified minimum of at least two. |
+
+From `RS-fMRI+T1/` in the [Step 0 environment](../../00-installation/README.md#run), run the audit first.
+
+```sh
+python support/workflow/00_03_inspect_pipeline.py harmonize-fc --config /private/study/audit.json --audit-only
+```
+
+Inspect `summary.status` in `artifact.json`. If `blocked`, resolve the reported evidence or design issues. Continue only after `audit_passed` and manual review.
+
+```sh
+python support/workflow/00_03_inspect_pipeline.py harmonize-fc --config /private/study/fit.json
+```
+
+Expect `fitted`. A blocked fit exits with a nonzero status.
+
+## Sources
+
+[Method register](../../support/docs/00_09_stage_evidence.md#stage-14) · [neuroCombat](https://github.com/Jfortin1/neuroCombat) 0.2.12. Repository tests use synthetic cohorts.

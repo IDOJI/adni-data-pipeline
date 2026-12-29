@@ -1,44 +1,47 @@
-# Local batch: MRIQC → fMRIPrep → XCP-D
+# Managed local batches
 
-**Input:** A verified raw-data handoff (`_handoff/batch_manifest.json`, `participants.tsv`, four hashed EPI/T1w NIfTI/JSON files per pair), source-review evidence, Docker images, TemplateFlow cache and a FreeSurfer license.
+Use this [Mac controller](../../support/docs/00_02_platform_execution.md) for a verified handoff with **one BOLD–T1w pair per participant per runtime**. It runs MRIQC, fMRIPrep and XCP-D. Review clinical and research eligibility separately.
 
-**Output:** Per-case derivatives/logs, published pair results, XCP-D/QC outputs and `status.html` under a new external runtime. Final clinical/research inclusion remains a separate step.
+For new [Step 1 selections](../../01-selection/docs/01_03_pair_epi_t1w.md), [verify all proposed pairs](../../03-bids/docs/02_08_verify_image_pairs.md) and use [Step 4](../README.md#run). This controller cannot read a selection CSV directly. Keep each repeated acquisition in a separate guarded runtime if using the controller. Never collapse rows by `VISCODE` or overwrite an earlier pair.
 
-For new collection exports, start with [3.B date-based selection](../../01-selection/docs/01_03_pair_epi_t1w.md) and [5.D exact BIDS binding](../../03-bids/docs/02_08_verify_image_pairs.md). This controller accepts **one pair per participant per runtime**; it is not an adapter for the complete EPI inventory and does not consume the 3.B CSV directly. Preserve all proposed EPI rows and use separate 5.D guarded runtimes per EPI when a participant has multiple acquisitions. Never collapse them by VISCODE or replace an existing participant entry with a later pair.
+## Prepare the configuration
 
-## Run
-
-From `RS-fMRI+T1/` after [setup](../../00-installation/README.md):
+The handoff needs `_handoff/batch_manifest.json`, `_handoff/participants.tsv`, four hashed EPI/T1w NIfTI and JSON files per pair, and source-review evidence. Start Docker with the required images loaded. From `RS-fMRI+T1/` after [setup](../../00-installation/README.md), choose new private folders outside Git and cloud storage.
 
 ```sh
-mkdir -p /ABS/private-config
-cp 04-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json /ABS/private-config/batch.json
-cp 05-postprocessing/code/xcpd_linc.seeded.example.json /ABS/private-config/xcpd.json
+CONFIG="/absolute/path/to/new-private-config"
+ROOT="/absolute/path/to/new-runtime"
+mkdir -m 700 "$CONFIG" &&
+cp 04-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json "$CONFIG/batch.json" &&
+cp 05-postprocessing/code/xcpd_linc.seeded.example.json "$CONFIG/xcpd.json"
 ```
 
-Edit the copies: set the handoff/source-review paths and fingerprints, fresh `root`, shared compute settings, image/license/template paths, and `xcpd_template=/ABS/private-config/xcpd.json`. Keep seed **1123** and `omp_nthreads=1` in both stages.
+In `batch.json`, set `root` to the absolute value of `$ROOT` and `xcpd_template` to the full path of the copied `xcpd.json`. Set handoff and binding paths, the source-review policy and its SHA-256 hash, shared compute settings, images, FreeSurfer license and TemplateFlow cache. Keep seed `1123` and `omp_nthreads=1` in both stages.
 
-With `auto_resources` enabled, `prepare` uses Docker's full CPU allocation and three quarters of its memory. It chooses up to five participants according to the handoff size, available memory and a target of four CPUs per slot. It chooses an equal division of CPU slots and keeps the 32 GiB memory ceiling per container. You can add `max_cpus` and `max_memory_gib` to the private JSON to cap the total budget. Start Docker before preparing the batch.
+- **Resources.** With `auto_resources`, preparation budgets all Docker CPUs and three quarters of its memory. The controller targets four CPUs and 16 GiB per slot, divides CPUs evenly and limits each container to 32 GiB. Handoff size and resources can reduce concurrency below five. Keep `max_subjects` at five. Use `max_cpus` and `max_memory_gib` for lower total budgets.
+- **QC policy.** The XCP-D template requires `qc_policy_version=sessionwise-euler-nss-v1`, automatic non-steady-state removal and explicit Euler reference settings. The minimum of 10 independent reference participants is a project safeguard. A missing or old policy version blocks a new XCP-D runtime.
 
-The current XCP-D template requires `qc_policy_version=sessionwise-euler-nss-v1`, automatic non-steady-state removal and explicit Euler reference settings. The default minimum of 10 independent reference participants is a project safeguard, not a universal published cutoff. Existing frozen runtimes are not migrated in place; missing/old policy versions reject before creating a new S10 runtime.
+## Check and start the batch
+
+Preparation verifies inputs and freezes the configuration and allocation in `$ROOT/config/batch.json`. Check registration counts and holds before starting imaging.
 
 ```sh
-# Verify inputs and prepare the new runtime; no imaging yet.
-python support/workflow/00_04_local_batch_seeded.py --config /ABS/private-config/batch.json prepare
-# Read preparation status.
-python support/workflow/00_04_local_batch_seeded.py --config /ABS/new-runtime/config/batch.json status
-# Start MRIQC, fMRIPrep and XCP-D processing.
-python support/workflow/00_04_local_batch_seeded.py --config /ABS/new-runtime/config/batch.json watch
+python support/workflow/00_04_local_batch_seeded.py --config "$CONFIG/batch.json" prepare &&
+python support/workflow/00_04_local_batch_seeded.py --config "$ROOT/config/batch.json" status
+```
+
+Run one controller per runtime. Keep the original source version and configuration for an existing batch.
+
+```sh
+python support/workflow/00_04_local_batch_seeded.py --config "$ROOT/config/batch.json" watch
 ```
 
 ## Monitor the batch
 
-Use the actual `root` value in place of `/ABS/new-runtime`. Open `<root>/status.html` for progress and hold reasons.
+Open `$ROOT/status.html` for progress and holds. The controller checks available disk space before admitting work.
 
-| Location under root | Result |
+| Under `$ROOT` | Contents |
 |---|---|
 | `cases/<subject>/` | BIDS, derivatives, work and attempt logs |
 | `results/<PTID>/<pair>/` | Published preprocessing, XCP-D and QC reports |
-| `control/jobs/`, `control/events.jsonl` | Per-case state and failure/hold records |
-
-The allocation and slot count are frozen in `config/batch.json` at preparation. The controller also checks disk space before admission. Run one controller per runtime. Existing frozen batches use their original source version and configuration. The [platform guide](../../support/docs/00_02_platform_execution.md) lists the requirements for the Mac batch controller.
+| `control/jobs/`, `control/events.jsonl` | Case status, failures and holds |

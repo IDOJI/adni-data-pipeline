@@ -1,8 +1,6 @@
-# 01 · Pairing criteria and evidence
+# Check pairing criteria and T1w ranking
 
-## Selection checkpoints and their evidence
-
-The project applies these checks before downloading images. [Evidence register](../../support/docs/00_09_stage_evidence.md)
+## Check eligibility
 
 | Check | Project rule | Evidence |
 |---|---|---|
@@ -23,4 +21,4 @@ The default search covers all supplied dates. The 28-day clinical window applies
 
 ADNI guidance allows nearby anatomy without specifying a universal maximum gap. The ranking above is a project decision. Rutherford et al. describe same-session anatomy and a separate clinical interval in their 2026 preprint. [Rutherford et al., Results and Step 9](https://doi.org/10.21203/rs.3.rs-11132707/v1)
 
-Selected pairs still require conversion, BIDS verification and imaging QC. Synthetic tests cover ranking and file consistency. Anatomical suitability and clinical eligibility require later review. [Conversion background](https://doi.org/10.3389/fninf.2021.689675) · [Validation history](../../support/docs/00_10_validation.md)
+Selected pairs still require conversion, BIDS verification and imaging QC. Synthetic tests cover ranking and file consistency. Anatomical suitability and clinical eligibility require later review. [Conversion background](https://doi.org/10.3389/fninf.2021.689675) · [Validation history](../../support/docs/00_10_validation.md) · [Evidence register](../../support/docs/00_09_stage_evidence.md)

@@ -1,11 +1,9 @@
-# Installation code
+# Step 0 · Scripts
 
-Run these read-only or setup commands from `RS-fMRI+T1/` with its `.venv` active.
+## [Check the checkout](00_00_check_layout.py)
 
-- `python 00-installation/code/00_00_check_layout.py` checks the required stage paths without creating files or links.
-- `python 00-installation/code/00_01_load_images.py --stage step4` loads and verifies the pinned MRIQC and fMRIPrep images.
-- `python 00-installation/code/00_01_load_images.py --stage step5` loads and verifies the pinned XCP-D image. Use `--stage all` to run both.
+Verify the nine stage directories and their README, code and guide paths without modifying any files. [Run the check](../README.md#run)
 
-## Docker images
+## [Load Docker images](00_01_load_images.py)
 
-The image loader reads references from the example configuration files for Steps 4 and 5 and requires Docker. See the [Step 0 installation guide](../README.md).
+Pull and verify the images pinned by the preprocessing and postprocessing configurations. [Choose images by stage](../docs/00_01_software.md#docker-images)

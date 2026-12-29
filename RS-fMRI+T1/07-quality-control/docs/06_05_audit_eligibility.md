@@ -1,24 +1,22 @@
-# Stage 9.B — Eligibility summary
+# Audit eligibility
 
-**What:** Combine source QC, clinical validation and confirmed slice-timing/conversion exclusions.
+## Read the inclusion table
 
-**Output:** `inclusion_audit.tsv`, `retained_sessions.tsv`, `pending_qc.tsv`, `held_sessions.tsv` and `excluded_sessions.tsv`.
+Match `03-imaging/inclusion/inclusion_audit.tsv` to final imaging decisions by EPI Image ID. Use `INCLUSION_STATUS=eligible` only for runs included by imaging review. `retained_sessions.tsv` also includes pending rows.
 
-## Run
+Review `pending_qc.tsv`, `held_sessions.tsv` and `excluded_sessions.tsv` for unresolved evidence and exclusions. Metadata review leaves `ANALYSIS_READY=False`.
 
-From `RS-fMRI+T1/`, after [setup](../../00-installation/README.md). `--source-qc` and `--clinical` take the artifact directories from Steps 3.A and 9.A. `--confirmed-st-absence` takes reviewed source-image evidence. If you have a reviewed conversion-failures file, add `--conversion-failures` with its path to the command.
+## Run a standalone check
+
+From `RS-fMRI+T1/`, use the [manual paths](../../00-installation/docs/00_02_manual_setup.md#paths-for-a-manual-run), source QC bundle, [clinical results](06_04_validate_clinical_matches.md) and [reviewed slice timing file](06_00_review_cohort.md#slice-timing-evidence). For reviewed conversion failures, append `--conversion-failures FILE`.
 
 ```sh
 python 07-quality-control/code/_06_07_validate_inclusion.py \
-  --source-qc "$RESULTS/qc/step3a" --clinical "$RESULTS/qc/step9a" \
+  --source-qc "$DATA/01-selection/source-qc" --clinical "$RESULTS/qc/clinical" \
   --confirmed-st-absence "$DATA/review/confirmed-st-absence.csv" \
-  --output-dir "$RESULTS/qc/step9b"
+  --output-dir "$RESULTS/qc/inclusion"
 ```
 
-`--conversion-failures` is optional. Use reviewed exclusion records; absence of a sidecar alone is not confirmed slice-timing failure. Pending imaging/source review remains pending.
+## Sources
 
-## Evidence and limits
-
-Sources: [ADNI imaging–diagnosis answer](https://adni.loni.usc.edu/support/experts-knowledge-base/question/?QID=2401); [ADNI diagnosis-code answer](https://adni.loni.usc.edu/support/experts-knowledge-base/question/?QID=1756); [Rutherford et al. (2026)](https://doi.org/10.21203/rs.3.rs-11132707/v1). The [Stage 9.B evidence record](../../support/docs/00_09_stage_evidence.md#stage-9-b) identifies the relevant answer/section and separates direct evidence from project policy and engineering controls. These references do not certify the current configuration or any individual image as analysis-ready.
-
-Image IDs use the same numeric LONI identifier rule as Step 3.B. One optional I/i prefix and leading zeros are normalized. Malformed or conflicting IDs and reuse across runs are reported for review.
+[ADNI imaging–diagnosis answer](https://adni.loni.usc.edu/support/experts-knowledge-base/question/?QID=2401) · [ADNI diagnosis-code answer](https://adni.loni.usc.edu/support/experts-knowledge-base/question/?QID=1756) · [Rutherford et al. (2026)](https://doi.org/10.21203/rs.3.rs-11132707/v1) · [evidence record](../../support/docs/00_09_stage_evidence.md#stage-9-b)

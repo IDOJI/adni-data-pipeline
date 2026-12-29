@@ -11,7 +11,7 @@
 | 🟡 | [06_01_motion_duration.py](06_01_motion_duration.py) | As needed · Standalone motion QC | [Calculate usable scan duration and frame masks from motion confounds.](#script-06-01) |
 | 🟢 | [06_05_build_imaging_input.py](06_05_build_imaging_input.py) | As needed · Standalone clinical linkage | [Add participant IDs, scan dates and nearest diagnoses to included sessions.](#script-06-05) |
 | 🟢 | [_06_09_make_sample_size_table.py](_06_09_make_sample_size_table.py) | As needed · Cohort counts | [Tabulate participants and sessions retained or dropped at each stage.](#script-06-09) |
-| 🟢 | [06_10_plot_clinical_visits.py](06_10_plot_clinical_visits.py) | As needed · [Clinical visit plots](../../00-installation/README.md#stage-software) | [Plot imaging dates and matched clinical visits on participant timelines.](#script-06-10) |
+| 🟢 | [06_10_plot_clinical_visits.py](06_10_plot_clinical_visits.py) | As needed · [Clinical visit plots](../docs/06_03_link_clinical_scores.md) | [Plot imaging dates and matched clinical visits on participant timelines.](#script-06-10) |
 
 <a id="script-06-00"></a>
 

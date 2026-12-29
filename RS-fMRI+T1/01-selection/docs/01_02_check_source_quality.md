@@ -1,17 +1,24 @@
-# 01 · Check source quality
+# Check source quality and exclusions
+
+## Match the tables
+
+Use `MRIQC.csv` to identify the acquisition. Selection requires passing Mayo grades for both images and a passing NFQ grade for EPI. Missing grade tables allow the audit to run but leave affected scans without selection evidence.
+
+- For GO/2, use `MAYO_GO2.csv` (`--go2-qc`). For ADNI3, use `MAYO_ADNI3.csv` (`--adni3-qc`). ADNI4 stays under review.
+- For EPI, supply `NFQ.csv`. Use `--nfq FILE` once per export if there are several.
 
 ## Read the scan record
 
 Find the Image ID in `01-selection/source-qc/image_qc.tsv`. Check `QC_REASON`, `NFQ_RAW_REASON` and the source row numbers against the original ADNI Study Files.
 
-- **MRIQC** identifies the acquisition, series type and scanner. Use the ADNI table, separate from the MRIQC software reports.
+- **MRIQC** — Check series type and scanner against the ADNI Study File. MRIQC software reports are separate.
 - **Mayo** grades 1–3 pass. Grade 4 fails, −1 falls outside the passing range and `STUDY_OVERALLPASS=0` requires review. Check the assessment dates in GO/2 exports.
 - **NFQ** adds the EPI `OVERALLQC` grade. Grades 1–3 pass and 4 fails. Check ambiguous matches separately from missing, blank or unrecognized grades.
 
 ## Optional exclusions
 
-- Step 1 reads `LONI_download/clindata/DELMRSCANS.csv` when present. Use `--deleted FILE` to specify another path. Supply `IMAGEID`, `SUBJECTID`, `SCANDATE` and `DELETEDATE`. An Image ID match blocks selection. The internal QC command calls this option `--deleted-scans`.
-- For a study-specific exclusion, pass `--exclusions FILE` with `IMAGE_ID`, `PTID`, `MRI_STUDY_DATE`, `MODALITY`, `REASON` and `CONFIRMED`. Each row needs a matching acquisition, a reason and affirmative confirmation.
+- **Deletion records** — Step 1 reads `LONI_download/clindata/DELMRSCANS.csv` only when present. Use `--deleted FILE` to specify another path. Supply `IMAGEID`, `SUBJECTID`, `SCANDATE` and `DELETEDATE`. An Image ID match blocks selection.
+- **Study exclusions** — Pass `--exclusions FILE` with `IMAGE_ID`, `PTID`, `MRI_STUDY_DATE`, `MODALITY`, `REASON` and `CONFIRMED`. Each row needs a matching acquisition, a reason and affirmative confirmation.
 
 ## Inspect missing grades
 

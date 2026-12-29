@@ -1,24 +1,22 @@
 # 🟥 RS-fMRI + T1w
 
-Start at [Step 0](00-installation/README.md) once. Keep one private study folder (`ADNI_WORK_DIR`) and follow **Run** and **Verify** in each step. You can stop after Step 4 for preprocessed images.
+Use the same private study folder (`ADNI_WORK_DIR`) throughout. Follow **Run** and check **Output** at each step.
 
 <a id="steps-and-commands"></a>
 
 ## 🟩 Pipeline steps
 
-| Step | What to check |
-|---|---|
-| [0 · Install the pipeline](00-installation/README.md) | Python environment, study folder and software for your steps |
-| [1 · Select BOLD and T1w scans](01-selection/README.md) | Both Image IDs and acquisition dates in `metadata/bids_session_mapping.tsv` |
-| [2 · Convert DICOM to NIfTI](02-dicom-to-nifti/README.md) | Matching NIfTI/JSON files in the participant’s `EPI/` and `T1/` folders |
-| [3 · Build BIDS and verify pairs](03-bids/README.md) | The execution manifest and binding receipt in `02-bids/binding/` |
-| [4 · Run MRIQC and fMRIPrep](04-preprocessing/README.md) | Session reports, confounds and `03-imaging/preprocessed-pairs.json` |
-| [5 · Denoise and compute connectivity](05-postprocessing/README.md) | Successful XCP-D runs and any QC skips |
-| [6 · Export tables and matrices](06-export/README.md) | Each run’s `scans.tsv` entry and labelled `fc.tsv` |
-| [7 · Review imaging and clinical eligibility](07-quality-control/README.md) | Preview, resolve reviews, then compare final imaging decisions with `inclusion_audit.tsv` |
-| [8 · Harmonize connectivity with ComBat](08-harmonization/README.md) | Scanner audit, cohort design and original versus adjusted edges |
+- [0 · Install the pipeline](00-installation/README.md)
+- [1 · Select BOLD and T1w scans](01-selection/README.md)
+- [2 · Convert DICOM to NIfTI](02-dicom-to-nifti/README.md)
+- [3 · Build BIDS and verify pairs](03-bids/README.md)
+- [4 · Run MRIQC and fMRIPrep](04-preprocessing/README.md)
+- [5 · Denoise and compute connectivity](05-postprocessing/README.md)
+- [6 · Export tables and matrices](06-export/README.md)
+- [7 · Review imaging and clinical eligibility](07-quality-control/README.md)
+- [8 · Harmonize connectivity with ComBat](08-harmonization/README.md)
 
-Step 6 is an optional export. Step 7 requires human review. Step 8 applies to eligible cross-sectional cohorts.
+For preprocessed images and confounds, stop after Step 4. Step 6 is optional. Step 7 requires human review. Step 8 applies to eligible cross-sectional cohorts.
 
 <a id="archive-commands"></a>
 

@@ -2,7 +2,7 @@
 
 ## 🟩 Example runs
 
-After [Python setup](../../00-installation/README.md#install-the-python-environment), choose one example. Each run uses a fresh directory outside the checkout.
+After [Python setup](../../00-installation/README.md#run), choose one example. Each run uses a fresh directory outside the checkout.
 
 | Start here | What you can verify |
 |---|---|
