@@ -158,8 +158,8 @@ def commands(root):
     def cmd(path, *args): return [sys.executable, str(path), *map(str, args)]
     return {
         '3a': cmd(custom / '01-selection/code/source_qc/_01_01_audit_source_qc.py', '--mriqc-table', i/'MRIQC.csv', '--adni3-qc', i/'MAYO.csv', '--nfq', 'toy='+str(i/'NFQ.csv'), '--output-dir', o/'3a'),
-        '5c': cmd(custom / '03-bids/code/02_19_validate_handoff.py', '--input', i/'final_heuristics.tsv', '--source-qc', o/'3a', '--output-dir', o/'5c'),
-        '5d': cmd(custom / '03-bids/code/bids_identity/_02_26_bind_pairs.py', '--config', i/'binding.json'),
+        '5c': cmd(custom / '04a-preparation/code/02_19_validate_handoff.py', '--input', i/'final_heuristics.tsv', '--source-qc', o/'3a', '--output-dir', o/'5c'),
+        '5d': cmd(custom / '04a-preparation/code/bids_identity/_02_26_bind_pairs.py', '--config', i/'binding.json'),
         '8': cmd(ROOT / '07-quality-control/code/_06_02_summarize_motion_from_confounds.py', '--derivatives-dir', i/'derivative_fixture', '--output-dir', o/'8'),
         '8a': cmd(custom / '07-quality-control/code/06_01_motion_duration.py', '--bids-root', i/'bids', '--derivatives-root', i/'derivative_fixture', '--output-dir', o/'8a'),
         '9a': cmd(custom / '07-quality-control/code/_06_06_validate_clinical.py', '--included', i/'included.tsv', '--scan-links', i/'scan_links.csv', '--dxsum', i/'DXSUM.csv', '--ptdemog', i/'PTDEMOG.csv', '--output-dir', o/'9a'),

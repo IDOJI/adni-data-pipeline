@@ -7,7 +7,7 @@ import json
 import os
 import re
 
-from support.workflow._archive_files import Bundle, FORMAT, INDEX, PTID, SHARED, destination, digest, encoded, require
+from support.workflow._archive_files import Bundle, FORMAT, INDEX, PTID, SHARED, checked, destination, digest, encoded, require
 from support.pipeline._shared import read
 _selection_identity = import_module('01-selection.code.image_selection._01_05_selection_identity')
 MAPPING_FIELDS = _selection_identity.MAPPING_FIELDS
@@ -215,12 +215,75 @@ def tool_versions(root):
     return versions
 
 
+def archive_binding(root, people, shared, datasets):
+    """Keep the pinned revision only. External binding directories may contain unrelated files."""
+    from support.start._study import read_handoff
+
+    cohort = load(root / '03-imaging/cohort.json')
+    if cohort is not None:
+        receipt = Path(cohort['receipt'])
+        expected = cohort['sha256']
+    else:
+        current = read_handoff(root)
+        if current and current.action != 'bind':
+            return {}
+        receipt = current.receipt if current else root / '02-bids/binding/07.binding-receipt.json'
+        if not current and not receipt.is_file():
+            return {}
+        expected = digest(receipt)
+    require(receipt.name == '07.binding-receipt.json' and receipt.resolve() == receipt
+            and digest(receipt) == expected, 'Binding receipt changed or redirected.')
+    proof = load(receipt)
+    inputs = proof['inputs']
+    prefix = Path('evidence/02-bids/binding')
+
+    def keep(bundle, relative, record):
+        path = receipt.parent / relative
+        require(path == Path(record['path']) and path.resolve() == path, 'Unexpected binding evidence path.')
+        bundle.add(prefix / relative, path)
+        bundle.expected[str(prefix / relative)] = record['sha256']
+        return path
+
+    keep(shared, receipt.name, dict(path=receipt, sha256=expected))
+    names = import_module('04a-preparation.code.bids_identity._02_26_bind_pairs').NAMES
+    for key, record in proof['outputs'].items():
+        keep(shared, names[key], record)
+    if inputs.get('config', {}).get('path') == str(receipt.parent / 'settings.json'):
+        keep(shared, 'settings.json', inputs['config'])
+    if 'preparation_0' not in inputs:
+        return {}
+    report = load(keep(shared, 'metadata/preparation.json', inputs['preparation_0']))
+    prepared = {}
+    by_path = {entry['path']: entry['sha256'] for key, entry in inputs.items()
+               if key.startswith(('prepared_json_', 'original_json_'))}
+    for name, hashes in report['sidecars'].items():
+        rel = Path(checked(name))
+        require(len(rel.parts) == 4 and rel.parts[2] == 'func' and rel.name.endswith('_bold.json'),
+                'Unexpected prepared BOLD path.')
+        subject = ptid(rel.parts[0])
+        dataset = datasets[subject].resolve()
+        bundle = people[subject]
+        require(rel.parts[0] == bundle.meta['bids_subject'] and str(dataset) == report['bids_root'],
+                'Use --bids with the dataset recorded in the preparation.')
+        raw = dataset / rel
+        fixed = receipt.parent / 'metadata' / rel
+        before, after = hashes['original_json_sha256'], hashes['repaired_json_sha256']
+        require(raw.resolve() == raw and by_path.get(str(raw)) == before and by_path.get(str(fixed)) == after,
+                'Prepared sidecar does not match the binding.')
+        keep(bundle, Path('metadata') / rel, dict(path=fixed, sha256=after))
+        bundle.expected['bids/' + name] = before
+        prepared[raw] = fixed, before, after
+    return prepared
+
+
 def populate(root, info, include_work):
     people, datasets, raw, imaging, legacy = info
     shared = Bundle(SHARED, layout='legacy' if legacy else 'study', subjects=sorted(people))
     versions = {} if legacy else tool_versions(root / 'derivatives')
+    prepared = {}
     if not legacy:
-        for name in ('metadata', '01-selection', '02-bids/binding', 'review'):
+        prepared = archive_binding(root, people, shared, datasets)
+        for name in ('metadata', '01-selection', 'review'):
             tree(shared, root / name, 'evidence/' + name, allowed=root)
         for name in ('postprocessing', 'resources', 'cohort.json', 'processed-pairs.json', 'preprocessed-pairs.json',
                      'preprocessing.yaml', 'xcpd.json', 'finalization.json', 'clinical', 'inclusion'):
@@ -235,7 +298,7 @@ def populate(root, info, include_work):
                     tree(shared, path, Path(prefix) / path.name, allowed=dataset.resolve())
         if (imaging / 'processed-pairs.json').is_file():
             from support.workflow._archive_review import capture
-            capture(imaging, people, shared, datasets)
+            capture(imaging, people, shared, datasets, prepared)
     else:
         for name in ('status.json', 'status.html', 'timing', 'postprocessing', 'seed_policy', 'control', 'config',
                      'validation', 'logs'):
@@ -265,6 +328,8 @@ def populate(root, info, include_work):
                         if meta.get('ImageID') is not None:
                             require(image_id(meta['ImageID']) == image_id(row[field]), 'BIDS Image ID conflict.')
                         if kind == 'func':
+                            if repair := prepared.get(files[0].resolve()):
+                                meta = load(repair[0])
                             row['phase_encoding_direction'] = meta.get('PhaseEncodingDirection', '')
         if legacy:
             runtime = root / 'runs' / ('ADNI' + subject.replace('_', ''))

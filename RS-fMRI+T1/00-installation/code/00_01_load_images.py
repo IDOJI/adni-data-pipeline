@@ -25,7 +25,7 @@ def verify(reference: str, label: str) -> None:
 
 
 def load_step4() -> None:
-    batch_path = ROOT / "04-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json"
+    batch_path = ROOT / "04b-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json"
     batch = json.loads(batch_path.read_text())
     for reference in batch["pinned_images"].values():
         subprocess.run(
@@ -55,7 +55,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--stage", choices=("step4", "step5", "all"), required=True,
-        help="load and verify Step 4 images, Step 5 XCP-D, or both",
+        help="load and verify Step 4B images, Step 5 XCP-D, or both",
     )
     args = parser.parse_args()
     if args.stage in ("step4", "all"):

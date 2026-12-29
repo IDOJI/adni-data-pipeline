@@ -28,8 +28,8 @@ printf 'ptid\tstatus\tevidence\tadvisory_clear\n999_S_9999\tunprocessed\tsynthet
 python "$CLI" plan-paired-pilot "$TOY_ROOT" --history "$EXP/history.tsv" --out "$EXP/pilot"
 for arm in reference alternative
 do
-  python 03-bids/code/02_00_prepare_bids.py "$EXP/pilot/$arm" convert "$TOY_ROOT/nifti_from_dicom" &&
-  python 03-bids/code/02_00_prepare_bids.py "$EXP/pilot/$arm" bind
+  python 03-bids/code/02_00_prepare_bids.py "$EXP/pilot/$arm" "$TOY_ROOT/nifti_from_dicom" &&
+  python 04a-preparation/code/03_00_prepare.py "$EXP/pilot/$arm"
 done
 python "$CLI" verify-paired-inputs "$EXP/pilot" --out "$EXP/inputs"
 python "$CLI" evaluate-paired-fc "$EXP/pilot" --out "$EXP/evaluation"
@@ -107,7 +107,7 @@ NIFTI="/path/to/participant-folders"
 for arm in reference alternative
 do
   study="$EXP/pilot/$arm"
-  python 03-bids/code/02_00_prepare_bids.py "$study" convert "$NIFTI"
+  python 03-bids/code/02_00_prepare_bids.py "$study" "$NIFTI"
 done
 ```
 
@@ -120,16 +120,16 @@ do
   study="$EXP/pilot/$arm"
   NIFTI_DIR="$study/nifti_from_dicom"
   python 02-dicom-to-nifti/code/02_00_convert_dicom.py "$study" "$NIFTI_DIR" --dicom "$DICOM" &&
-  python 03-bids/code/02_00_prepare_bids.py "$study" convert "$NIFTI_DIR"
+  python 03-bids/code/02_00_prepare_bids.py "$study" "$NIFTI_DIR"
 done
 ```
 
-**For either route**, inspect both [conversion audits](../../03-bids/README.md) before binding. Then verify the BOLD series UID, NIfTI and JSON hashes and check that the two T1w payloads differ before committing compute time.
+**For either route**, inspect both [conversion audits](../../03-bids/README.md) before [Step 4A](../../04a-preparation/README.md). Then verify the BOLD series UID, NIfTI and JSON hashes and check that the two T1w payloads differ before committing compute time.
 
 ```sh
 for arm in reference alternative
 do
-  python 03-bids/code/02_00_prepare_bids.py "$EXP/pilot/$arm" bind
+  python 04a-preparation/code/03_00_prepare.py "$EXP/pilot/$arm"
 done
 python "$CLI" verify-paired-inputs "$EXP/pilot" --out "$EXP/inputs"
 ```
@@ -142,12 +142,12 @@ LICENSE_FILE="/path/to/license.txt"
 for arm in reference alternative
 do
   study="$EXP/pilot/$arm"
-  python 04-preprocessing/code/03_00_preprocess.py "$study" \
+  python 04b-preprocessing/code/03_00_preprocess.py "$study" \
     --pairs "$EXP/inputs/matched_keys.txt" --license "$LICENSE_FILE" --templateflow "$TF" --jobs 1 --dry-run
 done
 ```
 
-For an approved imaging run, repeat the [Step 4](../../04-preprocessing/README.md) command for each arm without `--dry-run`. Continue with [Step 5](../../05-postprocessing/README.md) on each published cohort and [Step 6](../../06-export/README.md) in the default TSV format. Use the same checkout, fixed seed 1123, pinned images, shared immutable TemplateFlow path and resource settings across arms. Check Step 5 allocation with `--max-jobs 1 --dry-run` and match the CPU and memory limits for both arms. Different effective profiles invalidate a pair. Preserve every failure and hold.
+For an approved imaging run, repeat the [Step 4B](../../04b-preprocessing/README.md) command for each arm without `--dry-run`. Continue with [Step 5](../../05-postprocessing/README.md) on each published cohort and [Step 6](../../06-export/README.md) in the default TSV format. Use the same checkout, fixed seed 1123, pinned images, shared immutable TemplateFlow path and resource settings across arms. Check Step 5 allocation with `--max-jobs 1 --dry-run` and match the CPU and memory limits for both arms. Different effective profiles invalidate a pair. Preserve every failure and hold.
 
 ```sh
 python "$CLI" prepare-paired-review "$EXP/pilot" --out "$EXP/review"
@@ -155,9 +155,9 @@ python "$CLI" prepare-paired-review "$EXP/pilot" --out "$EXP/review"
 
 ### 🟨 Blinded registration review
 
-Use `prepare-paired-review` after Step 4. The coordinator keeps the whole packet private, including `key.tsv`, `artifact.json`, and the unchanged blank `ratings.tsv`. Panel files are sensitive imaging derivatives even though their filenames and labels omit participant and arm identifiers.
+Use `prepare-paired-review` after Step 4B. The coordinator keeps the whole packet private, including `key.tsv`, `artifact.json`, and the unchanged blank `ratings.tsv`. Panel files are sensitive imaging derivatives even though their filenames and labels omit participant and arm identifiers.
 
-The command matches each planned EPI–T1w session to the Step 4 publication hashes. It overlays cyan and amber T1w contours on the grayscale BOLD reference in 12 slices. The contours show 35% and 65% of the positive T1w intensity's 99th percentile. Both images must share a template. A common template across arms is preferred, first `MNI152NLin6Asym_res-2`, then `MNI152NLin2009cAsym`. Linear resampling aligns the display grids without fitting another registration. Missing matched images or publication receipts leave that arm unverified. A changed source file stops preparation.
+The command matches each planned EPI–T1w session to the Step 4B publication hashes. It overlays cyan and amber T1w contours on the grayscale BOLD reference in 12 slices. The contours show 35% and 65% of the positive T1w intensity's 99th percentile. Both images must share a template. A common template across arms is preferred, first `MNI152NLin6Asym_res-2`, then `MNI152NLin2009cAsym`. Linear resampling aligns the display grids without fitting another registration. Missing matched images or publication receipts leave that arm unverified. A changed source file stops preparation.
 
 1. Give the authorized reviewer only the `panels/<blind_id>.png` files and copied `ratings.tsv` rows for round 1, in the randomized order. Keep the linkage key and the second round hidden.
 2. Review alignment of cortical boundaries, ventricles and deep structures across planes. Record `pass` for consistent alignment, `fail` for clear displacement or distortion, or `uncertain` when the panel is inconclusive. Document a reason for every failed or uncertain rating. Enter a stable reviewer code and an ISO date (`YYYY-MM-DD`). These panels support the pilot comparison and do not replace the full Step 7 review.

@@ -4,7 +4,8 @@ import sys
 
 
 def setup(root: Path) -> int:
-    for directory in ('00-installation', '01-selection', '02-dicom-to-nifti', '03-bids', '04-preprocessing',
+    for directory in ('00-installation', '01-selection', '02-dicom-to-nifti', '03-bids',
+                      '04a-preparation', '04b-preprocessing',
                       '05-postprocessing', '06-export', '07-quality-control', '08-harmonization'):
         for name in ('code', 'docs', 'README.md'):
             path = root / directory / name

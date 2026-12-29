@@ -39,7 +39,7 @@ def _shared_anatomy(study, root, sub, ses, suffix, inputs):
 
 
 def _images(study, row, arm, inputs):
-    """Match only images from the exact planned session and the Step 4 publication."""
+    """Match only images from the exact planned session and the Step 4B publication."""
     sub = 'sub-' + row['ptid'].replace('_', '')
     ses = 'ses-EPII' + row['epi_image_id'] + 'T1I' + row[arm]
     root = study / 'derivatives/fmriprep'
@@ -49,7 +49,7 @@ def _images(study, row, arm, inputs):
     inputs.setdefault(str(receipt.resolve()), sha(receipt))
     publication = json.loads(receipt.read_text())
     if publication.get('schema') != 1 or Path(publication['root']) != root.resolve():
-        raise ValueError('Unexpected Step 4 publication root or version.')
+        raise ValueError('Unexpected Step 4B publication root or version.')
     folder = root / sub / ses
     prefix = sub + '_' + ses
     choices = {}
@@ -71,7 +71,7 @@ def _images(study, row, arm, inputs):
             path = matches[0]
             digest = sha(path)
             if (path.resolve() != path or publication['files_sha256'].get(path.relative_to(root).as_posix()) != digest):
-                raise ValueError('A review image differs from its Step 4 publication.')
+                raise ValueError('A review image differs from its Step 4B publication.')
             inputs[str(path)] = digest
             paths.append(path)
         if len(paths) == 2:

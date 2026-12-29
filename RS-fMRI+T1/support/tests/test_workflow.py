@@ -26,7 +26,8 @@ def configuration(tmp_path):
 def test_integrated_protocol_identity_and_origin():
     result = lab.doctor()
     assert result['protocol_clean']
-    assert [name[:2] for name in result['documented_stages']] == [f'{i:02d}' for i in range(9)]
+    assert [name.partition('-')[0] for name in result['documented_stages']] == [
+        '00', '01', '02', '03', '04a', '04b', '05', '06', '07', '08']
     assert result['distribution'] == 'integrated-source'
     assert result['scientific_validation'] != 'passed'
 
@@ -66,7 +67,7 @@ def test_overrides_cannot_send_outputs_back_into_source(tmp_path):
 
 
 def test_handoff_config_and_actual_upstream_mriqc_dry_run(tmp_path):
-    custom_spec = importlib.util.spec_from_file_location('handoff_integration', ROOT / '03-bids/code/02_19_validate_handoff.py')
+    custom_spec = importlib.util.spec_from_file_location('handoff_integration', ROOT / '04a-preparation/code/02_19_validate_handoff.py')
     custom = importlib.util.module_from_spec(custom_spec); custom_spec.loader.exec_module(custom)
     source = tmp_path / 'final.tsv'
     source.write_text('Subject_ID\tVISCODE\n999_S_9999\tbl\n999_S_9999\tm12\n')
@@ -78,7 +79,7 @@ def test_handoff_config_and_actual_upstream_mriqc_dry_run(tmp_path):
     assert config['paths']['fmriprep_heuristics_csv'] == str(handoff_dir / 'retained_subjects.csv')
     Path(config['mriqc']['bids_dir']).mkdir(parents=True)
     env = dict(os.environ, PYTHONPATH=str(lab.PIPELINE), PATH=str(Path(sys.executable).parent) + os.pathsep + os.environ['PATH'])
-    child = subprocess.run(['bash', str(ROOT / '04-preprocessing/code/slurm/03_07_mriqc_participant.slurm'), '--config', result['config'], '--dry-run'],
+    child = subprocess.run(['bash', str(ROOT / '04b-preprocessing/code/slurm/03_07_mriqc_participant.slurm'), '--config', result['config'], '--dry-run'],
                            cwd=tmp_path, env=env, capture_output=True, text=True)
     assert child.returncode == 0, child.stdout + child.stderr
     assert '1 array entries' in child.stderr

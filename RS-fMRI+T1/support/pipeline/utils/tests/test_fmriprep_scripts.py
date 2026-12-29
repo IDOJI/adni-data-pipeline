@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-FMRIPREP_DIR = REPO_ROOT.parents[1] / '04-preprocessing/code/slurm'
+FMRIPREP_DIR = REPO_ROOT.parents[1] / '04b-preprocessing/code/slurm'
 
 _mbf_spec = importlib.util.spec_from_file_location(
     "make_bids_filters", FMRIPREP_DIR / "03_10_make_bids_filters.py")

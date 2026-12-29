@@ -23,13 +23,13 @@ from ._derivatives import publish as publish_derivatives, raw_reference
 from support.pipeline._shared import read, sha
 from support.workflow import _imaging_resources as imaging_resources
 from support.workflow._imaging_scheduler import allocate_stage, run_jobs
-binding = import_module('03-bids.code.bids_identity._02_26_bind_pairs')
-_publish_pairs = import_module('04-preprocessing.code.sessionwise_preprocessing._03_06_publish_pairs')
+binding = import_module('04a-preparation.code.bids_identity._02_26_bind_pairs')
+_publish_pairs = import_module('04b-preprocessing.code.sessionwise_preprocessing._03_06_publish_pairs')
 archive_id = _publish_pairs.archive_id
 publish_verified_pair = _publish_pairs.publish_verified_pair
 
-gate = import_module('03-bids.code.bids_identity._02_22_prepare_seeded_pair')
-continuation = import_module('03-bids.code.bids_identity._02_23_verify_continuation')
+gate = import_module('04a-preparation.code.bids_identity._02_22_prepare_seeded_pair')
+continuation = import_module('04a-preparation.code.bids_identity._02_23_verify_continuation')
 
 
 def check_bids_root(plans, bids):
@@ -39,30 +39,22 @@ def check_bids_root(plans, bids):
     verified_roots = {Path(plan[scan]['BIDS_ROOT']).resolve() for plan in plans for scan in ('epi', 't1')}
     if verified_roots != {root}:
         raise ValueError(f'BIDS directory does not match the verified pairs: {root}. '
-                         'Use the matching Step 3 receipt with --binding.')
+                         'Use the matching Step 4A receipt with --binding.')
     if not (root / 'dataset_description.json').is_file():
         raise ValueError(f'Missing BIDS dataset_description.json: {root}')
 
 
 def cohort_plans(receipt, pairs, bids=None, *, selected_keys=None):
-    proof = binding.proof_files(receipt)
-    plans = binding.read_json(proof['outputs']['plans']['path'])
-    if pairs or selected_keys is not None:
-        wanted = set(existing(pairs).read_text().splitlines() if pairs else selected_keys)
-        plans = [p for p in plans if p['epi_key'] in wanted]
-        if {p['epi_key'] for p in plans} != wanted:
-            raise ValueError('Unverified EPI key in --pairs. Check the execution plans.')
+    keys = set(existing(pairs).read_text().splitlines()) if pairs else None
+    if keys is None and selected_keys is not None:
+        keys = set(selected_keys)
+    _, plans = binding.verified_plans(receipt, keys)
     if not plans:
         raise ValueError('No verified pairs for imaging.')
     if bids is None and 'BIDS_ROOT' in plans[0]['epi']:
         bids = Path(plans[0]['epi']['BIDS_ROOT'])
     if bids is not None:
         check_bids_root(plans, bids)
-        for plan in plans:
-            for scan in (plan['epi'], plan['t1']):
-                if (sha(scan['BIDS_JSON_PATH']) != scan['JSON_SHA256']
-                        or sha(scan['BIDS_NIFTI_PATH']) != scan['NIFTI_SHA256']):
-                    raise ValueError(f"Verified source BIDS changed after binding: {plan['epi_key']}")
     schemes = {p.get('session_scheme') for p in plans}
     if len(schemes) != 1:
         raise ValueError('Bound cohort mixes different BIDS session schemes.')
@@ -479,9 +471,9 @@ def preprocessing_inputs(args, prior):
     if recorded:
         action, root, receipt = recorded
         if action != 'bind':
-            raise ValueError(f'Run Step 3 bind for {root} before preprocessing.')
+            raise ValueError(f'Run Step 4A for {root} before preprocessing.')
         if bids and bids.expanduser().resolve() != root:
-            raise ValueError('The requested BIDS directory does not match the active Step 3 binding.')
+            raise ValueError('The requested BIDS directory does not match the active Step 4A binding.')
         return receipt, root
 
     # Studies prepared before the handoff record can have several reviewed revisions.
@@ -489,7 +481,7 @@ def preprocessing_inputs(args, prior):
     default = folder / 'binding/07.binding-receipt.json'
     candidates = list(folder.glob('*/07.binding-receipt.json'))
     if len(candidates) > 1:
-        raise ValueError('Multiple Step 3 bindings including a non-default receipt. Choose one with --binding.')
+        raise ValueError('Multiple Step 4A bindings including a non-default receipt. Choose one with --binding.')
     candidate = candidates[0] if candidates else default
     receipt = existing(candidate)
     record = binding.read_json(receipt)
@@ -497,10 +489,10 @@ def preprocessing_inputs(args, prior):
             or not record.get('inputs') or not record.get('outputs')
             or Path(record['outputs']['plans']['path']).parent != receipt.parent):
         kind = 'default' if candidate == default else 'non-default'
-        raise ValueError(f'Invalid {kind} Step 3 receipt. Check the evidence or choose another --binding.')
+        raise ValueError(f'Invalid {kind} Step 4A receipt. Check the evidence or choose another --binding.')
     selection = args.study / '01-selection/images/07.run-manifest.json'
     if selection.exists() and Path(record['inputs']['pairing_receipt']['path']) != selection.resolve():
-        raise ValueError('Step 3 binding belongs to another selection. Review and choose the intended --binding.')
+        raise ValueError('Step 4A binding belongs to another selection. Review and choose the intended --binding.')
     return receipt, args.bids if receipt == default else bids
 
 
@@ -825,9 +817,9 @@ def cohort_iqms(args, folder):
 
 
 def phase_checks(folder, identities):
-    """Read the original Step 3 binding for the published subset of the Step 4 cohort."""
+    """Read the original Step 4A binding for the published subset of the Step 4B cohort."""
     EVIDENCE = import_module('03-bids.code._02_03_convert_dicom').EVIDENCE
-    compare_directions = import_module('03-bids.code._02_27_restore_phase_encoding').compare_directions
+    compare_directions = import_module('04a-preparation.code._02_27_restore_phase_encoding').compare_directions
 
     if not (folder / 'cohort.json').is_file():
         return None  # Independent historical archives have no bound BIDS inputs.
@@ -845,9 +837,15 @@ def phase_checks(folder, identities):
         if name.startswith('conversion_') and name.removeprefix('conversion_').isdigit():
             path = Path(source['path'])
             root = str(path.parents[len(EVIDENCE.parts)])
-            phase = binding.read_json(path).get('phase_encoding') or {}
-            for iid, repair in phase.get('repairs', {}).items():
-                repairs[root, iid] = repair
+            data = binding.read_json(path)
+        elif name.startswith('preparation_') and name.removeprefix('preparation_').isdigit():
+            data = binding.read_json(source['path'])
+            root = data['bids_root']
+        else:
+            continue
+        phase = data.get('phase_encoding') or {}
+        for iid, repair in phase.get('repairs', {}).items():
+            repairs[root, iid] = repair
     return compare_directions(plans, proof, repairs)
 
 

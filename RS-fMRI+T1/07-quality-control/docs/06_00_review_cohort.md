@@ -28,7 +28,7 @@ IMAGE_ID,PTID,MRI_STUDY_DATE,ST_STATUS,EVIDENCE_REF
 
 ## Phase-encoding review
 
-Both `preview` and `finalize` check each published Image ID pair against the binding used for preprocessing. The check reads the verified BOLD JSON and the Step 1 Mayo GO/2 and MRIQC sources even when Step 3 ran without `--mayo-qc`. Keep these files at their recorded paths. A changed fingerprint stops the review.
+Both `preview` and `finalize` check each published Image ID pair against the binding used for preprocessing. The check reads the verified BOLD JSON and the Step 1 Mayo GO/2 and MRIQC sources recorded during input preparation. Keep these files at their recorded paths. A changed fingerprint stops the review.
 
 The check matches acquisition identities and uses the NIfTI orientation to express Mayo AP or PA in the same signed voxel coordinates as `PhaseEncodingDirection`. Read `phase_json_direction`, `phase_mayo_direction`, `phase_expected_direction`, the source row numbers and `phase_qc_reason` in `review-preview.tsv`. The final master retains these fields.
 
@@ -37,7 +37,7 @@ The check matches acquisition identities and uses the NIfTI orientation to expre
 | `match` | The original JSON agrees with the mapped Mayo direction. | Other QC rules apply. |
 | `mismatch` | The original JSON and the mapped Mayo direction differ. | Hold inclusion for a separate phase review. |
 | `not_comparable` | No independent direction is available, the match is ambiguous or orientation is uncertain. This includes ADNI3 records without directional evidence. | Record the reason and continue other QC checks. |
-| `restored` | The original direction was missing and the verified sidecar uses a Step 3 Mayo repair. | Leave the original JSON direction blank. Other QC rules apply. |
+| `restored` | The original direction was missing and the verified sidecar uses a Step 4A Mayo repair. | Leave the original JSON direction blank. Other QC rules apply. |
 
 A documented `pass` clears the mismatch hold. A `fail` excludes the run. An incomplete phase decision stays pending even when visual QC passes. Other exclusions remain in force.
 
@@ -55,7 +55,7 @@ The entry point dispatches one action. Preview and finalization use cohort IQM f
 
 [![The cohort review entry dispatches iqms, finalize or clinical. The clinical validators exchange the matched visit table.](../../../.github/diagrams/06_00_code_commands.png)](../../../.github/diagrams/06_00_code_commands.png)
 
-[Mermaid source](../../../.github/diagrams/06_00_code_commands.mmd) · [Dispatcher](../../04-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py) · [Shared coordinator](../../support/start/_imaging.py)
+[Mermaid source](../../../.github/diagrams/06_00_code_commands.mmd) · [Dispatcher](../../04b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py) · [Shared coordinator](../../support/start/_imaging.py)
 
 ### Standalone QC and reporting tools
 

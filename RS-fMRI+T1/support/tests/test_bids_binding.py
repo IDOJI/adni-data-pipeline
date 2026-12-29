@@ -12,11 +12,11 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-STEP = ROOT / '03-bids/code/bids_identity'
+STEP = ROOT / '04a-preparation/code/bids_identity'
 sys.path.insert(0, str(STEP))
-b = import_module('03-bids.code.bids_identity._02_26_bind_pairs')
-g = import_module('03-bids.code.bids_identity._02_21_prepare_pair')
-seeded = import_module('03-bids.code.bids_identity._02_22_prepare_seeded_pair')
+b = import_module('04a-preparation.code.bids_identity._02_26_bind_pairs')
+g = import_module('04a-preparation.code.bids_identity._02_21_prepare_pair')
+seeded = import_module('04a-preparation.code.bids_identity._02_22_prepare_seeded_pair')
 
 
 def csvwrite(p, rows):
@@ -170,11 +170,16 @@ def test_prepare_pending_before_backend_or_mkdir(tmp_path,monkeypatch):
 
 def prepared(tmp, adapter=g):
     cfg,cp,_,epi,_=fixture(tmp);b.run(cp)
+    path = prepare_bound(tmp, adapter, cfg, epi)
+    return path, yaml.safe_load(path.read_text())
+
+
+def prepare_bound(tmp, adapter, cfg, epi):
     tf=tmp/'templates';tf.mkdir();template=tmp/'template.yaml'
     template.write_text(yaml.safe_dump({'source_templateflow':str(tf),'resources':{'cpus':1,'omp_nthreads':1,'workflow_memory_mb':1000,'docker_memory':'2g'},
                                       'images':{'mriqc':'example','fmriprep':'example'},'output_spaces':['MNI152NLin6Asym'],'random_seed':1,'seed_policy':'fixed-seed-v1','freesurfer_license':str(tmp/'license')}))
     path=adapter.prepare(Path(cfg['output_dir'])/b.NAMES['receipt'],epi['EPI_KEY'],tmp/'isolated',template)
-    return path,yaml.safe_load(path.read_text())
+    return path
 
 
 @pytest.mark.parametrize('adapter', [g, seeded], ids=['unseeded', 'seeded'])
@@ -319,8 +324,47 @@ def test_v4_binds_each_epi_to_its_own_cross_date_session(tmp_path, missing_secon
 def test_historical_binding_api_remains_available():
     import inspect
     # Both historical module paths are used in private pipeline scripts.
-    packaged = import_module('03-bids.code.bids_identity._02_26_bind_pairs')
+    packaged = import_module('04a-preparation.code.bids_identity._02_26_bind_pairs')
     released = {name for name, fn in inspect.getmembers(b.legacy, inspect.isfunction)
                 if fn.__module__ == b.legacy.__name__ and not name.startswith('_')}
     for api in (b, packaged):
         assert all(callable(getattr(api, name, None)) for name in released)
+
+
+@pytest.mark.parametrize('change,error', [
+    ({'PhaseEncodingDirection': 'k-'}, 'axes coincide'),
+    ({'PhaseEncodingAxis': 'i'}, 'phase axis mismatch'),
+    ({'SliceTiming': ['0', '.5', '1', '1.5']}, 'count/type'),
+    ({'SliceTiming': [[0], [.5], [1.0], [1.5]]}, 'count/type'),
+    ({'SliceTiming': [0, .5, 1, float('nan')]}, 'outside TR'),
+])
+def test_conflicting_encoding_or_invalid_timing_cannot_authorize_pair(tmp_path, change, error):
+    cfg, cp, _, _, root = fixture(tmp_path)
+    bold, = root.glob('sub-*/ses-*/func/*_bold.json')
+    bold.write_text(json.dumps({**json.loads(bold.read_text()), **change}))
+    assert b.run(cp)['preprocessing_ready'] == 0
+    files = b.read_csv(Path(cfg['output_dir']) / b.NAMES['files'])
+    assert any(r['MODALITY'] == 'EPI' and error in r['REASON'] for r in files)
+
+
+def test_non_k_slice_axis_used_consistently_by_binding_and_preflight(tmp_path):
+    cfg, cp, _, epi, root = fixture(tmp_path)
+    bold, = root.glob('sub-*/ses-*/func/*_bold.nii.gz')
+    image = nib.Nifti1Image(np.zeros((4, 5, 6, 8), dtype=np.float32), np.eye(4))
+    image.header.set_xyzt_units('mm', 'sec')
+    image.header.set_zooms((1, 1, 1, 2))
+    image.header.set_dim_info(phase=1, slice=0)
+    nib.save(image, bold)
+    meta = json.loads(bold.with_suffix('').with_suffix('.json').read_text())
+    with pytest.raises(ValueError, match='phase axis mismatch'):
+        b.inspect_header(bold, {**meta, 'PhaseEncodingDirection': 'k-'}, 'EPI')
+    evidence = Path(cfg['hash_evidence'][0])
+    records = b.read_csv(evidence)
+    next(row for row in records if row['MODALITY'] == 'EPI')['NIFTI_SHA256'] = b.sha(bold)
+    csvwrite(evidence, records)
+    assert b.run(cp)['preprocessing_ready'] == 1
+    path = prepare_bound(tmp_path, seeded, cfg, epi)
+    settings = yaml.safe_load(path.read_text())
+    preflight = import_module('04b-preprocessing.code.sessionwise_preprocessing._03_02_make_source_manifest')
+    _, visit = preflight.inspect(settings)
+    assert visit[0]['slice_axis'] == 'i'

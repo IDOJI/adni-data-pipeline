@@ -95,7 +95,7 @@ def source_files():
                 source = Path(directory) / name
                 if name.endswith(".py") and not source.is_symlink():
                     candidates.append(source)
-    candidates.append(LAB / "04-preprocessing/code/diagnostics/03_18_ants_registration")
+    candidates.append(LAB / "04b-preprocessing/code/diagnostics/03_18_ants_registration")
     return {str(p.relative_to(LAB)): sha(p) for p in sorted(candidates)}
 
 

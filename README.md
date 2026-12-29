@@ -39,7 +39,7 @@ Expect `PASS` in `$TOY_ROOT/verification.json`. Two pairs pass image verificatio
 | ADNI collections and source quality tables | [Set up a private study](RS-fMRI+T1/00-installation/README.md#run), then [select scans](RS-fMRI+T1/01-selection/README.md) |
 | Selected DICOMs | [Step 2](RS-fMRI+T1/02-dicom-to-nifti/README.md) with the Step 1 selection |
 | Participant NIfTI/JSON folders | [Step 3](RS-fMRI+T1/03-bids/README.md) with the Step 1 mapping |
-| An existing ADNI BIDS dataset | [Verify the pairs](RS-fMRI+T1/03-bids/docs/02_08_verify_image_pairs.md#bind-an-existing-dataset) with the selection and conversion evidence |
+| An existing ADNI BIDS dataset | [Prepare inputs in Step 4A](RS-fMRI+T1/04a-preparation/docs/02_08_verify_image_pairs.md#bind-an-existing-dataset) with the selection and conversion evidence |
 | A study processed here | [Find the last verified output](RS-fMRI+T1/support/docs/00_18_study_folder_by_stage.md) |
 | PLINK genotypes | [Initialize the SNP module and check each batch](SNP/06_docs/installation.md) |
 

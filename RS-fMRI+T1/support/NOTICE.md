@@ -14,12 +14,14 @@ On 2026-11-14, the statMINDlab-derived skeleton and locally developed stages wer
 - `01-selection/code/source_qc/_01_02_qc_registry.py` and `_01_03_nfq_quality.py` adapt the user's Research QC/NFQ matching and decision functions. Hardcoded vault paths, file discovery, historical snapshot naming and legacy launch code were removed. Input schemas and matching rules are explicit; source code hashes are recorded in `config/imported_sources.json`.
 - `07-quality-control/code/_06_06_validate_clinical.py` is a run/CSV implementation of selected Research clinical validation rules. It preserves date ties and clinical source rows; it does not claim complete equivalence with the original RDS/R module or establish biological AD.
 
-- `04-preprocessing/code/volume_workflow/` consolidates the user's former local Docker volume workflow, independent audit, image QA and guarded metadata repair; scientific settings are retained as a separate aCompCor profile. The single-case staging/migration helpers and actual pilot records remain in a private archive.
+- `04b-preprocessing/code/volume_workflow/` consolidates the user's former local Docker volume workflow, independent audit, image QA and guarded metadata repair; scientific settings are retained as a separate aCompCor profile. The single-case staging/migration helpers and actual pilot records remain in a private archive.
 - `05-postprocessing/code/xcpd_integrated_qc/` adapts the user's active local S8/XCP-D integrated-QC extension and hash-verified offloader. Private paths/configs/participants were removed; explicit config, pinned upstream, external runtime guards, aggregation lock and clinical scan-link export were added. No active worker or original upstream source was replaced.
 
 - 9.A v2 adapts the Research participant-static PTDEMOG rules with raw-row provenance and TEAM exclusion. 9.B combines independently generated QC/clinical artifacts with explicitly confirmed ST/conversion exclusions; no private subject lists are embedded.
 
 - Step 11 links Neuroparc, CBIG, Nilearn and the TemplateFlow archive as separately licensed pinned submodules. Individual atlas provenance, label metadata and applicable terms remain with their sources. The parent repository stores a metadata catalog and its own extraction/QC code, not redistributed ADNI data.
+
+- The project separates BIDS formatting in Step 3 from input preparation in Step 4A. The project recovery code uses Mayo GO/2 and NFQ evidence alongside the adapted statMIND Philips timing parser. Step 4B uses the adapted statMIND session QC tools before MRIQC and fMRIPrep.
 
 ## Public reproducibility example
 

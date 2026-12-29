@@ -25,7 +25,7 @@ def checkout(tmp_path):
     root = repo / 'RS-fMRI+T1'
     # A new checkout contains today's owned source. The historical import manifest
     # also lists files that were subsequently archived or replaced.
-    stage_roots = sorted(path.name for path in ROOT.glob('0[0-8]-*') if path.is_dir())
+    stage_roots = sorted(path.name for path in ROOT.glob('0[0-8]*-*') if path.is_dir())
     pins = {}
     for entry in git(ROOT, 'ls-files', '--stage', '-z', '--', 'support/pipeline/', *stage_roots).split(b'\0'):
         if entry.startswith(b'160000 '):
@@ -132,8 +132,8 @@ def test_untracked_source_and_staged_deletion_are_rejected(checkout):
     with pytest.raises(ValueError, match='uncommitted source'):
         source.inspect_protocol(root)
     extra.unlink()
-    for name in ('01-selection/code/source_qc', '03-bids/code/session_qc',
-                 '04-preprocessing/code/sessionwise_preprocessing'):
+    for name in ('01-selection/code/source_qc', '04a-preparation/code/session_qc',
+                 '04b-preprocessing/code/sessionwise_preprocessing'):
         extra = root / name / 'unreviewed.py'
         extra.write_text('# Synthetic unreviewed module in a canonical method directory.\n')
         with pytest.raises(ValueError, match='uncommitted source'):

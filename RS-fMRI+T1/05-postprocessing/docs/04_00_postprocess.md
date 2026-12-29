@@ -6,7 +6,7 @@
 
 ## Study folder
 
-Pass the study folder or its BIDS path. Step 5 reads the verified Step 4 pairs and mounts the complete fMRIPrep dataset read-only at `/input`. Each job selects one recorded subject, session and resting BOLD run. Earlier studies use the derivative paths recorded with their pairs.
+Pass the study folder or its BIDS path. Step 5 reads the verified Step 4B pairs and mounts the complete fMRIPrep dataset read-only at `/input`. Each job selects one recorded subject, session and resting BOLD run. Earlier studies use the derivative paths recorded with their pairs.
 
 ```text
 $ADNI_WORK_DIR/
@@ -62,7 +62,7 @@ The Docker runner and the optional Slurm task share the XCP-D backend. It verifi
 
 [![The postprocessing entry reaches the XCP-D backend through the imaging dispatcher and seeded runner. The backend checks pairs, launches the container and writes QC reports.](../../../.github/diagrams/04_00_code_xcpd.png)](../../../.github/diagrams/04_00_code_xcpd.png)
 
-[Mermaid source](../../../.github/diagrams/04_00_code_xcpd.mmd) · [Dispatcher](../../04-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py) · [Shared coordinator](../../support/start/_imaging.py)
+[Mermaid source](../../../.github/diagrams/04_00_code_xcpd.mmd) · [Dispatcher](../../04b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py) · [Shared coordinator](../../support/start/_imaging.py)
 
 ### Optional atlas analysis
 

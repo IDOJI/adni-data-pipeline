@@ -9,8 +9,8 @@ import sys
 import tempfile
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "04-preprocessing/code/volume_workflow"))
-_audit_outputs = import_module('04-preprocessing.code.volume_workflow._03_23_audit_outputs')
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "04b-preprocessing/code/volume_workflow"))
+_audit_outputs = import_module('04b-preprocessing.code.volume_workflow._03_23_audit_outputs')
 Audit = _audit_outputs.Audit
 AuditError = _audit_outputs.AuditError
 column = _audit_outputs.column

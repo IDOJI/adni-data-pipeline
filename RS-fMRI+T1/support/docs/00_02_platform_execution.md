@@ -6,7 +6,7 @@ Follow [installation and path setup](../../00-installation/README.md). Use the s
 
 | Task | macOS | Linux | Windows |
 |---|---|---|---|
-| Imaging Steps 4–5 | Docker Desktop | Docker Engine or Docker Desktop | Run inside WSL 2 with Docker integration |
+| Imaging Steps 4B–5 | Docker Desktop | Docker Engine or Docker Desktop | Run inside WSL 2 with Docker integration |
 | Publish verified imaging results | macOS clone copy | File copy with symbolic links preserved | Same as Linux inside WSL 2 |
 | Slurm/Apptainer scripts | Configured cluster required | Configured cluster required | Configured cluster required |
 | Managed live-service controller and disk offloader | macOS implementation | Service and volume-check adapters required | Service and volume-check adapters required |
@@ -17,7 +17,7 @@ Docker uses `linux/amd64` images; Apple Silicon uses emulation. Allow access to 
 
 ## Linux
 
-Use the same pinned `linux/amd64` images. When the engine is down, the stage asks systemd to start the selected local Docker Engine, rootless Docker, or Docker Desktop service. If your account cannot start the service, have it started before running Step 4. Allow disk space for the derivatives and their published copy.
+Use the same pinned `linux/amd64` images. When the engine is down, the stage asks systemd to start the selected local Docker Engine, rootless Docker, or Docker Desktop service. If your account cannot start the service, have it started before running Step 4B. Allow disk space for the derivatives and their published copy.
 
 ```sh
 python3 --version
@@ -30,7 +30,7 @@ Set up WSL 2 and enable Docker Desktop integration for your Linux distribution. 
 
 ## Stage commands
 
-Follow the [eight study steps](../../README.md#steps-and-commands) for execution. The reference below uses historical method IDs.
+Follow the [study steps](../../README.md#steps-and-commands) for execution. The reference below uses historical method IDs.
 
 | Method ID | Guide |
 |---|---|
@@ -39,17 +39,17 @@ Follow the [eight study steps](../../README.md#steps-and-commands) for execution
 | <a id="s2"></a>2 | [Download images and Study Files](../../02-dicom-to-nifti/docs/02_02_download_images.md) |
 | <a id="s3"></a>3 | [Inventory downloaded DICOMs](../../02-dicom-to-nifti/docs/02_02_download_images.md#inventory-a-batch) |
 | <a id="s3a"></a>3.A | [Check source QC, NFQ and image identity](../../01-selection/docs/01_02_check_source_quality.md) |
-| <a id="s4"></a>4 | [Convert DICOM to NIfTI](../../02-dicom-to-nifti/README.md) → [Build and verify BIDS](../../03-bids/README.md) · [Step 3 code index](../../03-bids/code/README.md) |
-| <a id="s4b"></a>4.B | [Fill verified Philips SliceTiming](../../03-bids/docs/02_05_restore_philips_slice_timing.md) |
+| <a id="s4"></a>4 | [Convert DICOM to NIfTI](../../02-dicom-to-nifti/README.md) → [Build BIDS](../../03-bids/README.md) · [Step 3 code index](../../03-bids/code/README.md) |
+| <a id="s4b"></a>4.B | [Fill verified Philips SliceTiming](../../04a-preparation/docs/02_05_restore_philips_slice_timing.md) |
 | <a id="s5ab"></a>5 · historical | [Archived Clinica conversion review](../../legacy/clinica/docs/02_06_review_clinica_conversion.md) |
-| <a id="s5c"></a>5.C | [Create MRIQC/fMRIPrep input lists](../../03-bids/docs/02_07_validate_session_lists.md) |
-| <a id="s5d"></a>5.D | [Verify an exact EPI–T1 pair](../../03-bids/docs/02_08_verify_image_pairs.md) |
-| <a id="s6"></a>6 | [Measure image quality](../../04-preprocessing/docs/03_02_measure_image_quality.md) |
-| <a id="s7"></a>7 | [Preprocess T1w and BOLD](../../04-preprocessing/docs/03_03_choose_fmriprep_profile.md) |
-| <a id="s7a"></a>7.A | [Run the alternative volume/aCompCor profile](../../04-preprocessing/docs/03_06_run_volume_profile.md) |
-| <a id="s7b"></a>7.B | [Run sessionwise MRIQC/fMRIPrep in Docker](../../04-preprocessing/docs/03_04_process_sessionwise.md) |
-| <a id="s7c"></a>7.C | [Record ANTs registration progress](../../04-preprocessing/docs/03_05_log_ants_iterations.md) |
-| <a id="s7d"></a>7.D | [Summarize processing time](../../04-preprocessing/docs/03_10_summarize_processing_times.md) |
+| <a id="s5c"></a>5.C | [Create MRIQC/fMRIPrep input lists](../../04a-preparation/docs/02_07_validate_session_lists.md) |
+| <a id="s5d"></a>5.D | [Step 4A · Prepare and verify each EPI–T1w pair](../../04a-preparation/README.md) |
+| <a id="s6"></a>6 | [Step 4B · Measure image quality](../../04b-preprocessing/docs/03_02_measure_image_quality.md) |
+| <a id="s7"></a>7 | [Preprocess T1w and BOLD](../../04b-preprocessing/docs/03_03_choose_fmriprep_profile.md) |
+| <a id="s7a"></a>7.A | [Run the alternative volume/aCompCor profile](../../04b-preprocessing/docs/03_06_run_volume_profile.md) |
+| <a id="s7b"></a>7.B | [Run sessionwise MRIQC/fMRIPrep in Docker](../../04b-preprocessing/docs/03_04_process_sessionwise.md) |
+| <a id="s7c"></a>7.C | [Record ANTs registration progress](../../04b-preprocessing/docs/03_05_log_ants_iterations.md) |
+| <a id="s7d"></a>7.D | [Summarize processing time](../../04b-preprocessing/docs/03_10_summarize_processing_times.md) |
 | <a id="s8"></a>8 | [Summarize motion and FreeSurfer Euler values](../../07-quality-control/docs/06_02_review_imaging_quality.md) |
 | <a id="s8a"></a>8.A | [Check retained low-motion duration](../../07-quality-control/docs/06_01_check_retained_duration.md) |
 | <a id="s9"></a>9 | [Join imaging and cognitive scores](../../07-quality-control/docs/06_03_link_clinical_scores.md) |

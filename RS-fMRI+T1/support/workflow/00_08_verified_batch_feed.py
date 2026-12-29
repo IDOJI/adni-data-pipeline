@@ -12,8 +12,8 @@ LAB=Path(__file__).resolve().parents[2]
 R=H=D=OUT=GATE=None
 PY=sys.executable
 qmod = import_module('support.workflow._00_07_queue_service')
-binding = import_module('03-bids.code.bids_identity._02_26_bind_pairs')
-continuation = import_module('03-bids.code.bids_identity._02_23_verify_continuation')
+binding = import_module('04a-preparation.code.bids_identity._02_26_bind_pairs')
+continuation = import_module('04a-preparation.code.bids_identity._02_23_verify_continuation')
 rolling = import_module('support.workflow._00_06_rolling')
 from support.workflow import _source_review as source_review
 
@@ -73,7 +73,7 @@ def main():
     for row,config in chosen:
      plan=next((x for x in plans if x['subject']==row['subject'] and x['epi_image_id']==row['epi_image_id'] and x['t1_image_id']==row['t1_image_id']),None)
      if not plan:held[row['subject']]='Binding held pair; see batch evidence';continue
-     runner,script=q.backend(row['subject']);launcher=settings.get('execution_launcher',{});launcher_path=launcher.get('path',str(LAB/'04-preprocessing/code/diagnostics/_03_17_log_registration.py'))
+     runner,script=q.backend(row['subject']);launcher=settings.get('execution_launcher',{});launcher_path=launcher.get('path',str(LAB/'04b-preprocessing/code/diagnostics/_03_17_log_registration.py'))
      if launcher and sha(launcher_path)!=launcher['sha256']:raise ValueError('Execution launcher fingerprint changed')
      paths={'config':str(config),'backend':str(script),'receipt':str(batch/'07.binding-receipt.json'),'launcher':launcher_path};route={**paths,**{k+'_sha256':sha(p) for k,p in paths.items()},'runtime':str(R/'runs'/row['subject']),'epi_key':plan['epi_key'],'allowed_stages':['mriqc','fmriprep']};reg['subjects'][row['subject']]=route
      continuation.verify_route(reg,row['subject'],config,script,row);added.append(row['subject'])

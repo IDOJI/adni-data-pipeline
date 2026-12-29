@@ -31,9 +31,9 @@ def git(*args, cwd=ROOT):
 def doctor():
     from support.workflow._protocol_source import inspect_protocol
     result = inspect_protocol(ROOT)
-    stages = sorted(ROOT.glob('0[0-8]-*'))
-    if [p.name[:2] for p in stages] != [f'{i:02d}' for i in range(9)]:
-        raise ValueError('Expected one directory for each step from 0 to 8')
+    stages = sorted(ROOT.glob('0[0-8]*-*'))
+    if [p.name.partition('-')[0] for p in stages] != ['00', '01', '02', '03', '04a', '04b', '05', '06', '07', '08']:
+        raise ValueError('Expected Steps 0–3, 4A, 4B and 5–8 in order.')
     for stage in stages:
         if not (stage / 'README.md').is_file():
             raise ValueError('Missing stage README: ' + stage.name)
@@ -201,9 +201,9 @@ def commands(config, session_handoff=None, archive_root=None, metrics_status=Non
     stages = shlex.quote(str(ROOT))
     plans = {
         '3': f'{base} bash {stages}/03-bids/code/02_01_create_dicom_dir_csv.sh --config {c}',
-        '4b': f'{base} python {stages}/03-bids/code/_02_04_insert_philips_slicetiming.py --config {c} --dry-run',
-        '6': f'{base} bash {stages}/04-preprocessing/code/slurm/03_07_mriqc_participant.slurm --config {c} --dry-run',
-        '7': f'{base} bash {stages}/04-preprocessing/code/slurm/03_11_run_fmriprep_bids_filter_array_all.sh --config {c} --dry-run',
+        '4b': f'{base} python {stages}/04a-preparation/code/_02_04_insert_philips_slicetiming.py --config {c} --dry-run',
+        '6': f'{base} bash {stages}/04b-preprocessing/code/slurm/03_07_mriqc_participant.slurm --config {c} --dry-run',
+        '7': f'{base} bash {stages}/04b-preprocessing/code/slurm/03_11_run_fmriprep_bids_filter_array_all.sh --config {c} --dry-run',
     }
     if session_handoff:
         csv = external(session_handoff) / 'mriqc_sessions.csv'
@@ -220,7 +220,7 @@ def commands(config, session_handoff=None, archive_root=None, metrics_status=Non
                         'HPC settings are not fully honored by all upstream scripts. Inspect generated Slurm jobs.',
                         'Use 02-dicom-to-nifti/code/02_00_convert_dicom.py for the selected DICOMs, '
                         'then 03-bids/code/02_00_prepare_bids.py to build BIDS.',
-                        'Step 4b defaults to dry-run; inspect identity and slice axis before applying.',
+                        'The upstream slice timing helper defaults to dry-run; inspect identity and slice axis before applying.',
                         'MRIQC group/outliers, final QC and clinical merge require explicit input arguments; see README.']}
 
 

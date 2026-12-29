@@ -1,0 +1,36 @@
+---
+config:
+  theme: base
+  themeVariables:
+    fontFamily: Arial, sans-serif
+    fontSize: "17px"
+    lineColor: "#728197"
+  themeCSS: ".nodeLabel p {width: 334px; text-align: center; font-family: Arial, sans-serif;} .node rect {rx: 9px; ry: 9px;}"
+  flowchart:
+    useMaxWidth: false
+    htmlLabels: true
+    curve: linear
+    wrappingWidth: 360
+    rankSpacing: 32
+    padding: 12
+    diagramPadding: 8
+---
+flowchart TB
+    Input("<b>BIDS dataset</b><br/>Step 3 BOLD, T1w and conversion evidence")
+    Repair("<b>Recover missing metadata</b><br/>Phase and timing from Step 1 QC")
+    Bind("<b>Bind and verify</b><br/>Check identity, headers and hashes")
+    Ready("<b>Ready pairs</b><br/>Report PREPROCESSING_READY")
+    Hold("<b>Hold for review</b><br/>Missing or conflicting evidence")
+
+    Input --> Repair --> Bind
+    Bind --> Ready
+    Bind --> Hold
+
+    classDef files fill:#F1F5F9,stroke:#94A3B8,color:#1E293B
+    classDef action fill:#EAF3FF,stroke:#6596CB,color:#123864
+    classDef result fill:#F0ECFF,stroke:#9881D0,color:#3B2675
+    classDef hold fill:#FFCDC4,stroke:#A24842,color:#542922
+    class Input files
+    class Repair,Bind action
+    class Ready result
+    class Hold hold

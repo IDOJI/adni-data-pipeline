@@ -20,7 +20,7 @@ ARCHIVE="$REPO/RS-fMRI+T1/support/workflow/00_26_archive.py"
 
 For external inputs append `--original "/path/to/participant-folders"` or `--bids "/path/to/bound-bids"` to both commands. Use the same folders used for conversion and processing. The default inputs are `nifti_from_dicom/` and `bids/`. Use `--include-work` when temporary calculations are needed. Keep licenses, TemplateFlow, original DICOM collections and clinical source tables separately. The archive is for data transfer and review. Resume unfinished workers in their original study.
 
-Each participant gets a ZIP named by PTID with a `manifest.json` covering file paths, sizes and SHA-256 hashes. Repeated content within one ZIP is stored once. Use `merge` to reconstruct the original paths. Retain `cohort_metadata.zip`, `archive-index.json` and `processing_master.xlsx` with the participant ZIPs. The workbook includes held and failed participants. A successful transfer confers no research inclusion.
+Each participant gets a ZIP named by PTID with a `manifest.json` covering file paths, sizes and SHA-256 hashes. The ZIP keeps original BIDS files and any Step 4A sidecar corrections separately. Repeated content within one ZIP is stored once. Use `merge` to reconstruct the original paths. Retain `cohort_metadata.zip`, `archive-index.json` and `processing_master.xlsx` with the participant ZIPs. The workbook includes held and failed participants. A successful transfer confers no research inclusion.
 
 ## 🟩 Verify before and after transfer
 

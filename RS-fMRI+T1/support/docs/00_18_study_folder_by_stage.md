@@ -72,9 +72,7 @@ $ADNI_WORK_DIR/nifti_from_dicom/
 
 ## 🟩 Step 3 · Convert NIfTI to BIDS
 
-### 🟨 Organize the images as BIDS with `convert`
-
-`convert` reads the Step 1 mapping, copies the EPI and T1 into their shared Image ID session, and writes BIDS sidecars and evidence. A repeated EPI gets its own session. If two EPIs use one T1, each session receives its own copy. A missing or conflicting acquisition holds its pair.
+Step 3 reads the Step 1 mapping, copies the EPI and T1 into their shared Image ID session, and writes BIDS sidecars and evidence. A repeated EPI gets its own session. If two EPIs use one T1, each session receives its own copy. Check the conversion audit for missing or conflicting acquisitions.
 
 ```text
 $ADNI_WORK_DIR/bids/
@@ -93,23 +91,26 @@ $ADNI_WORK_DIR/bids/
     └── conversion-hashes.csv            # Maps each original Image ID to its BIDS path
 ```
 
-### 🟨 Verify the EPI–T1 pair with `bind`
+## 🟩 Step 4A · Prepare and verify each pair
 
-This project's `bind` command carries forward the ADNI QC decisions from Step 1. It checks the selected participant and each scan's own date, Image ID and series UID against the BIDS files, conversion hashes and image headers. The execution manifest gives the readiness decision and any reason for holding the pair. Binding a standalone BIDS import also requires the reviewed selection and independent conversion evidence. [Pair verification guide](../../03-bids/docs/02_08_verify_image_pairs.md)
+Step 4A checks the selected participant and each scan’s date, Image ID and series UID against the BIDS files, conversion hashes and image headers. It uses Step 1 QC to recover missing BOLD phase encoding and Philips slice timing when the evidence is unambiguous. The execution manifest gives the readiness decision and any reason for holding the pair. The example below shows a paired Step 3 conversion. Binding a standalone BIDS import also requires the reviewed selection and independent conversion evidence. [Pair verification guide](../../04a-preparation/docs/02_08_verify_image_pairs.md)
 
 ```text
 $ADNI_WORK_DIR/02-bids/binding/
 ├── 02.image-validation.csv
+├── 03.file-audit.csv
 ├── 04.epi-execution-manifest.csv
 ├── 05.execution-plans.json
-└── 07.binding-receipt.json              # Input to preprocessing
+├── 07.binding-receipt.json              # Input to preprocessing
+└── metadata/
+    └── preparation.json                 # Evidence for repaired BOLD sidecars
 ```
 
 <a id="stage-03"></a>
 
-## 🟩 Step 4 · Preprocess each verified pair
+## 🟩 Step 4B · Preprocess each ready pair
 
-The participant report in `derivatives/fmriprep/` links to the individual session reports. Step 4 retains the per-pair MRIQC results and validation records under `03-imaging/`.
+The participant report in `derivatives/fmriprep/` links to the individual session reports. Step 4B retains the per-pair MRIQC results and validation records under `03-imaging/`.
 
 ```text
 $ADNI_WORK_DIR/
@@ -189,6 +190,6 @@ $ADNI_WORK_DIR/
 
 The pipeline commands append errors to `$ADNI_WORK_DIR/metadata/pipeline_errors.xlsx` after resolving the study folder. The first error, hold or skip creates the file. The **Errors** sheet records the UTC time, stage, command, participant and Image IDs when available, reason, evidence path and run ID. Filter by run ID to review one invocation. A retry can add a new record for the same scan.
 
-Filter `Command` by `bind` and `Status` by `Skipped` for missing or invalid BOLD `PhaseEncodingDirection`. Step 7 records JSON–Mayo mismatches as `Held` or `Reviewed` during `preview` and `finalize`. Use `review-preview.tsv` for the current comparison and inclusion status of each run.
+For a missing or invalid BOLD `PhaseEncodingDirection`, filter by the EPI Image ID and review the recorded reason. Step 7 records JSON–Mayo mismatches as `Held` or `Reviewed` during `preview` and `finalize`. Use `review-preview.tsv` for the current comparison and inclusion status of each run.
 
-The workbook includes selection holds, DICOM or BIDS conversion and binding holds, and MRIQC, fMRIPrep and XCP-D execution failures or skips reported by the imaging commands. Detailed audits and container logs stay in their stage folders. Earlier audit files remain available at their original paths. Keep the workbook in the private study folder.
+The workbook includes selection holds, DICOM or BIDS conversion and Step 4A holds, and MRIQC, fMRIPrep and XCP-D execution failures or skips reported by the imaging commands. Detailed audits and container logs stay in their stage folders. Earlier audit files remain available at their original paths. Keep the workbook in the private study folder.

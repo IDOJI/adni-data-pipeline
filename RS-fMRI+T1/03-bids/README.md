@@ -1,8 +1,8 @@
-# Step 3 · Build BIDS and verify pairs
+# Step 3 · Build BIDS
 
 ## Purpose
 
-Create one BIDS session per BOLD–T1w pair and verify both images against the selection.
+Organize the selected BOLD and T1w images and their sidecars into one BIDS session per pair.
 
 ## Input
 
@@ -14,18 +14,16 @@ The [Step 1 selection](../01-selection/README.md#output) and the [Step 2 NIfTI a
 REPO="${REPO:-$HOME/adni-data-pipeline}"
 ADNI_WORK_DIR="${ADNI_WORK_DIR:-$HOME/adni-work}"
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
-  "$REPO/RS-fMRI+T1/03-bids/code/02_00_prepare_bids.py" "$ADNI_WORK_DIR" convert &&
-"$REPO/RS-fMRI+T1/.venv/bin/python" \
-  "$REPO/RS-fMRI+T1/03-bids/code/02_00_prepare_bids.py" "$ADNI_WORK_DIR" bind
+  "$REPO/RS-fMRI+T1/03-bids/code/02_00_prepare_bids.py" "$ADNI_WORK_DIR"
 ```
 
 ## Output
 
-Check the [sessions in `bids/`](docs/02_00_prepare_bids.md#session-layout) and `PREPROCESSING_READY` in the reported `04.epi-execution-manifest.csv`. If no pair qualifies, [check the blockers](docs/02_08_verify_image_pairs.md#read-the-decision) before retrying.
+Check that each selected pair has a [session in `bids/`](docs/02_00_prepare_bids.md#session-layout) and that `sourcedata/conversion/conversion-audit.tsv` accounts for every selected Image ID.
 
 ## Next
 
-[Step 4](../04-preprocessing/README.md)
+[Step 4A](../04a-preparation/README.md)
 
 # 🟥 References
 

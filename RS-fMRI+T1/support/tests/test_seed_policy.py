@@ -33,10 +33,10 @@ def test_invalid_seed_fails_closed(seed):
 
 def test_new_run_examples_use_master_seed_1123():
     assert policy.DEFAULT_SEED == 1123
-    for name in ('04-preprocessing/code/sessionwise_preprocessing/local_batch.example.json', '04-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json',
+    for name in ('04b-preprocessing/code/sessionwise_preprocessing/local_batch.example.json', '04b-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json',
                  '05-postprocessing/code/xcpd_linc.example.json', '05-postprocessing/code/xcpd_linc.seeded.example.json',
-                 '04-preprocessing/code/volume_workflow/config.example.json',
-                 '04-preprocessing/code/volume_workflow/config.seeded.example.json'):
+                 '04b-preprocessing/code/volume_workflow/config.example.json',
+                 '04b-preprocessing/code/volume_workflow/config.seeded.example.json'):
         cfg = json.loads((LAB / name).read_text())
         cfg = cfg.get('preprocessing_template', cfg)
         if isinstance(cfg, str):
@@ -109,8 +109,8 @@ def session_config(root):
 
 
 def test_session_wrapper_and_legacy_builder_stay_separate(tmp_path):
-    seeded = load('04-preprocessing/code/sessionwise_preprocessing/_03_03_run_seeded_session.py', 'seed_test_session')
-    legacy = load('04-preprocessing/code/sessionwise_preprocessing/_03_04_run_session.py', 'seed_test_legacy')
+    seeded = load('04b-preprocessing/code/sessionwise_preprocessing/_03_03_run_seeded_session.py', 'seed_test_session')
+    legacy = load('04b-preprocessing/code/sessionwise_preprocessing/_03_04_run_session.py', 'seed_test_legacy')
     cfg = session_config(tmp_path/'new')
     case = {'subject':'ADNI999S9999', 'session':'20000101'}
     seeded_cmd, _ = seeded.command(cfg, 'fmriprep', case, 'example@sha256:test')
@@ -199,7 +199,7 @@ def test_r_wrapper_requires_isotree_seed_support_and_new_output(tmp_path):
 
 def test_actual_session_receipt_cache_and_transport_include_seed_controls(tmp_path, monkeypatch):
     from types import SimpleNamespace
-    seeded = load('04-preprocessing/code/sessionwise_preprocessing/_03_03_run_seeded_session.py', 'seed_receipt_session')
+    seeded = load('04b-preprocessing/code/sessionwise_preprocessing/_03_03_run_seeded_session.py', 'seed_receipt_session')
     cfg = session_config(tmp_path/'run')
     case = {'subject':'ADNI999S9999', 'session':'20000101'}
     intake = Path(cfg['runtime'])/'results/step5/intake_decisions.tsv'
@@ -231,8 +231,8 @@ def test_actual_session_receipt_cache_and_transport_include_seed_controls(tmp_pa
 
 
 def test_volume_and_xcpd_real_builders_propagate_fixed_seed(tmp_path):
-    volume = load('04-preprocessing/code/volume_workflow/03_20_seeded_volume_workflow.py', 'seed_volume')
-    cfg = json.loads((LAB/'04-preprocessing/code/volume_workflow/config.seeded.example.json').read_text())
+    volume = load('04b-preprocessing/code/volume_workflow/03_20_seeded_volume_workflow.py', 'seed_volume')
+    cfg = json.loads((LAB/'04b-preprocessing/code/volume_workflow/config.seeded.example.json').read_text())
     cfg['paths'] = {key:str(tmp_path/key) for key in volume.PATH_KEYS}
     cfg['fs_license'] = str(tmp_path/'license.txt')
     cfg['random_seed'] = 357
@@ -267,8 +267,8 @@ def test_volume_and_xcpd_real_builders_propagate_fixed_seed(tmp_path):
 
 
 def test_volume_refuses_historical_log_root_before_initializing_policy(tmp_path):
-    volume = load('04-preprocessing/code/volume_workflow/03_20_seeded_volume_workflow.py', 'seed_old_volume')
-    cfg = json.loads((LAB/'04-preprocessing/code/volume_workflow/config.seeded.example.json').read_text())
+    volume = load('04b-preprocessing/code/volume_workflow/03_20_seeded_volume_workflow.py', 'seed_old_volume')
+    cfg = json.loads((LAB/'04b-preprocessing/code/volume_workflow/config.seeded.example.json').read_text())
     cfg['paths'] = {key:str(tmp_path/key) for key in volume.PATH_KEYS}
     cfg['fs_license'] = str(tmp_path/'license.txt')
     cfg['random_seed'] = 357
@@ -283,7 +283,7 @@ def test_volume_refuses_historical_log_root_before_initializing_policy(tmp_path)
 
 
 def test_guarded_entry_preserves_gates_and_selects_seeded_backend(tmp_path):
-    gate = load('03-bids/code/bids_identity/_02_22_prepare_seeded_pair.py', 'seed_guard')
+    gate = load('04a-preparation/code/bids_identity/_02_22_prepare_seeded_pair.py', 'seed_guard')
     assert Path(gate.backend().__file__).name == '_03_03_run_seeded_session.py'
     template = tmp_path/'template.yaml'
     template.write_text('random_seed: 357\nresources:\n  omp_nthreads: 1\n')
@@ -295,7 +295,7 @@ def test_guarded_entry_preserves_gates_and_selects_seeded_backend(tmp_path):
 def test_numbered_runner_records_current_seed_sources(tmp_path):
     import hashlib
 
-    pair = LAB / '04-preprocessing/code/sessionwise_preprocessing'
+    pair = LAB / '04b-preprocessing/code/sessionwise_preprocessing'
     sources = [pair / '_03_03_run_seeded_session.py', pair / '_03_04_run_session.py']
     expected = {str(path.relative_to(LAB)): policy.sha(path) for path in sources}
     digest = hashlib.sha256(json.dumps(expected, sort_keys=True).encode()).hexdigest()

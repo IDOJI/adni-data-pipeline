@@ -10,11 +10,11 @@ from test_study_commands import cli, imaging
 
 def test_cli_appends_failures_from_two_stages_to_one_workbook(tmp_path):
     cli('01-selection/code/01_00_select_scans.py', tmp_path, success=False)
-    cli('04-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py', tmp_path, 'preprocess', success=False)
+    cli('04b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py', tmp_path, 'preprocess', success=False)
     sheet = load_workbook(tmp_path / 'metadata/pipeline_errors.xlsx')['Errors']
     headers, *rows = sheet.values
     errors = [dict(zip(headers, row)) for row in rows]
-    assert [(r['Stage'], r['Status']) for r in errors] == [('01-selection', 'Error'), ('04-preprocessing', 'Error')]
+    assert [(r['Stage'], r['Status']) for r in errors] == [('01-selection', 'Error'), ('04b-preprocessing', 'Error')]
     assert 'MRIQC.csv' in errors[0]['Reason']
     assert '07.binding-receipt.json' in errors[1]['Reason']
     assert errors[0]['Run ID'] != errors[1]['Run ID']
