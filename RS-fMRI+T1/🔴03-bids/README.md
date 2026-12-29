@@ -12,8 +12,8 @@ Copy each EPI and T1w pair into an independent BIDS session while preserving the
 Step2_dcm to nifti/
 ├── 999_S_0001/
 │   ├── EPI/
-│   │   ├── 999_S_0001_EPI_2020-01-01_I801.json
-│   │   └── 999_S_0001_EPI_2020-01-01_I801.nii.gz
+│   │   ├── 999_S_0001_EPI_2020-01-01_I801449.json
+│   │   └── 999_S_0001_EPI_2020-01-01_I801449.nii.gz
 │   └── T1/
 │       ├── 999_S_0001_T1_2020-01-01_I902.json
 │       └── 999_S_0001_T1_2020-01-01_I902.nii.gz
@@ -53,19 +53,19 @@ study/
 └── Step3_bids/
     ├── dataset_description.json
     ├── sourcedata/conversion/original-json/
-    │   ├── I801.json
+    │   ├── I801449.json
     │   ├── I902.json
     │   ├── I803.json
     │   └── I904.json
     ├── sub-999S0001/
-    │   └── ses-EPII801T1I902/
-    │       ├── sub-999S0001_ses-EPII801T1I902_scans.tsv
+    │   └── ses-EPII801449T1I902/
+    │       ├── sub-999S0001_ses-EPII801449T1I902_scans.tsv
     │       ├── func/
-    │       │   ├── sub-999S0001_ses-EPII801T1I902_task-rest_bold.json
-    │       │   └── sub-999S0001_ses-EPII801T1I902_task-rest_bold.nii.gz
+    │       │   ├── sub-999S0001_ses-EPII801449T1I902_task-rest_bold.json
+    │       │   └── sub-999S0001_ses-EPII801449T1I902_task-rest_bold.nii.gz
     │       └── anat/
-    │           ├── sub-999S0001_ses-EPII801T1I902_T1w.json
-    │           └── sub-999S0001_ses-EPII801T1I902_T1w.nii.gz
+    │           ├── sub-999S0001_ses-EPII801449T1I902_T1w.json
+    │           └── sub-999S0001_ses-EPII801449T1I902_T1w.nii.gz
     └── sub-999S0002/
         └── ses-EPII803T1I904/
             ├── sub-999S0002_ses-EPII803T1I904_scans.tsv
@@ -82,7 +82,7 @@ study/
 | Field | Step 2 | BIDS name or location |
 |---|---|---|
 | Subject ID | `999_S_0001` | `sub-999S0001` |
-| Session | EPI `I801` + T1w `I902` | `ses-EPII801T1I902` |
+| Session | EPI `I801449` + T1w `I902` | `ses-EPII801449T1I902` |
 | Resting-state fMRI | `EPI/` | `func/…_task-rest_bold` |
 | T1-weighted MRI | `T1/` | `anat/…_T1w` |
 | Scan date | `2020-01-01` | Recorded as `StudyDate` in each sidecar |
