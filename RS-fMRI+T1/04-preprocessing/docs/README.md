@@ -1,18 +1,24 @@
-# 🟥 03 · Preprocess fMRI with fMRIPrep
+# Step 4 · Preprocessing guides
 
-## 🟩 Documents
+[Run Step 4](../README.md#run) · [Scripts](../code/)
 
-| Document | Use | Contents |
-|---|---|---|
-| [03_00_preprocess.md](03_00_preprocess.md) | **Default** · start here | BIDS input trees and the MRIQC–fMRIPrep processing diagram. |
-| [03_02_measure_image_quality.md](03_02_measure_image_quality.md) | As needed · MRIQC and cohort flags | MRIQC metrics for one pair and cohort outlier flags. |
-| [03_04_process_sessionwise.md](03_04_process_sessionwise.md) | As needed · Manual sessionwise run | Run sessionwise fMRIPrep and publish verified derivatives. |
-| [03_03_choose_fmriprep_profile.md](03_03_choose_fmriprep_profile.md) | As needed · Profile selection | Choose between surface-enabled and volume-only fMRIPrep profiles. |
-| [03_09_run_local_batch.md](03_09_run_local_batch.md) | As needed · Managed local batches | Prepare, run and monitor a batch of verified pairs. |
-| [03_12_script_reference.md](03_12_script_reference.md) | As needed · Script map and Slurm | Processing dependencies and concurrency controls. |
-| [03_01_fixed_seed_settings.md](03_01_fixed_seed_settings.md) | As needed · Reproducibility settings | Random seeds and thread limits for reproducible runs. |
-| [03_05_log_ants_iterations.md](03_05_log_ants_iterations.md) | As needed · ANTs registration logs | Record ANTs registration iterations during preprocessing. |
-| [03_10_summarize_processing_times.md](03_10_summarize_processing_times.md) | As needed · Timing reports | Export processing times by case and attempt. |
-| [03_06_run_volume_profile.md](03_06_run_volume_profile.md) | As needed · Volume-only profile | Run the volume-only fMRIPrep and XCP-D profile. |
-| [03_07_volume_profile_methods.md](03_07_volume_profile_methods.md) | As needed · Volume pilot methods | Volume pilot methods, parameters and NIfTI metadata checks. |
-| [03_08_volume_profile_evidence.md](03_08_volume_profile_evidence.md) | As needed · Volume profile evidence | Studies and software references behind the volume profile. |
+## Plan or resume a study
+
+- [Check inputs, resume a study or clean up work files](03_00_preprocess.md)
+- [Set resource limits and trace the scripts behind each workflow](03_12_script_reference.md)
+- [Choose between surface and volume outputs](03_03_choose_fmriprep_profile.md)
+- [Check seeds and thread settings for repeat runs](03_01_fixed_seed_settings.md)
+
+## Process individual pairs or a local batch
+
+- [Run MRIQC for one pair and interpret cohort flags](03_02_measure_image_quality.md)
+- [Run sessionwise fMRIPrep and publish a verified pair](03_04_process_sessionwise.md)
+- [Record ANTs registration iterations](03_05_log_ants_iterations.md)
+- [Prepare and monitor a managed local batch](03_09_run_local_batch.md)
+- [Measure processing time and retry costs](03_10_summarize_processing_times.md)
+
+## Use the volume-only profile
+
+- [Run fMRIPrep and XCP-D with aCompCor](03_06_run_volume_profile.md)
+- [Report the pilot methods and verify NIfTI metadata](03_07_volume_profile_methods.md)
+- [Compare pilot settings with published ADNI studies](03_08_volume_profile_evidence.md)

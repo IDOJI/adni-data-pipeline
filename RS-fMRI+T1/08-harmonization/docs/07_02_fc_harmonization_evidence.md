@@ -1,110 +1,79 @@
-# 🧠 Functional connectivity and harmonization after atlas selection
+# Evaluate scanner harmonization
 
-Evidence and repository documentation reviewed: **2026-11-28**.
+[Step 8 workflow](07_01_fit_fc_harmonization.md) · Evidence reviewed on 2026-11-28
 
-## Recommendation and implementation status
+## Scope
 
-**ComBat is a reasonable first baseline to evaluate for multi-scanner ADNI resting-state FC.** Direct ADNI applications and broader FC validation support this choice. This is a practical recommendation based on selected primary studies, not a systematic count establishing the most frequently used method or a guarantee that ComBat is optimal for this cohort. Harmonization should follow a reviewed study design; a single-batch dataset does not automatically need ComBat.
+Step 8 compares participants using one eligible scan per person. It fits edgewise ComBat to Fisher-z connectivity from the archived XCP-D 4S256 atlas. The model adjusts differences across scanner groups. It leaves the BOLD time series unchanged.
 
-[Step 14](07_01_fit_fc_harmonization.md) reads archived 4S256 Pearson connectomes and coverage from Step 10, joins 9.B eligibility and final imaging QC, selects one reviewed acquisition per participant, and fits edgewise parametric ComBat on Fisher-z FC. The CLI exposes an audit-only mode. [Step 11](../../05-postprocessing/docs/04_06_extract_regional_timeseries.md) supports independent atlas extraction. Its selected-atlas FC adapter is a future extension. Step 12 exports scalar reports.
-
-Harmonization is across scans/participants, not across the time points of one BOLD run. Preserve original FC alongside adjusted FC. Do not pool different atlases, ROI orders, templates or denoising profiles as though they were the same features. The existing 7.A aCompCor and S10 36P/GSR branches remain distinct.
-
-## Direct ADNI evidence
-
-### Blujus et al. (2026), Human Brain Mapping
-
-[The Impact of Denoising Approaches on the Relationship Between Alzheimer's Disease Diagnostic Status and Network Topology Measures](https://doi.org/10.1002/hbm.70622) documents an ADNI application.
-
-| Item | Reported setting |
-|---|---|
-| Cohort | ADNI-2/3; CN, MCI and AD |
-| Atlas/FC | Power 264; Pearson correlation followed by Fisher z |
-| Harmonization | R ComBat on unique upper-triangle edges |
-| Batch | Manufacturer: GE, Philips, Siemens |
-| Preserved covariates | Age, sex, diagnosis, APOE4 carrier status, education |
-| Downstream analysis | Reconstructed symmetric matrices, then graph construction |
-
-The paper reports a **34,716 × 156** harmonization input. However, participant counts are **60 CN + 55 MCI + 38 AD = 153**, and manufacturer counts also total 153. Report both counts; the fitted sample size is unresolved.
-
-Scanner-associated edges fell from approximately **1–37% to 0%** under the paper's FDR-controlled tests. This indicates reduced detectable scanner differences, not proof that all confounding disappeared. Its Philips scans were ADNI-2 and GE/Siemens scans ADNI-3, limiting separation of manufacturer and phase effects. [Primary source](https://onlinelibrary.wiley.com/doi/full/10.1002/hbm.70622).
-
-## Additional evidence and its scope
-
-| Study | Data and relevance | Method and interpretation |
-|---|---|---|
-| [Gao et al. (2023), NeuroImage](https://doi.org/10.1016/j.neuroimage.2023.120277) — Functional alterations in bipartite network of white and grey matters during aging | ADNI-2/3, BLSA and OASIS-3; white–gray matter FC rather than a standard cortical-only connectome | ComBat through neuroCombat R; preserved age/sex; direct ADNI use, with a different feature definition |
-| [Yu et al. (2018), Human Brain Mapping](https://doi.org/10.1002/hbm.24241) — Statistical harmonization corrects site effects in functional connectivity measurements from multi-site fMRI data | Four-site FC validation, not an ADNI application | ComBat reduced site effects in connectivity/network measures while retaining age associations; results depend on atlas and connectivity metric |
-| [Chen et al. (2022), NeuroImage](https://doi.org/10.1016/j.neuroimage.2022.119198) — Harmonizing functional connectivity reduces scanner effects in community detection | FC and community/network analyses outside the cited ADNI application | FC-ComBat, Block-ComBat and FC-CovBat; supports comparison when community structure is an outcome |
-| [Wang et al. (2023), NeuroImage](https://doi.org/10.1016/j.neuroimage.2023.120089) — Comprehensive evaluation of harmonization on functional brain imaging for multisite data-fusion | Evaluation of 11 rs-fMRI harmonization methods | Reported favorable SMA performance; this does not establish SMA as the most widely used ADNI FC method |
-| [Zhang et al. (2026), Alzheimer's & Dementia](https://doi.org/10.1002/alz.71891) — Excitation–inhibition imbalance links amyloid pathophysiology to cognition in non-demented individuals | ADNI rs-fMRI-derived regional E/I estimates | ComBat on estimated regional E/I ratios; adjacent evidence, not a direct edgewise FC-harmonization example |
-
-Useful reading order: Blujus for a direct ADNI FC precedent; Yu for FC validation; Chen for community structure; Gao for another ADNI application; Wang for alternatives. Publication venue alone does not establish suitability for the present cohort.
-
-## Connected software repositories
-
-Step 14 directly calls the pinned Python neuroCombat dependency. The other repositories give implementations for alternative designs.
-
-| Priority/use | Repository | Role and interface |
-|---|---|---|
-| Baseline, Python | [Jfortin1/neuroCombat](https://github.com/Jfortin1/neuroCombat) | Direct ComBat implementation; `neuroCombat`; features × scans input; categorical and continuous covariate declarations |
-| Baseline, R | [Jfortin1/neuroCombat_Rpackage](https://github.com/Jfortin1/neuroCombat_Rpackage) | Implementation cited by Gao; `neuroCombat`; features × scans input; biological design matrix via `mod` |
-| Nonlinear effects / learn–apply separation, Python | [rpomponio/neuroHarmonize](https://github.com/rpomponio/neuroHarmonize) | ComBat extensions, optional GAM covariates and `harmonizationLearn`/`harmonizationApply`; scans × features input with a `SITE` covariate |
-| Network/community comparison, R | [andy1764/FCHarmony](https://github.com/andy1764/FCHarmony) | `fcComBat`, `blComBat`, `fcCovBat`; FC-specific harmonization and evaluation; CovBat dependency |
-| Longitudinal effects, R | [jcbeer/longCombat](https://github.com/jcbeer/longCombat) | Repeated observations with participant effects. Beer et al. demonstrated the method on ADNI cortical thickness. |
-
-For nonlinear age effects, see the lifespan structural MRI study by [Pomponio et al.](https://doi.org/10.1016/j.neuroimage.2019.116450). For repeated visits, see [Beer et al.](https://doi.org/10.1016/j.neuroimage.2020.117129). FC-specific applications require validation on the chosen outcome.
-
-Reviewed documentation snapshots:
-
-- neuroCombat: [README at ac82a067412078680973ddf72bd634d51deae735](https://github.com/Jfortin1/neuroCombat/blob/ac82a067412078680973ddf72bd634d51deae735/README.md).
-- neuroCombat R: [README at fbec46a61bc92bedb450b0e44addae4ce6afa934](https://github.com/Jfortin1/neuroCombat_Rpackage/blob/fbec46a61bc92bedb450b0e44addae4ce6afa934/README.md).
-- neuroHarmonize: [README at 22c550b68e8413f5a64b279afb7e6796185f6a0d](https://github.com/rpomponio/neuroHarmonize/blob/22c550b68e8413f5a64b279afb7e6796185f6a0d/README.md).
-- FCHarmony: [README at a31b96b9d7b993e7a68f846155fbbdde5131cd8e](https://github.com/andy1764/FCHarmony/blob/a31b96b9d7b993e7a68f846155fbbdde5131cd8e/README.md).
-
-neuroCombat and neuroHarmonize both provide ComBat. GAM modeling is an optional extension, not a different method automatically enabled by choosing neuroHarmonize. Learn/apply support also does not by itself establish generalization to previously unseen scanners. Its documented holdout constraints require an explicit compatibility check. [neuroHarmonize documentation](https://github.com/rpomponio/neuroHarmonize#applying-pre-trained-models-to-new-data).
-
-Additional comparison sources: [CovBat_Harmonization](https://github.com/andy1764/CovBat_Harmonization), [Wang's 2023 study scripts](https://github.com/Chaogan-Yan/PaperScripts/tree/master/WangYW_2023_NeuroImage), and the [SMA implementation linked by those scripts](https://github.com/hzhoustat/PNAS2018). The study scripts document MATLAB/R/Python components; they are not drop-in replacements for a Python FC adapter.
-
-## Proposed FC handoff from Step 11
-
-The following items are implementation requirements to review before adding executable stages, not new study inclusion cutoffs.
-
-1. **Bind inputs to the actual run.** Read `timeseries.tsv`, `labels.tsv`, `frames.tsv`, `roi_coverage.tsv` and `artifact.json` together. Preserve the atlas ID/hash/space, BOLD hash, preprocessing profile, 9.B evidence and acquisition-frame mapping. Keep pending inclusion pending.
-2. **Fix the observation policy.** Prespecify whether one row represents a run, visit or participant, and how multiple runs are combined. Never concatenate visits or duplicate participants without an explicit design. Keep participant identifiers in external metadata so repeated observations and train/test membership can be checked.
-3. **Audit signals before FC.** Record finite/constant/missing ROI signals and the exact retained frames. Do not replace missing ROIs or undefined correlations with zero, or silently use a different ROI set in each scan. Coverage flags remain evidence for review; the extractor's configurable 0.5 default is not a universal scientific exclusion threshold.
-4. **Compute and identify edges.** For a reviewed Pearson baseline, retain one symmetric correlation matrix per observation and one fixed unique off-diagonal edge map. For 400 ROIs this gives 79,800 edges; for 264, 34,716. Preserve both raw correlations and Fisher-z edge features. Diagonal self-correlations are not harmonization features. Document handling of exact off-diagonal ±1 values before the Fisher transform rather than silently clipping them.
-5. **Respect censoring provenance.** Static Pearson FC can use paired retained samples across ROIs without pretending censored gaps are new continuous acquisition time. Preserve original frame gaps and retained duration. Any later temporal filtering, spectral or lag-based method requires its own timing-aware design; do not filter an already compressed series as though it were regularly sampled or repeat upstream denoising by default.
-6. **Export auditable products.** Proposed outputs: `fc_r`, `fc_z_edges`, `edge_index.tsv`, `observations.tsv` and an artifact containing input/output hashes, settings, missingness and status. These names describe a future contract, not files already produced by Step 11.
-
-If reusing S10's FC instead, verify the same atlas, ROI order, estimator, retained-sample policy and denoising provenance explicitly. Availability of an FC file alone does not establish equivalence to the selected Step 11 atlas.
+Keep the original connectivity. Use a fixed atlas, ROI order, template and denoising profile. Analyze aCompCor and 36P/GSR separately. A single scanner group cannot support this comparison.
 
 ## ADNI batch and covariate design
 
-Audit the actual cohort metadata before choosing a batch. Candidate fields include acquisition site, scanner identity, manufacturer/model, field strength, software changes, protocol, phase, TR and multiband status. Tabulate their overlap with age, sex, diagnosis and other target variables. Select a justified batch definition with enough observations and biological overlap to estimate the model; avoid adopting manufacturer solely because one paper used it.
+Check how site, physical scanner, vendor, model, field strength, software, protocol, phase, TR and multiband status overlap with the biological variables. A vendor can span sites or coincide with phase. Very specific groups can leave too few observations. Document the grouping decision and inspect confounding with diagnosis.
 
-Manufacturer is coarse: scanners at different sites can share a manufacturer, and manufacturer can be coupled to phase/protocol. Conversely, a fine site × scanner × protocol batch can create sparse cells. Document that tradeoff. Do not add redundant batch and phase indicators to a rank-deficient design or claim a model can identify effects perfectly confounded with diagnosis.
-
-| Analysis aim | Covariate plan to review |
+| Question | Design decision |
 |---|---|
-| CN/MCI/AD group inference | Consider age, sex, education and other scientifically justified variables. Diagnosis can be preserved when it is the target effect. APOE4 is a study-design choice, not a mandatory universal adjustment. Record missingness and the intended estimand. |
-| Disease prediction | Exclude the target diagnosis and unavailable future information from harmonization covariates. Fit harmonization and all learned preprocessing within training folds; apply frozen parameters to compatible validation/test data. Split repeated visits by participant. |
-| Nonlinear age associations | Consider ComBat-GAM when justified by age range, support and model diagnostics; assess held-out covariate-range compatibility. |
-| Longitudinal change | Prespecify repeated-measures handling. Baseline fitting followed by application is not equivalent to a model of within-subject trajectories. Evaluate a longitudinal method when needed. |
+| Compare CN, MCI and AD | Preserve age, sex and diagnosis in one common model. Justify extra covariates such as education and APOE4. Record missingness and the effect of interest. |
+| Predict disease | Exclude the target and future information. Split by participant. Fit all learned preprocessing inside training folds and apply frozen parameters to compatible held-out scans. Evaluate new scanners separately. |
+| Model nonlinear age effects | Consider ComBat-GAM only when the age range, overlap and diagnostics support it. Check the range of held-out data. |
+| Study repeated visits | Prespecify participant effects and trajectories. Applying a baseline fit alone does not model within-person change. |
 
-For repeated-measures methodology, see [Beer et al., Longitudinal ComBat (2020)](https://doi.org/10.1016/j.neuroimage.2020.117129). Its ADNI demonstration used cortical thickness, so applicability to FC still requires validation.
-
-Do not fit ComBat separately by diagnosis and then compare those groups as if they shared one harmonization model. For external-site prediction, ordinary within-site cross-validation and transfer to an unseen scanner are different validation problems; define the latter explicitly.
+Avoid redundant batch and phase indicators. Perfectly confounded effects cannot be separated by adding more covariates.
 
 ## Harmonization evaluation and acceptance
 
-Start with an unharmonized reference and a prespecified ComBat baseline. Consider FC-CovBat for covariance/community outcomes, ComBat-GAM for justified nonlinear effects, and SMA as a comparative method. Choose comparisons around the scientific outcome rather than a claim of universal superiority.
+Compare adjusted connectivity with the unadjusted baseline. Define study-specific criteria before comparing methods.
 
-- **Input integrity:** fixed atlas/edge schema and observation order; finite features; covariate completeness/encoding; batch counts; design rank; repeated participants; package orientation. A transpose error can silently swap edges and scans.
-- **Scanner effects:** before/after edge distributions, location/scale differences and residual multivariate site predictability, with evaluation independent of tuning where possible. A nonsignificant site test alone is insufficient evidence of successful harmonization.
-- **Biological effects:** prespecified age/diagnosis associations, effect sizes, stability and held-out performance as appropriate. Statistical adjustment should not be judged solely by how much site predictability disappears.
-- **Network effects:** compare community assignments and graph metrics before/after adjustment, with a documented policy for negative edges, thresholding and density. These graph choices are separate from fitting ComBat.
-- **Matrix properties:** edgewise adjustment need not preserve positive semidefiniteness. If a downstream method requires a valid correlation/covariance matrix, test that requirement and validate any repair separately; symmetry or inverse Fisher transformation alone is insufficient. [Chen et al., limitations](https://pmc.ncbi.nlm.nih.gov/articles/PMC9202339/).
-- **Provenance:** save the fitted model, batch mapping, covariate encoding, edge map, training membership, software versions and before/after report outside the public repository. Retain raw FC and any failed or held observations with reasons.
+- **Inputs** — Verify atlas and edge order, orientation, finite values, participant identity, covariates, batch counts and design rank.
+- **Scanner effects** — Compare edge distributions, location, scale and residual site predictability. Use independent evaluation where possible. A nonsignificant site test alone is insufficient.
+- **Biological effects** — Compare prespecified age and diagnosis associations, effect sizes, stability and held-out performance.
+- **Networks** — Compare community assignments and graph metrics using fixed rules for negative edges, thresholds and density.
+- **Matrices** — Check positive semidefiniteness when required downstream. Edgewise adjustment can violate it even after restoring symmetry and inverse Fisher transformation. Validate any repair separately. [Chen et al.](https://pmc.ncbi.nlm.nih.gov/articles/PMC9202339/)
+- **Records** — Keep the original FC, fitted model, batch labels, covariate encoding, edge map, training membership, versions, diagnostic report and reasons for held or failed records outside Git.
 
-This document does not introduce numeric pass/fail thresholds for those comparisons. Study criteria require explicit scientific justification. Harmonization cannot reconstruct a missing ROI, correct misregistration, recover signal dropout or replace motion/coverage/clinical review. Existing QC settings, the nearest/28-day policy and pending-state preservation remain unchanged.
+Harmonization cannot restore a missing ROI or correct misregistration or signal dropout. Motion, coverage and clinical checks still apply, including the nearest assessment within 28 days and review of pending cases.
+
+## Direct ADNI evidence
+
+### Blujus et al. (2026)
+
+[The Impact of Denoising Approaches on the Relationship Between Alzheimer's Disease Diagnostic Status and Network Topology Measures](https://doi.org/10.1002/hbm.70622) applied R ComBat to the unique upper-triangle edges of Power 264 Pearson matrices after Fisher transformation. The authors grouped ADNI-2/3 scans by GE, Philips and Siemens, preserved age, sex, diagnosis, APOE4 and education, and reconstructed symmetric matrices for graph analysis.
+
+- **Unresolved sample size** — The [article](https://onlinelibrary.wiley.com/doi/full/10.1002/hbm.70622) reports a 34,716 × 156 input matrix. Both the clinical counts (60 CN, 55 MCI, 38 AD) and manufacturer counts total 153.
+- **Interpretation** — Edges associated with scanner fell from about 1–37% to 0% in the FDR-controlled tests. Philips scans came from ADNI-2 and GE/Siemens scans from ADNI-3, limiting separation of scanner and phase effects.
+
+### Other studies
+
+These studies support evaluating ComBat as a baseline. They do not establish a universal best method or how often each method is used.
+
+- [Gao et al. (2023)](https://doi.org/10.1016/j.neuroimage.2023.120277) used R neuroCombat for white–gray matter connectivity in ADNI-2/3, BLSA and OASIS-3 while preserving age and sex.
+- [Zhang et al. (2026)](https://doi.org/10.1002/alz.71891) studied regional excitation–inhibition ratios in ADNI. Those estimates differ from pairwise FC edges.
+- [Yu et al. (2018)](https://doi.org/10.1002/hbm.24241) found reduced site effects and retained age associations in four-site FC data. Results varied by atlas and metric.
+- [Chen et al. (2022)](https://doi.org/10.1016/j.neuroimage.2022.119198) compared FC-ComBat, Block-ComBat and FC-CovBat for community analyses.
+- [Wang et al. (2023)](https://doi.org/10.1016/j.neuroimage.2023.120089) compared 11 resting-state methods and reported favorable SMA performance.
+
+## Software and reviewed versions
+
+The pipeline calls Python [neuroCombat](https://github.com/Jfortin1/neuroCombat). It expects features × scans with explicit categorical and continuous covariates. [Reviewed version](https://github.com/Jfortin1/neuroCombat/blob/ac82a067412078680973ddf72bd634d51deae735/README.md)
+
+| Alternative | Use and constraints |
+|---|---|
+| [neuroCombat R](https://github.com/Jfortin1/neuroCombat_Rpackage) · [version](https://github.com/Jfortin1/neuroCombat_Rpackage/blob/fbec46a61bc92bedb450b0e44addae4ce6afa934/README.md) | Features × scans and a biological design matrix via `mod`. Used by Gao et al. |
+| [neuroHarmonize](https://github.com/rpomponio/neuroHarmonize) · [version](https://github.com/rpomponio/neuroHarmonize/blob/22c550b68e8413f5a64b279afb7e6796185f6a0d/README.md) | Scans × features and `SITE`. Optional GAM and separate `harmonizationLearn` and `harmonizationApply`. Check [holdout constraints](https://github.com/rpomponio/neuroHarmonize#applying-pre-trained-models-to-new-data) and the [structural MRI study](https://doi.org/10.1016/j.neuroimage.2019.116450). |
+| [FCHarmony](https://github.com/andy1764/FCHarmony) · [version](https://github.com/andy1764/FCHarmony/blob/a31b96b9d7b993e7a68f846155fbbdde5131cd8e/README.md) | R implementations of `fcComBat`, `blComBat` and `fcCovBat` for network comparisons. See [CovBat](https://github.com/andy1764/CovBat_Harmonization). |
+| [longCombat](https://github.com/jcbeer/longCombat) | Repeated observations with participant effects. [Beer et al.](https://doi.org/10.1016/j.neuroimage.2020.117129) used ADNI cortical thickness. Validate separately for FC. |
+| [SMA](https://github.com/hzhoustat/PNAS2018) | [Wang’s scripts](https://github.com/Chaogan-Yan/PaperScripts/tree/master/WangYW_2023_NeuroImage) combine MATLAB, R and Python. |
+
+## Proposed support for other atlases
+
+[Independent atlas extraction](../../05-postprocessing/docs/04_06_extract_regional_timeseries.md) currently stops at regional signals. A future adapter would need these checks before fitting FC.
+
+1. Join `timeseries.tsv`, `labels.tsv`, `frames.tsv`, `roi_coverage.tsv` and `artifact.json` by run. Keep the atlas ID, hash, space, BOLD hash, processing profile, eligibility and frame mapping.
+2. Specify whether a row represents a run, visit or participant. Define any aggregation and retain participant IDs for repeated scans and train/test splits.
+3. Record missing, nonfinite and constant signals, retained frames and duration. Keep undefined correlations missing. Treat the configurable 0.5 coverage value as a review flag.
+4. Use one fixed off-diagonal Pearson edge map. There are 79,800 unique edges for 400 ROIs and 34,716 for 264. Preserve raw and Fisher-z values. Document handling of exact ±1 before transformation.
+5. Keep the original gaps between retained frames. Temporal filtering, spectral and lag calculations require a timing-aware design. Avoid repeating upstream denoising.
+6. Proposed outputs include `fc_r`, `fc_z_edges`, `edge_index.tsv`, `observations.tsv` and a record of settings, hashes, missingness and status.
+
+Check equivalence of atlas, estimator, ROI order, retained samples and denoising before reusing another FC file.

@@ -1,10 +1,14 @@
-# Step 7 · Optional clinical timeline
+# Plot clinical visits
 
-## Link visits to scan dates
+## Prepare imaging dates
 
-Use a reviewed visit-based session list with `sub` and `ses` columns. The linker converts month labels such as `ses-M000` and `ses-M006` to `bl` and `m06`. For Image ID sessions, supply an imaging CSV directly to the plotting command with `sub`, `ses`, `Subject_ID`, `Scan_Date` and `DIAGNOSIS`.
+For Image ID sessions, save `review/imaging-visits.csv` with `sub`, `ses`, `Subject_ID`, `Scan_Date` and `DIAGNOSIS`, then [plot the visits](#plot-clinical-visits).
 
-For visit-based sessions, provide your own `scan-visits.csv` with `Subject_ID`, `VISCODE` and `Scan_Date`. Keep one verified scan date per subject and visit. The diagnosis table needs `RID`, `EXAMDATE` and `DIAGNOSIS`.
+### Link visit labels to dates
+
+Use the linker only for visit-based sessions. Supply a reviewed `included_sessions.tsv` with `sub` and `ses`. The linker converts `ses-M000` and `ses-M006` to `bl` and `m06`.
+
+Prepare `scan-visits.csv` with `Subject_ID`, `VISCODE` and `Scan_Date`. Keep one verified scan date per subject and visit. The diagnosis table needs `RID`, `EXAMDATE` and `DIAGNOSIS`.
 
 ```sh
 "$REPO/RS-fMRI+T1/.venv/bin/python" \

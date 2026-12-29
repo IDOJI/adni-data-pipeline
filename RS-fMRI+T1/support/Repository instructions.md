@@ -1,7 +1,7 @@
 # Repository instructions
 
 - Introduce installation and shared prerequisites once in Step 0. Keep one active modality root with a single index of Steps 0–8 and a final references section. Retired tools and their documentation belong in `legacy/` pending disposal.
-- Give each stage a short README, `code/` and `docs/`. Explain only the current step. Use a copyable command with the study folder, default to the previous verified outputs and stop for ambiguous or inconsistent evidence. Link the next step by number alone.
+- Follow the [five-section README format](docs/00_13_pipeline_guide.md#stage-readme) from Step 0 onward. Keep the default route on the page and group detailed guides by task in `docs/README.md`. Use the study folder and previous verified outputs. Stop for ambiguous or inconsistent evidence.
 - Keep executable entry points numbered. Prefix internal Python modules with `_`, including numbered helpers. Import the real files. Never recreate aliases or generate compatibility paths.
 - Keep the script index and role descriptions in `code/README.md`. Use headings and local anchors for detailed roles. Keep study guides in `docs/` and avoid duplicate inventories. Number guides `SS_NN_topic.md` and shared references `00_NN_topic.md`.
 - In Step 1, explain how the input CSV files determine selection and show the downloaded DICOM tree. Pair the Mermaid source with a white-background PNG. Identify original and adapted work at its actual scope.

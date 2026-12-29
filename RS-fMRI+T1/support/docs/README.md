@@ -1,17 +1,23 @@
-# 🟥 RS-fMRI support guides
+# Study and maintenance guides
 
-## 🟩 Documents
+[Pipeline overview](../../README.md#steps-and-commands) · [Troubleshooting](../pipeline/00_11_troubleshooting.md)
 
-| Document | Use | Contents |
-|---|---|---|
-| [00_02_platform_execution.md](00_02_platform_execution.md) | **Default** · start here | Requirements and commands for macOS, Linux and WSL 2. |
-| [00_18_study_folder_by_stage.md](00_18_study_folder_by_stage.md) | **Default** · input and output examples | Example study trees and file handoffs for Steps 1–8. |
-| [00_20_archive.md](00_20_archive.md) | As needed · Completed batches | Pack a study, verify ZIPs and merge participants. |
-| [00_19_pairing_study.md](00_19_pairing_study.md) | As needed · Pairing study | Compare T1w date windows, plan paired runs and assess registration and connectivity. |
-| [00_01_protocol_index.md](00_01_protocol_index.md) | As needed · Protocol reference | Protocol steps, configuration files and single-session commands. |
-| [00_08_research_validation_rules.md](00_08_research_validation_rules.md) | As needed · Study rules | Study rules for QC, clinical matching and exclusions. |
-| [00_09_stage_evidence.md](00_09_stage_evidence.md) | As needed · Methods evidence | ADNI guidance and research behind each stage’s settings. |
-| [00_10_validation.md](00_10_validation.md) | As needed · Validation record | Implementation checks, test environments and pending validation. |
-| [00_12_source_integration.md](00_12_source_integration.md) | As needed · Source attribution | Source credits, import hashes and revision checks. |
-| [00_13_pipeline_guide.md](00_13_pipeline_guide.md) | As needed · Repository maintenance | Where to place and how to validate stage files. |
-| [00_14_update_guide.md](00_14_update_guide.md) | As needed · Updating a checkout | Update a checkout and preserve revisions used by active batches. |
+## Work with a study
+
+- [Check platform requirements](00_02_platform_execution.md)
+- [Find inputs and outputs by step](00_18_study_folder_by_stage.md)
+- [Pack, verify and merge batches](00_20_archive.md)
+- [Compare T1w pairing windows](00_19_pairing_study.md)
+
+## Review methods and results
+
+- [Match study steps to protocol methods](00_01_protocol_index.md)
+- [Check selection and eligibility rules](00_08_research_validation_rules.md)
+- [Find evidence for a processing decision](00_09_stage_evidence.md)
+- [Check validation coverage](00_10_validation.md)
+
+## Maintain the pipeline
+
+- [Update a checkout between batches](00_14_update_guide.md)
+- [Add or revise a stage](00_13_pipeline_guide.md)
+- [Trace code origins and revisions](00_12_source_integration.md)

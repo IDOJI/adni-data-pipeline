@@ -37,7 +37,7 @@ Follow the [eight study steps](../../README.md#steps-and-commands) for execution
 | 0 | [Install the repository, Python environment and stage software](../../00-installation/README.md) |
 | <a id="s1"></a>1 | [Select scans and review source evidence](../../01-selection/README.md) · [code index](../../01-selection/code/README.md) |
 | <a id="s2"></a>2 | [Download images and Study Files](../../02-dicom-to-nifti/docs/02_02_download_images.md) |
-| <a id="s3"></a>3 | [Inventory downloaded DICOMs](../../02-dicom-to-nifti/docs/02_03_inventory_dicom.md) |
+| <a id="s3"></a>3 | [Inventory downloaded DICOMs](../../02-dicom-to-nifti/docs/02_02_download_images.md#inventory-a-batch) |
 | <a id="s3a"></a>3.A | [Check source QC, NFQ and image identity](../../01-selection/docs/01_02_check_source_quality.md) |
 | <a id="s4"></a>4 | [Convert DICOM to NIfTI](../../02-dicom-to-nifti/README.md) → [Build and verify BIDS](../../03-bids/README.md) · [Step 3 code index](../../03-bids/code/README.md) |
 | <a id="s4b"></a>4.B | [Fill verified Philips SliceTiming](../../03-bids/docs/02_05_restore_philips_slice_timing.md) |

@@ -16,7 +16,7 @@ This is a validation protocol and software implementation. No ADNI effect size, 
 
 ## 🟩 Try the study without private data
 
-Run from `RS-fMRI+T1/` in the [installed environment](../../00-installation/README.md#install-the-python-environment). This smoke test creates temporary synthetic records and uses the actual selection and BIDS commands. It stops before imaging.
+Run from `RS-fMRI+T1/` in the [installed environment](../../00-installation/README.md#run). This smoke test creates temporary synthetic records and uses the actual selection and BIDS commands. It stops before imaging.
 
 ```sh
 EXP="$(mktemp -d)"

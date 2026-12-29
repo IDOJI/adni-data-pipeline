@@ -1,4 +1,4 @@
-# Step 3 · Check visit-based session lists
+# Check visit-based session lists
 
 ## Validate retained visits
 
@@ -12,7 +12,7 @@ Use this optional check for a `final_heuristics.tsv` with `Subject_ID` and `VISC
   --output-dir "$ADNI_WORK_DIR/review/session-lists"
 ```
 
-## Review the handoff
+## Check the session lists
 
 Use a new output directory. Check `handoff.json` for counts and `source_qc_audit.tsv` for exclusions. The command writes `mriqc_subjects.csv`, `retained_subjects.csv`, `mriqc_sessions.csv` and `valid_sessions.tsv`.
 

@@ -1,10 +1,18 @@
-# Stage 12 — Analysis data and scalar summaries
+# Load analysis data and scalar summaries
 
 ## Analysis data from a completed study
 
-[Export the completed stage 04 results](../README.md). The exporter verifies the published MRIQC and fMRIPrep identities, the XCP-D completion and execution records, and the recorded checksums of the XCP-D files it reads. It also checks the volume counts, censor mask, ROI order, and the Pearson matrix against the retained time series.
+[Export the completed postprocessing results](../README.md). The exporter verifies the published MRIQC and fMRIPrep identities, the XCP-D completion and execution records, and the recorded checksums of the XCP-D files it reads. It also checks the volume counts, censor mask, ROI order, and the Pearson matrix against the retained time series.
 
-With the standard export command, use TSV (default), `--format parquet` or `--format rds`. Parquet requires a `pyarrow` version compatible with the installed NumPy (for example, `pyarrow==20.0.0` with NumPy 1.26). RDS requires base R with `Rscript` on `PATH`. Each format has a separate directory under `03-imaging/analysis/<config-id>/<format>/<participant>/<pair>/`. Repeating a command verifies the existing bundle against its manifest. Changed sources or files cause the command to stop and preserve that bundle.
+## Choose a format
+
+TSV is the default. For [Parquet or RDS](../../00-installation/docs/00_01_software.md#export-formats), add `--format parquet` or `--format rds`. Use a PyArrow release compatible with your NumPy version.
+
+Each bundle lives under `03-imaging/analysis/<config-id>/<format>/<participant>/<pair>/`. Rerunning the command verifies the existing bundle. Changed sources or files stop the export and leave the bundle intact.
+
+## Find a successful run
+
+Use the `run_dir` for a row with `xcpd_status=success`. Its atlas folder contains the matrix.
 
 | File | Contents |
 |---|---|
@@ -17,7 +25,9 @@ With the standard export command, use TSV (default), `--format parquet` or `--fo
 | `atlas-<atlas>/fc.tsv` | Original XCP-D Pearson matrix with ROI labels on both axes. The 4S256Parcels matrix is 256×256. |
 | `manifest.json` | Export format and SHA-256 checksums of source and exported files. |
 
-Successful runs have subdirectories named by `run_dir` in the scan table. Volume and retained row numbers are one-based, with time 0 at original volume 1. The censor flags describe each post-dummy volume. Missing values remain missing for excluded volumes or uncovered ROIs as applicable. The scan table records QC at processing time. Use the study's [final imaging and clinical results](../../07-quality-control/docs/06_00_review_cohort.md) to select runs for research.
+Volume and retained row numbers are one-based, with time 0 at original volume 1. The censor flags describe each post-dummy volume. Missing values remain missing for excluded volumes or uncovered ROIs as applicable. The scan table records QC at processing time. Use the study's [final imaging and clinical results](../../07-quality-control/docs/06_00_review_cohort.md) to select runs for research.
+
+## Load an atlas matrix
 
 For RDS, the run's atlas folder contains `analysis.rds` with each table as a data frame and `fc` as a numeric matrix with dimension names. The scan index for the pair remains `scans.tsv`. From an atlas folder, read the RDS data or load the FC TSV directly in Python.
 
@@ -31,30 +41,29 @@ head(result$volume_qc)
 import pandas as pd
 
 fc = pd.read_csv("fc.tsv", sep="\t", index_col=0, na_values=["n/a"], float_precision="round_trip")
-# In the Parquet export, from the same atlas folder:
+```
+
+For Parquet, run this from the corresponding Parquet atlas folder.
+
+```python
+import pandas as pd
+
 roi_time_series = pd.read_parquet("roi_timeseries.parquet")
 ```
 
 ## Scalar summaries from offloaded archives
 
-This command reads verified archives and writes per-pair `results/metrics.csv`, `metrics.tsv`, `metrics_dictionary.csv`, `export_manifest.json` and `index.html`.
-
-From `RS-fMRI+T1/`, after [setup](../../00-installation/README.md). `--archive-root` is the parent of the participant/pair folders with verified archive receipts. The exporter writes a `results/` subfolder inside each eligible archived pair. `--status` is a separate status file you can keep in your own results directory.
+From `RS-fMRI+T1/`, use the [manual paths](../../00-installation/docs/00_02_manual_setup.md#paths-for-a-manual-run). Set `--archive-root` to the parent of participant folders with verified pair receipts. Choose a separate file for `--status`.
 
 ```sh
 python support/workflow/00_03_inspect_pipeline.py export-results \
   --archive-root "$DATA/archive" --status "$RESULTS/metrics-status.json"
 ```
 
-Add `--watch` to scan for new completed archives every 120 seconds. The direct equivalent is:
+Add `--watch` to scan every 120 seconds. The [summary script](../code/_05_03_summarize_scans.py) writes `metrics.csv`, `metrics.tsv`, `metrics_dictionary.csv`, `export_manifest.json` and `index.html` in each eligible pair’s `results/` folder.
 
-```sh
-python 06-export/code/_05_03_summarize_scans.py \
-  --archive-root "$DATA/archive" --status "$RESULTS/metrics-status.json"
-```
+Open `index.html` for FreeSurfer volumes and thickness, imaging QC, regional ReHo, ALFF, coverage and report links. Missing values remain NA. Time series and matrices stay in their original files.
 
-Includes FreeSurfer volumes/thickness, S8/XCP-D QC and regional ReHo/ALFF/coverage. Open `results/index.html` for native report links. Missing values remain NA; time series and FC matrices stay in their original files. Step 11 is not required.
+## Sources
 
-## Evidence and limits
-
-Sources: [Fischl et al. (2002)](https://pubmed.ncbi.nlm.nih.gov/11832223/); [Fischl and Dale (2000)](https://doi.org/10.1073/pnas.200033797); [Zang et al. (2004)](https://doi.org/10.1016/j.neuroimage.2003.12.030); [Zang et al. (2007)](https://doi.org/10.1016/j.braindev.2006.07.002); [Mehta et al. (2024)](https://doi.org/10.1162/imag_a_00257). The [Stage 12 evidence record](../../support/docs/00_09_stage_evidence.md#stage-12) identifies the relevant answer/section and separates direct evidence from project policy and engineering controls. These references do not certify the current configuration or any individual image as analysis-ready.
+[Fischl et al. (2002)](https://pubmed.ncbi.nlm.nih.gov/11832223/) · [Fischl and Dale (2000)](https://doi.org/10.1073/pnas.200033797) · [Zang et al. (2004)](https://doi.org/10.1016/j.neuroimage.2003.12.030) · [Zang et al. (2007)](https://doi.org/10.1016/j.braindev.2006.07.002) · [Mehta et al. (2024)](https://doi.org/10.1162/imag_a_00257) · [export evidence record](../../support/docs/00_09_stage_evidence.md#stage-12)

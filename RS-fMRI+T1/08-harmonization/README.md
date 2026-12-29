@@ -1,60 +1,35 @@
-# 🟥 Step 8 · Harmonize connectivity across scanners with ComBat
+# Step 8 · Harmonize connectivity with ComBat
 
-## 🟩 Purpose
+[Guides](docs/) · [Code](code/)
 
-Optionally adjust functional connectivity (FC) for site and scanner effects with ComBat. This workflow uses one eligible scan per person for cross-sectional comparisons.
+## Purpose
 
-<a id="input"></a>
+Optionally adjust connectivity for scanner effects using one eligible scan per participant.
 
-## 🟩 Required inputs
+## Input
 
-Supply [Step 7](../07-quality-control/README.md) imaging and clinical decisions, verified XCP-D 4S256 connectivity and coverage, and [reviewed scanner labels](docs/07_01_fit_fc_harmonization.md#prepare-private-inputs) in `review/scanners.tsv`. The study command requires at least two scanner groups with five or more participants each.
+[Final imaging and clinical decisions](../07-quality-control/README.md#output), XCP-D 4S256 connectivity and coverage, and [`review/scanners.tsv`](docs/07_01_fit_fc_harmonization.md#prepare-private-inputs) for at least two scanner groups. Each group needs five or more selected participants.
 
-<a id="run"></a>
-
-## 🟩 Run
+## Run
 
 ```sh
 REPO="${REPO:-$HOME/adni-data-pipeline}"
 ADNI_WORK_DIR="${ADNI_WORK_DIR:-$HOME/adni-work}"
-```
-
-<a id="audit-the-scanner-groups"></a>
-
-### 🟨 Audit scanner groups
-
-```sh
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
   "$REPO/RS-fMRI+T1/08-harmonization/code/07_00_harmonize.py" "$ADNI_WORK_DIR" audit
 ```
 
-<a id="fit-combat"></a>
-
-### 🟨 Fit ComBat
-
-Review `decisions.tsv` and `batch_design.tsv` in `04-harmonization/audit/`. Continue only after the audit reports `audit_passed` and you approve the scanner groups.
+Review `decisions.tsv` and `batch_design.tsv` in `04-harmonization/audit/`. Fit only if `artifact.json` reports `audit_passed` and you approve the scanner groups.
 
 ```sh
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
   "$REPO/RS-fMRI+T1/08-harmonization/code/07_00_harmonize.py" "$ADNI_WORK_DIR" fit
 ```
 
-<a id="results"></a>
+## Output
 
-## 🟩 Expected outputs
+`04-harmonization/fit/fc.npz` contains the original and adjusted connectivity. [Check `diagnostics.json`](docs/07_01_fit_fc_harmonization.md#outputs-and-interpretation) for changes in scanner effects and biological associations.
 
-`04-harmonization/fit/fc.npz` contains original and adjusted connectivity. Use `cohort.tsv` and `edges.tsv` in the same folder for row and edge order.
+## Next
 
-## 🟩 Verify
-
-Check `diagnostics.json` and compare scanner effects and biological associations before and after adjustment. Inspect covariate overlap across scanners. A successful fit alone does not establish suitability for inference.
-
-## 🟩 Next step
-
-Review [model assumptions and interpretation](docs/07_01_fit_fc_harmonization.md#outputs-and-interpretation) before group analysis. Prediction and repeated-visit analyses require separate designs. [Return to the study overview](../README.md#steps-and-commands).
-
-<a id="code-and-guides"></a>
-
-# 🟥 References
-
-[Code](code/) · [Stage guide](docs/07_00_harmonize.md) · [All guides](docs/)
+[Pipeline overview](../README.md#steps-and-commands)

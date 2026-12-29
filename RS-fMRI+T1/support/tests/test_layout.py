@@ -22,6 +22,7 @@ STAGES = {
     '06-export': '05_00_export.py', '07-quality-control': '06_00_review_cohort.py',
     '08-harmonization': '07_00_harmonize.py',
 }
+ALL_STAGES = ('00-installation', *STAGES)
 
 
 def tracked_paths(root):
@@ -68,26 +69,48 @@ def test_starting_points_and_study_commands():
     assert yaml.safe_load((REPO / 'CITATION.cff').read_text())['title'] == 'ADNI Data Pipeline'
     diagram = REPO / '.github/diagrams/00_pipeline_glance.mmd'
     assert diagram.is_file() and diagram.with_suffix('.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
-    installation = (ROOT / '00-installation/README.md').read_text()
-    for command in ('00_00_check_layout.py', 'pip install -r requirements.txt', '00_01_load_images.py'):
-        assert command in installation
-    assert '[Step 1](../01-selection/README.md)' in installation
-    for number, stage in enumerate(STAGES, 1):
-        page = (ROOT / stage / 'README.md').read_text()
-        expected_headings = [
-            'Purpose', 'Required inputs', 'Run', 'Expected outputs', 'Verify', 'Next step']
-        assert re.findall(r'^## 🟩 (.+)', page, re.MULTILINE) == expected_headings, stage
-        _, heading, references = page.partition('\n# 🟥 References\n')
-        assert heading and '[Code](code/)' in references, stage
-        if number < len(STAGES):
-            next_step = page.split('## 🟩 Next step\n')[1].split('<a id="code-and-guides">')[0].strip()
-            successor = list(STAGES)[number]
-            assert next_step == f'[Step {number + 1}](../{successor}/README.md)', stage
-        for anchor in ('input', 'run', 'results'):
-            assert f'<a id="{anchor}"></a>' in page
-        # Copying the next command must preserve paths already set in the same terminal.
-        paths = re.findall(r'^(?:REPO|ADNI_WORK_DIR)=.*$', page, re.MULTILINE)
-        assert paths == ['REPO="${REPO:-$HOME/adni-data-pipeline}"', 'ADNI_WORK_DIR="${ADNI_WORK_DIR:-$HOME/adni-work}"']
+
+
+@pytest.mark.parametrize('stage', ALL_STAGES)
+def test_stage_readme_is_a_complete_default_route(stage):
+    number = ALL_STAGES.index(stage)
+    page = (ROOT / stage / 'README.md').read_text()
+    assert page.startswith(f'# Step {number} · ')
+    intro, *sections = page.split('\n## ')
+    assert '[Guides](docs/)' in intro and '[Code](code/)' in intro
+    assert re.findall(r'^##+ (.+)', page, re.MULTILINE) == ['Purpose', 'Input', 'Run', 'Output', 'Next']
+    purpose, inputs, run, output, next_step = [s.partition('\n')[2].strip() for s in sections]
+    assert purpose.endswith('.') and '\n' not in purpose and '. ' not in purpose
+    assert inputs and output and '`' in output
+    expected_next = ('[Pipeline overview](../README.md#steps-and-commands)' if stage == ALL_STAGES[-1]
+                     else f'[Step {number + 1}](../{ALL_STAGES[number + 1]}/README.md)')
+    assert next_step == expected_next
+
+    # Copying the sequence must retain both paths even in the next stage.
+    blocks = re.findall(r'```sh\n(.*?)\n```', run, re.S)
+    assert len(blocks) == {7: 3, 8: 2}.get(number, 1)
+    assert page.count('```sh') == len(blocks)
+    paths = re.findall(r'^(?:REPO|ADNI_WORK_DIR)=.*$', run, re.MULTILINE)
+    assert paths == ['REPO="${REPO:-$HOME/adni-data-pipeline}"', 'ADNI_WORK_DIR="${ADNI_WORK_DIR:-$HOME/adni-work}"']
+    for command in blocks:
+        subprocess.run(['sh', '-n'], input=command, text=True, check=True)
+
+    if number == 0:
+        for command in ('00_00_check_layout.py', 'pip install -r requirements.txt', '00_03_inspect_pipeline.py doctor'):
+            assert command in run
+        software = ROOT / stage / 'docs/00_01_software.md'
+        assert software in set(local_links(ROOT / stage / 'README.md'))
+        assert '00_01_load_images.py --stage all' in software.read_text()
+    elif number == 1:
+        assert 'LONI_download/sourcedata/' in output and '*.dcm' in output
+    elif number == 7:
+        assert ' iqms &&' in blocks[0] and blocks[0].endswith(' preview')
+        assert blocks[1].endswith(' finalize --cohort-complete') and blocks[2].endswith(' clinical')
+        assert run.index('visual_review.tsv') < run.index('cannot be undone') < run.index(blocks[1])
+        assert run.index(blocks[1]) < run.index('final_qc_status=include') < run.index(blocks[2])
+    elif number == 8:
+        assert blocks[0].endswith(' audit') and blocks[1].endswith(' fit')
+        assert run.index(blocks[0]) < run.index('audit_passed') < run.index(blocks[1])
 
 
 def script_guide(stage):
@@ -153,8 +176,6 @@ def test_reader_guides_have_visible_github_outlines():
         ):
             guides.add(path)
 
-    stage_readmes = {ROOT / stage / 'README.md' for stage in STAGES}
-    stage_readmes.update({ROOT / 'README.md', ROOT / '00-installation/README.md'})
     problems = []
     for guide in sorted(guides):
         headings = []
@@ -175,7 +196,7 @@ def test_reader_guides_have_visible_github_outlines():
             if heading:
                 headings.append(len(heading[1]))
                 last_heading = line
-        if guide in stage_readmes:
+        if guide == ROOT / 'README.md':
             assert last_heading == '# 🟥 References', guide
             headings.pop()
         if (len(headings) < 2 or headings[0] != 1 or headings.count(1) != 1
@@ -330,7 +351,8 @@ def test_numbered_layout_and_current_paths():
             assert folders <= set(local_links(script_guide(name)))
             reference = docs / '03_12_script_reference.md'
             landing = directory / 'README.md'
-            assert landing in set(local_links(guide)) and reference in tracked and reference in set(local_links(landing))
+            assert landing in set(local_links(guide)) and reference in tracked
+            assert reference in set(local_links(docs / 'README.md'))
             for document in (directory / 'README.md', guide):
                 assert not re.search(r'xcp[\W_]*d', document.read_text(), re.IGNORECASE), document
         for source in members:
@@ -376,7 +398,7 @@ def script_origins():
             if re.match(r'^_?\d\d_\d\d_', p.name) and p.suffix in {'.py', '.R', '.sh', '.slurm', ''}}
 
 
-def test_stage_readmes_credit_the_pinned_protocol_and_identify_script_origins(script_origins):
+def test_stage_guides_credit_the_pinned_protocol_and_identify_script_origins(script_origins):
     baseline = json.loads((ROOT / 'support/config/protocol_sources.json').read_text())
     upstream = baseline['upstream_repository'].removesuffix('.git') + '/tree/' + baseline['upstream_commit']
     credited = set()
@@ -391,7 +413,7 @@ def test_stage_readmes_credit_the_pinned_protocol_and_identify_script_origins(sc
                            tracked, origins=script_origins, guide=script_guide(stage))
         if any(script_origins[path] == '🟢' for path in tracked):
             credited.add(stage)
-            assert upstream in (directory / 'README.md').read_text(), stage
+            assert upstream in script_guide(stage).read_text(), stage
         guide = script_guide(stage)
         index = code / 'README.md'
         sections = re.findall(r'^## \[([^]]+)\]\(([^)]+)\)\n\n([^\n]+)', index.read_text(), re.M)
@@ -406,13 +428,21 @@ def test_stage_readmes_credit_the_pinned_protocol_and_identify_script_origins(sc
 
 def test_docs_folder_indexes_cover_every_guide():
     tracked = tracked_paths(REPO)
-    docs_folders = [ROOT / stage / 'docs' for stage in STAGES] + [ROOT / 'support/docs', REPO / 'SNP/06_docs']
-    for folder in docs_folders:
+    for folder in [ROOT / stage / 'docs' for stage in (*ALL_STAGES, 'support')] + [REPO / 'SNP/06_docs']:
         index = folder / 'README.md'
         guides = {p for p in tracked if p.parent == folder and p.suffix == '.md' and p != index}
         assert index in tracked and not index.is_symlink(), index
-        header = '| Document | Use | Contents |' if folder.is_relative_to(ROOT) else '| Document | Contents |'
-        assert_index_table(index, header, guides)
+        if not folder.is_relative_to(ROOT):
+            assert_index_table(index, '| Document | Contents |', guides)
+            continue
+        page = index.read_text()
+        if folder.parent.name in ALL_STAGES:
+            number = ALL_STAGES.index(folder.parent.name)
+            assert f'[Run Step {number}](../README.md#run)' in page and '[Scripts](../code/)' in page
+        assert '\n## ' in page and '\n|' not in page, index
+        tasks = re.findall(r'^- \[([^\]]+)\]\(([^)]+)\)$', page, re.MULTILINE)
+        assert all('.md' not in label for label, _ in tasks), index
+        assert sorted(folder / name for _, name in tasks) == sorted(guides), index
 
 
 def diagram_script_ids(diagram, classes_by_script):

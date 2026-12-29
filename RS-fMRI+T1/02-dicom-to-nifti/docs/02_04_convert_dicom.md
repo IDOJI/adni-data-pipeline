@@ -1,16 +1,18 @@
-# DICOM input layouts and conversion evidence
-
-[Run Step 2 · Convert DICOM scans to NIfTI](../README.md#run)
-
-<a id="download-folders"></a><a id="participant-folders"></a><a id="run"></a>
-
-See the [Step 2 instructions](02_00_convert_dicom.md) for conversion options. Compare your folders with the [download folders](../README.md#download-folders) and [participant NIfTI layout](../README.md#participant-folders).
+# Trace a conversion by Image ID
 
 ## Review source and conversion evidence
 
-The Step 2 command searches recursively for each selected Image ID under the download root and converts each unique scan once. It checks the participant, one unambiguous acquisition date, and the UID of every DICOM instance against the Step 1 records. Missing series, conflicting identities or multiple matching folders are held for review.
+Open `sourcedata/conversion/conversion-audit.tsv` in the NIfTI output folder. The [converter](../../03-bids/code/_02_03_convert_dicom.py) checks the participant, acquisition date and series UID of every instance against the selection.
 
-Use the Image ID to trace a scan through `sourcedata/conversion/` inside the NIfTI output folder.
+- `converted` — Check `original_nifti` and the matching JSON file.
+- `missing_dicom` — Locate the selected ID under the [download root](02_02_download_images.md) and verify the `--dicom` path.
+- `held` — Read `reason` and `dicom_source_dirs`. Check for conflicting identities, ambiguous dates or multiple matching directories.
+
+Incomplete conversion returns a nonzero exit status and keeps successful outputs. Correct the input and retry in a [fresh output folder](02_00_convert_dicom.md#choose-the-input-and-output-folders).
+
+## Inspect conversion records
+
+Look under `sourcedata/conversion/`. If a series failed before dcm2niix ran, only the audit row may exist.
 
 | File | What it records |
 |---|---|
@@ -19,13 +21,5 @@ Use the Image ID to trace a scan through `sourcedata/conversion/` inside the NIf
 | `series/I<number>.json` | The source folder, series UID, converter options and individual DICOM instance hashes for a successful conversion. |
 | `conversion-hashes.csv` | The source Image ID and hashes of the converted image, JSON and DICOM record. |
 | `conversion.json` | The selection receipt, converter version and hashes of the audit and conversion tables. |
-
-For a missing or held scan, start with `reason` in the audit. If a series failed before dcm2niix ran, the audit may be the only record for that Image ID. [Review the status and retry instructions](02_00_convert_dicom.md#check-the-conversion-before-continuing).
-
-<a id="how-an-image-id-reaches-bids"></a><a id="start-from-existing-participant-folders"></a><a id="convert-corrected-downloads"></a>
-
-For an existing NIfTI folder or a revised BIDS destination, use the [BIDS conversion guide](../../03-bids/docs/02_00_prepare_bids.md).
-
-## Evidence and references
 
 [dcm2niix](https://github.com/rordenlab/dcm2niix) · [BIDS MRI specification](https://bids-specification.readthedocs.io/en/stable/modality-specific-files/magnetic-resonance-imaging-data.html) · [Stage evidence](../../support/docs/00_09_stage_evidence.md#stage-4)

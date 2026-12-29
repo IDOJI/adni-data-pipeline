@@ -2,7 +2,7 @@
 
 ## Study steps and method IDs
 
-Follow the [eight study steps](../../README.md#steps-and-commands) to run the pipeline. The method IDs below let you trace each step to the underlying protocol. The ID numbers can differ from the command filenames and study folders.
+Use [Steps 0–8](../../README.md#steps-and-commands) for a study. The method IDs below refer to the underlying protocol.
 
 For new Step 4 and 5 studies, the automatic CPU budget is the full available allocation. After Step 5 or the optional Step 6 export, [pack, verify and merge](../../README.md#archive-commands) complete studies to run joint Step 7 imaging QC. Storage-only transfers preserve available files and carry no new processing authorization.
 
@@ -11,7 +11,7 @@ For new Step 4 and 5 studies, the automatic CPU budget is the full available all
 | [1 · Select scans](../../01-selection/README.md) | 3.A, 3.B | Check both acquisition dates in the mapping and resolve uncertain pairs. |
 | [2 · Convert DICOM](../../02-dicom-to-nifti/README.md) | 4 | Confirm the selected Image IDs have corresponding NIfTI/JSON files. Skip this step if they already exist. |
 | [3 · Build and verify BIDS](../../03-bids/README.md) | 4, 4.B, 5.D | Use the BOLD JSON direction by default. Request optional recovery with `convert --mayo-qc PATH`. Check the execution manifest and `metadata/pipeline_errors.xlsx` for skipped pairs. |
-| [4 · Preprocess](../../04-preprocessing/README.md) | 6, 7.B | Use the Step 3 binding and verified JSON. [Optional work cleanup](../../04-preprocessing/README.md#cleanup-work) runs after each session’s published outputs pass verification. Review MRIQC and fMRIPrep reports. |
+| [4 · Preprocess](../../04-preprocessing/README.md) | 6, 7.B | Use the Step 3 binding and verified JSON. [Optional work cleanup](../../04-preprocessing/docs/03_00_preprocess.md#cleanup-work) runs after each session’s published outputs pass verification. Review MRIQC and fMRIPrep reports. |
 | [5 · Denoise and compute FC](../../05-postprocessing/README.md) | 8, 10 | Check run status and skipped acquisitions before using derivatives. |
 | [6 · Export](../../06-export/README.md) | 12 | Check the index and ROI order. Exported scans still need cohort review. |
 | [7 · Review the cohort](../../07-quality-control/README.md) | 8, 9.A, 9.B, 10 | Preview cohort flags and JSON–Mayo comparisons. Resolve direction mismatches and visual reviews before inclusion. Retained rows can include pending cases. |
@@ -39,7 +39,7 @@ This reference includes manual portal tasks, optional analyses and historical me
 |---|---|---|---|
 | 1 | Obtain ADNI access | Approved account | [Manual portal step](../../01-selection/docs/01_01_request_adni_access.md) |
 | 2 | Download images and Study Files | DICOM, metadata and clinical CSVs | [Manual portal step](../../02-dicom-to-nifti/docs/02_02_download_images.md) |
-| 3 | Inventory downloaded DICOMs | Inventory CSV and subject list | [DICOM inventory](../../02-dicom-to-nifti/docs/02_03_inventory_dicom.md) |
+| 3 | Inventory downloaded DICOMs | Inventory CSV and subject list | [DICOM inventory](../../02-dicom-to-nifti/docs/02_02_download_images.md#inventory-a-batch) |
 | 3.A | Check source QC, NFQ and image identity | image_qc.tsv | [Source QC](../../01-selection/docs/01_02_check_source_quality.md) |
 | 3.B | Select unique QC-qualified EPI–T1 pairs using both acquisition dates | Approved pairs, Image ID session mapping, deduplicated download list and held candidates | [Scan selection](../../01-selection/docs/01_03_pair_epi_t1w.md) |
 | 4 | Convert selected DICOM series to participant NIfTI/JSON folders, then organize the pairs as BIDS. | Participant folders and BIDS with conversion records | [Step 2 · Convert DICOM](../../02-dicom-to-nifti/docs/02_00_convert_dicom.md) · [Step 3 · Build and verify BIDS](../../03-bids/docs/02_00_prepare_bids.md) |
@@ -68,7 +68,7 @@ The protocol method IDs above preserve historical numbering and do not name curr
 
 ## Run one resting-state session by hand
 
-Start with [installation and your two paths](../../00-installation/docs/README.md#paths-for-a-manual-run). Run each stage from the `RS-fMRI+T1/` directory in the same terminal. The stage pages contain the commands, the settings to change and the files to check before continuing.
+Start with [installation and your two paths](../../00-installation/docs/00_02_manual_setup.md#paths-for-a-manual-run). Run each stage from the `RS-fMRI+T1/` directory in the same terminal. The stage pages contain the commands, the settings to change and the files to check before continuing.
 
 ### Route A — Verified ADNI pair
 
@@ -98,7 +98,7 @@ Keep data, private configuration and results outside this repository, for exampl
 | Alternative volume profile | [config.seeded.example.json](../../04-preprocessing/code/volume_workflow/config.seeded.example.json) |
 | Post-XCP-D FC harmonization | [fc_harmonization.example.json](../../08-harmonization/code/fc_harmonization.example.json) · [methods and sources](../../08-harmonization/docs/07_02_fc_harmonization_evidence.md) |
 | Optional thread/tolerance experiment | [thread_reproducibility.example.json](../../05-postprocessing/code/thread_reproducibility.example.json) |
-| Shared paths for optional utilities | [lab_config.example.yaml](../config/lab_config.example.yaml) · [generate YAML](../../00-installation/docs/README.md#configuration) |
+| Shared paths for optional utilities | [lab_config.example.yaml](../config/lab_config.example.yaml) · [generate YAML](../../00-installation/docs/00_02_manual_setup.md#configuration) |
 
 Check quantitative QC and native HTML reports before final inclusion. Code tests and successful processing alone do not approve research inclusion.
 

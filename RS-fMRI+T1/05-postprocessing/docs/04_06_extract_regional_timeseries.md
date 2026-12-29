@@ -1,46 +1,45 @@
-# Stage 11 — Atlas BOLD signals
+# Regional BOLD time series
 
-**What:** Extract one mean BOLD time series per ROI from reviewed denoised images.
+Use this optional route to extract mean signals with another atlas after imaging and clinical review. The extractor preserves the XCP-D outputs and uses the existing denoised signal. It computes regional means and coverage only.
 
-**Output:** `timeseries.tsv`, `labels.tsv`, `frames.tsv`, `roi_coverage.tsv` and `artifact.json`.
+## Prepare a reviewed run
 
-## Run
+[Install the atlas](04_03_choose_atlas.md) and [map the run and retained frames](04_05_map_frames_and_runs.md). Use the frame map for censored data and the run link for rewritten audit session labels. The inclusion gate accepts a unique retained EPI record. Pending records stay pending. Held and excluded records cannot pass this gate.
 
-From `RS-fMRI+T1/`, after [setup](../../00-installation/README.md). Set `--bold` to one reviewed denoised BOLD file and `--mask` to its matching brain mask. Both filenames must retain their BIDS entities. Set `--atlas` to a catalog ID in that template space, `--image-id` to the source EPI Image ID from the inclusion record, and the mapping flags to the directories generated for that run. These are study-specific inputs.
+## Extract signals
 
-Install the selected atlas source and list matching-space atlases:
-
-```sh
-python 05-postprocessing/code/atlas_bold/_04_07_atlas_sources.py install --source CBIG
-python 05-postprocessing/code/atlas_bold/_04_11_extract_atlas_signals.py list --space MNI152NLin6Asym
-```
-
-For one reviewed run, keep its two [adapter outputs](04_05_map_frames_and_runs.md) under `$RESULTS/audit/run-001/`. Set `MASK` to the matching brain mask. The command reads the denoised BOLD path and source image ID from that run link.
+Work from `RS-fMRI+T1/` with the same `audit`, `inclusion` and `image_id` values used for the run link. Set `mask` to the matching binary brain mask on the BOLD grid, with its full BIDS filename. The example selects CBIG Schaefer 400 in MNI152NLin6Asym.
 
 ```sh
-LINK_DIR="$RESULTS/audit/run-001/bids-link"
-MASK="/absolute/path/to/your/matching_brain_mask.nii.gz"
-BOLD=$(python - "$LINK_DIR/artifact.json" <<'PY'
+mask="/absolute/path/to/your/matching_brain_mask.nii.gz"
+link="$audit/bids-link"
+bold=$(python - "$link/artifact.json" <<'PY'
 import json, sys
-record = json.load(open(sys.argv[1]))
+with open(sys.argv[1]) as f:
+    record = json.load(f)
 image, = [path for path, digest in record["inputs_sha256"].items()
           if digest == record["summary"]["bold_sha256"] and path.endswith((".nii", ".nii.gz"))
           and "_desc-denoised_" in path]
 print(image)
 PY
 ) &&
-IMAGE_ID=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["summary"]["image_id"])' "$LINK_DIR/artifact.json") &&
 python 05-postprocessing/code/atlas_bold/_04_11_extract_atlas_signals.py extract \
-  --bold "$BOLD" --mask "$MASK" \
+  --bold "$bold" --mask "$mask" --input-kind denoised \
   --atlas cbig_Schaefer2018_400Parcels_7Networks_order_FSLMNI152_2mm \
-  --space MNI152NLin6Asym --input-kind denoised \
-  --inclusion "$RESULTS/qc/step9b" --image-id "$IMAGE_ID" \
-  --frame-map "$RESULTS/audit/run-001/acquisition-map" --run-link "$LINK_DIR" \
-  --resample-labels --min-coverage 0.5 --output-dir "$RESULTS/atlas-signals/Schaefer400"
+  --space MNI152NLin6Asym --resample-labels --min-coverage 0.5 \
+  --inclusion "$inclusion" --image-id "$image_id" \
+  --frame-map "$audit/acquisition-map" --run-link "$link" \
+  --output-dir "$audit/Schaefer400"
 ```
 
-Use full BIDS filenames from your actual run. Create frame/run mapping evidence with [adapter commands](04_05_map_frames_and_runs.md); censored frames and rewritten session labels require the corresponding mapping. Atlas and BOLD must share a template space; resampling only adjusts the grid. This stage extracts signals, without additional denoising or FC estimation.
+`--resample-labels` uses nearest-neighbor resampling within the same template space. The extractor verifies the run link, Image ID and BOLD hash against the audit.
 
-## Evidence and limits
+## Check coverage
 
-Sources: [Schaefer et al. (2018)](https://doi.org/10.1093/cercor/bhx179); [Mehta et al. (2024)](https://doi.org/10.1162/imag_a_00257). The [Stage 11 evidence record](../../support/docs/00_09_stage_evidence.md#stage-11) identifies the relevant answer/section and separates direct evidence from project policy and engineering controls. These references do not certify the current configuration or any individual image as analysis-ready.
+Review `timeseries.tsv` with `labels.tsv` for parcel names and `frames.tsv` for acquisition indices. Inspect `atlas_on_bold_grid.nii.gz` and `roi_coverage.tsv`. The 0.5 threshold applies to both mask coverage on the BOLD grid and the masked fraction of the source parcel volume.
+
+Check `artifact.json` for `extracted_qc_pass` and the separate `inclusion_status`. A `failed_qc` result writes evidence and exits with code 2. For low coverage, [compare EPI and anatomical masks](../code/atlas_bold/04_12_diagnose_coverage.py) on the same grid. The diagnostic preserves the original QC decision.
+
+## Evidence
+
+[Schaefer et al. (2018)](https://doi.org/10.1093/cercor/bhx179); [Mehta et al. (2024)](https://doi.org/10.1162/imag_a_00257). The [atlas evidence record](../../support/docs/00_09_stage_evidence.md#stage-11) distinguishes published methods from project safeguards. Review registration and eligibility for each run.

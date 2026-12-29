@@ -1,12 +1,32 @@
-# 06 · Review scan quality and clinical eligibility
+# Resolve cohort reviews
 
-[Run this stage](../README.md)
+[Run Step 7](../README.md#run) · [Scripts](../code/)
 
-Use `iqms` and `preview` to identify required reviews before finalization. Inspect masks, alignment and surfaces. Record each decision with its reviewer and date in `visual_review.tsv`. Check `review-preview.tsv` again after editing. Once imaging decisions are final, supply `DXSUM.csv`, `PTDEMOG.csv` and the reviewed `review/confirmed-st-absence.csv` for clinical eligibility. Compare the final imaging master with `03-imaging/inclusion/inclusion_audit.tsv`. [Clinical inclusion](06_05_audit_eligibility.md) · [Step 8 · Harmonize connectivity across scanners with ComBat](../../08-harmonization/README.md)
+## Review options
+
+Read `review_reason` in `review-preview.tsv`. In the same folder, edit only the review fields of `visual_review.tsv`. Keep the identity columns intact. Enter `pass`, `fail` or `pending`, a reason, `reviewer` and `review_date`.
+
+| Flag | Inspect | Status and reason fields |
+|---|---|---|
+| Visual review | Masks, registration and the linked reports | `visual_qc_status`, `visual_qc_reason` |
+| `euler_qc_status=insufficient_reference` | Anatomical surfaces | `euler_visual_qc_status`, `euler_visual_qc_reason` |
+| `phase_qc_status=mismatch` | [Original JSON and Mayo direction](#phase-encoding-review) | `phase_review_status`, `phase_review_reason` |
+
+Repeat only `preview` after editing. Check the pending count. Earlier versions are in `manual_review_history/`.
+
+For missing MRIQC flags, check `03-imaging/cohort-iqms/`. If the flags are elsewhere, pass the same `--mriqc-flags FILE` to `preview` and `finalize`.
+
+**Finalization closes the imaging review permanently.** Use `--allow-pending` only to leave unresolved runs out of clinical review. If the clinical command fails after finalization, correct the inputs and rerun only `clinical`.
+
+## Slice timing evidence
+
+Prepare `review/confirmed-st-absence.csv` after checking the source images. Use one row per confirmed absence, with `ST_STATUS=confirmed_absent` and a traceable `EVIDENCE_REF`. A missing sidecar alone is insufficient. Use just the header if review confirms zero exclusions.
+
+```csv
+IMAGE_ID,PTID,MRI_STUDY_DATE,ST_STATUS,EVIDENCE_REF
+```
 
 ## Phase-encoding review
-
-For a [merged study](../../README.md#archive-commands), packing captures the phase comparison from each original binding. Joint review verifies the transferred raw inputs, IQMs and processing evidence and retains the source configuration IDs. Recompute cohort IQM flags and review decisions together. Clinical review requires the combined source QC registry and reviewed scan links with age, supplied with `--source-qc` and `--scan-links`.
 
 Both `preview` and `finalize` check each published Image ID pair against the binding used for preprocessing. The check reads the verified BOLD JSON and the Step 1 Mayo GO/2 and MRIQC sources even when Step 3 ran without `--mayo-qc`. Keep these files at their recorded paths. A changed fingerprint stops the review.
 
@@ -19,17 +39,17 @@ The check matches acquisition identities and uses the NIfTI orientation to expre
 | `not_comparable` | No independent direction is available, the match is ambiguous or orientation is uncertain. This includes ADNI3 records without directional evidence. | Record the reason and continue other QC checks. |
 | `restored` | The original direction was missing and the verified sidecar uses a Step 3 Mayo repair. | Leave the original JSON direction blank. Other QC rules apply. |
 
-For a mismatch, inspect the acquisition evidence and edit only the review fields in `visual_review.tsv`. Record `phase_review_status`, a nonblank `phase_review_reason`, `reviewer` and `review_date`. A documented `pass` clears this hold. A documented `fail` excludes the run. An incomplete decision remains pending even when visual QC passes. Existing processing failures and exclusions still apply. Repeat `preview` before finalizing. With `--allow-pending`, pending runs remain outside the included runs and clinical handoff.
+A documented `pass` clears the mismatch hold. A `fail` excludes the run. An incomplete phase decision stays pending even when visual QC passes. Other exclusions remain in force.
 
-[Script roles, inputs and outputs](../code/README.md)
+## Review a merged study
 
-## 🟩 Code relationships
+For a [merged study](../../README.md#archive-commands), the archive retains the phase comparison and original configuration IDs for each binding. Verify the transferred raw inputs, IQMs and processing evidence. Recompute cohort IQM flags and decisions together. Supply the combined source QC registry (`--source-qc`) and reviewed scan links with age (`--scan-links`) for clinical review.
 
-🟢 [statMIND](https://github.com/statMINDlab/ADNI_fMRI_protocol/tree/e8ed72ce1bd4e471a422ec4886ea536f5bb6f5c3) (including adaptations) · 🟡 This project · Gray nodes show data and external tools.
+## Code relationships
 
-Solid arrows show code dependencies. Dotted arrows show data or configuration passed between tools.
+The motion, Euler, inclusion, visit and table utilities include work from the [statMIND ADNI fMRI protocol](https://github.com/statMINDlab/ADNI_fMRI_protocol/tree/e8ed72ce1bd4e471a422ec4886ea536f5bb6f5c3), shown in green. Solid arrows show code dependencies and dotted arrows show data or settings.
 
-### 🟨 Cohort review commands
+### Cohort review commands
 
 The entry point dispatches one action. Preview and finalization use cohort IQM flags, visual review and phase-encoding checks. Clinical assessment reads the finalized cohort.
 
@@ -37,12 +57,10 @@ The entry point dispatches one action. Preview and finalization use cohort IQM f
 
 [Mermaid source](../../../.github/diagrams/06_00_code_commands.mmd) · [Dispatcher](../../04-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py) · [Shared coordinator](../../support/start/_imaging.py)
 
-### 🟨 Standalone QC and reporting tools
+### Standalone QC and reporting tools
 
 The XCP-D backend also uses functions from 06_02 and 06_03 to measure motion and Euler numbers.
 
 [![Motion and Euler summaries feed standalone inclusion decisions. Included sessions feed clinical timelines. A separate counts table summarizes attrition. A separate utility checks usable duration.](../../../.github/diagrams/06_00_code_utilities.png)](../../../.github/diagrams/06_00_code_utilities.png)
 
 [Mermaid source](../../../.github/diagrams/06_00_code_utilities.mmd)
-
-[All stage guides](./)
