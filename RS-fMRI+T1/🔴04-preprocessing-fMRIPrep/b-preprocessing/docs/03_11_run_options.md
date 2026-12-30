@@ -1,22 +1,14 @@
 # 🟥 Step 4B · Run options
 
-Append options to the last line of the [Run block](../README.md#run), after `"$ADNI_WORK_DIR/$STEP_NAME"`. Separate options with spaces and quote file paths.
+In the [Run block](../README.md#run), set the two absolute paths. For each optional setting, remove the leading `#` and edit the value. Paste the whole block into Terminal. The lines beginning with `set -- "$@"` add options to the Python command at the end.
 
 ## 🟩 Preview up to two concurrent pairs
 
-Replace the first two paths and run the whole block. Check the selected pairs and memory per job. The limit applies to concurrent pairs across the full selection. Delete only `--dry-run` and rerun the block to start processing.
+Enable both lines in the Run block. Check the selected pairs and memory per job. The limit applies to concurrent pairs across the full selection. Comment out only `--dry-run` and rerun the block to start processing.
 
 ```sh
-REPO="/path/to/adni-data-pipeline"
-ADNI_WORK_DIR="/path/to/adni-work"
-STEP_NAME="Step04B_preprocessing-fMRIPrep"
-PREVIOUS_STEP="Step03_BIDS"
-
-"$REPO/RS-fMRI+T1/.venv/bin/python" \
-  "$REPO/RS-fMRI+T1/🔴04-preprocessing-fMRIPrep/b-preprocessing/code/03_00_preprocess.py" \
-  "$ADNI_WORK_DIR" \
-  --bids "$ADNI_WORK_DIR/$PREVIOUS_STEP" \
-  --step-dir "$ADNI_WORK_DIR/$STEP_NAME" --dry-run --max-jobs 2
+set -- "$@" --dry-run
+set -- "$@" --max-jobs 2
 ```
 
 ## 🟩 Options
@@ -25,9 +17,9 @@ PREVIOUS_STEP="Step03_BIDS"
 |---|---|
 | `--bids` | The Run block reads `Step03_BIDS`. Set `PREVIOUS_STEP` to the actual [Step 3 folder name](03_00_preprocess.md#input-paths). |
 | `--step-dir` | The Run block writes to `Step04B_preprocessing-fMRIPrep`. Set `STEP_NAME` for a custom output folder. |
-| `--binding "$ADNI_WORK_DIR/Step04A_preparation/binding/07.binding-receipt.json"` | Pick a matching Step 4A receipt. |
-| `--pairs "$ADNI_WORK_DIR/keys.txt"` | Select a subset on the first run. Put one EPI key per line in `keys.txt`, e.g. `999_S_9999:2020-01-01:I901234`. |
-| `--license "/path/to/license.txt"` | Override `$ADNI_WORK_DIR/license.txt`. |
+| `--binding` | Pick a matching Step 4A `07.binding-receipt.json`. |
+| `--pairs` | Select a subset on the first run. Put one EPI key per line in `keys.txt`, e.g. `999_S_9999:2020-01-01:I901234`. |
+| `--license` | Override `$ADNI_WORK_DIR/license.txt`. |
 | `--slice-timing-correction off` | Skip slice timing correction. Default · `on`. |
 | `--epi-correction off` | Skip SyN distortion correction. Default · `on`. [Correction table](03_00_preprocess.md#correction-table) |
 | `--max-cpus 8` | Cap total CPU use at 8 cores. |
