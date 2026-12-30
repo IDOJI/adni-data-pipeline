@@ -195,16 +195,8 @@ def convert(receipt, dicom, destination, *, events=None):
                 report.update(status='converted', original_nifti=record['ORIGINAL_NIFTI'])
             events.emit('convert', 'Converting DICOM series', completed=len(audits), total=len(rows),
                         converted=len(evidence))
-        records_hash = None
-        if 'epi' in proof['outputs'] and 'source_qc_receipt' in proof['inputs']:
-            from support.pipeline._participant_metadata import selection_records
-            records = selection_records(receipt)
-            if records:
-                path = dataset / EVIDENCE / 'pair-records.json'
-                save(path, records)
-                records_hash = sha(path)
         write_evidence(dataset / EVIDENCE, evidence, audits, ORIGINAL_HASH_FIELDS, audit_fields,
-                       receipt, selection_hash, pair_records_sha256=records_hash,
+                       receipt, selection_hash,
                        executable=exe, version=match.group(), session_scheme=None)
         proof_files(receipt)
         if sha(receipt) != selection_hash or destination.exists():

@@ -28,7 +28,7 @@ IMAGE_ID,PTID,MRI_STUDY_DATE,ST_STATUS,EVIDENCE_REF
 
 ## Phase-encoding review
 
-Both `preview` and `finalize` check each published Image ID pair against the binding used for preprocessing. For a single study, the check reads the verified BOLD JSON and the Mayo GO/2 and MRIQC evidence saved in the Step 3 verification record. Keep the dataset and Step 4A records at their bound paths. For a merged cohort, Step 7 reads the phase comparison saved in the archive and checks the transferred evidence. A changed fingerprint stops the review.
+Both `preview` and `finalize` check each published Image ID pair against the binding used for preprocessing. For a single study, the check reads the verified BOLD JSON and the Mayo GO/2 and MRIQC tables referenced by the Step 1 selection receipt. Keep these inputs and the Step 4A records at their bound paths. For a merged cohort, Step 7 reads the phase comparison saved in the archive and checks the transferred evidence. A changed fingerprint stops the review.
 
 The check matches acquisition identities and uses the NIfTI orientation to express Mayo AP or PA in the same signed voxel coordinates as `PhaseEncodingDirection`. Read `phase_json_direction`, `phase_mayo_direction`, `phase_expected_direction`, the source row numbers and `phase_qc_reason` in `review-preview.tsv`. The final master retains these fields.
 

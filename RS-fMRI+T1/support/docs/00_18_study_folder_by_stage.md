@@ -74,7 +74,6 @@ $ADNI_WORK_DIR/Step02_dicom-to-nifti/
 └── sourcedata/conversion/
     ├── conversion-audit.tsv
     ├── conversion-hashes.csv
-    ├── pair-records.json                # Selected pairs and QC evidence for Step 3
     └── series/
 ```
 
@@ -82,7 +81,7 @@ $ADNI_WORK_DIR/Step02_dicom-to-nifti/
 
 ## 🟩 Step 3 · Convert NIfTI to BIDS
 
-Step 3 [checks the selected pairs](../../🔴03-bids/docs/02_00_prepare_bids.md#use-the-recorded-pairs), copies NIfTI images independently and reads the original JSON files directly from Step 2. New sidecars include `ADNISubjectID`, `ImageID` and `StudyDate`, with `TaskName: rest` for BOLD only. BOLD and T1w sidecars record their matching Image IDs. Per-participant mappings include `BatchID`, set to the study folder name.
+Step 3 [checks the selected pairs](../../🔴03-bids/docs/02_00_prepare_bids.md#use-the-recorded-pairs) against the Step 1 selection receipt, copies NIfTI images independently and reads the original JSON files directly from Step 2. New sidecars include `ADNISubjectID`, `ImageID` and `StudyDate`, with `TaskName: rest` for BOLD only. BOLD and T1w sidecars record their matching Image IDs. Per-participant mappings include `BatchID`, set to the study folder name, and retain the Step 1 receipt path and hash.
 
 ```text
 $ADNI_WORK_DIR/
@@ -90,7 +89,6 @@ $ADNI_WORK_DIR/
 └── Step03_BIDS/
     ├── .bidsignore
     ├── dataset_description.json
-    ├── adni_verification.json           # Pair decisions and QC evidence
     ├── sub-999S9999/sub-999S9999_mapping.json
     └── sub-999S9999/ses-EPII901234T1I902345/
         ├── func/
@@ -99,14 +97,13 @@ $ADNI_WORK_DIR/
         ├── anat/
         │   ├── sub-999S9999_ses-EPII901234T1I902345_T1w.nii.gz
         │   └── sub-999S9999_ses-EPII901234T1I902345_T1w.json
-        └── sub-999S9999_ses-EPII901234T1I902345_scans.tsv
 ```
 
 <a id="stage-04a"></a>
 
 ## 🟩 Step 4A · Prepare and verify each pair
 
-Step 4A checks the selected participant and each scan’s date, Image ID and series UID against the BIDS files, conversion hashes and image headers. It reads the QC evidence in `Step03_BIDS/adni_verification.json` to recover missing BOLD phase encoding and Philips slice timing when the evidence is unambiguous. The execution manifest gives the readiness decision and any reason for holding the pair. The example below shows a paired Step 3 conversion. Binding a standalone BIDS import also requires the reviewed selection and independent conversion evidence. [Pair verification guide](../../🔴04-preprocessing-fMRIPrep/a-preparation/docs/02_08_verify_image_pairs.md)
+Step 4A checks the selected participant and each scan’s date, Image ID and series UID against the BIDS files, conversion hashes and image headers. It reads QC evidence from the Step 1 selection receipt to recover missing BOLD phase encoding and Philips slice timing when the evidence is unambiguous, writing verified repairs to the BOLD JSON in BIDS. The execution manifest gives the readiness decision and any reason for holding the pair. The example below shows a paired Step 3 conversion. Binding a standalone BIDS import also requires the reviewed selection and independent conversion evidence. [Pair verification guide](../../🔴04-preprocessing-fMRIPrep/a-preparation/docs/02_08_verify_image_pairs.md)
 
 Step 4A writes its receipt to `Step04A_preparation/binding/07.binding-receipt.json`. Legacy studies may retain `02-bids/binding/`.
 
@@ -117,7 +114,6 @@ $ADNI_WORK_DIR/Step04A_preparation/binding/
 ├── 04.epi-execution-manifest.csv
 ├── 05.execution-plans.json
 ├── 07.binding-receipt.json              # Input to preprocessing
-├── records/                             # Pair mapping, scan ages and QC
 └── metadata/
     └── preparation.json                 # Evidence for prepared sidecars
 ```

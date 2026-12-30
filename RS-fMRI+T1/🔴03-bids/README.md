@@ -77,12 +77,9 @@ $ADNI_WORK_DIR/
 └── Step03_BIDS/
     ├── .bidsignore                     # Excludes pipeline records from BIDS validation
     ├── dataset_description.json        # Records the dataset name, BIDS version and generator
-    ├── adni_verification.json          # When verified selection and QC records are available
-    ├── README                          # Summarizes the dataset and points to participant mappings
     ├── sub-999S0001/
     │   ├── sub-999S0001_mapping.json
     │   └── ses-EPII801449T1I902451/
-    │       ├── sub-999S0001_ses-EPII801449T1I902451_scans.tsv
     │       ├── func/
     │       │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_bold.json
     │       │   └── sub-999S0001_ses-EPII801449T1I902451_task-rest_bold.nii.gz
@@ -92,7 +89,6 @@ $ADNI_WORK_DIR/
     └── sub-999S0002/
         ├── sub-999S0002_mapping.json
         └── ses-EPII803672T1I904673/
-            ├── sub-999S0002_ses-EPII803672T1I904673_scans.tsv
             ├── func/
             │   ├── sub-999S0002_ses-EPII803672T1I904673_task-rest_bold.json
             │   └── sub-999S0002_ses-EPII803672T1I904673_task-rest_bold.nii.gz
@@ -130,11 +126,7 @@ Step 3 reads three fields from each Step 2 filename and stores them as strings i
 - `MatchedT1ImageID` in the BOLD JSON identifies the paired T1w scan (`"902451"`).
 - `MatchedFMRIImageID` in the T1w JSON identifies the paired BOLD scan (`"801449"`).
 
-**Verification records**
-
-Keep the complete Step 3 folder together. `adni_verification.json` stores the participant mapping hashes, pair decisions, scan ages and QC evidence used from Step 4A onward. `dataset_description.json` records its SHA-256 hash. The original paths below document where the scans came from.
-
-Current Step 2 conversions carry the verified records. For earlier conversions and standalone NIfTI files, Step 3 can read the recorded selection or the study’s selection folder. Without verified records, Step 3 can organize images but Step 4A cannot approve them. Rebuild Step 3 in a fresh folder with the records available.
+The image JSON holds acquisition metadata, including the series UID when available. Step 4A reads the Step 1 selection and QC records, fills verified missing values in the BOLD JSON and updates the corresponding file hash in the participant mapping. Without verified selection records, Step 3 can organize scans, but Step 4A cannot approve them.
 
 **`sub-999S0001_mapping.json`**
 
@@ -149,7 +141,7 @@ Current Step 2 conversions carry the verified records. For earlier conversions a
 | `OriginalStem` and `BIDSStem` | Paths without extensions. The first is relative to the Step 2 folder and the second to the BIDS folder. |
 | `NiftiSHA256` | The hash shared by the original and copied NIfTI image. |
 | `OriginalJSONSHA256` and `BIDSJSONSHA256` | The hashes of the Step 2 and Step 3 JSON files for that scan. |
-| `SeriesInstanceUID` and `DICOMManifestSHA256` | The DICOM series identifier and the hash of its file list, when available. |
+| `DICOMManifestSHA256` | The hash of the DICOM file list, when available. |
 
 ### 🟨 Naming rules
 

@@ -108,9 +108,10 @@ def prepare(args):
         if not bids_root.is_dir():
             raise ValueError(f'Missing BIDS directory: {bids_root}')
         description = bids_root / 'dataset_description.json'
-        generators = binding.read_json(description).get('GeneratedBy', []) if description.is_file() else []
+        dataset_info = binding.read_json(description) if description.is_file() else {}
+        generators = dataset_info.get('GeneratedBy', [])
         manifest = bids_root / EVIDENCE / 'conversion.json'
-        portable = any(bids_root.glob('sub-*/sub-*_mapping.json')) or (bids_root / metadata.VERIFICATION).exists()
+        portable = (bids_root / metadata.VERIFICATION).exists() or 'ADNIVerificationSHA256' in dataset_info
         if portable:
             if args.selection or args.evidence or manifest.exists():
                 raise ValueError('Use only the verification records in the selected Step 3 dataset.')
@@ -134,7 +135,11 @@ def prepare(args):
                 selection_path = existing(upstream['selection'])
             receipt, selection = selection_receipt(args.study, selection_path)
             outputs = selection['outputs']
-            if conversion.get('source_layout') == 'Original' and conversion['selection_sha256'] is None:
+            if 'participant_files' in conversion:
+                if args.evidence or selection.get('kind') != SELECTION_VERSION:
+                    raise ValueError('Use the participant mappings and a paired Step 1 selection receipt.')
+                evidence = conversion['participant_files']
+            elif conversion.get('source_layout') == 'Original' and conversion['selection_sha256'] is None:
                 if not args.evidence or existing(args.evidence).is_relative_to(bids_root):
                     raise ValueError('Binding a standalone NIfTI import requires independent --evidence from outside BIDS.')
                 evidence = existing(args.evidence)

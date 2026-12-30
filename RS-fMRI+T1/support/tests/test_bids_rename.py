@@ -137,6 +137,9 @@ def test_standalone_run_retains_inputs_and_makes_independent_copies(tmp_path, ne
     assert not (bids / 'sourcedata').exists()
     assert not (study / '02-bids/current.json').exists()
     assert (bids / '.bidsignore').read_text() == 'sub-*/sub-*_mapping.json\n'
+    assert not (bids / 'README').exists()
+    assert not (bids / 'adni_verification.json').exists()
+    assert not list(bids.rglob('*_scans.tsv'))
     assert len(list(bids.glob('sub-*/sub-*_mapping.json'))) == len(PAIRS)
     mapped, targets, copies = set(), set(), []
     for participant, date, epi, t1 in PAIRS:
@@ -149,6 +152,7 @@ def test_standalone_run_retains_inputs_and_makes_independent_copies(tmp_path, ne
         assert session['BatchID'] == study.name and session['SessionID'] == f'ses-EPII{epi}T1I{t1}'
         for role, image, counterpart in [('FMRI', epi, t1), ('T1', t1, epi)]:
             scan = session[role]
+            assert 'SeriesInstanceUID' not in scan
             assert (scan['ImageID'], scan['StudyDate']) == (image, date)
             stem = root / safe_relative(scan['OriginalStem'])
             dest = bids / safe_relative(scan['BIDSStem'])

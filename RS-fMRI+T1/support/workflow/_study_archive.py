@@ -281,7 +281,7 @@ def archive_binding(root, people, shared, datasets):
             and digest(receipt) == expected, 'Binding receipt changed or redirected.')
     proof = load(receipt)
     inputs = proof['inputs']
-    if any((d / VERIFICATION).is_file() for d in datasets.values()):
+    if 'preparation_0' in inputs or any((d / VERIFICATION).is_file() for d in datasets.values()):
         from support.pipeline._shared import proof_files
         proof_files(receipt)
         proof_files(inputs['pairing_receipt']['path'])
@@ -320,6 +320,11 @@ def archive_binding(root, people, shared, datasets):
         raw = dataset / rel
         fixed = receipt.parent / 'metadata' / rel
         before, after = hashes['original_json_sha256'], hashes['repaired_json_sha256']
+        if by_path.get(str(raw)) == after and not fixed.exists():
+            require(raw.resolve() == raw, 'Redirected repaired BOLD sidecar.')
+            require(digest(raw) == after, 'Repaired sidecar differs from the binding.')
+            bundle.expected['bids/' + name] = after
+            continue
         require(raw.resolve() == raw and by_path.get(str(raw)) == before and by_path.get(str(fixed)) == after,
                 'Prepared sidecar does not match the binding.')
         keep(bundle, Path('metadata') / rel, dict(path=fixed, sha256=after))

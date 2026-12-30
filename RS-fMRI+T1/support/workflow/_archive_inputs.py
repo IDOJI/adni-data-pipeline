@@ -24,7 +24,7 @@ def participant_inputs(data, participant):
                 timing_sources=data['timing_sources'])
 
 
-def validate_inputs(data, participant, mapping_hash):
+def validate_inputs(data, participant, mapping_hash, sidecars):
     """Require exactly the selected pairs and their own source records in each package."""
     ptid = participant['SubjectID']
     sessions = {s['SessionID']: s for s in participant['Sessions']}
@@ -40,12 +40,17 @@ def validate_inputs(data, participant, mapping_hash):
         recorded = session.get('Source', {}).get('SelectionSHA256')
         require(not recorded or recorded == selection, f'Step 1 selection differs for {ptid}.')
     images = {r['IMAGE_ID']: r for r in data['images']}
+    uids = {}
     require(len(images) == len(data['images']) and images.keys() == scans.keys(),
             f'Missing or unexpected selected scans for {ptid}.')
     for iid, (scan, modality) in scans.items():
         row = images[iid]
+        uid = scan.get('SeriesInstanceUID')
+        if uid is None:
+            uid = sidecars['bids/' + scan['BIDSStem'] + '.json']['SeriesInstanceUID']
+        uids[iid] = uid
         require((row['PTID'], row['MODALITY'], row['MRI_STUDY_DATE'], row['SERIES_UID']) ==
-                (ptid, modality, scan['StudyDate'], scan['SeriesInstanceUID'])
+                (ptid, modality, scan['StudyDate'], uid)
                 and row.get('SOURCE_QC_STATUS', 'pass') == 'pass'
                 and true(row['PAIR_SELECTED']) and row['DOWNLOAD_TIER'] == 'source_qc_pass',
                 f'Selection identity or QC differs for I{iid}.')
@@ -69,7 +74,7 @@ def validate_inputs(data, participant, mapping_hash):
                 f'Missing or unexpected {field} for {ptid}.')
     for row in data['ages'] + data['quality']:
         scan = scans[row['IMAGE_ID']][0]
-        require((row['MRI_STUDY_DATE'], row['SERIES_UID']) == (scan['StudyDate'], scan['SeriesInstanceUID']),
+        require((row['MRI_STUDY_DATE'], row['SERIES_UID']) == (scan['StudyDate'], uids[row['IMAGE_ID']]),
                 f'Scan age or quality identity differs for {ptid}.')
     require(len(data['quality']) == len(epis) and all(
         row['QC_STATUS'] == 'pass' and row.get('SOURCE_QC_STATUS', 'pass') == 'pass'
@@ -110,7 +115,9 @@ def add_inputs(dataset, people):
         record = dict(version=1, mapping_sha256=bundle.expected[name],
                       verification_sha256=description.get('ADNIVerificationSHA256'),
                       **participant_inputs(data, participant))
-        validate_inputs(record, participant, bundle.expected[name])
+        sidecars = {key: read_json(path) for key, (path, *_) in bundle.files.items()
+                    if key.startswith('bids/' + sub + '/ses-') and key.endswith('.json')}
+        validate_inputs(record, participant, bundle.expected[name], sidecars)
         bundle.meta['step4a'] = record
 
 

@@ -2,7 +2,7 @@
 
 ## Use the recorded pairs
 
-Step 3 verifies the hash of `sourcedata/conversion/pair-records.json` and checks the participant, modality, Image ID and acquisition date against the files. It keeps the selected EPI–T1w pairs, including pairs acquired on different days. The [Step 3 verification record](../README.md#output) preserves those decisions for Step 4A.
+Step 3 reads the Step 1 selection receipt and checks each participant, modality, Image ID and acquisition date against the Step 2 files. It keeps the selected EPI–T1w pairs, including pairs acquired on different days. Each participant mapping records the selected pairs and the selection receipt path and hash for Step 4A.
 
 ## Pair scans by filename
 

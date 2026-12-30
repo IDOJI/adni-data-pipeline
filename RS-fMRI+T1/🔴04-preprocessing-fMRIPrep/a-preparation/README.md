@@ -19,7 +19,7 @@ Hold the pair if any of these checks fail
 
 ## 🟩 Input
 
-Use the [Step 3 dataset](../../🔴03-bids/README.md#output) or the [BIDS dataset rebuilt from participant ZIPs](../../🔴06-archive-merge/docs/06_00_archive.md#reprocess-from-participant-zips). Both include the images, participant mappings, `dataset_description.json` and `adni_verification.json`.
+Use the [Step 3 dataset](../../🔴03-bids/README.md#output) and the Step 1 selection receipt. The default receipt is `Step01_selection/images/07.run-manifest.json`. Step 4A also recognizes the recorded Step 1 folder. For a [BIDS dataset rebuilt from participant ZIPs](../../🔴06-archive-merge/docs/06_00_archive.md#reprocess-from-participant-zips), use the portable verification records in that dataset.
 
 <a id="run"></a>
 
@@ -29,7 +29,7 @@ Use the [Step 3 dataset](../../🔴03-bids/README.md#output) or the [BIDS datase
 - `ADNI_WORK_DIR` — The full path to the private study folder from Step 0. After a ZIP merge, use the Step 6 output path, such as `/path/to/adni-work/Reprocess`.
 - `STEP_NAME` — The folder name for the readiness checks and records used by Step 4B. Use `Step04A_preparation` by default and keep the same name for retries.
 
-Step 4A finds `bids/` in a merged study and checks each session against its batch records. If the study has several BIDS folders, append `--bids "$ADNI_WORK_DIR/Step03_BIDS"` with the folder you want to use.
+Step 4A finds `bids/` in a merged study and checks each session against its batch records. If the study has several BIDS folders, append `--bids "$ADNI_WORK_DIR/Step03_BIDS"` with the folder you want to use. To select another Step 1 receipt, append `--selection "/path/to/07.run-manifest.json"`.
 
 ```sh
 REPO="/path/to/adni-data-pipeline"

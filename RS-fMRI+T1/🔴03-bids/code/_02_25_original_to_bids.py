@@ -8,9 +8,9 @@ import re
 import shutil
 
 from support.pipeline import _scan_contract as conversion
-from support.pipeline._participant_metadata import (MAPPING_IGNORE, VERIFICATION, selection_records, mapping_path, paired_metadata,
+from support.pipeline._participant_metadata import (MAPPING_IGNORE, mapping_path, paired_metadata,
                                                     participant_records, read_participant)
-from support.pipeline._shared import REPO, new_output, read, read_json, resident, sha, write
+from support.pipeline._shared import REPO, new_output, proof_files, read, read_json, resident, sha
 from support.start._events import ExecutionEvents
 
 EVIDENCE = conversion.EVIDENCE
@@ -111,11 +111,19 @@ def verified_selection(study, original, step2):
         if not receipt.is_file():
             return None
         try:
-            verified = selection_records(receipt)
+            digest = sha(receipt)
+            proof = proof_files(receipt)
         except json.JSONDecodeError:
             if step2:
                 raise
             return None  # An unreadable selection cannot verify a standalone import.
+        if proof.get('kind') != conversion.SELECTION_VERSION:
+            return None
+        images = conversion.selected_rows(proof)
+        verified = dict(images=images, pairs=conversion.pair_mapping(proof, images),
+                        selection_sha256=digest, selection=str(receipt))
+        if sha(receipt) != digest:
+            raise ValueError('Selection changed during BIDS conversion.')
     if verified and step2 and verified['selection_sha256'] != step2['selection_sha256']:
         raise ValueError('Selection differs from the verified conversion.')
     return verified
@@ -208,14 +216,9 @@ def source_files(original, rows, events):
     return files, sources, sidecars, step2
 
 
-def write_bids_metadata(dataset, scans):
-    for (sub, ses), files in scans.items():
-        write(dataset / sub / ses / f'{sub}_{ses}_scans.tsv', files)
+def write_bids_metadata(dataset):
     conversion.save(dataset / 'dataset_description.json', dict(Name='ADNI resting-state study', BIDSVersion='1.10.0',
          DatasetType='raw', GeneratedBy=[{'Name': conversion.GENERATOR}]))
-    (dataset / 'README').write_text(
-        'Each session contains resting BOLD and T1w scans identified by their ADNI Image IDs. '
-        'See sub-<id>/sub-<id>_mapping.json for the session mapping and acquisition dates.\n')
     (dataset / '.bidsignore').write_text(MAPPING_IGNORE)
 
 
@@ -230,7 +233,6 @@ def copy_verified(source, target, digest, events):
 
 def prepare_layout(original, dataset, pairs, sources, sidecars, step2, batch_id, events, verified):
     """Build each session from the verified Step 2 images and metadata."""
-    scans = defaultdict(list)
     records = []
     for number, (epi, t1) in enumerate(pairs, 1):
         sub = 'sub-' + epi['PTID'].replace('_', '')
@@ -245,23 +247,19 @@ def prepare_layout(original, dataset, pairs, sources, sidecars, step2, batch_id,
             published = stem.with_suffix('.json')
             copy_verified(source.with_suffix('.nii.gz'), dataset / image, sources[iid]['NIFTI_SHA256'], events)
             meta = paired_metadata(sidecars[iid], row, counterpart['IMAGE_ID'])
+            if sources[iid]['SERIES_UID']:
+                meta['SeriesInstanceUID'] = sources[iid]['SERIES_UID']
             conversion.save(dataset / published, meta)
-            scans[sub, ses].append(dict(filename=str(image.relative_to(Path(sub, ses)))))
             records.append(dict(sources[iid], BIDS_NIFTI=str(image),
                                 CONVERTED_JSON_SHA256=sha(dataset / published)))
         events.emit('copy', 'Copy BIDS sessions', completed=number, total=len(pairs), images=len(records))
-    write_bids_metadata(dataset, scans)
-    source = dict(Step2Root=str(original), SelectionReceipt=(step2 or {}).get('selection'),
-                  SelectionSHA256=(step2 or {}).get('selection_sha256'))
+    write_bids_metadata(dataset)
+    selection = step2 or verified or {}
+    source = dict(Step2Root=str(original), SelectionReceipt=selection.get('selection'),
+                  SelectionSHA256=selection.get('selection_sha256'))
     participants = participant_records(records, batch_id, source=source)
     for sub, data in participants.items():
         conversion.save(dataset / mapping_path(sub), data)
-    if verified:
-        mappings = {sub: sha(dataset / mapping_path(sub)) for sub in participants}
-        conversion.save(dataset / VERIFICATION, dict(version=1, mappings=mappings, **verified))
-        description = dataset / 'dataset_description.json'
-        conversion.save(description, dict(read_json(description), ADNIVerificationSHA256=sha(dataset / VERIFICATION)))
-        (dataset / '.bidsignore').write_text(MAPPING_IGNORE + VERIFICATION + '\n')
     return participants
 
 

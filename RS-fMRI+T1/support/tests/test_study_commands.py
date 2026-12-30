@@ -993,15 +993,7 @@ for ext in ('.nii.gz', '.json'):
     originals = {path.stem.rsplit('_I', 1)[1]: path.read_bytes() for path in nifti.glob('999_S_9999/*/*.json')}
     assert set(originals) == {'100', '200'}
     assert all('SeriesInstanceUID' not in json.loads(data) for data in originals.values())
-    if not external_bids:
-        assert not (study / 'nifti_from_dicom').exists()
-        (study / 'Step01_selection').rename(tmp_path / 'offline selection')
-        records = nifti / 'sourcedata/conversion/pair-records.json'
-        saved = records.read_bytes()
-        records.write_text(json.dumps(dict(json.loads(saved), quality=[])))
-        failed = cli('🔴03-bids/code/02_00_prepare_bids.py', study, nifti, success=False)
-        assert 'Step 2 pair records changed' in failed.stderr and not managed.exists()
-        records.write_bytes(saved)
+    assert not (nifti / 'sourcedata/conversion/pair-records.json').exists()
     cli('🔴03-bids/code/02_00_prepare_bids.py', study, nifti, *bids_args)
     assert len(list(nifti.glob('999_S_9999/*/*'))) == 4
     if external_bids:
@@ -1016,13 +1008,10 @@ for ext in ('.nii.gz', '.json'):
         assert source_json.read_bytes() == originals[iid]
         assert sha(source_json) == record['ORIGINAL_JSON_SHA256']
         assert sha(sidecar) == record['CONVERTED_JSON_SHA256']
-        assert 'SeriesInstanceUID' not in json.loads(sidecar.read_text())
+        assert json.loads(sidecar.read_text())['SeriesInstanceUID'] == '1.2.' + iid
         assert record['DICOM_MANIFEST_SHA256'] == sha(nifti / f'sourcedata/conversion/series/I{iid}.json')
     assert {r['SOURCE_IMAGE_ID']: r['NIFTI_SHA256'] for r in recorded} == {
         r['SOURCE_IMAGE_ID'].lstrip('I'): r['NIFTI_SHA256'] for r in read(tmp_path / 'hashes.csv')}
-    if not external_bids:
-        # No selection, original JSON or DICOM series files are available to Steps 4–7.
-        nifti.rename(tmp_path / 'offline conversion')
     assert 'Verified pairs: 1' in cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study, *bids_args).stdout
     assert 'Verified pairs: 1' in cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', managed).stdout
     receipt = study / '02-bids/binding/07.binding-receipt.json'
@@ -1032,11 +1021,8 @@ for ext in ('.nii.gz', '.json'):
     assert plan['session'] == 'EPII200T1I100'
     for role, iid in [('epi', '200'), ('t1', '100')]:
         effective = Path(plan[role]['BIDS_JSON_PATH'])
-        assert effective.is_relative_to(receipt.parent / 'metadata')
-        sidecar = rawdata / effective.relative_to(receipt.parent / 'metadata')
-        published = json.loads(sidecar.read_text())
-        assert 'SeriesInstanceUID' not in published
-        assert json.loads(effective.read_text()) == {**published, 'SeriesInstanceUID': '1.2.' + iid}
+        assert effective.is_relative_to(rawdata)
+        assert json.loads(effective.read_text())['SeriesInstanceUID'] == '1.2.' + iid
     assert imaging.gate.execution_session(plan) == plan['session']
     template = imaging.template('local_batch.seeded.example.json')['preprocessing_template']
     template['freesurfer_license'] = str(study / 'license.txt')
@@ -1198,24 +1184,25 @@ def test_bind_reports_unsigned_epi_and_restores_matched_mayo_direction(tmp_path,
         bound = cli(prepare, study)
         assert 'Verified pairs: 1' in bound.stdout
         assert 'EPI I201: missing or invalid PhaseEncodingDirection' in bound.stderr
-    assert before == {p: sha(p) for p in (study / 'bids').rglob('*') if p.is_file()}
+    changed = {p for p, digest in before.items() if sha(p) != digest}
+    assert changed == ({bold, study / 'bids/sub-999S9999/sub-999S9999_mapping.json'} if recover else set())
     metadata = study / '02-bids/binding/metadata'
     phase = json.loads((metadata / 'preparation.json').read_text())['phase_encoding']
     assert '201' in phase['unresolved']
     if recover:
         assert phase['repairs']['200']['mayo_direction'] == 'PA'
-        assert 'PhaseEncodingDirection' not in json.loads(bold.read_text())
+        assert json.loads(bold.read_text())['PhaseEncodingDirection'] == 'j'
     else:
         assert phase['repairs'] == {}
     assert not list(metadata.rglob('*.nii*'))
     plans = json.loads((study / '02-bids/binding/05.execution-plans.json').read_text())
     assert [plan['epi_image_id'] for plan in plans] == ['200']
     effective = Path(plans[0]['epi']['BIDS_JSON_PATH'])
-    assert effective == (metadata / bold.relative_to(study / 'bids') if recover else bold)
+    assert effective == bold
     expected = dict(meta, ADNISubjectID='999_S_9999', ImageID='200', StudyDate='2020-01-01', TaskName='rest',
                     MatchedT1ImageID='100')
     published = json.loads(bold.read_text())
-    assert published == (expected if recover else {**expected, 'PhaseEncodingDirection': 'j'})
+    assert published == {**expected, 'PhaseEncodingDirection': 'j'}
     assert json.loads(effective.read_text()) == {**expected, 'PhaseEncodingDirection': 'j'}
     assert imaging.binding.verify_plan(study / '02-bids/binding/07.binding-receipt.json', plans[0]['epi_key']) == plans[0]
     from openpyxl import load_workbook
@@ -1244,8 +1231,8 @@ def test_bind_reports_unsigned_epi_and_restores_matched_mayo_direction(tmp_path,
         with pytest.raises(ValueError, match='changed'):
             common.phase_checks(folder, {folder: key})
     if unresolved == '':
-        for path in (bold, effective, metadata / 'preparation.json',
-                     study / 'bids/adni_verification.json', metadata.parent / 'records/epi.csv'):
+        for path in (bold, metadata / 'preparation.json', study / 'Step01_selection/images/07.run-manifest.json',
+                     study / 'bids/sub-999S9999/sub-999S9999_mapping.json'):
             saved = path.read_bytes()
             path.write_bytes(saved + b'\n')
             with pytest.raises(ValueError, match='changed'):
@@ -1292,8 +1279,8 @@ def test_new_bids_destination_keeps_previous_binding(tmp_path):
         for role in ('FMRI', 'T1'):
             scan = session[role]
             assert sha(dataset / (scan['BIDSStem'] + '.json')) == scan['BIDSJSONSHA256']
-        assert all(Path(item['path']).is_relative_to(dataset) or Path(item['path']).is_relative_to(output)
-                   for item in evidence.values())
+        assert Path(evidence['pairing_receipt']['path']) == study / 'Step01_selection/images/07.run-manifest.json'
+        assert not (output / 'records').exists()
         assert not (folder / 'current.json').exists()
         assert any(item['path'] == str(mapping) for item in evidence.values())
         saved[receipt] = sha(receipt)
@@ -1576,13 +1563,11 @@ def test_standalone_original_without_stage_one(tmp_path):
         source_json = original / (scan['OriginalStem'] + '.json')
         assert sha(source_json) == scan['OriginalJSONSHA256'] == source_hashes[source_json]
     prepare = '🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py'
-    assert 'Missing Step 3 verification records' in cli(prepare, study, success=False).stderr
+    assert '07.run-manifest.json' in cli(prepare, study, success=False).stderr
     assert not (study / '02-bids/binding').exists()
     study_inputs(study)
     cli('🔴01-selection/code/01_00_select_scans.py', study)
-    assert 'Missing Step 3 verification records' in cli(prepare, study, success=False).stderr
-    cli('🔴03-bids/code/02_00_prepare_bids.py', study, '--bids', study / 'verified')
-    assert 'Verified pairs: 1' in cli(prepare, study, '--bids', study / 'verified').stdout
+    assert 'Verified pairs: 1' in cli(prepare, study).stdout
 
 
 def test_historical_original_requires_independent_evidence(tmp_path):

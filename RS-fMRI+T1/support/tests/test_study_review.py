@@ -154,8 +154,6 @@ def test_phase_review_from_bound_json_to_final_inclusion(cohort, review_module, 
         review.update(phase_review_status=decision, phase_review_reason='Reviewed acquisition evidence')
         xcpd.tsv(visual, [review])
     if direction == 'PA':
-        mayo.rename(study / 'offline.csv')
-        mayo = study / 'bids/adni_verification.json'
         original = mayo.read_bytes()
         mayo.write_bytes(original + b'\n')
         with pytest.raises(SystemExit):

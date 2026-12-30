@@ -310,9 +310,9 @@ def test_relocated_review_checks_original_execution_and_phase(tmp_path, repaired
         put(revised / 'unrelated.json', {})
         receipt = revised / receipt.name
         raw, = (study / STEP3_DIR).glob('sub-*/ses-*/func/*.json')
-        fixed = revised / 'metadata' / raw.relative_to(study / STEP3_DIR)
-        hashes = sha(raw), sha(fixed)
-        assert hashes[0] != hashes[1]
+        assert json.loads(raw.read_text())['PhaseEncodingDirection'] == 'j-'
+        assert not list((revised / 'metadata').rglob('*_bold.json'))
+        digest = sha(raw)
     plan, = json.loads((receipt.parent / '05.execution-plans.json').read_text())
     folder = study / '03-imaging'
     put(folder / 'cohort.json', dict(receipt=str(receipt), sha256=sha(receipt), epi_keys=[plan['epi_key']]))
@@ -358,11 +358,11 @@ def test_relocated_review_checks_original_execution_and_phase(tmp_path, repaired
             entries = json.loads(z.read('manifest.json'))['files']
             assert entries['evidence/02-bids/binding/07.binding-receipt.json']['sha256'] == sha(receipt)
             assert not any(p.endswith(('unrelated.json', '_bold.json')) for p in entries)
-        saved = fixed.rename(tmp_path / 'outside.json')
-        fixed.symlink_to(saved)
-        assert 'path' in archive('pack', study, '--output', tmp_path / 'redirected', fail=True)
-        fixed.unlink()
-        saved.rename(fixed)
+        saved = raw.rename(tmp_path / 'outside.json')
+        raw.symlink_to(saved)
+        assert 'redirected' in archive('pack', study, '--output', tmp_path / 'redirected', fail=True).lower()
+        raw.unlink()
+        saved.rename(raw)
     t1, = (study / STEP3_DIR).glob('sub-*/ses-*/anat/*.json')
     original = t1.read_bytes()
     t1.write_bytes(original + b'\n')
@@ -380,15 +380,14 @@ def test_relocated_review_checks_original_execution_and_phase(tmp_path, repaired
     assert read(report)[0]['phase_qc_status'] == ('restored' if repaired else 'mismatch')
     if repaired:
         assert load_workbook(dest / 'processing_master.xlsx').active['H2'].value == 'j-'
-        relocated, = (dest / 'archive-records').glob('*/999_S_9999/evidence/02-bids/binding/metadata/*/*/func/*.json')
         raw_copy = dest / 'bids' / raw.relative_to(study / STEP3_DIR)
-        assert (sha(raw_copy), sha(relocated)) == hashes
-        for path in (raw_copy, relocated):
-            saved = path.read_bytes()
-            path.write_bytes(saved + b'\n')
-            assert 'changed' in cli('🔴07-quality-control/code/06_00_review_cohort.py',
-                                    dest, 'preview', success=False).stderr
-            path.write_bytes(saved)
+        assert sha(raw_copy) == digest
+        assert not list((dest / 'archive-records').glob('*/999_S_9999/evidence/02-bids/binding/metadata/*/*/func/*.json'))
+        saved = raw_copy.read_bytes()
+        raw_copy.write_bytes(saved + b'\n')
+        assert 'changed' in cli('🔴07-quality-control/code/06_00_review_cohort.py',
+                                dest, 'preview', success=False).stderr
+        raw_copy.write_bytes(saved)
     assert read(report)[0]['provisional_status'] == 'pending_review'
     changed, = out.glob('results/*/*/s10/*/runs/*/*/derivatives/data.tsv')
     changed.write_text('edited')

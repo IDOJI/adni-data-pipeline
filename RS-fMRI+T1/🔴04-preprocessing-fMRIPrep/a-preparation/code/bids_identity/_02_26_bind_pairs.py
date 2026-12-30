@@ -1,5 +1,6 @@
 """Verify Step 1 image pairs and their prepared metadata against the original BIDS dataset."""
 from importlib import import_module
+from contextlib import ExitStack
 import sys
 from pathlib import Path
 import argparse
@@ -162,6 +163,13 @@ def bind_pairs(proof, images, epis, roots, expected, *, prepared=None, progress=
 
 
 def run(config, *, progress=None):
+    with ExitStack() as rollback:
+        summary = _run(config, rollback, progress=progress)
+        rollback.pop_all()
+        return summary
+
+
+def _run(config, rollback, *, progress=None):
     cfg = read_json(config)
     if read_json(cfg['pairing_receipt']).get('kind') != SELECTION_VERSION:
         return legacy.run(config)
@@ -183,7 +191,8 @@ def run(config, *, progress=None):
         conversion = metadata.conversion_record(dataset)
         if conversion.get('session_scheme') != 'image_ids':
             continue
-        hashes = metadata.verify_conversion(dataset, inputs['pairing_receipt'])
+        replayed = {}
+        hashes = metadata.verify_conversion(dataset, inputs['pairing_receipt'], replayed=replayed)
         if isinstance(hashes, list):
             if set(hashes) != {Path(p).resolve() for p in cfg['hash_evidence']}:
                 raise ValueError('Use all participant records from the selected BIDS dataset.')
@@ -195,7 +204,8 @@ def run(config, *, progress=None):
         for sub in conversion.get('participant_hashes', {}):
             inputs[f'participant_{i}_{sub}'] = dataset / 'sourcedata' / f'{sub}.json'
         if cfg.get('prepare_metadata'):
-            prepared, sources = metadata.prepare_metadata(dataset, prior, hashes, out)
+            prepared, sources = metadata.prepare_metadata(dataset, prior, hashes, out, rollback=rollback,
+                                                          replayed=replayed)
             inputs.update(sources)
         timing = conversion.get('philips_nfq')
         if timing and timing.get('path'):

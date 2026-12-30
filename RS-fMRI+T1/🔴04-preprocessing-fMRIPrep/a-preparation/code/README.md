@@ -3,7 +3,7 @@
 | Origin<br>🟢 statMIND<br>🟡 Project | Script | Use | Role |
 |:---:|---|---|---|
 | 🟡 | [03_00_prepare.py](03_00_prepare.py) | **Default** · entry point | [Recover missing metadata and decide pair readiness.](#script-03-00) |
-| 🟡 | [_02_29_prepare_metadata.py](_02_29_prepare_metadata.py) | **Default** · Step 4A | [Verify JSON records and prepare sidecar copies.](#script-02-29) |
+| 🟡 | [_02_29_prepare_metadata.py](_02_29_prepare_metadata.py) | **Default** · Step 4A | [Verify JSON records and update image metadata.](#script-02-29) |
 | 🟡 | [_02_28_recover_timing.py](_02_28_recover_timing.py) | **Default** · Philips timing | [Check the NFQ match and derive slice timing.](#script-02-28) |
 | 🟡 | [_02_26_bind_pairs.py](bids_identity/_02_26_bind_pairs.py) | **Default** · Step 4A | [Verify the selected pairs.](#script-02-26) |
 | 🟡 | [_02_20_bind_images.py](bids_identity/_02_20_bind_images.py) | **Default** · Step 4A | [Check image identity and hashes.](#script-02-20) |
@@ -15,13 +15,13 @@
 
 ## 🟩 [03_00_prepare.py](03_00_prepare.py)
 
-Read the Step 3 participant mappings and verification records. Recover supported metadata and write a readiness decision for every pair. Step 4B reads `07.binding-receipt.json`.
+Read the Step 3 participant mappings and Step 1 selection and QC records. Recover supported metadata in the BOLD sidecars and write a readiness decision for every pair. Step 4B reads `07.binding-receipt.json`.
 
 <a id="script-02-29"></a>
 
 ## 🟩 [_02_29_prepare_metadata.py](_02_29_prepare_metadata.py)
 
-Check the BIDS file hashes and reciprocal Image IDs. Write verified corrections under `metadata/` in the binding folder.
+Check the BIDS file hashes and reciprocal Image IDs. Write verified corrections to the image JSON and record the changes in `metadata/preparation.json` in the binding folder.
 
 <a id="script-02-28"></a>
 
