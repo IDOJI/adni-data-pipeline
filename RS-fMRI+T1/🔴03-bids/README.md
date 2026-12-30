@@ -44,20 +44,14 @@ Fields vary by scanner and sequence. Step 3 reads the subject ID, date and Image
 
 ## 🟩 Run
 
-Use the same `BASE_DIR` as Step 2. Step 3 reads the input folder recorded in `metadata/nifti.json`. Set `STEP_NAME` to a new or empty folder inside the study.
+Run from the repository root. Set `ADNI_WORK_DIR` to the study folder you used in Step 2. Step 3 reads `metadata/nifti.json` there and writes to `$ADNI_WORK_DIR/$STEP_NAME`. Choose a new or empty folder for the output.
 
 ```sh
-# 1. Set the common parent directory
-BASE_DIR="/path/to/parent"
-
-# 2. Set the repository, study and output folder name
-REPO="$BASE_DIR/adni-data-pipeline"
-ADNI_WORK_DIR="$BASE_DIR/adni-work"
+ADNI_WORK_DIR="/path/to/adni-work"
 STEP_NAME="Step03"
 
-# 3. Build the BIDS dataset
-"$REPO/RS-fMRI+T1/.venv/bin/python" \
-  "$REPO/RS-fMRI+T1/🔴03-bids/code/02_00_prepare_bids.py" \
+./RS-fMRI+T1/.venv/bin/python \
+  "RS-fMRI+T1/🔴03-bids/code/02_00_prepare_bids.py" \
   "$ADNI_WORK_DIR" --bids "$ADNI_WORK_DIR/$STEP_NAME"
 ```
 
