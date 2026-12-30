@@ -918,7 +918,7 @@ for ext in ('.nii.gz', '.json'):
     assert all('SeriesInstanceUID' not in json.loads(data) for data in originals.values())
     if not external_bids:
         assert not (study / 'nifti_from_dicom').exists()
-    cli('🔴03-bids/code/02_00_prepare_bids.py', study, *bids_args)
+    cli('🔴03-bids/code/02_00_prepare_bids.py', study, nifti, *bids_args)
     assert len(list(nifti.glob('999_S_9999/*/*'))) == 4
     if external_bids:
         managed.symlink_to(rawdata, target_is_directory=True)

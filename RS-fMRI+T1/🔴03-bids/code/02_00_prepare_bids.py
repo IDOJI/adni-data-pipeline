@@ -34,8 +34,10 @@ def bids(args):
     original = input_folder(study, args.nifti_dir)
     destination = args.bids.expanduser().absolute() if args.bids else None
     if destination is None:
-        # Keep the earlier layout for standalone inputs in the study root or nifti_from_dicom.
+        # A custom input folder does not change an existing study's legacy BIDS layout.
         numbered = original.parent == study and original.name != 'nifti_from_dicom'
+        if numbered and (study / '02-bids').is_dir():
+            numbered = bids_state_dir(study) == study / 'metadata'
         destination = study / (STEP3_DIR if numbered else 'bids')
     state = bids_state_dir(study, output=destination)
     if (study / 'metadata').is_symlink():
