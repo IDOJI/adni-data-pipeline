@@ -72,6 +72,8 @@ review_cohort iqms && review_cohort preview
 
 ## 🟩 Output
 
+Open [`Step07_quality-control/cross-date-pairs.tsv`](docs/06_00_review_cohort.md#cross-date-pairs) for all pairs with different acquisition dates. A negative `interval_days` means the T1w came first. A positive value means it came later. If every pair was acquired on the same day, the terminal reports zero and no file is created. Date differences alone do not exclude scans.
+
 Match EPI Image IDs to [`Step07_quality-control/inclusion/inclusion_audit.tsv`](docs/06_05_audit_eligibility.md). Keep only included runs with `INCLUSION_STATUS=eligible`. The metadata audit leaves `ANALYSIS_READY=False`.
 
 ## 🟩 Next

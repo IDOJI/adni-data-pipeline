@@ -81,6 +81,9 @@ def test_step7_terminal_iqms(cohort, monkeypatch, capsys, review_module):
     pair, = app.pairs()
     sub, ses = 'sub-999S9999', 'ses-M000'
     monkeypatch.setattr(review_module, 'qc_pairs', lambda folder, app: {pair: (sub, ses)})
+    xcpd.save(pair / 'pair_metadata.json', dict(ptid='999_S_9999', subject='999S9999',
+              execution_session_label='M000', epi_image_id='200', mt1_image_id='100',
+              epi_date='2020-02-01', mt1_date='2020-01-04'))
     for modality, name in [('func', 'bold'), ('anat', 'T1w')]:
         path = pair / 'mriqc' / sub / ses / modality / f'{sub}_{ses}_test_{name}.json'
         path.parent.mkdir(parents=True)
@@ -98,9 +101,40 @@ def test_step7_terminal_iqms(cohort, monkeypatch, capsys, review_module):
     monkeypatch.setattr(review_module.subprocess, 'run', fit)
     run('iqms')
     text = capsys.readouterr().out
+    assert read(pointer.parent / 'cross-date-pairs.tsv')[0]['interval_days'] == '-28'
     assert '2/2 IQM files (100%)' in text and 'Flagged 1' in text
     assert 'There were 3 warnings' in text and 'Warnings             3' in text
     assert text.index('Cohort MRIQC flags saved') < text.index('Success')
+
+
+def test_cross_date_report_uses_each_verified_pair_once(tmp_path, review_module, capsys):
+    from support.start._events import ExecutionEvents
+
+    events = ExecutionEvents()
+    report = tmp_path / 'cross-date-pairs.tsv'
+    pairs = {}
+    for iid, epi_day, t1_day in [('200', '2020-02-01', '2020-02-01'),
+                                 ('201', '2020-01-30', '2020-02-01'),
+                                 ('202', '2020-02-29', '2020-02-01')]:
+        pair = tmp_path / f'batch {iid}' / 'pair'
+        session = f'EPII{iid}T1I100'
+        pairs[pair] = ('sub-999S9999', 'ses-' + session)
+        xcpd.save(pair / 'pair_metadata.json', dict(ptid='999_S_9999', subject='999S9999',
+                  execution_session_label=session, epi_image_id=iid, mt1_image_id='100',
+                  epi_date=epi_day, mt1_date=t1_day))
+        if iid == '200':
+            review_module.report_cross_dates(tmp_path, pairs, events)
+            assert not report.exists()
+    review_module.report_cross_dates(tmp_path, pairs, events)
+    assert '2/3' in capsys.readouterr().out
+    assert [(r['epi_image_id'], r['t1_image_id'], r['interval_days']) for r in read(report)] == [
+        ('I202', 'I100', '-28'), ('I201', 'I100', '2')]
+    before = report.read_bytes()
+    review_module.report_cross_dates(tmp_path, dict(reversed(list(pairs.items()))), events)
+    assert report.read_bytes() == before
+    pairs.pop(pair)
+    with pytest.raises(ValueError, match='Inputs differ'):
+        review_module.report_cross_dates(tmp_path, pairs, events)
 
 
 def test_step7_terminal_clinical_audit(tmp_path, monkeypatch, capsys):

@@ -16,12 +16,20 @@ Step 7 looks up the recorded Step 6 cohort or Step 5 output automatically. To se
 
 ## Run the review in order
 
-1. Run `iqms` once to compute MRIQC flags. The README command starts `preview` after `iqms` succeeds.
+1. Run `iqms` once to compute MRIQC flags and check acquisition dates. The README command starts `preview` after `iqms` succeeds.
 2. Read `review-preview.tsv`, edit `visual_review.tsv` and repeat `preview` after each edit. See [review decisions](#review-options).
 3. When the full cohort has been reviewed, run one [finalization command](#review-options).
 4. If the finalized master includes at least one run, run `clinical` with the [clinical inputs](#clinical-inputs).
 
 To use reviewed external flags, uncomment `--mriqc-flags` in the `preview|finalize` section and set the table path. Comment out `review_cohort iqms && review_cohort preview` and run `review_cohort preview` alone. The function passes the same file to both `preview` and `finalize`.
+
+## Cross-date pairs
+
+The `iqms` command checks all pairs entering Step 7 from one study or the merged batches. Each EPI counts once, even when several EPIs share a T1w. If you supply external flags with `--mriqc-flags`, the review command performs the same check. Repeating the review reuses the same report.
+
+When dates differ, `cross-date-pairs.tsv` in the Step 7 folder lists the participant, BIDS session, both Image IDs, both dates and `interval_days` (T1w date minus EPI date). The largest absolute differences appear first. For example, a January 1 T1w paired with a January 29 EPI has an interval of −28 days.
+
+The report covers both recorded and date-based pairings before QC decisions. It omits same-day pairs and scans that never reached imaging review. It does not apply a second pairing window or change eligibility.
 
 ## Review options
 
