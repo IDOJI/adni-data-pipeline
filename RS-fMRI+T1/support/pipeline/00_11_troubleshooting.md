@@ -10,7 +10,7 @@ Use the current [stage READMEs](../../README.md#steps-and-commands) for commands
 
 ## Steps 1–3 · Selection, conversion and BIDS
 
-- **A selected Image ID is missing or held.** Check the Step 1 download candidates and extracted series folder. Review `sourcedata/conversion/conversion-audit.tsv` in the NIfTI output or BIDS dataset, plus the adjacent `series/I<number>.log`. Correct the input and use a fresh destination for a new conversion. See the [Step 2 guide](../../🔴02-dicom-to-nifti/docs/02_00_convert_dicom.md).
+- **A selected Image ID is missing or held.** Check the Step 1 download candidates and extracted series folder. Review `sourcedata/conversion/conversion-audit.tsv` in the Step 2 output, plus the adjacent `series/I<number>.log`. Correct the input and use a fresh destination for a new conversion. See the [Step 2 guide](../../🔴02-dicom-to-nifti/docs/02_00_convert_dicom.md).
 ## Step 4A · Input preparation
 
 - **A BIDS pair is on hold.** Review the [Step 4A decision](../../🔴04-preprocessing-fMRIPrep/a-preparation/docs/02_08_verify_image_pairs.md#read-the-decision) and `metadata/pipeline_errors.xlsx`. Check the [phase-encoding evidence](../../🔴04-preprocessing-fMRIPrep/a-preparation/docs/03_00_prepare.md#restore-a-missing-phase-encoding-direction) for the BOLD Image ID.

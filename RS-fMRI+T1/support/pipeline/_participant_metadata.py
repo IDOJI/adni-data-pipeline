@@ -2,11 +2,37 @@
 import re
 from pathlib import Path
 
+from support.pipeline._shared import read_json
 from support.pipeline._scan_contract import (PARTICIPANT, bids_metadata, image_id, original_stem,
                                              pair_session_id, pair_stem, scan_date)
 
 ROLES = {'FMRI': 'EPI', 'T1': 'T1'}
 HASHES = ('NiftiSHA256', 'OriginalJSONSHA256', 'BIDSJSONSHA256')
+SOURCE_FIELDS = ('Step2Root', 'SelectionReceipt', 'SelectionSHA256')
+MAPPING_IGNORE = 'sub-*/sub-*_mapping.json\n'
+
+
+def mapping_path(sub):
+    return Path(sub) / f'{sub}_mapping.json'
+
+
+def mapping_files(dataset):
+    """Locate participant records, keeping earlier BIDS datasets readable."""
+    dataset = Path(dataset)
+    current = sorted(dataset.glob('sub-*/sub-*_mapping.json'))
+    previous = sorted((dataset / 'sourcedata').glob('sub-*.json'))
+    if current and previous:
+        raise ValueError('Multiple participant mapping layouts in the same dataset.')
+    return current or previous
+
+
+def is_mapping(path):
+    parts = Path(path).parts
+    if len(parts) < 2:
+        return False
+    folder, name = parts[-2:]
+    return ((folder == 'sourcedata' and name.startswith('sub-') and name.endswith('.json'))
+            or (folder.startswith('sub-') and name == f'{folder}_mapping.json'))
 
 
 def paired_metadata(raw, row, matched_id):
@@ -35,13 +61,28 @@ def validate_participant(data):
     acquisitions = {}
     bids_hashes = set()
     for session in sessions:
-        _fields(session, ('SessionID', 'BatchID', 'FMRI', 'T1'))
+        fields = ('SessionID', 'BatchID', 'FMRI', 'T1')
+        has_source = 'Source' in session
+        _fields(session, (*fields, 'Source') if has_source else fields)
+        if has_source:
+            source = session['Source']
+            _fields(source, SOURCE_FIELDS)
+            root = source['Step2Root']
+            if (not isinstance(root, str) or not root or '..' in Path(root).parts
+                    or (not Path(root).is_absolute() and len(Path(root).parts) > 1)):
+                raise ValueError('Invalid Step 2 source folder.')
+            receipt, digest = source['SelectionReceipt'], source['SelectionSHA256']
+            if (receipt, digest) != (None, None) and (
+                    not isinstance(receipt, str) or not Path(receipt).is_absolute()
+                    or not isinstance(digest, str) or not re.fullmatch(r'[0-9a-f]{64}', digest)):
+                raise ValueError('Invalid Step 2 selection record.')
         batch = session['BatchID']
         if (not isinstance(batch, str) or not batch.strip() or batch in ('.', '..')
                 or re.search(r'[/\\\x00-\x1f]', batch)):
             raise ValueError('Invalid BatchID. Use a single batch name.')
         for role in ROLES:
-            _fields(session[role], ('ImageID', 'StudyDate', 'OriginalStem', 'BIDSStem', *HASHES))
+            fields = ('ImageID', 'StudyDate', 'OriginalStem', 'BIDSStem', *HASHES)
+            _fields(session[role], (*fields, 'SeriesInstanceUID', 'DICOMManifestSHA256') if has_source else fields)
         ses = session['SessionID']
         if ses != pair_session_id(session['FMRI']['ImageID'], session['T1']['ImageID']):
             raise ValueError('SessionID disagrees with the two Image IDs.')
@@ -58,16 +99,22 @@ def validate_participant(data):
             if any(not isinstance(scan[key], str) or not re.fullmatch('[0-9a-f]{64}', scan[key])
                    for key in HASHES):
                 raise ValueError('Invalid participant scan SHA-256.')
-            source = (modality, day, scan['NiftiSHA256'], scan['OriginalJSONSHA256'])
-            if iid in acquisitions and (role == 'FMRI' or acquisitions[iid] != source):
+            if has_source:
+                uid, digest = scan['SeriesInstanceUID'], scan['DICOMManifestSHA256']
+                if (not isinstance(uid, str) or not isinstance(digest, str)
+                        or (session['Source']['SelectionSHA256'] and not digest)
+                        or (digest and (not uid or not re.fullmatch(r'[0-9a-f]{64}', digest)))):
+                    raise ValueError('Invalid DICOM series evidence.')
+            identity = (modality, day, scan['NiftiSHA256'], scan['OriginalJSONSHA256'])
+            if iid in acquisitions and (role == 'FMRI' or acquisitions[iid] != identity):
                 raise ValueError(f'Duplicate or conflicting acquisition I{iid}.')
-            acquisitions[iid] = source
+            acquisitions[iid] = identity
             if scan['BIDSJSONSHA256'] in bids_hashes:
                 raise ValueError('Duplicate BIDS JSON hash across paired scans.')
             bids_hashes.add(scan['BIDSJSONSHA256'])
 
 
-def participant_records(evidence, batch_id):
+def participant_records(evidence, batch_id, *, source=None):
     """Group conversion evidence by participant and session, retaining each session's hashes."""
     participants, sessions = {}, {}
     for row in evidence:
@@ -77,6 +124,8 @@ def participant_records(evidence, batch_id):
             raise ValueError('Conflicting participant in conversion evidence.')
         if (sub, ses) not in sessions:
             sessions[sub, ses] = dict(SessionID=ses, BatchID=batch_id)
+            if source is not None:
+                sessions[sub, ses]['Source'] = source
             data['Sessions'].append(sessions[sub, ses])
         session = sessions[sub, ses]
         role = 'FMRI' if row['MODALITY'] == 'EPI' else 'T1'
@@ -87,6 +136,58 @@ def participant_records(evidence, batch_id):
                              BIDSStem=row['BIDS_NIFTI'].removesuffix('.nii.gz'),
                              NiftiSHA256=row['NIFTI_SHA256'], OriginalJSONSHA256=row['ORIGINAL_JSON_SHA256'],
                              BIDSJSONSHA256=row['CONVERTED_JSON_SHA256'])
+        if source is not None:
+            session[role].update(SeriesInstanceUID=row['SERIES_UID'], DICOMManifestSHA256=row['DICOM_MANIFEST_SHA256'])
     for data in participants.values():
         validate_participant(data)
     return participants
+
+
+def read_participant(path):
+    path = Path(path)
+    if path.resolve() != path:
+        raise ValueError(f'Redirected participant mapping: {path}')
+    data = read_json(path)
+    validate_participant(data)
+    sub = data['BIDSSubjectID']
+    if path.parts[-2:] not in (mapping_path(sub).parts, ('sourcedata', f'{sub}.json')):
+        raise ValueError(f'Participant mapping filename mismatch: {path}')
+    return data
+
+
+def participant_rows(path):
+    """Read one participant's sessions into the acquisition fields used by Step 4A."""
+    data = read_participant(path)
+    for session in data['Sessions']:
+        for role, modality in ROLES.items():
+            scan = session[role]
+            yield dict(SOURCE_PTID=data['SubjectID'], STUDY_DATE=scan['StudyDate'], MODALITY=modality,
+                       SOURCE_IMAGE_ID=scan['ImageID'], SERIES_UID=scan.get('SeriesInstanceUID', ''),
+                       NIFTI_SHA256=scan['NiftiSHA256'], ORIGINAL_NIFTI=scan['OriginalStem'] + '.nii.gz',
+                       BIDS_NIFTI=scan['BIDSStem'] + '.nii.gz', ORIGINAL_JSON_SHA256=scan['OriginalJSONSHA256'],
+                       CONVERTED_JSON_SHA256=scan['BIDSJSONSHA256'],
+                       DICOM_MANIFEST_SHA256=scan.get('DICOMManifestSHA256', ''))
+
+
+def participant_source(dataset):
+    """Resolve one conversion's input from its participant files. Never guess between sources."""
+    dataset = Path(dataset)
+    paths = mapping_files(dataset)
+    if not paths:
+        return {}
+    selected = None
+    for path in paths:
+        data = read_participant(path)
+        for session in data['Sessions']:
+            if 'Source' not in session:
+                raise ValueError(f'Missing Step 2 source for {path.stem}.')
+            source = session['Source']
+            original = dataset.parent / source['Step2Root']
+            if original.resolve() != original:
+                raise ValueError(f'Redirected Step 2 source: {original}')
+            current = dict(original=str(original), selection=source['SelectionReceipt'],
+                           selection_sha256=source['SelectionSHA256'])
+            if selected is not None and selected != current:
+                raise ValueError('Participant records refer to different Step 2 inputs.')
+            selected = current
+    return selected

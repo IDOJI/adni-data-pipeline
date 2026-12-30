@@ -4,7 +4,7 @@ import json
 
 import yaml
 
-from support.pipeline._participant_metadata import validate_participant
+from support.pipeline._participant_metadata import mapping_files, mapping_path, read_participant
 from support.workflow._archive_files import digest, encoded, require
 from support.workflow._archive_subjects import validate_archive_participant, validate_sidecars
 
@@ -15,7 +15,7 @@ def load_mapping(dataset, people):
     receipt = folder / 'conversion/conversion.json'
     conversion = json.loads(receipt.read_text()) if receipt.is_file() else {}
     signed = conversion.get('participant_hashes', {})
-    paths = {path.stem: path for path in folder.glob('sub-*.json')}
+    paths = {path.stem.removesuffix('_mapping'): path for path in mapping_files(dataset)}
     subjects = {b.meta['bids_subject']: b for b in people.values() if b.meta['bids_subject']}
     if signed or conversion.get('sidecar_fields_version') == 2:
         require(signed and signed.keys() == paths.keys() == subjects.keys(),
@@ -27,11 +27,10 @@ def load_mapping(dataset, people):
         fingerprint = digest(path)
         if signed:
             require(signed[sub] == fingerprint, 'Step 3 participant mapping changed.')
-        participant = json.loads(path.read_text())
-        validate_participant(participant)
+        participant = read_participant(path)
         bundle = subjects[sub]
         require(participant['BIDSSubjectID'] == sub, 'Participant mapping filename mismatch.')
-        name = f'bids/sourcedata/{sub}.json'
+        name = 'bids/' + path.relative_to(dataset).as_posix()
         bundle.add(name, path)
         bundle.expected[name] = fingerprint
         if not bundle.meta['pairs']:
@@ -91,7 +90,10 @@ def add_batch(stage, root, imaging, people, shared):
     participants, ids, commits, dates, software = {}, set(), set(), set(), {}
     resolved = {}
     for subject, bundle in people.items():
-        name = f"bids/sourcedata/{bundle.meta['bids_subject']}.json"
+        sub = bundle.meta['bids_subject']
+        name = 'bids/' + mapping_path(sub).as_posix()
+        if name not in bundle.files:
+            name = f'bids/sourcedata/{sub}.json'
         if name in bundle.files:
             participant = json.loads(bundle.files[name][0].read_text())
             participants[subject] = participant

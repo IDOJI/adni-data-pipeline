@@ -174,16 +174,18 @@ def run(config):
     for i, root in enumerate(cfg['bids_roots']):
         dataset = Path(root).resolve()
         record = dataset / EVIDENCE / 'conversion.json'
-        if not record.is_file():
-            continue
-        conversion = read_json(record)
+        conversion = metadata.conversion_record(dataset)
         if conversion.get('session_scheme') != 'image_ids':
             continue
         hashes = metadata.verify_conversion(dataset, inputs['pairing_receipt'])
-        if hashes not in inputs.values():
+        if isinstance(hashes, list):
+            if set(hashes) != {Path(p).resolve() for p in cfg['hash_evidence']}:
+                raise ValueError('Use all participant records from the selected BIDS dataset.')
+        elif hashes not in inputs.values():
             raise ValueError('Include the recorded conversion hashes for paired BIDS.')
-        inputs[f'conversion_{i}'] = record
-        inputs[f'conversion_audit_{i}'] = record.parent / 'conversion-audit.tsv'
+        if not isinstance(hashes, list):
+            inputs[f'conversion_{i}'] = record
+            inputs[f'conversion_audit_{i}'] = record.parent / 'conversion-audit.tsv'
         for sub in conversion.get('participant_hashes', {}):
             inputs[f'participant_{i}_{sub}'] = dataset / 'sourcedata' / f'{sub}.json'
         if cfg.get('prepare_metadata'):

@@ -71,8 +71,9 @@ def test_run_open_history_filter_and_download(app, tmp_path):
         app.button(key='run').click().run()
         run_id = _runs.history(study)[0]['id']
         assert wait_run(study, run_id)['status'] == 'succeeded'
-        receipt = json.loads((study / output / 'sourcedata/conversion/conversion.json').read_text())
-        assert receipt['original'] == str(study / 'Previous scans')
+        mapping = json.loads((study / output / 'sub-999S9999/sub-999S9999_mapping.json').read_text())
+        assert mapping['Sessions'][0]['Source']['Step2Root'] == str(study / 'Previous scans')
+        assert not (study / output / 'sourcedata').exists()
         app.run()
         assert app.selectbox(key='history_id').value == run_id
         assert f'{output}</span>' in console(app)

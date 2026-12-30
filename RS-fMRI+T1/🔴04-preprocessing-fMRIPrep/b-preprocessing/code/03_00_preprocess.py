@@ -19,7 +19,7 @@ def process(args):
 def main():
     cli = parser(__doc__, step='Step04B')
     cli.set_defaults(action='preprocess')
-    cli.add_argument('--binding', type=Path, help='Select a Step 4A receipt')
+    cli.add_argument('--binding', type=Path, help='Step 4A receipt (default: the only Step 4A binding)')
     cli.add_argument('--bids', type=Path, help='Check the binding against this BIDS directory')
     cli.add_argument('--pairs', type=Path, help='One verified EPI key per line')
     resource_options(cli).add_argument('--jobs', type=int, metavar='N', help='Run N pairs concurrently')

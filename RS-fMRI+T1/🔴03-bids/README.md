@@ -69,8 +69,6 @@ PREVIOUS_STEP="Step02"
   --bids "$ADNI_WORK_DIR/$STEP_NAME"
 ```
 
-Step 3 checks the [input files](docs/02_00_prepare_bids.md#choose-the-input) and records the path to the Step 2 folder in `sourcedata/conversion/conversion.json`.
-
 <a id="output"></a>
 
 ## 🟩 Output
@@ -78,21 +76,14 @@ Step 3 checks the [input files](docs/02_00_prepare_bids.md#choose-the-input) and
 ### 🟨 Folder Tree
 
 ```text
-study/
-├── metadata/
-│   └── current.json                 # Active dataset and conversion record
+$ADNI_WORK_DIR/
 ├── Step02/                          # Original inputs remain here
 └── Step03/
+    ├── .bidsignore
     ├── dataset_description.json
     ├── README
-    ├── sourcedata/
-    │   ├── sub-999S0001.json        # First participant's session mapping
-    │   ├── sub-999S0002.json        # Second participant's session mapping
-    │   └── conversion/
-    │       ├── conversion.json
-    │       ├── conversion-hashes.csv
-    │       └── …
     ├── sub-999S0001/
+    │   ├── sub-999S0001_mapping.json
     │   └── ses-EPII801449T1I902451/
     │       ├── sub-999S0001_ses-EPII801449T1I902451_scans.tsv
     │       ├── func/
@@ -102,6 +93,7 @@ study/
     │           ├── sub-999S0001_ses-EPII801449T1I902451_T1w.json
     │           └── sub-999S0001_ses-EPII801449T1I902451_T1w.nii.gz
     └── sub-999S0002/
+        ├── sub-999S0002_mapping.json
         └── ses-EPII803672T1I904673/
             ├── sub-999S0002_ses-EPII803672T1I904673_scans.tsv
             ├── func/
@@ -112,7 +104,7 @@ study/
                 └── sub-999S0002_ses-EPII803672T1I904673_T1w.nii.gz
 ```
 
-Each `sourcedata/sub-<id>.json` lists one participant’s sessions. For each session, it records the batch name, the original and BIDS filenames without extensions, and the file hashes. Keep the Step 2 JSON files in place for Step 4A.
+Each `sub-<id>_mapping.json` lists that participant’s sessions, batch names, original and BIDS file paths, and hashes. `.bidsignore` excludes these mappings from BIDS validation.
 
 ### 🟨 JSON
 

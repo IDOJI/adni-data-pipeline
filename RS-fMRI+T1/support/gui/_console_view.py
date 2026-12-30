@@ -48,7 +48,7 @@ def stage_progress(status, latest):
         detail = 'Checking original scans' if kind == 'check' else 'Copying sessions'
         return fraction, detail, f'{done:,} / {total:,}  ·  {fraction}%'
     if kind == 'publish':
-        return 100, 'Publishing BIDS and checking the study record', 'Copy complete'
+        return 100, 'Publishing BIDS and checking the participant mappings', 'Copy complete'
     if kind == 'verified':
         return 100, 'Finishing the run', 'Copy complete'
     if kind == 'error':

@@ -14,8 +14,7 @@ if not __package__:
 
 ROOT = Path(__file__).resolve().parents[2]
 from support.start._step_paths import step_path
-from support.pipeline._participant_metadata import paired_metadata
-from support.pipeline._scan_contract import bids_metadata
+from support.pipeline._participant_metadata import mapping_path, paired_metadata, participant_rows
 from support.pipeline._shared import read, sha, unchanged, verify_bundle
 from support.start._study import STEP2_DIR, STEP2_DIRS, STEP3_DIR, study_bids
 verify_conversion = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code._02_29_prepare_metadata').verify_conversion
@@ -121,20 +120,16 @@ def verify(root):
 
     bids_root = study_bids(root) or root / STEP3_DIR
     evidence = verify_conversion(bids_root, receipt)
-    records = read(evidence)
+    records = [row for path in evidence for row in participant_rows(path)]
     expect('Converted images', sorted(r['SOURCE_IMAGE_ID'] for r in records), ['100', '101', '200', '201'])
-    run = binding.read_json(evidence.with_name('conversion.json'))
-    version = run['sidecar_fields_version']
-    expect('Step 3 metadata format', run['source_layout'], 'Copied')
     hashes = binding.read_json(root / 'synthetic-input-hashes.json')
     matches = {}
-    if version == 2:
-        data = binding.read_json(bids_root / 'sourcedata/sub-999S9999.json')
-        expect('Participant', data['SubjectID'], SUBJECT)
-        for session in data['Sessions']:
-            fmri, t1 = session['FMRI'], session['T1']
-            matches[fmri['ImageID']] = t1['ImageID']
-            matches[t1['ImageID']] = fmri['ImageID']
+    data = binding.read_json(bids_root / mapping_path('sub-999S9999'))
+    expect('Participant', data['SubjectID'], SUBJECT)
+    for session in data['Sessions']:
+        fmri, t1 = session['FMRI'], session['T1']
+        matches[fmri['ImageID']] = t1['ImageID']
+        matches[t1['ImageID']] = fmri['ImageID']
     source_dir = next((name for name in STEP2_DIRS if (root / name).is_dir()), STEP2_DIR)
     expect('Mapped originals', sorted(source_dir + '/' + r['ORIGINAL_NIFTI'].removesuffix('.nii.gz') + ext
                                       for r in records for ext in ('.nii.gz', '.json')), sorted(hashes))
@@ -153,7 +148,7 @@ def verify(root):
         expect('BIDS JSON hash', sha(sidecar), record['CONVERTED_JSON_SHA256'])
         row = dict(PTID=SUBJECT, IMAGE_ID=iid, MRI_STUDY_DATE=record['STUDY_DATE'], MODALITY=record['MODALITY'])
         raw = binding.read_json(original_json)
-        expected = paired_metadata(raw, row, matches[iid]) if version == 2 else bids_metadata(raw, row)
+        expected = paired_metadata(raw, row, matches[iid])
         expect('BIDS metadata', binding.read_json(sidecar), expected)
     bound = step_path(root, 'Step04A') / 'binding/07.binding-receipt.json'
     outputs = binding.proof_files(bound)['outputs']
@@ -178,7 +173,8 @@ def pilot_inputs(root, pilot):
     plan, = read(pilot / 'plan.tsv')
     expect('Synthetic pilot', (plan['reference'], plan['alternative']), ('100', '101'))
     bids = study_bids(root) or root / STEP3_DIR
-    records = read(verify_conversion(bids, step_path(root, 'Step01') / 'images/07.run-manifest.json'))
+    paths = verify_conversion(bids, step_path(root, 'Step01') / 'images/07.run-manifest.json')
+    records = [row for path in paths for row in participant_rows(path)]
     images = {row['SOURCE_IMAGE_ID']: bids / row['BIDS_NIFTI'] for row in records}
     hashes = binding.read_json(root / 'synthetic-input-hashes.json')
     source_dir = next((name for name in STEP2_DIRS if (root / name).is_dir()), STEP2_DIR)

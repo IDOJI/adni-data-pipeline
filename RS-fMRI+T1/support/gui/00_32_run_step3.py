@@ -50,12 +50,12 @@ def execute(project, folder, record, lock):
         last = next(reversed(list(events(folder, limit=65536))), {})
         record['returncode'] = process.returncode
         if process.returncode == 0 and last.get('kind') == 'verified':
-            record.update(status='succeeded', message='BIDS dataset and study record verified.')
+            record.update(status='succeeded', message='BIDS dataset and participant mappings verified.')
         elif process.returncode == 130 and last.get('kind') == 'cancelled':
             record.update(status='cancelled', message='Stopped before publication.')
         else:
             if process.returncode == 0:
-                message = 'The command exited without a verified completion event. Inspect the study record.'
+                message = 'The command exited without a verified completion event. Inspect the participant mappings.'
             elif last.get('kind') == 'error':
                 message = last['message']
             else:

@@ -11,6 +11,7 @@ import nibabel as nib
 import numpy as np
 
 from support.pipeline import _scan_contract, _scanner_evidence as scanner
+from support.pipeline._participant_metadata import participant_rows
 from support.pipeline._scan_contract import SELECTION_VERSION, pair_session_id
 from support.pipeline._shared import proof_files, read_json, resident, resident_sha as sha, true
 
@@ -53,6 +54,8 @@ def load_expected(paths):
     expected = defaultdict(list)
     for p in paths:
         rows = read_csv(p) if Path(p).suffix == '.csv' else read_json(p)
+        if isinstance(rows, dict) and 'Sessions' in rows:
+            rows = list(participant_rows(p))
         if not isinstance(rows, list):
             raise ValueError('Expected a conversion CSV or a source-mapping JSON list')
         for n, r in enumerate(rows, 1):

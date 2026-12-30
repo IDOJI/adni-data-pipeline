@@ -127,8 +127,9 @@ def test_two_real_bindings_and_incomplete_report(study, tmp_path):
                   if p.is_file()}
         assert len(copied) == 4
         subprocess.run([sys.executable, bids, root, input_root, '--bids', bids_root], check=True)
-        assert not (bids_root / 'sourcedata/conversion/original-json').exists()
-        data = json.loads((bids_root / 'sourcedata/sub-999S9999.json').read_text())
+        assert not (bids_root / 'sourcedata').exists()
+        mapping = bids_root / 'sub-999S9999/sub-999S9999_mapping.json'
+        data = json.loads(mapping.read_text())
         session, = data['Sessions']
         assert session['BatchID'] == arm
         assert session['FMRI']['ImageID'] == '200' and session['T1']['ImageID'] == plan[arm]
@@ -148,7 +149,8 @@ def test_two_real_bindings_and_incomplete_report(study, tmp_path):
                     assert sha(target) == copied[name]
                     output_inodes.add(target.stat().st_ino)
         assert mapped == set(copied) and len(output_inodes) == 2
-        for record in read(bids_root / 'sourcedata/conversion/conversion-hashes.csv'):
+        from support.pipeline._participant_metadata import participant_rows
+        for record in participant_rows(mapping):
             iid = record['SOURCE_IMAGE_ID']
             source_json = input_root / (record['ORIGINAL_NIFTI'].removesuffix('.nii.gz') + '.json')
             sidecar = (bids_root / record['BIDS_NIFTI']).with_suffix('').with_suffix('.json')

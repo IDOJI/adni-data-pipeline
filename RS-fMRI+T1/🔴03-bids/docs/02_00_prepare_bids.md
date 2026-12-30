@@ -26,13 +26,15 @@ The folder and filename must agree on participant and modality. Each `.nii.gz` n
 
 Step 3 copies the dcm2niix fields and adds `ADNISubjectID`, `ImageID` and `StudyDate` from each Step 2 filename. For example, `999_S_0001_EPI_2020-01-01_I801449` gives `999_S_0001`, `801449` and `2020-01-01`. Step 3 adds `TaskName` with value `rest` to the resting BOLD sidecar. The BOLD sidecar also records the paired T1w Image ID in `MatchedT1ImageID`. The T1w sidecar records the paired BOLD Image ID in `MatchedFMRIImageID`. A conflicting identity, date, task or matched ID stops conversion before publication.
 
-Step 3 checks each copy before publishing the complete `Step03/` directory. The `--bids` path selects a different destination. Step 3 records the actual dataset path, conversion record and its hash in `metadata/current.json`. Step 4A updates that file when preparation succeeds.
+Step 3 checks each copy before publishing the complete `Step03/` directory. Use `--bids` to choose a different destination. If the study contains multiple BIDS datasets, pass the chosen path to Step 4A with `--bids`.
 
 Keep the [Step 2 originals, participant mappings and conversion records](../../🔴06-archive-merge/docs/06_00_archive.md#batch-records) with each batch.
 
 ## Participant records
 
-Open `Step03/sourcedata/sub-999S0001.json` for the participant `999_S_0001`. The file records `SubjectID`, `BIDSSubjectID` and a `Sessions` array. Each session has a `SessionID`, a `BatchID` and two scan records named `FMRI` and `T1`. The batch name is the study folder name.
+Open `Step03/sub-999S0001/sub-999S0001_mapping.json` for participant `999_S_0001`. Each entry in `Sessions` has a `SessionID`, a `BatchID`, a `Source` record and two scans named `FMRI` and `T1`. The batch name is the study folder name.
+
+`Source.Step2Root` identifies the original input folder. For a managed Step 2 conversion, `SelectionReceipt` and `SelectionSHA256` identify the Step 1 selection. Each scan records its series UID and DICOM manifest hash when available.
 
 | Scan field | Example for the first BOLD scan |
 |---|---|
@@ -48,7 +50,7 @@ When several sessions reuse a T1w, the original hashes agree and the BIDS JSON h
 
 ## Restore names
 
-Resolve `OriginalStem` from the input directory recorded as `original` in `Step03/sourcedata/conversion/conversion.json` and `BIDSStem` from the BIDS root. Append `.nii.gz` or `.json` to each stem to locate the files. To recover a missing Step 2 NIfTI, copy its BIDS image to the original path. Restore a missing original JSON from the participant ZIP under `original/<PTID>/` or from a Step 2 backup. Check both hashes against the participant record.
+Resolve `OriginalStem` from the session’s `Source.Step2Root` and `BIDSStem` from the BIDS root. Append `.nii.gz` or `.json` to each stem to locate the files. To recover a missing Step 2 NIfTI, copy its BIDS image to the original path. Restore a missing original JSON from the participant ZIP under `original/<PTID>/` or from a Step 2 backup. Check both hashes against the participant record.
 
 ## Session layout
 
@@ -86,7 +88,7 @@ PREVIOUS_STEP="Step02"
   --bids "$ADNI_WORK_DIR/$STEP_NAME"
 ```
 
-Each destination contains its own participant files under `sourcedata/`. Earlier mappings remain in their original locations.
+Each participant folder contains its own mapping. Earlier mappings remain in their original locations.
 
 ## Source
 

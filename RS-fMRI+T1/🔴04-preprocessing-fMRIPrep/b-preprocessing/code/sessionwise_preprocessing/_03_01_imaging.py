@@ -229,9 +229,13 @@ def preprocessing_inputs(args, prior):
     if args.binding:
         return existing(args.binding), bids
 
-    recorded = read_handoff(args.study, pinned=prior.get('receipt'))
     if prior:
         return existing(prior['receipt']), bids
+    folder = step_path(args.study, 'Step04A')
+    if not folder.exists():
+        folder = bids_state_dir(args.study)
+    candidates = list(folder.glob('*/07.binding-receipt.json'))
+    recorded = None if candidates else read_handoff(args.study)
     if recorded:
         action, root, receipt = recorded
         if action != 'bind':
@@ -240,12 +244,7 @@ def preprocessing_inputs(args, prior):
             raise ValueError('The requested BIDS directory does not match the active Step 4A binding.')
         return receipt, root
 
-    # Studies prepared before the handoff record can have several reviewed revisions.
-    folder = step_path(args.study, 'Step04A')
-    if not folder.exists():
-        folder = bids_state_dir(args.study)
     default = folder / 'binding/07.binding-receipt.json'
-    candidates = list(folder.glob('*/07.binding-receipt.json'))
     if len(candidates) > 1:
         raise ValueError('Multiple Step 4A bindings including a non-default receipt. Choose one with --binding.')
     candidate = candidates[0] if candidates else default
