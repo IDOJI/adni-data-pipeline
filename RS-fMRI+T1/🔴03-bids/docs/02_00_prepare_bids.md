@@ -8,7 +8,7 @@
 
 ## Choose the input
 
-The [Run command](../README.md#run) passes the study folder first and the Step 2 results folder second. Set `INPUT_STEP_NAME` to the folder name under `ADNI_WORK_DIR`. For `/path/to/adni-work/Step2/`, use `INPUT_STEP_NAME="Step2"`. The second path (`NIFTI_DIR`) takes precedence over automatic selection. The `--bids` option sets the output path.
+The [Run command](../README.md#run) passes the study folder first and the Step 2 results folder second. Set `PREVIOUS_STEP` to the folder name under `ADNI_WORK_DIR`. For `/path/to/adni-work/Step2/`, use `PREVIOUS_STEP="Step2"`. The second path (`NIFTI_DIR`) takes precedence over automatic selection. The `--bids` option sets the output path.
 
 After a successful conversion in the study, Step 2 writes `metadata/nifti.json`. It records the study path, the conversion action, the output folder (`root`), the path to `sourcedata/conversion/conversion.json` (`receipt`) and that file’s SHA-256 hash. Step 3 checks the recorded hash when using that output. For standalone NIfTI and JSON pairs, pass the input folder directly. Step 3 can read these files without a Step 2 record.
 
@@ -72,17 +72,17 @@ Step03/
 
 ## Choose a revised BIDS destination
 
-Keep the same `REPO`, `ADNI_WORK_DIR` and `INPUT_STEP_NAME` as in the first conversion. Choose a new `STEP_NAME` to reuse the Step 2 inputs.
+Keep the same `REPO`, `ADNI_WORK_DIR` and `PREVIOUS_STEP` as in the first conversion. Choose a new `STEP_NAME` to reuse the Step 2 inputs.
 
 ```sh
 REPO="/path/to/adni-data-pipeline"
 ADNI_WORK_DIR="/path/to/adni-work"
 STEP_NAME="revised-rawdata"
-INPUT_STEP_NAME="Step02"
+PREVIOUS_STEP="Step02"
 
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
   "$REPO/RS-fMRI+T1/🔴03-bids/code/02_00_prepare_bids.py" \
-  "$ADNI_WORK_DIR" "$ADNI_WORK_DIR/$INPUT_STEP_NAME" \
+  "$ADNI_WORK_DIR" "$ADNI_WORK_DIR/$PREVIOUS_STEP" \
   --bids "$ADNI_WORK_DIR/$STEP_NAME"
 ```
 

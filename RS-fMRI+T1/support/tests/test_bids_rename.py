@@ -94,7 +94,7 @@ def test_documented_run_needs_only_bids_code_and_shared_helpers(tmp_path, input_
     (study / destination).mkdir()
     command = documented_command().replace('REPO="/path/to/adni-data-pipeline"', 'REPO=' + shlex.quote(str(repo)))
     command = command.replace('ADNI_WORK_DIR="/path/to/adni-work"', 'ADNI_WORK_DIR=' + shlex.quote(str(study)))
-    command = command.replace('INPUT_STEP_NAME="Step02"', 'INPUT_STEP_NAME=' + shlex.quote(input_name))
+    command = command.replace('PREVIOUS_STEP="Step02"', 'PREVIOUS_STEP=' + shlex.quote(input_name))
     if destination != STEP3_DIR:
         command = command.replace('STEP_NAME="Step03"', 'STEP_NAME=' + shlex.quote(destination))
     result = subprocess.run(['bash', '-eu', '-c', command], cwd=tmp_path, env=dict(os.environ, PYTHONPATH=''),

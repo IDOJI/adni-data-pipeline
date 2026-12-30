@@ -49,17 +49,17 @@ Step 3 reads the NIfTI images and JSON files from the input folder you choose an
 - **`REPO`** · The full path to `adni-data-pipeline/`.
 - **`ADNI_WORK_DIR`** · The folder that contains your Step 2 results. For example, if your files are in `/path/to/adni-work/Step2/`, use `/path/to/adni-work`.
 - **`STEP_NAME`** · The output folder name. Use `Step03` or choose another name. The folder must be new or empty.
-- **`INPUT_STEP_NAME`** · The folder name you used for `STEP_NAME` in Step 2. For the path above, set `INPUT_STEP_NAME="Step2"`.
+- **`PREVIOUS_STEP`** · The folder name you used for `STEP_NAME` in Step 2. For the path above, set `PREVIOUS_STEP="Step2"`.
 
 ```sh
 REPO="/path/to/adni-data-pipeline"
 ADNI_WORK_DIR="/path/to/adni-work"
 STEP_NAME="Step03"
-INPUT_STEP_NAME="Step02"
+PREVIOUS_STEP="Step02"
 
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
   "$REPO/RS-fMRI+T1/🔴03-bids/code/02_00_prepare_bids.py" \
-  "$ADNI_WORK_DIR" "$ADNI_WORK_DIR/$INPUT_STEP_NAME" \
+  "$ADNI_WORK_DIR" "$ADNI_WORK_DIR/$PREVIOUS_STEP" \
   --bids "$ADNI_WORK_DIR/$STEP_NAME"
 ```
 

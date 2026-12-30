@@ -153,8 +153,8 @@ def test_stage_readme_is_a_complete_default_route(stage):
         assert blocks[0].count('/.venv/bin/python') == 1
         assert f'/{stage}/code/{STAGES[stage]}"' in blocks[0]
         if step == '3':
-            assert 'INPUT_STEP_NAME="Step02"' in blocks[0].splitlines()
-            assert blocks[0].endswith('"$ADNI_WORK_DIR" "$ADNI_WORK_DIR/$INPUT_STEP_NAME" \\\n'
+            assert 'PREVIOUS_STEP="Step02"' in blocks[0].splitlines()
+            assert blocks[0].endswith('"$ADNI_WORK_DIR" "$ADNI_WORK_DIR/$PREVIOUS_STEP" \\\n'
                                       '  --bids "$ADNI_WORK_DIR/$STEP_NAME"')
         else:
             assert blocks[0].endswith('"$ADNI_WORK_DIR" "$ADNI_WORK_DIR/$STEP_NAME"')
