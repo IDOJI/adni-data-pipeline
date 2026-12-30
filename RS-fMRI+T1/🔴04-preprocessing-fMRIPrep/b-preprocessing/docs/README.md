@@ -12,6 +12,7 @@
 
 ## 🟩 Process individual pairs or a local batch
 
+- [Inspect the full participant tree and FreeSurfer files](03_13_participant_output_tree.md)
 - [Run MRIQC for one pair and interpret cohort flags](03_02_measure_image_quality.md)
 - [Run sessionwise fMRIPrep and publish a verified pair](03_04_process_sessionwise.md)
 - [Record ANTs registration iterations](03_05_log_ants_iterations.md)
