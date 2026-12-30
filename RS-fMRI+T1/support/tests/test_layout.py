@@ -126,6 +126,10 @@ def test_stage_readme_is_a_complete_default_route(stage):
     for label in ('Run', 'Output'):
         assert f'<a id="{label.lower()}"></a>\n\n## 🟩 {label}\n' in page
     purpose, inputs, run, output, next_step = [s.partition('\n')[2].strip() for s in sections]
+    if stage == '🔴04-preprocessing-fMRIPrep/a-preparation':
+        purpose, separator, tree = purpose.partition('\n\n```text\n')
+        assert separator and tree.endswith('\n```')
+        assert '├── Scanner details' in tree and '└── BOLD slice timing' in tree
     assert purpose.endswith('.') and '\n' not in purpose and '. ' not in purpose
     assert inputs and output and '`' in output
     if stage == ALL_STAGES[-1]:

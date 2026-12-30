@@ -2,7 +2,20 @@
 
 ## 🟩 Purpose
 
-Before preprocessing, recover missing BOLD metadata from verified sources and hold any BOLD–T1w pair if the scans differ in scanner manufacturer or magnetic field strength, or if the number of BOLD slice timing values differs from the number of slices in the image.
+Recover missing BOLD metadata from verified sources and check each BOLD–T1w pair before preprocessing.
+
+```text
+Hold the pair if any of these checks fail
+├── Scanner details
+│   ├── For each scan, compare the Step 1 record from ADNI CSVs
+│   │   with the JSON metadata extracted from DICOM.
+│   ├── Compare the BOLD and T1w JSON files with each other.
+│   └── Manufacturer and field strength must match.
+│       Scanner models must also agree when recorded.
+└── BOLD slice timing
+    └── The number of SliceTiming values in the BOLD JSON
+        must equal the number of slices in the NIfTI image.
+```
 
 ## 🟩 Input
 
