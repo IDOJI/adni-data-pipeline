@@ -1,11 +1,13 @@
 """Verify the normal export command with signed synthetic imaging derivatives."""
 from importlib import import_module
 from pathlib import Path
+import runpy
 import subprocess
 import sys
 
 import numpy as np
 import pandas as pd
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "support/pipeline"))
@@ -149,6 +151,30 @@ def approve(study, eligibility='eligible'):
 def export(study, *options):
     return subprocess.run([sys.executable, ROOT / "🔴08-export/code/05_00_export.py", study, *options],
                           text=True, capture_output=True)
+
+
+def test_step8_terminal_verifies_export_and_retry(tmp_path, monkeypatch, capsys):
+    pytest.importorskip("rich")
+    study, target, _ = study_fixture(tmp_path)
+    script = ROOT / "🔴08-export/code/05_00_export.py"
+    monkeypatch.setattr(sys, "argv", [str(script), str(study)])
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: True)
+    monkeypatch.setenv("TERM", "xterm-256color")
+    runpy.run_path(str(script), run_name="__main__")
+    text = capsys.readouterr().out
+    assert "ADNI Pipeline | Step 08" in text and "Reviewed 1" in text and "Eligible 1" in text
+    assert text.index("1/1 pairs (100%)") < text.index("Export verified and saved") < text.index("Success")
+    assert str(target.parent.parent) in text
+    runpy.run_path(str(script), run_name="__main__")
+    text = capsys.readouterr().out
+    assert "Rechecking existing exports" in text and "Existing export verified" in text
+    matrix, = target.glob("*/atlas-*/fc.tsv")
+    matrix.write_text("local edit")
+    with pytest.raises(SystemExit, match="1"):
+        runpy.run_path(str(script), run_name="__main__")
+    text = capsys.readouterr().out
+    assert "Failed" in text and "Success" not in text and "Saved to" not in text
+    assert matrix.read_text() == "local edit"
 
 
 def test_export_preserves_frame_ids_missing_values_and_matrix(tmp_path):
