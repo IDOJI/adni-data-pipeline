@@ -1,5 +1,6 @@
 """Build Image ID sessions and preserve the original NIfTI and JSON bytes."""
 from collections import defaultdict
+from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import hashlib
@@ -12,8 +13,10 @@ from support.pipeline import _scan_contract as conversion
 from support.pipeline._participant_metadata import (MAPPING_IGNORE, mapping_path, paired_metadata,
                                                     participant_records, read_participant)
 from support.pipeline._shared import REPO, new_output, proof_files, resident, sha
+from support.start._error_log import failure_folder, new_error_sheet
 from support.start._events import ExecutionEvents
 
+MAX_PAIR_DAYS = 28
 EVIDENCE = conversion.EVIDENCE
 original_stem = conversion.original_stem
 SUFFIXES = ('.nii.gz', '.json')
@@ -128,37 +131,59 @@ def recorded_pairs(rows, verified):
             for pair in verified['pairs']]
 
 
-def filename_pairs(rows):
-    """Resolve only pairs determined by participant, date and the files present."""
+def filename_pairs(rows, *, max_pair_days=MAX_PAIR_DAYS, skipped=None, failed_epi=None):
+    """Choose the unique closest T1w independently for each EPI in the same participant."""
+    if max_pair_days < 0:
+        raise ValueError('The maximum pairing interval must be nonnegative.')
     participants = defaultdict(list)
     for row in rows:
         participants[row['PTID']].append(row)
     for ptid, scans in participants.items():
         bold = [row for row in scans if row['MODALITY'] == 'EPI']
-        t1 = [row for row in scans if row['MODALITY'] == 'T1']
-        if not bold or not t1:
-            raise ValueError(f'Both EPI and T1 are required for {ptid}')
-        if len(t1) == 1:
-            for epi in bold:
-                yield epi, t1[0]
-            continue
-        by_date = {row['MRI_STUDY_DATE']: row for row in t1}
-        if len(by_date) != len(t1):
-            raise ValueError(f'Ambiguous T1 images on the same date for {ptid}')
-        unmatched = []
-        used = set()
+        anatomy = [(date.fromisoformat(row['MRI_STUDY_DATE']), row) for row in scans if row['MODALITY'] == 'T1']
+        if not bold and skipped is not None:
+            for _, t1 in anatomy:
+                skipped.append(f"Skipped {ptid} T1w I{t1['IMAGE_ID']}: no EPI for this participant.")
         for epi in bold:
-            day = epi['MRI_STUDY_DATE']
-            if day in by_date:
-                used.add(day)
-                yield epi, by_date[day]
+            day = date.fromisoformat(epi['MRI_STUDY_DATE'])
+            offsets = [((acquired - day).days, t1) for acquired, t1 in anatomy]
+            nearest = min((abs(delta) for delta, _ in offsets), default=None)
+            candidates = [(delta, t1) for delta, t1 in offsets if abs(delta) == nearest]
+            if nearest is not None and nearest <= max_pair_days and len(candidates) == 1:
+                yield epi, candidates[0][1]
+                continue
+            ids = ', '.join('I' + t1['IMAGE_ID'] for _, t1 in candidates)
+            if nearest is None:
+                reason = 'No T1w available for this participant.'
+            elif nearest > max_pair_days:
+                reason = f'No T1w within {max_pair_days} days of the EPI.'
             else:
-                unmatched.append(epi)
-        remaining = by_date.keys() - used
-        if len(unmatched) == len(remaining) == 1:
-            yield unmatched[0], by_date[remaining.pop()]
-        elif unmatched or remaining:
-            raise ValueError(f'Cannot uniquely pair all EPI and T1 files for {ptid}')
+                unit = 'day' if nearest == 1 else 'days'
+                reason = f'Tied nearest T1w scans at {nearest} {unit}: {ids}.'
+            if skipped is not None:
+                skipped.append(f"Skipped {ptid} EPI I{epi['IMAGE_ID']}: {reason}")
+            if failed_epi is not None:
+                dates = ', '.join(t1['MRI_STUDY_DATE'] for _, t1 in candidates)
+                gaps = (candidates[0][0] if len(candidates) == 1 else
+                        ', '.join(f'{delta:+d}' if delta else '0' for delta, _ in candidates))
+                failed_epi.append((ptid, 'I' + epi['IMAGE_ID'], day.isoformat(), ids, dates, gaps, reason))
+
+
+def write_pairing_failures(folder, rows):
+    """Write one row per unmatched EPI, keeping tied candidate details in the same order."""
+    from openpyxl.styles import Alignment
+
+    folder.mkdir(mode=0o700)
+    sheet = new_error_sheet(('Subject ID', 'EPI Image ID', 'EPI Date', 'Candidate T1 ID',
+                             'T1 Date', 'Δ Days', 'Error Message'), (18, 17, 15, 28, 29, 16, 55))
+    wrapped = Alignment(wrap_text=True, vertical='top')
+    for index, row in enumerate(rows, 2):
+        sheet.append(row)
+        for column in range(4, 8):
+            sheet.cell(index, column).alignment = wrapped
+        sheet.cell(index, 6).number_format = '+0;-0;0'
+    sheet.auto_filter.ref = sheet.dimensions
+    sheet.parent.save(folder / 'failed_scans.xlsx')
 
 
 def fingerprint(path):
@@ -250,13 +275,15 @@ def prepare_layout(original, dataset, pairs, sources, sidecars, step2, batch_id,
     return participants
 
 
-def publish_layout(dataset, destination, files, participants, *, empty_folder, events):
+def publish_layout(dataset, destination, files, participants, *, empty_folder, events, report=None):
     """Publish only a complete dataset. Never move or remove the input files."""
     for source, expected in files.items():
         events.checkpoint()
         if source.resolve() != source or fingerprint(source) != expected:
             raise ValueError(f'Input changed during BIDS conversion: {source}')
     generated = layout_files(dataset)
+    if report:
+        staged, target = report
     try:
         if destination.is_symlink() or (destination.exists() and (not empty_folder or any(destination.iterdir()))):
             raise ValueError('BIDS destination already exists')
@@ -269,7 +296,11 @@ def publish_layout(dataset, destination, files, participants, *, empty_folder, e
                 raise ValueError(f'Published dataset does not match the participant mapping for {sub}.')
         if layout_files(destination) != generated:
             raise ValueError('Published dataset does not match the staged files.')
+        if report:
+            staged.rename(target)
     except BaseException:
+        if report and not staged.exists():
+            target.rename(staged)
         if not dataset.exists():
             if layout_files(destination) != generated:
                 raise RuntimeError(f'BIDS output changed during publication. Preserve {destination}')
@@ -283,7 +314,7 @@ def layout_files(root):
     return {p.relative_to(root): fingerprint(p) for p in root.rglob('*') if p.is_file() or p.is_symlink()}
 
 
-def copy_to_bids(study, original, destination, *, batch_id=None, events=None):
+def copy_to_bids(study, original, destination, *, batch_id=None, events=None, max_pair_days=MAX_PAIR_DAYS):
     if events is None:
         events = ExecutionEvents()
     if batch_id is None:
@@ -300,6 +331,7 @@ def copy_to_bids(study, original, destination, *, batch_id=None, events=None):
     failures = step2['failures'] if step2 else []
     excluded = conversion.incomplete_participants(managed, failures, verified['images'] if verified else None)
     rows = discover_rows(original, events, excluded=excluded)
+    subjects = {row['PTID'] for row in rows}
     if excluded:
         managed = {iid: r for iid, r in managed.items() if r['SOURCE_PTID'] not in excluded}
         if verified:
@@ -307,25 +339,53 @@ def copy_to_bids(study, original, destination, *, batch_id=None, events=None):
                             pairs=[p for p in verified['pairs'] if p['subject_id'] not in excluded])
         if not rows and not managed:
             raise ValueError('No fully converted participants. Review the Step 2 conversion audit.')
-    subjects = {row['PTID'] for row in rows}
     inputs = {original / subject for subject in subjects | excluded} if original == study else {original}
-    epi = sum(row['MODALITY'] == 'EPI' for row in rows)
-    events.emit('discovery', 'Found original images', participants=len({row['PTID'] for row in rows}),
-                sessions=epi, epi=epi, t1=len(rows) - epi, images=0, completed=0, total=len(rows))
     empty_folder = destination.parent == study and destination.name != 'bids' and destination.is_dir()
     new_output(destination, inputs, allow_empty=empty_folder)
     destination.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=destination.parent, prefix='.adni-bids-') as tmp:
+        skipped, failed_epi = [], []
+        pairs = (recorded_pairs(rows, verified) if verified else
+                 list(filename_pairs(rows, max_pair_days=max_pair_days, skipped=skipped, failed_epi=failed_epi)))
+        acquisitions = {scan['IMAGE_ID'] for pair in pairs for scan in pair}
+        events.emit('discovery', 'Found original images', participants=len({bold['PTID'] for bold, _ in pairs}),
+                    sessions=len(pairs), epi=len(pairs), t1=len(acquisitions) - len(pairs),
+                    images=0, completed=0, total=len(rows))
         dataset = Path(tmp) / 'dataset'
         dataset.mkdir(mode=0o700)
         files, sources, sidecars = source_files(original, rows, events, managed)
-        pairs = recorded_pairs(rows, verified) if verified else list(filename_pairs(rows))
+        for message in skipped:
+            events.emit('warning', message, count=1)
+            if events.console is None:
+                print(message, file=sys.stderr)
+        report = None
+        if failed_epi:
+            target = failure_folder(destination)
+            if target.is_symlink():
+                raise ValueError(f'Redirected failure report folder: {target}')
+            new_output(target, inputs)
+            staged = Path(tmp) / 'report'
+            write_pairing_failures(staged, failed_epi)
+            report = staged, target
+            workbook = target / 'failed_scans.xlsx'
+        if not pairs:
+            if report:
+                events.checkpoint()
+                staged.rename(target)
+                raise ValueError(f'No unambiguous EPI–T1w pairs. Review {workbook}')
+            raise ValueError('No unambiguous EPI–T1w pairs. Check the acquisition dates and matching warnings.')
         participants = prepare_layout(original, dataset, pairs, sources, sidecars, step2, batch_id, events, verified)
-        publish_layout(dataset, destination, files, participants, empty_folder=empty_folder, events=events)
+        publish_layout(dataset, destination, files, participants, empty_folder=empty_folder, events=events,
+                       report=report)
+        if report:
+            message = f'Unmatched EPI scans: {len(failed_epi)}. See {workbook}'
+            events.emit('report', message, workbook=str(workbook))
+            if events.console is None:
+                print(message, file=sys.stderr)
         if excluded:
             message = f'Excluded {len(excluded)} participant(s) with held or missing Step 2 scans.'
             events.emit('warning', message, count=len(excluded))
             if events.console is None:
                 print(message, file=sys.stderr)
         events.emit('verified', 'Verified participant records')
-    return len(rows), destination
+    return len(acquisitions), destination
