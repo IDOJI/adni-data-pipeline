@@ -478,6 +478,24 @@ def test_session_work_cleanup_after_publication(bound_session, tmp_path, imaging
         assert postprocessing.verified_handoff(folder) == verified
 
 
+def test_xcpd_checks_step4b_path_before_registering_output(tmp_path):
+    from support.start._step_paths import register_step, step_path
+
+    entry = '🔴05-postprocessing-XCP-D/code/04_00_postprocess.py'
+    source = register_step(tmp_path, 'Step04B', tmp_path / 'Preprocessed scans')
+    source.mkdir()
+    output = tmp_path / 'Denoised scans'
+    result = cli(entry, tmp_path, '--preprocessing-dir', tmp_path / 'Other scans',
+                 '--step-dir', output, success=False)
+    assert '--preprocessing-dir' in result.stderr and str(source) in result.stderr
+    assert not output.exists() and step_path(tmp_path, 'Step05') != output
+
+    result = cli(entry, tmp_path, '--preprocessing-dir', source, '--step-dir', output,
+                 '--dry-run', success=False)
+    assert str(source / 'preprocessed-pairs.json') in result.stderr
+    assert not output.exists()
+
+
 @pytest.mark.parametrize('flag', ['--cleanup', '--cleanup-xcpd'])
 def test_xcpd_cleanup_requires_explicit_option(tmp_path, monkeypatch, capsys, flag):
     entry = LAB / '🔴05-postprocessing-XCP-D/code/04_00_postprocess.py'
