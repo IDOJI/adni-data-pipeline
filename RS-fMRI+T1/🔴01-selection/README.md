@@ -15,7 +15,7 @@ Under `$ADNI_WORK_DIR`, save the [IDA exports](docs/01_01_request_adni_access.md
 
 <a id="run"></a>
 
-## 🟩 Run
+## 🟩 Run 💝
 
 - `REPO` — The full path to the `adni-data-pipeline/` repository from Step 0.
 - `ADNI_WORK_DIR` — The full path to the private study folder from Step 0. It contains `collections/` and `LONI_download/clindata/`.

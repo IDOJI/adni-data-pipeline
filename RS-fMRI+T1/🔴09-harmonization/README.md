@@ -12,7 +12,7 @@ For a merged cohort, use the joint Step 7 finalization and the original XCP-D re
 
 <a id="run"></a>
 
-## 🟩 Run
+## 🟩 Run 💝
 
 - `REPO` — The full path to the `adni-data-pipeline/` repository from Step 0.
 - `ADNI_WORK_DIR` — The full path to the study folder or batch parent used in Step 7.

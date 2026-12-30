@@ -24,7 +24,7 @@ Check `decision` and `reason` in the [BOLD image record](docs/03_00_preprocess.m
 
 <a id="run"></a>
 
-## 🟩 Run
+## 🟩 Run 💝
 
 - `REPO` — The full path to the `adni-data-pipeline/` repository from Step 0.
 - `ADNI_WORK_DIR` — The study folder containing `Step03_BIDS/`. For multiple datasets, append `--bids "$ADNI_WORK_DIR/Step03_BIDS"` with the folder you want to use.

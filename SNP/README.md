@@ -18,7 +18,9 @@ python3 04_workflow/snp.py doctor
 
 Prepare PLINK BED/BIM/FAM files per batch, sex metadata and the reference files listed in [installation and inputs](06_docs/installation.md#inputs). Use a [separate workflow for chromosome X](06_docs/chromosome_x.md).
 
-## 🟩 Run
+<a id="run"></a>
+
+## 🟩 Run 💝
 
 For ADNI data, [configure your runtime and paths](06_docs/installation.md#1-configure-paths). Verify the array and genome build for each delivery, including ADNI4. Process batches separately through post-imputation QC. A command plan only previews the commands.
 

@@ -10,7 +10,7 @@ Use XCP-D to denoise eligible BOLD runs and compute regional measures and functi
 
 <a id="run"></a>
 
-## 🟩 Run
+## 🟩 Run 💝
 
 - `REPO` — The full path to the `adni-data-pipeline/` repository from Step 0.
 - `ADNI_WORK_DIR` — The full path to the study folder containing the Step 4B results.
