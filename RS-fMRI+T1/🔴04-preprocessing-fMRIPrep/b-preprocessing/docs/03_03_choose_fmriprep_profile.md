@@ -1,6 +1,6 @@
 # Choosing an fMRIPrep profile
 
-Use the **sessionwise profile** for [Step 4A verified pairs](../../a-preparation/docs/02_08_verify_image_pairs.md). The volume-only pilot has a separate input layout, output space and denoising model.
+Choose a profile by output and input layout. [Step 4A verified pairs](../../a-preparation/docs/02_08_verify_image_pairs.md) use the sessionwise profile.
 
 | Need | Workflow | Where to look |
 |---|---|---|
@@ -11,6 +11,6 @@ Use the **sessionwise profile** for [Step 4A verified pairs](../../a-preparation
 
 ## Interpret the outputs
 
-Both [seeded profiles](03_01_fixed_seed_settings.md) use fMRIPrep 25.2.7. It prepares the anatomy, estimates motion, handles distortion correction and aligns functional images to the anatomical reference and standard space. It writes aligned BOLD and a confounds table. XCP-D uses selected confounds to model noise. Motion correction realigns volumes in space, while framewise displacement censoring removes selected time points.
+Both [seeded profiles](03_01_fixed_seed_settings.md) use fMRIPrep 25.2.7 for spatial alignment, motion and distortion correction, and confounds. XCP-D models noise and censors time points by framewise displacement.
 
 [Esteban et al. (2019)](https://doi.org/10.1038/s41592-018-0235-4) describe the method. The [evidence review](../../../support/docs/00_09_stage_evidence.md#stage-7) distinguishes project settings from published methods. Review the images before deciding on inclusion.

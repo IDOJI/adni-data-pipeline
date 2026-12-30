@@ -4,33 +4,28 @@
 
 ## Preview the allocation
 
-Start Docker so the scheduler can read its capacity. Append `--dry-run` to the [Step 4B command](../README.md#run) to check the selected inputs and preview scheduling without starting imaging. For example, this limits automatic scheduling to two pairs.
+Start Docker and use [`--dry-run`](03_11_run_options.md) to preview scheduling. Check image digests separately.
 
-```sh
-"$REPO/RS-fMRI+T1/.venv/bin/python" \
-  "$REPO/RS-fMRI+T1/🔴04-preprocessing-fMRIPrep/b-preprocessing/code/03_00_preprocess.py" "$ADNI_WORK_DIR" \
-  --dry-run --max-jobs 2
-```
+| Preview fields | Check |
+|---|---|
+| `cpu_limits`, `cpus_per_job`, `memory_gib_per_job` | Total CPU limit and per-worker allocation |
+| `concurrent_jobs`, `available_jobs`, `limiting_factors` | Planned concurrency, available slots and bottlenecks |
 
-Review `cpu_limits`, `cpus_per_job`, `memory_gib_per_job` and `concurrent_jobs`. Compare `available_jobs` and `limiting_factors` to see what can start now. A preview does not verify the installed image digests or run the containers.
+The scheduler splits CPUs evenly and uses the first acquisition to estimate memory and disk demand. `--max-jobs` caps concurrency. `--jobs` requests a fixed count from the first batch.
 
-- **Automatic scheduling.** New studies divide CPU slots evenly among workers. The first acquisition calibrates memory and disk demand. `--max-jobs N` caps concurrency.
-- **Fixed concurrency.** `--jobs N` requests N pairs from the first batch. A new study divides its CPU and memory budget among them. Choose only one of `--jobs` and `--max-jobs`.
-- **Resource ceilings.** `--max-cpus` and `--max-memory-gib` limit total resources. System, Docker and Slurm limits, reservations and free disk space also constrain scheduling. Resumed studies retain the saved per-pair allocation.
+`--max-cpus` and `--max-memory-gib` cap total resources. Host, Docker, Slurm, reservations and free space can lower capacity. Retries reuse the saved allocation.
 
-Fixed-seed jobs use `--nprocs` for parallel tasks and one OpenMP thread per process. Check `validated_acquisitions_per_hour` in `Step04B_preprocessing-fMRIPrep/resources/*-schedule.jsonl` after processing.
+Fixed seeds use `--nprocs` and one OpenMP thread per process. Check `validated_acquisitions_per_hour` in `Step04B_preprocessing-fMRIPrep/resources/*-schedule.jsonl`.
 
 <a id="script-origins"></a>
 
 ## Read the diagrams
 
-Green nodes identify scripts from the [statMIND ADNI fMRI protocol](https://github.com/statMINDlab/ADNI_fMRI_protocol/tree/e8ed72ce1bd4e471a422ec4886ea536f5bb6f5c3), including [project adaptations](../../../support/NOTICE.md). Yellow nodes identify project code. Gray nodes show data and external tools. Solid arrows show code dependencies and dotted arrows carry data or settings. See [script inputs and outputs](../code/README.md).
+Green · [statMIND ADNI fMRI protocol](https://github.com/statMINDlab/ADNI_fMRI_protocol/tree/e8ed72ce1bd4e471a422ec4886ea536f5bb6f5c3) and [adaptations](../../../support/NOTICE.md). Yellow · project code. Gray · data and tools. Solid arrows show dependencies, dotted arrows show data or settings. [Script index](../code/README.md)
 
 ## Session workers
 
-[Sessionwise preprocessing](../code/sessionwise_preprocessing/) is the default. The [Step 4B runner](../code/README.md#script-03-01) schedules verified pairs, checks each worker’s outputs and publishes the cohort handoff.
-
-[Pair preparation](../code/bids_identity/) copies the selected BOLD and T1w pairs into isolated runtimes. The [session QC tools](../code/session_qc/) check acquisition settings at intake. These tools include code from the [statMIND ADNI fMRI protocol](https://github.com/statMINDlab/ADNI_fMRI_protocol/tree/e8ed72ce1bd4e471a422ec4886ea536f5bb6f5c3).
+The [session runner](../code/README.md#script-03-01) schedules pairs and publishes verified results. [Pair preparation](../code/bids_identity/) isolates inputs for [session QC](../code/session_qc/).
 
 [![Step 4B checks and isolates each pair, runs MRIQC and fMRIPrep, then publishes verified outputs.](../../../../.github/diagrams/03_00_code_session.png)](../../../../.github/diagrams/03_00_code_session.png)
 
@@ -46,7 +41,7 @@ Submit the [Slurm job arrays](../code/slurm/) separately and split retry candida
 
 ## Session diagnostics
 
-The [diagnostic tools](../code/diagnostics/) operate on session jobs and their execution records.
+[Diagnostic tools](../code/diagnostics/)
 
 [![Session tools log registration, recover interrupted jobs and summarize timing.](../../../../.github/diagrams/03_00_code_tools.png)](../../../../.github/diagrams/03_00_code_tools.png)
 
@@ -54,7 +49,7 @@ The [diagnostic tools](../code/diagnostics/) operate on session jobs and their e
 
 ## Volume workflow
 
-The [volume-only workflow](../code/volume_workflow/) has its own seeded runner and output checks.
+[Volume-only runner and checks](../code/volume_workflow/)
 
 [![The seeded volume runner produces derivatives for QC mosaics, header repair and output audits.](../../../../.github/diagrams/03_00_code_volume.png)](../../../../.github/diagrams/03_00_code_volume.png)
 

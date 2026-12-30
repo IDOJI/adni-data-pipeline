@@ -2,7 +2,7 @@
 
 ## Run fMRIPrep
 
-After [MRIQC and intake](03_02_measure_image_quality.md), use the same `$CFG` to preview the command. The runner mounts the verified pair read-only at `/data` and writes derivatives to `/out`.
+After [MRIQC and intake](03_02_measure_image_quality.md), preview with the same `$CFG`. The runner mounts `/data` read-only and writes to `/out`.
 
 ```sh
 python 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/bids_identity/_02_22_prepare_seeded_pair.py dry-run --stage fmriprep --config "$CFG"
@@ -14,7 +14,9 @@ Confirm the subject, session and [options](#what-the-fmriprep-options-do). Launc
 python 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/bids_identity/_02_22_prepare_seeded_pair.py run --stage fmriprep --config "$CFG"
 ```
 
-Check the native HTML report, `*_desc-preproc_bold.nii.gz` and `*_desc-confounds_timeseries.tsv` in `$CASE/derivatives/fmriprep/`. The latest fMRIPrep attempt under `$CASE/logs/` records the Docker command, source, exit code and input checks in `run.json`. Look for `execution_completed_QC_required`, `exit_code: 0` and `input_unchanged: true`. Then inspect [motion and Euler values](../../../🔴07-quality-control/docs/06_02_review_imaging_quality.md) and [retained duration](../../../🔴07-quality-control/docs/06_01_check_retained_duration.md).
+- `$CASE/derivatives/fmriprep/` · Check the HTML report, `*_desc-preproc_bold.nii.gz` and `*_desc-confounds_timeseries.tsv`.
+- `$CASE/logs/` · Verify the latest `run.json` shows `execution_completed_QC_required`, `exit_code: 0` and `input_unchanged: true`.
+- Review [motion and Euler values](../../../🔴07-quality-control/docs/06_02_review_imaging_quality.md) and [retained duration](../../../🔴07-quality-control/docs/06_01_check_retained_duration.md).
 
 <a id="what-the-fmriprep-options-do"></a>
 
@@ -31,9 +33,9 @@ Check the native HTML report, `*_desc-preproc_bold.nii.gz` and `*_desc-confounds
 | `--cifti-output 91k` | Sample BOLD at about 91,000 cortical and subcortical locations in a CIFTI dense time series (`*.dtseries.nii`). |
 | `--random-seed 1123`, `--skull-strip-fixed-seed` | Fix the run seed and brain extraction initialization. Check the extracted boundary on the T1w report. |
 
-Inspect motion estimates and corrected BOLD-to-T1w alignment in the report. Slice-timing correction requires usable `SliceTiming` acquisition times. `PhaseEncodingDirection` supplies the axis and sign for distortion correction. [fMRIPrep 25.2.7 processing details](https://fmriprep.org/en/25.2.7/workflows.html) · [Option reference](https://fmriprep.org/en/25.2.7/usage.html)
+Check motion and BOLD-to-T1w alignment. [fMRIPrep 25.2.7 processing details](https://fmriprep.org/en/25.2.7/workflows.html) · [Option reference](https://fmriprep.org/en/25.2.7/usage.html)
 
-The private pair YAML supplies `runs`, `output_spaces` and `resources`. The [command builder](../code/sessionwise_preprocessing/_03_04_run_session.py) sets the field-map policy and CIFTI request. The [seed policy](../../../support/workflow/_seed_policy.py) adds the skull-stripping flag. The manual template uses `--nprocs 2 --omp-nthreads 1 --mem-mb 4000`. See [Docker and execution controls, including `-w`, `--notrack` and `--stop-on-first-crash`](../../../🔴00-installation/docs/00_02_manual_setup.md#read-a-docker-preview).
+The YAML sets `runs`, `output_spaces` and `resources`. The [builder](../code/sessionwise_preprocessing/_03_04_run_session.py) sets field maps and CIFTI. The [seed policy](../../../support/workflow/_seed_policy.py) fixes skull stripping. Manual defaults · `--nprocs 2 --omp-nthreads 1 --mem-mb 4000`. [Docker options](../../../🔴00-installation/docs/00_02_manual_setup.md#read-a-docker-preview)
 
 ## Publish the completed pair
 
@@ -43,11 +45,11 @@ Run the [publisher](../code/sessionwise_preprocessing/_03_06_publish_pairs.py) o
 python 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_06_publish_pairs.py --root "$RESULTS"
 ```
 
-The publisher checks both runs and their inputs. It writes `pair_metadata.json` and both derivative trees under `results/<PTID>/<pair>/` using the [verified archive label](03_00_preprocess.md#pair-archives). It uses clone copies on macOS and regular copies on Linux and WSL 2. Use a filesystem supporting symbolic links and keep `runs/`, work folders and logs for [manual postprocessing](../../../🔴05-postprocessing-XCP-D/docs/04_01_denoise_and_check_results.md).
+The [archive](03_00_preprocess.md#pair-archives) contains `pair_metadata.json` and both derivative trees under `results/<PTID>/<pair>/`. Use a filesystem with symlinks. Keep `runs/`, work and logs for [manual postprocessing](../../../🔴05-postprocessing-XCP-D/docs/04_01_denoise_and_check_results.md).
 
 ## Standalone configuration
 
-If you already maintain a standalone seeded YAML, set `source_bids`, `source_manifest`, `source_phase_evidence`, `freesurfer_license` and a fresh `runtime` in your private copy. `runs` must match the actual subject/session, PTID, EPI image ID and study phase. Supply `images`, `output_spaces` and the [seeded resource settings](03_01_fixed_seed_settings.md). The input manifest and phase-evidence files must match the source. Run preparation and intake once.
+In a private YAML, set `source_bids`, `source_manifest`, `source_phase_evidence`, `freesurfer_license`, a fresh `runtime`, `images`, `output_spaces` and [resources](03_01_fixed_seed_settings.md). Match `runs` and evidence to the source subject, session, PTID, EPI ID and phase.
 
 ```sh
 export STANDALONE_CFG="$DATA/config/preprocessing-seeded.yaml"
@@ -55,7 +57,7 @@ python 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocess
 python 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_03_run_seeded_session.py --config "$STANDALONE_CFG" intake
 ```
 
-For the [standalone runner](../code/sessionwise_preprocessing/_03_03_run_seeded_session.py), `--subject` takes the bare `runs[].subject` label. The example below reads it from a single-case YAML. Review the intake decision before executing these commands. Run the second stage once MRIQC succeeds.
+Review intake. The [standalone runner](../code/sessionwise_preprocessing/_03_03_run_seeded_session.py) takes the bare `runs[].subject` label. Run fMRIPrep after MRIQC succeeds.
 
 ```sh
 SUB=$(python -c 'import sys,yaml; case, = yaml.safe_load(open(sys.argv[1]))["runs"]; print(case["subject"])' "$STANDALONE_CFG") &&

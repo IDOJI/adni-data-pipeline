@@ -4,41 +4,41 @@
 
 ## Select the dataset
 
-[Run Step 4B](../README.md#run) with a study folder containing one [Step 3 dataset](../../../🔴03-bids/README.md#output). You can also pass the `Step03_BIDS/` path directly. Step 4B checks the session paths, Image IDs and file hashes before preprocessing.
+[Run Step 4B](../README.md#run) with the study folder or its [Step 3 dataset](../../../🔴03-bids/README.md#output). Step 4B checks session paths, Image IDs and hashes.
 
-- Use `--bids "/path/to/Step03_BIDS"` to select a specific dataset. With no Step 4A records, Step 4B reads the participant mappings and image files directly from Step 3.
-- For a new run, Step 4B looks for a matching receipt in the recorded Step 4A folder, including numbered bindings and earlier study layouts. With a single match, it uses the [approved pairs](../../a-preparation/docs/02_08_verify_image_pairs.md) and checks the source and prepared hashes. A missing match, incomplete preparation or changed file stops the run.
-- Use `--binding "/path/to/07.binding-receipt.json"` to choose among several matching receipts or to use a separate binding directory outside the study. A supplied `--bids` must match the receipt.
-- For a subset, supply `--pairs "/path/to/keys.txt"` on the first run. Write one key per line, such as `999_S_9999:2020-01-01:I901234`, using the participant ID, BOLD acquisition date and BOLD Image ID.
-- A retry uses the original input list or receipt. To apply a later Step 4A preparation, start a new preprocessing run in a separate study.
-- For a license outside the study folder, supply `--license "/path/to/license.txt"`. Check [installation and images](../../../🔴00-installation/docs/step4b_mriqc_fmriprep.md) first.
+- **Step 3 only** · Use `--bids` if the study has multiple datasets.
+- **Step 4A** · Step 4B searches the recorded folder, including numbered and older bindings, for one matching [receipt](../../a-preparation/docs/02_08_verify_image_pairs.md). Missing matches, incomplete preparation or changed hashes stop the run.
+- **Multiple or external receipts** · Use `--binding` with the matching `07.binding-receipt.json`. Match any explicit `--bids` path.
+- **Subset** · On the first run, use `--pairs` with one participant ID, BOLD date and Image ID per line, e.g. `999_S_9999:2020-01-01:I901234`.
+- **Shared license** · Use `--license` with the file path. [Installation and images](../../../🔴00-installation/docs/step4b_mriqc_fmriprep.md)
 
 ## Check the BIDS session
 
-In this synthetic pair, EPI I901 was acquired on January 1 and T1w I902 on January 4. The two Image IDs identify one BIDS session even when the acquisition dates differ.
+The two Image IDs define one session even when acquisition dates differ.
 
 ```text
 Step03_BIDS/
-└── sub-999S9999/ses-EPII901T1I902/
-    ├── anat/sub-999S9999_ses-EPII901T1I902_T1w.{nii.gz,json}
-    └── func/sub-999S9999_ses-EPII901T1I902_task-rest_bold.{nii.gz,json}
+└── sub-999S9999/ses-EPII901234T1I902345/
+    ├── anat/sub-999S9999_ses-EPII901234T1I902345_T1w.{nii.gz,json}
+    └── func/sub-999S9999_ses-EPII901234T1I902345_task-rest_bold.{nii.gz,json}
 ```
 
-The participant mapping must agree with the original image files, sidecars and reciprocal Image IDs. With Step 4A, each execution plan identifies the Step 3 NIfTI and the JSON to use for that scan. A changed hash stops the run. Step 4B checks the BOLD repetition time and rejects conflicting acquisition axes with either correction setting.
+Match both images, sidecars and reciprocal IDs to the participant mapping. Step 4A plans specify the NIfTI and JSON for each scan. Step 4B checks BOLD repetition time and rejects conflicting axes.
 
 <a id="epi-correction"></a>
 
 ## Choose slice timing and EPI distortion correction
 
-With `--slice-timing-correction on` (default), Step 4B checks BOLD `SliceTiming` against the slice axis and repetition time. Missing, empty or invalid timing skips the pair before MRIQC. With `--slice-timing-correction off`, fMRIPrep receives `--ignore fieldmaps slicetiming` and Step 4B leaves the original JSON unchanged.
+Both corrections default to `on`. fMRIPrep ignores field maps.
 
-With `--epi-correction on` (default), Step 4B requests fieldmap-less SyN only for a valid BOLD `PhaseEncodingDirection` (`i`, `i-`, `j`, `j-`, `k` or `k-`). An absent direction skips SyN for that session. A malformed direction or contradictory axis skips the pair. With `--epi-correction off`, all eligible sessions run without SyN. Both settings ignore field maps. [fMRIPrep 25.2.7 options](https://fmriprep.org/en/25.2.7/usage.html)
+- `--slice-timing-correction on` requires valid `SliceTiming` for the slice axis and repetition time. Missing or invalid timing skips the pair. `off` passes `--ignore fieldmaps slicetiming`.
+- `--epi-correction on` requests SyN for `PhaseEncodingDirection` values `i`, `i-`, `j`, `j-`, `k` or `k-`. An absent direction skips SyN. A malformed direction skips the pair. `--epi-correction off` disables SyN. [fMRIPrep 25.2.7 options](https://fmriprep.org/en/25.2.7/usage.html)
 
 <a id="correction-table"></a>
 
 ### Direct Step 3 inputs and Excel entries
 
-The first two columns show `--slice-timing-correction` and `--epi-correction`. Step 4B reads the Step 3 JSON files unchanged. Both correction options default to `on`. The table assumes the pair passes all other input checks. An empty `SliceTiming` array counts as missing.
+For otherwise eligible pairs, Step 4B reads the original JSON. An empty `SliceTiming` counts as missing.
 
 | Slice timing | EPI correction | Missing BOLD metadata | Preprocessing decision | Excel worksheet |
 |---|---|---|---|---|
@@ -51,17 +51,16 @@ The first two columns show `--slice-timing-correction` and `--epi-correction`. S
 | `off` | `on` | `SliceTiming` only or neither field | Request SyN only | No entry |
 | `off` | `off` | Any combination | Continue without either correction | No entry |
 
-Each image appears on at most one worksheet. If both fields are missing, Step 4B checks whether slice timing is required first. A pair skipped before MRIQC never appears on the EPI correction worksheet.
-
-A missing `SeriesInstanceUID` on either image is allowed. Step 4B checks Image IDs, pairing and file hashes against the participant mapping. Invalid timing when required, a malformed phase direction or conflicting axes can exclude a pair. Check the [BOLD image record](#epi-correction) for these exclusions.
+Each image appears on at most one sheet. Slice timing takes priority. Missing `SeriesInstanceUID` is allowed. See the [image record](#epi-correction) for other exclusions.
 
 ### Image records
 
-For a direct Step 3 run, open `Step04B_preprocessing-fMRIPrep/images/I901234.json` for BOLD image I901234. The file includes the batch, participant, session, paired T1w Image ID, dates, BOLD JSON hash, slice timing and phase-encoding direction.
+Open `Step04B_preprocessing-fMRIPrep/images/I901234.json` for the batch, participant, session, paired T1w ID, dates, BOLD JSON hash and acquisition metadata.
 
-- `decision` records whether the pair enters preprocessing (`preprocess`) or is skipped (`skipped`).
-- `slice_timing_correction` and `epi_correction` record the requested settings. Older image records with no slice timing option used `on`. `sdc` is `syn` for a SyN request, `none` for preprocessing without correction or `null` for a skipped pair. `reason` explains a skip or omitted correction.
-- `step3-inputs.json` records the file hashes for retries. To confirm what fMRIPrep applied, read the session HTML report.
+- `decision` · `preprocess` or `skipped`. See `reason` for omissions.
+- `slice_timing_correction` and `epi_correction` · requested settings. Older records default to slice timing `on`.
+- `sdc` · `syn` (requested), `none` (disabled or omitted) or `null` (skipped pair). Verify the actual method in the HTML report.
+- `step3-inputs.json` · hashes for retries.
 
 The [Step 6 cohort merge](../../../🔴06-archive-merge/docs/06_00_archive.md#merge-into-a-fresh-cohort) restores these files under `cohort/03-imaging/images/`.
 
@@ -69,19 +68,15 @@ The [Step 6 cohort merge](../../../🔴06-archive-merge/docs/06_00_archive.md#me
 
 ## Review missing metadata in Excel
 
-For direct Step 3 runs, Step 4B writes `<STEP_NAME>_❌fail/failed_scans.xlsx` beside the selected output folder only when at least one row qualifies. Each row identifies the participant, EPI and T1w Image IDs, acquisition dates, batch and reason.
+Direct Step 3 runs write `<STEP_NAME>_❌fail/failed_scans.xlsx` beside the output folder before Docker starts if the [table](#correction-table) yields any rows. Each row lists the participant, Image IDs, dates, batch and reason.
 
-Use the [decision table](#correction-table) to identify the worksheet for each image. Disabled corrections, malformed values and other input failures do not create rows.
-
-The workbook records input decisions before Docker starts. Check `preprocessed-pairs.json` for published results. A dry run writes nothing. A retry reuses the original selection without adding duplicate rows.
+Only missing metadata for enabled corrections qualifies. Dry runs write nothing. Retries reuse the selection. Check `preprocessed-pairs.json` for published pairs.
 
 <a id="processing-order"></a>
 
 ## Follow one pair
 
-The worker mounts an isolated copy of the selected files read-only at `/data`. MRIQC and fMRIPrep use only this pair’s T1w, even if the same participant has other anatomical scans. The session intake checks acquisition settings. When Step 3 lacks the ADNI study phase, the worker records `unknown` and uses the acquisition checks for preprocessing. The strict upstream decision remains separate.
-
-Each container uses its own TemplateFlow defaults. Step 4B runs without a host cache mount or a `TEMPLATEFLOW_HOME` override.
+Each container reads one isolated pair at `/data` and uses its own TemplateFlow defaults. If Step 3 lacks the ADNI phase, intake records `unknown` and checks acquisition settings. Strict upstream eligibility remains separate.
 
 [![MRIQC checks each eligible pair. fMRIPrep processes T1w and BOLD images, aligns them and publishes the verified outputs.](../../../../.github/diagrams/03_00_preprocessing.png)](../../../../.github/diagrams/03_00_preprocessing.png)
 
@@ -91,35 +86,34 @@ Each container uses its own TemplateFlow defaults. Step 4B runs without a host c
 
 ## Resume an interrupted run
 
-Run the same command against the original study. Add `--dry-run` first to [preview resource limits](03_12_script_reference.md#resource-limits). The runner rechecks the input record and EPI keys saved in `Step04B_preprocessing-fMRIPrep/cohort.json` and reuses the per-pair allocation. Keep both original correction settings. Use a fresh study for a different cohort or correction setting.
+Retry the original command with the same corrections. Use `--dry-run` to [preview resources](03_12_script_reference.md#resource-limits). Step 4B checks `cohort.json` and reuses the recorded inputs and allocation. Use a fresh study for new pairs, preparation or corrections.
 
-- **Held at intake.** Check `Step04B_preprocessing-fMRIPrep/cases/I901/pair/processing/results/step5/intake_decisions.tsv` for `phase_supported_upstream` and `failed_checks`. A held pair stays outside the published set.
-- **Failed attempt.** Inspect the latest `run.json` and `console.log` under the case’s `pair/processing/logs/`. Correct the failure before retrying. If the cache signature differs, preserve the cache and check the recorded inputs and settings before starting a fresh study. The worker checks completed stages and retries a failed stage.
-- **Uncertain container state.** Check Docker and the attempt log before starting another worker. A running or unresolved record stops a retry. Preserve the lock, logs and cache while investigating. The [queue service](../../../support/workflow/_00_07_queue_service.py) uses the [session observer](../code/sessionwise_preprocessing/_03_05_observe_session.py) to recover a live container or a preserved exit receipt after losing its host runner.
+- **Held** · Check `cases/I901234/pair/processing/results/step5/intake_decisions.tsv` for `phase_supported_upstream` and `failed_checks`. Held pairs stay unpublished.
+- **Failed** · Check the latest `run.json` and `console.log` in `pair/processing/logs/`. Fix the cause before retrying. Preserve mismatched caches and verify inputs and settings.
+- **Unresolved** · Check Docker and the attempt log. Keep locks, logs and caches. The [queue](../../../support/workflow/_00_07_queue_service.py) uses the [observer](../code/sessionwise_preprocessing/_03_05_observe_session.py) to recover live containers or exit receipts.
 
 <a id="pair-archives"></a>
 
 ## Locate the published pair
 
-In `Step04B_preprocessing-fMRIPrep/preprocessed-pairs.json`, `acquisitions` records held and published cases. Only published pairs appear in `pairs`. Each `Step04B_preprocessing-fMRIPrep/results/<PTID>/<pair>/` link points to the case archive with `pair_metadata.json`, `mriqc/` and `fmriprep/`. The example pair is `EPII901T1I902`. Older date-based archives use `EPI_YYYYMMDD_MT1_YYYYMMDD`.
+In `preprocessed-pairs.json`, `acquisitions` includes held cases. `pairs` lists published pairs only.
 
-In `Step04B_preprocessing-fMRIPrep/derivatives/fmriprep/`, open the participant HTML index for each session’s original report and figures. Find functional data and T1w reconstructions under `sub-999S9999/ses-EPII901T1I902/{func,anat}/` and [FreeSurfer outputs](https://github.com/nipreps/fmriprep/blob/25.2.7/fmriprep/workflows/base.py) under `sourcedata/freesurfer/sub-999S9999_ses-EPII901T1I902/`.
+- `results/<PTID>/<pair>/` links to `pair_metadata.json`, `mriqc/` and `fmriprep/`. Example · `EPII901234T1I902345`. Older archives use `EPI_YYYYMMDD_MT1_YYYYMMDD`.
+- `derivatives/fmriprep/` contains participant HTML reports, session `func/` and `anat/` data, and [FreeSurfer outputs](https://github.com/nipreps/fmriprep/blob/25.2.7/fmriprep/workflows/base.py) under `sourcedata/freesurfer/`.
 
-The intake code uses the execution label in its internal `VISCODE` column. For clinical joins, use the EPI Image ID and date in the Step 3 participant mapping. Clinical codes such as `bl` or `m24` come from study records.
+For clinical joins, use the Step 3 EPI Image ID and date. Intake `VISCODE` holds the execution label. Get clinical codes from study records.
 
 <a id="cleanup-work"></a>
 
 ## Remove intermediate files
 
-By default, Step 4B keeps both work directories for reuse or [archiving with `--include-work`](../../../🔴06-archive-merge/docs/06_00_archive.md). To free space for the next job, choose one option when [starting Step 4B](../README.md#run). **Deletion is permanent.**
+Step 4B keeps work files for reuse or [archiving with `--include-work`](../../../🔴06-archive-merge/docs/06_00_archive.md) by default. **Deletion is permanent.** Choose one option when [starting Step 4B](../README.md#run).
 
 | Option | Work removed after each verified session |
 | --- | --- |
 | `--cleanup-fmriprep-work` | Only `work/fmriprep/<revision>/sub-<subject>/ses-<pair>/`. MRIQC work stays in place. |
 | `--cleanup-work` | Both the fMRIPrep directory above and `work/mriqc/<revision>/sub-<subject>/ses-<pair>/`. |
 
-Cleanup applies only to sessions published during this run. Repeat the option when resuming. Dry runs, failed jobs, held pairs and previously published sessions keep their work directories.
+Only newly published sessions qualify. Repeat the flag on retries. Dry runs, failures, holds and earlier publications retain their work files.
 
-Each worker holds its session lock, verifies both execution records and compares published files with runtime outputs. Before removing any selected directory, it checks the recorded mount, inputs and cache signature.
-
-Older bindings keep these caches under the case’s `pair/processing/work/`. A redirected path, an unverified cache or a derivative linked to the work directory blocks cleanup. Check the terminal for removed paths or warnings. Keep `Step04B_preprocessing-fMRIPrep/` and `Step04B_preprocessing-fMRIPrep/derivatives/fmriprep/` for Step 5, which has its own work directory. Cohort verification and image review remain separate.
+Under the session lock, workers check records, outputs, mounts, inputs and cache signatures. Redirected paths, unverified caches and linked derivatives block deletion. Older bindings use `pair/processing/work/`. Check terminal warnings and keep the output folder for Step 5.

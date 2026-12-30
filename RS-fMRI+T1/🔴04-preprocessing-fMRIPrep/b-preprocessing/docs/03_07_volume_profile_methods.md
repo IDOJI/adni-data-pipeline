@@ -1,6 +1,6 @@
 # Volume pilot methods
 
-Use this draft only for the [volume-only aCompCor pilot](03_06_run_volume_profile.md). The newer 36P/LINC workflow has different methods. Reconcile every past-tense statement with private `TEST_RESULTS.md`, per-run logs and reviewer decisions before reporting results. Keep the generated `CITATION.md` and bibliography from each program.
+For the [volume-only aCompCor pilot](03_06_run_volume_profile.md), verify this draft against private `TEST_RESULTS.md`, logs and review decisions. Keep each program’s `CITATION.md` and bibliography.
 
 ## Pilot workflow
 
@@ -24,7 +24,7 @@ Technical quality control checked input-file integrity, image dimensions and uni
 
 ## Check the run records
 
-Confirm that each input was mounted read-only. Report the actual slice-timing reference offset from each generated command. Keep per-visit values in the private record and avoid assuming TR/2. Compare the design matrix, censor mask and [independent audit](../code/volume_workflow/_03_23_audit_outputs.py) against the stated model and eligibility thresholds.
+Verify read-only mounts and record each visit’s actual slice-timing offset. Compare the design matrix, censor mask and [audit](../code/volume_workflow/_03_23_audit_outputs.py) with the model and thresholds.
 
 ## NIfTI metadata verification
 

@@ -15,7 +15,7 @@ Set [your input and results paths](../../../🔴00-installation/docs/00_02_manua
 | `paths.fmriprep_work`, `paths.xcpd_work`, `paths.logs` | Separate work caches and run logs under your results folder |
 | `runs` | Selected BIDS labels without `sub-` and `ses-` |
 
-The setup selects a single session automatically. For several sessions, first run `export BIDS_SESSION="sub-label/ses-label"` with the intended relative folder. Use a new `$RESULTS` directory. The script creates `volume.json` once, preserving the seed, images, output space and denoising settings.
+Use a fresh `$RESULTS`. For multiple sessions, first set `export BIDS_SESSION="sub-label/ses-label"`. The script saves seeded settings in `volume.json`.
 
 ```sh
 python - <<'PY'
@@ -53,7 +53,7 @@ python 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/volume_workflow/03_20_
   --stage fmriprep --subject "$SUB" --session "$SES"
 ```
 
-Check the participant and session in `argv`. The [command builder](../code/volume_workflow/_03_21_volume_workflow.py) supplies these fMRIPrep 25.2.7 options after the image name.
+Check the participant and session in `argv`. [fMRIPrep 25.2.7 command builder](../code/volume_workflow/_03_21_volume_workflow.py)
 
 <a id="what-the-volume-fmriprep-options-do"></a>
 
