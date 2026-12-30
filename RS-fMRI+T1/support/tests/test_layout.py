@@ -188,13 +188,17 @@ def test_stage_readme_is_a_complete_default_route(stage):
             assert image_guide in set(local_links(ROOT / stage / 'README.md'))
             assert f'00_01_load_images.py --stage {option}' in image_guide.read_text()
         assert not re.search(r'^## ', installation, re.M)
-        sections = re.split(r'^( *)- \[🟩 Step (\d[AB]?)\]\(\.\./(.+)/README\.md\)\n', installation, flags=re.M)
-        assert sections[2::4] == ['1', '2', '3', '4', '4A', '4B', '5', '6', '7', '8', '9']
+        sections = re.split(r'^( *)- \[([🟩🟨]) Step (\d[AB]?)\]\(\.\./(.+)/README\.md\)\n', installation, flags=re.M)
+        assert sections[3::5] == ['1', '2', '3', '4', '4A', '4B', '5', '6', '7', '8', '9']
         targets = {STEP_LABELS[path]: path for path in STAGES}
         targets['4'] = '🔴04-preprocessing-fMRIPrep'
-        for indent, label, path, guides in zip(sections[1::4], sections[2::4], sections[3::4], sections[4::4]):
+        for index in range(1, len(sections), 5):
+            indent, marker, label, path, guides = sections[index:index + 5]
             assert path == targets[label]
-            assert indent == ('  ' if label in ('4A', '4B') else '')
+            if label in ('4A', '4B'):
+                assert indent == '  ' and marker == '🟨'
+            else:
+                assert indent == '' and marker == '🟩'
             if label == '4':
                 assert not guides
                 continue
