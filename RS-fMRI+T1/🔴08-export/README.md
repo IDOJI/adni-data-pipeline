@@ -47,6 +47,24 @@ PREVIOUS_STEP="Step07_quality-control"
 
 ## 🟩 Output
 
+### 🟨 Folder Tree
+
+```text
+$ADNI_WORK_DIR/
+└── Step08_export/
+    └── analysis/<config-id>/
+        ├── tsv/                             # Default export
+        │   └── 999_S_0001/EPII801449T1I902451/
+        │       ├── scans.tsv
+        │       └── <run_dir>/atlas-<atlas>/
+        │           ├── roi_timeseries.tsv
+        │           └── fc.tsv
+        └── bids/                            # Separate --format bids export
+            └── sub-999S0001/ses-EPII801449T1I902451/
+                ├── anat/
+                └── func/
+```
+
 Each run with `final_qc_status=include` and `INCLUSION_STATUS=eligible` has [analysis tables and FC matrices](docs/05_01_load_analysis_outputs.md) under `Step08_export/analysis/<config-id>/tsv/<PTID>/<pair>/`.
 
 The [BIDS export](docs/05_01_load_analysis_outputs.md#eligible-bids-images) writes eligible image pairs to `Step08_export/analysis/<config-id>/bids/`.

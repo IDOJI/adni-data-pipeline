@@ -72,6 +72,23 @@ review_cohort iqms && review_cohort preview
 
 ## 🟩 Output
 
+### 🟨 Folder Tree
+
+```text
+$ADNI_WORK_DIR/
+└── Step07_quality-control/
+    ├── cross-date-pairs.tsv                 # Only for pairs with different dates
+    ├── cohort-iqms/
+    │   └── all_IQMs_with_QC_flags_clean.tsv
+    ├── postprocessing/<config-id>/
+    │   ├── visual_review.tsv
+    │   ├── review-preview.tsv
+    │   └── finalizations/<id>/final_qc_master.tsv
+    ├── finalization.json
+    ├── clinical/
+    └── inclusion/inclusion_audit.tsv
+```
+
 Open [`Step07_quality-control/cross-date-pairs.tsv`](docs/06_00_review_cohort.md#cross-date-pairs) for all pairs with different acquisition dates. A negative `interval_days` means the T1w came first. A positive value means it came later. If every pair was acquired on the same day, the terminal reports zero and no file is created. Date differences alone do not exclude scans.
 
 Match EPI Image IDs to [`Step07_quality-control/inclusion/inclusion_audit.tsv`](docs/06_05_audit_eligibility.md). Keep only included runs with `INCLUSION_STATUS=eligible`. The metadata audit leaves `ANALYSIS_READY=False`.
