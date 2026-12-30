@@ -56,6 +56,22 @@ PREVIOUS_STEP="Step04B_preprocessing-fMRIPrep"
 
 ## 🟩 Output
 
+### 🟨 Folder Tree
+
+```text
+$ADNI_WORK_DIR/
+└── Step05_postprocessing-XCP-D/
+    ├── 999_S_0001/
+    │   ├── subject.json
+    │   └── sessions/EPII801449T1I902451/
+    │       ├── pre_qc.json
+    │       ├── archive_ready.json
+    │       └── runs/<run-key>/
+    │           └── xcp_d/                   # Successful runs only
+    └── 999_S_0002/
+        └── …
+```
+
 Check `subject.json` in each `Step05_postprocessing-XCP-D/<PTID>/` folder. For each successful pair, review `sessions/<pair>/pre_qc.json`, `archive_ready.json` and the output under `runs/<run-key>/xcp_d/`. Held or skipped runs have no successful XCP-D output. Step 5 receipts, logs, locks, execution derivatives and review records stay under `$ADNI_WORK_DIR/shared-metadata/imaging/Step05/` (older studies may use `metadata/`).
 
 ## 🟩 Next

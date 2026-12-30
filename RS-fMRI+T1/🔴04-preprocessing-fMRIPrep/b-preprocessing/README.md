@@ -92,8 +92,25 @@ PREVIOUS_STEP="Step03_BIDS"
 
 ## 🟩 Output
 
+### 🟨 Folder Tree
+
+```text
+$ADNI_WORK_DIR/
+└── Step04B_preprocessing-fMRIPrep/
+    ├── 999_S_0001/
+    │   ├── subject.json
+    │   ├── images/I801449.json              # Direct Step 3 input only
+    │   └── sessions/EPII801449T1I902451/
+    │       ├── pair_metadata.json
+    │       ├── mriqc/
+    │       └── fmriprep/
+    │           └── sub-999S0001.html
+    └── 999_S_0002/
+        └── …
+```
+
 - New runs create one `<PTID>/` folder per participant under `Step04B_preprocessing-fMRIPrep/`. Check `<PTID>/subject.json` against the plan. For a successful pair, review `sessions/<pair>/pair_metadata.json`, `mriqc/` and `fmriprep/` under that participant folder. The session HTML report is `fmriprep/sub-<id>.html`.
-- **Step 3** · Check [image decisions](docs/03_00_preprocess.md#epi-correction) in `<PTID>/images/I901234.json`.
+- **Step 3** · Check [image decisions](docs/03_00_preprocess.md#epi-correction) in `<PTID>/images/I801449.json`.
   - Direct runs write [`<STEP_NAME>_❌fail/failed_scans.xlsx`](docs/03_00_preprocess.md#missing-metadata-report) beside the output folder only when an enabled correction lacks required metadata.
 - **Step 4A** · Follow the receipt in `shared-metadata/imaging/Step04B/cohort.json` to `05.execution-plans.json`. Earlier studies may use `metadata/`.
 

@@ -63,17 +63,25 @@ PREVIOUS_STEP="Step03_BIDS"
 
 Keep the BIDS dataset and the entire binding folder (`Step04A_preparation/binding/` by default) in place. Step 4B automatically uses the matching `07.binding-receipt.json` to select approved pairs and their JSON files.
 
-For example, if only the BOLD JSON needed a repair, Step 4B reads these files.
+### 🟨 Folder Tree
 
 ```text
 $ADNI_WORK_DIR/
-├── Step03_BIDS/sub-999S9999/ses-EPII901234T1I902345/
-│   ├── anat/…_T1w.nii.gz
-│   ├── anat/…_T1w.json
-│   └── func/…_task-rest_bold.nii.gz
-└── Step04A_preparation/binding/metadata/
-    └── sub-999S9999/ses-EPII901234T1I902345/func/…_task-rest_bold.json
+└── Step04A_preparation/
+    └── binding/
+        ├── 02.image-validation.csv
+        ├── 03.file-audit.csv
+        ├── 04.epi-execution-manifest.csv
+        ├── 05.execution-plans.json
+        ├── 06.summary.json
+        ├── 07.binding-receipt.json
+        └── metadata/
+            ├── preparation.json
+            └── sub-999S0001/ses-EPII801449T1I902451/func/
+                └── sub-999S0001_ses-EPII801449T1I902451_task-rest_bold.json
 ```
+
+In this example, Step 4A repaired only the BOLD JSON. Step 4B uses that copy and reads both NIfTI images and the T1w JSON from Step 3.
 
 ### 🟨 Check pair readiness
 

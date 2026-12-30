@@ -71,6 +71,21 @@ harmonize_fc audit
 
 ## 🟩 Output
 
+### 🟨 Folder Tree
+
+```text
+$ADNI_WORK_DIR/
+└── Step09_harmonization/
+    ├── audit/
+    │   ├── decisions.tsv
+    │   └── batch_design.tsv
+    └── fit/
+        ├── decisions.tsv
+        ├── batch_design.tsv
+        ├── fc.npz
+        └── diagnostics.json
+```
+
 `Step09_harmonization/fit/fc.npz` contains the original and adjusted connectivity. [Check `diagnostics.json`](docs/07_01_fit_fc_harmonization.md#outputs-and-interpretation) for changes in scanner effects and biological associations.
 
 ## 🟩 Next
