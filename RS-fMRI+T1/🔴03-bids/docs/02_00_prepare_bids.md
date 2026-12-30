@@ -4,6 +4,10 @@
 
 Step 3 reads the Step 1 selection receipt and checks each participant, modality, Image ID and acquisition date against the Step 2 files. It keeps the selected EPI–T1w pairs, including pairs acquired on different days. Each participant mapping records the selected pairs and the selection receipt path and hash for Step 4A.
 
+## Incomplete participants
+
+Step 3 checks the conversion audit even when a participant has no folder in Step 2. A single `held` or `missing_dicom` scan excludes that participant from BIDS, including all successful visits. Other participants can proceed. If every participant is excluded, Step 3 stops before creating a BIDS dataset. Review the [Step 2 failure report](../../🔴02-dicom-to-nifti/docs/02_04_convert_dicom.md#review-failed-pairs-in-excel) for the affected pairs and errors. Step 3 does not create a separate failure workbook.
+
 ## Pair scans by filename
 
 When no verified selection is available, Step 3 can still organize images using the acquisition dates in the filenames. These rules alone cannot approve scans for preprocessing.

@@ -6,11 +6,12 @@ import hashlib
 import json
 import re
 import shutil
+import sys
 
 from support.pipeline import _scan_contract as conversion
 from support.pipeline._participant_metadata import (MAPPING_IGNORE, mapping_path, paired_metadata,
                                                     participant_records, read_participant)
-from support.pipeline._shared import REPO, new_output, proof_files, read, read_json, resident, sha
+from support.pipeline._shared import REPO, new_output, proof_files, resident, sha
 from support.start._events import ExecutionEvents
 
 EVIDENCE = conversion.EVIDENCE
@@ -19,18 +20,22 @@ SUFFIXES = ('.nii.gz', '.json')
 
 
 def has_participants(root):
-    return root.is_dir() and not root.is_symlink() and any(
-        conversion.PARTICIPANT.fullmatch(path.name) and path.is_dir() for path in root.iterdir())
+    # A run with no successful scans can contain just the audit.
+    if not root.is_dir() or root.is_symlink():
+        return False
+    if (root / EVIDENCE / 'conversion-audit.tsv').is_file():
+        return True
+    return any(conversion.PARTICIPANT.fullmatch(path.name) and path.is_dir() for path in root.iterdir())
 
 
-def discover_rows(original, events=None):
+def discover_rows(original, events=None, *, excluded=()):
     """Index complete and incomplete pairs by the acquisition identity in the file names."""
     pattern = re.compile(r'(\d{3}_S_\d{4,})_(EPI|T1)_(\d{4}-\d{2}-\d{2})_I(0|[1-9]\d*)')
     by_id = {}
     for path in original.glob('*/*/*'):
         if events is not None:
             events.checkpoint()
-        if path.parent.name not in ('EPI', 'T1') or path.name.startswith('.'):
+        if path.parent.parent.name in excluded or path.parent.name not in ('EPI', 'T1') or path.name.startswith('.'):
             continue
         if not path.name.endswith(SUFFIXES):
             continue
@@ -43,34 +48,17 @@ def discover_rows(original, events=None):
                    DOWNLOAD_TIER='', SERIES_UID=None)
         if by_id.setdefault(iid, row) != row:
             raise ValueError(f'Multiple NIfTI acquisitions for Image ID I{iid}')
-    if not by_id:
+    if not by_id and not excluded:
         raise ValueError(f'No NIfTI/JSON acquisitions found in {original}')
     return sorted(by_id.values(), key=lambda r: (r['PTID'], r['MRI_STUDY_DATE'], r['MODALITY'], int(r['IMAGE_ID'])))
 
 
 def managed_records(original):
-    directory = original / EVIDENCE
-    if not directory.exists() and not directory.is_symlink():
-        return None, None
-    manifest = directory / 'conversion.json'
-    hashes = directory / 'conversion-hashes.csv'
-    audit = directory / 'conversion-audit.tsv'
-    if any(p.resolve() != p or not p.is_file() for p in (manifest, hashes, audit)):
-        raise ValueError('Incomplete or redirected Original conversion evidence')
-    run = read_json(manifest)
-    if (not isinstance(run, dict) or sha(hashes) != run.get('evidence_sha256')
-            or sha(audit) != run.get('audit_sha256')):
-        raise ValueError('Step 2 conversion evidence changed')
-    records = read(hashes, conversion.ORIGINAL_HASH_FIELDS)
-    indexed = {r['SOURCE_IMAGE_ID']: r for r in records}
-    if len(records) != len(indexed):
-        raise ValueError('Duplicate Image ID in Original conversion evidence')
-    audits = read(audit, ('IMAGE_ID', 'status'))
-    if any(row['status'] != 'converted' for row in audits):
+    """Legacy migration requires a complete conversion."""
+    records, run = conversion.conversion_inventory(original)
+    if run and run['failures']:
         raise ValueError('Step 2 has held or missing scans. Review the conversion audit.')
-    if sorted(row['IMAGE_ID'] for row in audits) != sorted(indexed):
-        raise ValueError('Step 2 conversion audit and image records disagree')
-    return indexed, run
+    return records, run
 
 
 def validate_dicom_record(original, row, rec, relative, nifti_hash, json_hash):
@@ -117,7 +105,7 @@ def verified_selection(study, original, step2):
             if step2:
                 raise
             return None  # An unreadable selection cannot verify a standalone import.
-        if proof.get('kind') != conversion.SELECTION_VERSION:
+        if proof.get('kind') != conversion.SELECTION_VERSION or 'mapping' not in proof['outputs']:
             return None
         images = conversion.selected_rows(proof)
         verified = dict(images=images, pairs=conversion.pair_mapping(proof, images),
@@ -178,9 +166,8 @@ def fingerprint(path):
     return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
 
 
-def source_files(original, rows, events):
+def source_files(original, rows, events, managed):
     """Check all file pairs and carry forward any Step 2 provenance by Image ID."""
-    managed, step2 = managed_records(original)
     if managed is not None and set(managed) != {row['IMAGE_ID'] for row in rows}:
         raise ValueError('Participant files differ from the Step 2 conversion evidence')
     files, sources, sidecars = {}, {}, {}
@@ -213,7 +200,7 @@ def source_files(original, rows, events):
                             ORIGINAL_NIFTI=str(relative), ORIGINAL_JSON_SHA256=json_hash,
                             DICOM_MANIFEST_SHA256=record['DICOM_MANIFEST_SHA256'] if record else '')
         events.emit('check', 'Check original images', completed=number, total=len(rows))
-    return files, sources, sidecars, step2
+    return files, sources, sidecars
 
 
 def write_bids_metadata(dataset):
@@ -290,7 +277,6 @@ def publish_layout(dataset, destination, files, participants, *, empty_folder, e
             if empty_folder:
                 destination.mkdir(mode=0o700)
         raise
-    events.emit('verified', 'Verified participant records')
 
 
 def layout_files(root):
@@ -309,20 +295,37 @@ def copy_to_bids(study, original, destination, *, batch_id=None, events=None):
         raise ValueError(f'Missing or redirected participant folder: {original}')
     if destination.resolve() != destination or destination.is_symlink():
         raise ValueError('Use a new BIDS destination without symbolic links')
-    rows = discover_rows(original, events)
+    managed, step2 = conversion.conversion_inventory(original)
+    verified = verified_selection(study, original, step2)
+    failures = step2['failures'] if step2 else []
+    excluded = conversion.incomplete_participants(managed, failures, verified['images'] if verified else None)
+    rows = discover_rows(original, events, excluded=excluded)
+    if excluded:
+        managed = {iid: r for iid, r in managed.items() if r['SOURCE_PTID'] not in excluded}
+        if verified:
+            verified = dict(verified, images=[r for r in verified['images'] if r['PTID'] not in excluded],
+                            pairs=[p for p in verified['pairs'] if p['subject_id'] not in excluded])
+        if not rows and not managed:
+            raise ValueError('No fully converted participants. Review the Step 2 conversion audit.')
+    subjects = {row['PTID'] for row in rows}
+    inputs = {original / subject for subject in subjects | excluded} if original == study else {original}
     epi = sum(row['MODALITY'] == 'EPI' for row in rows)
     events.emit('discovery', 'Found original images', participants=len({row['PTID'] for row in rows}),
                 sessions=epi, epi=epi, t1=len(rows) - epi, images=0, completed=0, total=len(rows))
     empty_folder = destination.parent == study and destination.name != 'bids' and destination.is_dir()
-    new_output(destination, {original / row['PTID'] for row in rows} if original == study else [original],
-               allow_empty=empty_folder)
+    new_output(destination, inputs, allow_empty=empty_folder)
     destination.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=destination.parent, prefix='.adni-bids-') as tmp:
         dataset = Path(tmp) / 'dataset'
         dataset.mkdir(mode=0o700)
-        files, sources, sidecars, step2 = source_files(original, rows, events)
-        verified = verified_selection(study, original, step2)
+        files, sources, sidecars = source_files(original, rows, events, managed)
         pairs = recorded_pairs(rows, verified) if verified else list(filename_pairs(rows))
         participants = prepare_layout(original, dataset, pairs, sources, sidecars, step2, batch_id, events, verified)
         publish_layout(dataset, destination, files, participants, empty_folder=empty_folder, events=events)
+        if excluded:
+            message = f'Excluded {len(excluded)} participant(s) with held or missing Step 2 scans.'
+            events.emit('warning', message, count=len(excluded))
+            if events.console is None:
+                print(message, file=sys.stderr)
+        events.emit('verified', 'Verified participant records')
     return len(rows), destination

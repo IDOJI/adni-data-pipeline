@@ -8,7 +8,11 @@ Open `sourcedata/conversion/conversion-audit.tsv` in the NIfTI output folder. Th
 - `missing_dicom` — Locate the selected ID under the [download root](02_02_download_images.md) and verify the `--dicom` path.
 - `held` — Read `reason` and `dicom_source_dirs`. Check for conflicting identities, ambiguous dates or multiple matching directories.
 
-Incomplete conversion returns a nonzero exit status and keeps successful outputs. Correct the input and retry in a [fresh output folder](02_00_convert_dicom.md#choose-the-input-and-output-folders).
+Incomplete conversion returns a nonzero exit status and keeps successful outputs. Step 3 can process participants whose selected scans all converted. Correct the input and retry failed scans in a [fresh output folder](02_00_convert_dicom.md#choose-the-input-and-output-folders).
+
+## Review failed pairs in Excel
+
+When a scan is `held` or `missing_dicom`, Step 2 creates `<STEP_NAME>_fail/failed_scans.xlsx` beside the conversion folder. Each row gives the Subject ID, EPI Image ID, T1 Image ID and error message for an affected pair. If two EPIs share a failed T1w scan, both pairs appear. If both scans in a pair failed, the error message includes both reasons. For older selections without a pairing table, the report lists each failed scan and leaves the unknown partner ID blank.
 
 ## Inspect conversion records
 

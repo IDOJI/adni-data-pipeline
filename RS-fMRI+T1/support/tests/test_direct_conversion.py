@@ -348,6 +348,75 @@ def mapped_selection(base):
 
 
 @pytest.mark.skipif(not shutil.which('dcm2niix'), reason='dcm2niix executable required')
+@pytest.mark.parametrize('complete', [True, False])
+def test_failed_pairs_without_participant_folder(tmp_path, complete):
+    from openpyxl import load_workbook
+
+    receipt = mapped_selection(tmp_path)
+    proof = json.loads(receipt.read_text())
+    outputs = proof['outputs']
+    registry, mapping, download = (Path(outputs[key]['path']) for key in ('candidates', 'mapping', 'download'))
+    images, pairs = read(registry), read(mapping)
+    missing = {'100': '300', '200': '400', '201': '401'}
+    for row in list(images):
+        if row['IMAGE_ID'] in missing:
+            iid = missing[row['IMAGE_ID']]
+            images.append(dict(row, PTID='999_S_0002', IMAGE_ID=iid, SERIES_UID='1.2.' + iid))
+    for pair in list(pairs):
+        epi = 'I' + missing[pair['epi_image_id'][1:]]
+        pairs.append(dict(pair, subject_id='999_S_0002', bids_subject_id='sub-999S0002',
+                          epi_image_id=epi, t1_image_id='I300', bids_session_id=f'ses-EPI{epi}T1I300'))
+    write(registry, images)
+    write(mapping, pairs)
+    download.write_text(download.read_text() + 'I300\nI400\nI401\n')
+    for item in outputs.values():
+        item['sha256'] = sha(item['path'])
+    receipt.write_text(json.dumps(proof))
+    dicom = tmp_path / 'LONI_download/sourcedata'
+    if complete:
+        t1 = source(dicom, '100', StudyDate='20191230', AcquisitionDate='20191230')
+        t1.parent.rename(t1.parent.with_name('2019-12-30_12_31_36.0'))
+        source(dicom, '200')
+        source(dicom, '201')
+    else:
+        source(dicom, '901')
+    root = Path(__file__).resolve().parents[2]
+    original, dataset = tmp_path / 'Step02', tmp_path / 'Step03'
+    result = subprocess.run([sys.executable, root / '🔴02-dicom-to-nifti/code/02_00_convert_dicom.py',
+                             tmp_path, original], capture_output=True, text=True)
+    assert result.returncode == 1 and 'held or missing' in result.stderr
+    assert not (original / '999_S_0002').exists()
+    report_dir = tmp_path / 'Step02_fail'
+    report = report_dir / 'failed_scans.xlsx'
+    assert {p.relative_to(report_dir).as_posix() for p in report_dir.rglob('*') if p.is_file()} == {
+        'failed_scans.xlsx'}
+    workbook = load_workbook(report, read_only=True, data_only=True)
+    try:
+        rows = list(workbook.active.values)
+    finally:
+        workbook.close()
+    assert rows[0] == ('Subject ID', 'EPI Image ID', 'T1 Image ID', 'Error Message')
+    rows = rows[1:]
+    assert len(rows) == (2 if complete else 4)
+    assert [r[:3] for r in rows if r[0] == '999_S_0002'] == [
+        ('999_S_0002', 'I400', 'I300'), ('999_S_0002', 'I401', 'I300')]
+    assert all('EPI (missing_dicom)' in r[3] and 'T1 (missing_dicom)' in r[3] for r in rows)
+    saved = report.read_bytes()
+    command = [sys.executable, root / '🔴03-bids/code/02_00_prepare_bids.py', tmp_path, original, '--bids', dataset]
+    result = subprocess.run(command, capture_output=True, text=True)
+    assert result.returncode == (0 if complete else 1), result.stderr
+    assert dataset.exists() == complete
+    if complete:
+        assert not (dataset / 'sub-999S0002').exists()
+        assert len(metadata._evidence_rows(metadata.verify_conversion(dataset, receipt))) == 4
+    assert not (tmp_path / 'Step03_fail').exists()
+    assert not (tmp_path / 'Step03_failed').exists()
+    assert report.read_bytes() == saved
+    assert subprocess.run(command, capture_output=True).returncode != 0
+    assert report.read_bytes() == saved
+
+
+@pytest.mark.skipif(not shutil.which('dcm2niix'), reason='dcm2niix executable required')
 @pytest.mark.parametrize('direct_dicom, custom_folders', [(True, False), (False, False), (False, True)])
 def test_v4_pair_layout_preserves_cross_date_and_reused_t1(tmp_path, direct_dicom, custom_folders):
     receipt = mapped_selection(tmp_path)

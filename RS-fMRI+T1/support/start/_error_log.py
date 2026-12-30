@@ -13,6 +13,36 @@ HEADERS = ('Time (UTC)', 'Stage', 'Command', 'Status', 'Participant', 'EPI Image
            'T1 Image ID', 'BIDS Session', 'Reason', 'Evidence', 'Run ID')
 
 
+def new_error_sheet(headers, widths):
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+    from openpyxl.utils import get_column_letter
+
+    sheet = Workbook().active
+    sheet.title = 'Errors'
+    sheet.append(headers)
+    sheet.freeze_panes = 'A2'
+    for index, width in enumerate(widths, 1):
+        sheet.column_dimensions[get_column_letter(index)].width = width
+    for cell in sheet[1]:
+        cell.font = Font(bold=True)
+    return sheet
+
+
+def append_errors(sheet, rows, message_column):
+    from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+    from openpyxl.styles import Alignment
+
+    for index, row in enumerate(rows, sheet.max_row + 1):
+        if index > 1_048_576:
+            raise ValueError('Excel error report exceeds the row limit.')
+        for column, value in enumerate(row, 1):
+            cell = sheet.cell(index, column, ILLEGAL_CHARACTERS_RE.sub('', str(value)))
+            cell.data_type = 's'
+        sheet.cell(index, message_column).alignment = Alignment(wrap_text=True, vertical='top')
+    sheet.auto_filter.ref = sheet.dimensions
+
+
 class StudyErrors:
     def __init__(self, study, stage, action):
         self.path = study / WORKBOOK
@@ -42,10 +72,7 @@ class StudyErrors:
             self._write()
 
     def _write(self):
-        from openpyxl import Workbook, load_workbook
-        from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
-        from openpyxl.styles import Alignment, Font
-        from openpyxl.utils import get_column_letter
+        from openpyxl import load_workbook
 
         path = self.path
         if path.is_symlink():
@@ -58,25 +85,10 @@ class StudyErrors:
             if tuple(cell.value for cell in sheet[1]) != HEADERS:
                 raise ValueError(f'Unexpected error workbook columns in {path}')
         else:
-            workbook = Workbook()
-            sheet = workbook.active
-            sheet.title = 'Errors'
-            sheet.append(HEADERS)
-            sheet.freeze_panes = 'A2'
-            for index, width in enumerate((24, 22, 16, 12, 17, 17, 17, 24, 76, 62, 36), 1):
-                sheet.column_dimensions[get_column_letter(index)].width = width
-            for cell in sheet[1]:
-                cell.font = Font(bold=True)
+            sheet = new_error_sheet(HEADERS, (24, 22, 16, 12, 17, 17, 17, 24, 76, 62, 36))
+            workbook = sheet.parent
 
-        first_row = sheet.max_row + 1
-        if first_row + len(self.rows) - 1 > 1_048_576:
-            raise ValueError(f'Excel row limit reached in {path}')
-        for index, row in enumerate(self.rows, first_row):
-            for column, value in enumerate(row, 1):
-                cell = sheet.cell(index, column, ILLEGAL_CHARACTERS_RE.sub('', str(value)))
-                cell.data_type = 's'
-            sheet.cell(index, 9).alignment = Alignment(wrap_text=True, vertical='top')
-        sheet.auto_filter.ref = sheet.dimensions
+        append_errors(sheet, self.rows, 9)
         with NamedTemporaryFile(dir=path.parent, suffix='.xlsx', delete=False) as stream:
             temporary = Path(stream.name)
         try:

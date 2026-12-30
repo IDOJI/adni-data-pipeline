@@ -69,6 +69,8 @@ PREVIOUS_STEP="Step02_dicom-to-nifti"
 
 ## 🟩 Output
 
+Step 3 excludes all visits for a participant if any selected scan is `held` or `missing_dicom`. Check the [Step 2 failure report](../🔴02-dicom-to-nifti/docs/02_04_convert_dicom.md#review-failed-pairs-in-excel) for the affected pairs. If no participants remain, Step 3 stops without creating a BIDS dataset.
+
 ### 🟨 Folder Tree
 
 ```text
