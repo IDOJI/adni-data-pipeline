@@ -8,8 +8,9 @@ from itertools import count
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
+from support.start._events import run_imaging
 from support.start._step_paths import register_step, step_path
-from support.start._study import (bids_state_dir, existing, parser, read_handoff, run, selection_receipt,
+from support.start._study import (bids_state_dir, existing, parser, read_handoff, selection_receipt,
                                   settings, stage_folder, study_bids)
 from support.pipeline._shared import new_output
 
@@ -98,6 +99,12 @@ def prepare(args):
             settings_path = prior / 'settings.json'
             if settings_path.is_file() and binding.read_json(settings_path).get('step4a'):
                 bind_dir = prior
+        events = args.events
+        if events.console:
+            destination = bind_dir or (step_path(args.study, 'Step04A', args.step_dir)
+                                       if args.step_dir or state.name == 'metadata' else state)
+            events.emit('start', 'Prepare BIDS pairs', study=str(args.study), original=str(bids_root),
+                        destination=str(destination), batch_id=args.study.name)
         if not bids_root.is_dir():
             raise ValueError(f'Missing BIDS directory: {bids_root}')
         description = bids_root / 'dataset_description.json'
@@ -150,6 +157,7 @@ def prepare(args):
                 metadata.phase.verify_mayo_source(args.mayo_qc, selection)
             if args.philips_nfq:
                 metadata.timing_source.verify_nfq_source(args.philips_nfq, selection)
+        events.emit('check', '✓ BIDS dataset and selection evidence located')
         bind_dir = (bind_dir or binding_folder(parent, bids_root)).expanduser()
         if bind_dir.is_symlink():
             raise ValueError(f'Redirected binding folder: {bind_dir}')
@@ -166,20 +174,34 @@ def prepare(args):
             step4a=True, prepare_metadata=paired,
             images=outputs['candidates']['path'], epi_manifest=outputs['epi']['path'],
             pairing_receipt=receipt, bids_roots=[bids_root], hash_evidence=evidence_files, output_dir=bind_dir))
-        if bound.exists():
+        retry = bound.exists()
+        if not retry:
+            events.emit('work', 'Preparing metadata and checking BIDS image identities')
+
+            def progress(completed, total):
+                events.emit('verify', 'Verifying pairs', completed=completed, total=total)
+
+            summary = binding.run(config, progress=progress if events.console else None)
+        if retry or events.console:
+            events.emit('work', 'Verifying the binding receipt and source files')
             saved, plans = binding.verified_plans(bound)
-            if paired:
+            if retry and paired:
                 metadata.verify_conversion(bids_root, receipt)
             summary = binding.read_json(saved['outputs']['summary']['path'])
             if summary['preprocessing_ready'] != len(plans):
                 raise ValueError('Readiness count differs from the verified plans.')
-        else:
-            summary = binding.run(config)
         report = binding.read_json(bind_dir / 'metadata/preparation.json') if paired else conversion
         report_binding_holds(bind_dir, args.errors, report)
-        print(f"Verified pairs: {summary['preprocessing_ready']}. Review {bind_dir}")
+        held = summary['held_epi']
+        if held:
+            events.emit('warning', f'{held:,} EPIs held for review · {bind_dir / binding.NAMES["epi"]}', count=held)
+        if events.console is None:
+            print(f"Verified pairs: {summary['preprocessing_ready']}. Held: {held}. Review {bind_dir}")
         if not summary['preprocessing_ready']:
             raise ValueError('No pairs are ready for imaging. See 04.epi-execution-manifest.csv.')
+        if events.console:
+            events.emit('verified', '✓ Binding receipt and ready pairs verified', receipt=str(bound),
+                        participants=len({plan['ptid'] for plan in plans}), accepted=len(plans), held=held)
 
 
 def main():
@@ -191,7 +213,7 @@ def main():
     cli.add_argument('--binding-dir', type=Path, help='Fresh output folder for a revised preparation')
     cli.add_argument('--mayo-qc', type=Path, help='Mayo GO/2 QC table recorded by Step 1')
     cli.add_argument('--philips-nfq', type=Path, help='Philips NFQ table recorded by Step 1')
-    run(cli, prepare, stage='04a-preparation')
+    run_imaging(cli, prepare, step='4A', stage='04a-preparation')
 
 
 if __name__ == '__main__':

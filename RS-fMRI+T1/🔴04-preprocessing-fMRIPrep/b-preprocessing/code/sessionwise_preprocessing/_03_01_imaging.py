@@ -132,7 +132,7 @@ def pending_preprocessing(folder, plans):
     return pending
 
 
-def run_case(plan, folder, receipt, prep, errors=None, *, cleanup_work=None):
+def run_case(plan, folder, receipt, prep, errors=None, *, cleanup_work=None, quiet=False):
     # A fresh interpreter isolates the seeded backend and the per-case environment.
     link = pair_link(folder, plan)
     ident = dict(subject=plan['ptid'], epi=plan['epi_image_id'], t1=plan['t1_image_id'],
@@ -142,7 +142,9 @@ def run_case(plan, folder, receipt, prep, errors=None, *, cleanup_work=None):
     if cleanup_work:
         command.extend(['--cleanup-work', cleanup_work])
     try:
-        subprocess.run(command, input=json.dumps(plan), text=True, cwd=LAB, check=True)
+        # Worker diagnostics stay on stderr and container output stays in console.log.
+        subprocess.run(command, input=json.dumps(plan), text=True, cwd=LAB, check=True,
+                       stdout=subprocess.DEVNULL if quiet else None)
     except (OSError, subprocess.CalledProcessError) as exc:
         if errors is not None:
             errors.add(f'Preprocessing worker failed: {exc}', evidence=case, **ident)
@@ -266,26 +268,55 @@ def preprocessing_inputs(args, prior):
     return receipt, args.bids if receipt == default else bids
 
 
+def report_handoff(events, folder, plans, handoff):
+    published = len(handoff['pairs'])
+    held = len(plans) - published
+    receipt = folder / 'preprocessed-pairs.json'
+    if events is None or events.console is None:
+        print(f"Preprocessing complete. Published {published} of {len(plans)} acquisitions. "
+              f"Held: {held}. Receipt: {receipt}")
+        return
+    if held:
+        events.emit('warning', f'{held:,} sessions held by intake', count=held)
+    events.emit('verified', '✓ Preprocessing receipt and case evidence verified',
+                participants=len({plan['ptid'] for plan in plans}), accepted=published,
+                held=held, receipt=str(receipt))
+
+
 def preprocess(args, folder):
     dry_run = getattr(args, 'dry_run', False)
     prior = json.loads((folder / 'cohort.json').read_text()) if (folder / 'cohort.json').is_file() else {}
     receipt, bids = preprocessing_inputs(args, prior)
+    events = getattr(args, 'events', None)
+    rich = events is not None and events.console is not None
     if prior and not args.pairs:
         plans = cohort_plans(receipt, None, bids, selected_keys=prior['epi_keys'])
     else:
         plans = cohort_plans(receipt, args.pairs, bids)
+    if rich:
+        events.emit('start', 'Preprocess pairs', study=str(args.study), original=str(plans[0]['epi']['BIDS_ROOT']),
+                    destination=str(folder), batch_id=args.study.name, binding=str(receipt))
+        events.emit('check', f'✓ Step 4A binding verified · {len(plans):,} sessions')
     cohort = dict(receipt=str(receipt), sha256=sha(receipt), epi_keys=[p['epi_key'] for p in plans])
     if prior and prior != cohort:
         raise ValueError('Bound cohort differs from the existing preprocessing study.')
     pending = pending_preprocessing(folder, plans)
     if (folder / 'preprocessed-pairs.json').is_file() or (not pending and prior):
-        verified_handoff(folder, persist=not dry_run)
-        print('Preprocessing complete. No acquisitions are pending.')
+        handoff = verified_handoff(folder, persist=not dry_run)
+        if dry_run:
+            if rich:
+                events.emit('plan', 'No acquisitions are pending')
+            else:
+                print('Dry run: no acquisitions are pending.')
+        else:
+            report_handoff(events, folder, plans, handoff)
         return
     config = folder / 'preprocessing.yaml'
     previous = yaml.safe_load(config.read_text()) if config.exists() else {}
     license_file = existing(args.license or previous.get('freesurfer_license') or args.study / 'license.txt')
     if not dry_run:
+        if rich:
+            events.emit('work', 'Checking Docker and the installed imaging tools')
         ensure_docker_ready()
     batch = template('local_batch.seeded.example.json')
     if batch['pinned_images'] != PINNED_IMAGES:
@@ -300,7 +331,11 @@ def preprocess(args, folder):
     allocation = allocate_stage('preprocess', folder, len(pending), fixed_resources=fixed, scratch=mounts,
                                 jobs=getattr(args, 'jobs', None), **limits(args))
     if dry_run:
-        preview('preprocess', allocation)
+        if rich:
+            events.emit('plan', f"Pending {len(pending):,} · Jobs {allocation['concurrent_jobs']} · "
+                        f"{allocation['cpus_per_job']} CPUs and {allocation['memory_gib_per_job']} GiB per job")
+        else:
+            preview('preprocess', allocation)
         return
     prep = batch['preprocessing_template']
     prep['freesurfer_license'] = str(license_file)
@@ -318,15 +353,22 @@ def preprocess(args, folder):
     errors = getattr(args, 'errors', None)
 
     def worker(plan):
-        return run_case(plan, folder, receipt, config, errors, cleanup_work=getattr(args, 'cleanup_work', None))
+        return run_case(plan, folder, receipt, config, errors, cleanup_work=getattr(args, 'cleanup_work', None),
+                        quiet=rich)
 
+    def progress(completed, total, published, held, active):
+        events.emit('process', 'Processing sessions', completed=completed, total=total,
+                    published=published, held=held, active=active)
+
+    if rich:
+        events.emit('check', '✓ Docker, pinned images and resource limits checked')
     run_jobs('preprocess', folder, pending, allocation, worker,
              job_path=lambda plan: case_path(folder, plan), job_storage=storage,
              profile_ok=lambda result: result is not None,
+             progress=progress if rich else None,
              **limits(args))
     handoff = verified_handoff(folder)
-    print(f"Preprocessing complete. Published {len(handoff['pairs'])} of {len(plans)} acquisitions. "
-          f"Receipt: {folder / 'preprocessed-pairs.json'}")
+    report_handoff(events, folder, plans, handoff)
 
 
 if __name__ == '__main__':

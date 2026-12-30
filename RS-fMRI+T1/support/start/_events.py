@@ -1,4 +1,4 @@
-"""Step 3 progress and cooperative cancellation over inherited descriptors."""
+"""Pipeline progress and Step 3 cooperative cancellation over inherited descriptors."""
 from datetime import datetime, timezone
 import fcntl
 import json
@@ -95,3 +95,22 @@ class ExecutionEvents:
     def finish(self):
         if self.console is not None:
             self.console.finish(int(time.monotonic() - self.started))
+
+
+def run_imaging(cli, entry, *, step, stage, args=None):
+    from ._console import terminal
+    from ._study import run
+
+    if args is None:
+        args = cli.parse_args()
+    args.events = ExecutionEvents(console=terminal(step=step))
+    try:
+        run(cli, entry, args=args, stage=stage)
+    except KeyboardInterrupt:
+        args.events.emit('cancelled', f'Step {step} interrupted')
+        raise
+    except (Exception, SystemExit):
+        args.events.emit('error', f'Step {step} failed')
+        raise
+    if not getattr(args, 'dry_run', False):
+        args.events.finish()

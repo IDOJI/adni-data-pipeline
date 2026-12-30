@@ -51,7 +51,7 @@ def _verify_shared_t1(row, copies, mapping):
     row.update({field: copies[0][field] for field in scanner.FIELDS})
 
 
-def bind_pairs(proof, images, epis, roots, expected, *, prepared=None):
+def bind_pairs(proof, images, epis, roots, expected, *, prepared=None, progress=None):
     from support.pipeline import _scan_contract as _convert_dicom
     EVIDENCE = _convert_dicom.EVIDENCE
     pair_mapping = _convert_dicom.pair_mapping
@@ -101,6 +101,8 @@ def bind_pairs(proof, images, epis, roots, expected, *, prepared=None):
 
     linked, plans = [], []
     seen_epi, seen_keys = set(), set()
+    if progress and epis:
+        progress(0, len(epis))
     for epi in epis:
         key, eid = epi['EPI_KEY'], epi['EPI_IMAGE_ID']
         # A held EPI has a decision row but no acquisition in the Step 3 dataset.
@@ -152,12 +154,14 @@ def bind_pairs(proof, images, epis, roots, expected, *, prepared=None):
                               epi_image_id=eid, t1_image_id=tid, phase=by_id[eid]['SEARCH_PHASE'].replace(' ', ''),
                               subject=pair['bids_subject_id'][4:], session=pair['bids_session_id'][4:],
                               session_scheme='image_ids', epi=e, t1=t, preprocessing_ready=True, analysis_ready=False))
+        if progress:
+            progress(len(linked), len(epis))
     if not set(mapping) <= seen_epi:
         raise ValueError('Mapped EPI missing from Stage 1 manifest')
     return image_rows, files, linked, plans
 
 
-def run(config):
+def run(config, *, progress=None):
     cfg = read_json(config)
     if read_json(cfg['pairing_receipt']).get('kind') != SELECTION_VERSION:
         return legacy.run(config)
@@ -208,7 +212,7 @@ def run(config):
     if any(p.exists() for p in targets.values()):
         raise FileExistsError('Use a new binding output directory/prefix')
     result = bind_pairs(prior, read_csv(inputs['images']), read_csv(inputs['epi_manifest']), cfg['bids_roots'],
-                        load_expected(cfg['hash_evidence']), prepared=prepared)
+                        load_expected(cfg['hash_evidence']), prepared=prepared, progress=progress)
     image_rows, files, linked, plans = result
     if not linked:
         raise ValueError('Empty EPI population')
