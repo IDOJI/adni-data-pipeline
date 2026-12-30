@@ -202,7 +202,7 @@ def classify(dx):
 
 
 def process(included, scan_links, dxsum, ptdemog, output_dir, apoe=None, adsl=None, dm=None,
-            max_days=28, direction='nearest'):
+            max_days=28, direction='nearest', *, progress=None):
     if max_days < 0 or direction not in {'nearest', 'past'}:
         raise ValueError('Invalid diagnosis window or direction')
     paths = [included, scan_links, dxsum, ptdemog] + [p for p in (apoe, adsl, dm) if p]
@@ -225,6 +225,8 @@ def process(included, scan_links, dxsum, ptdemog, output_dir, apoe=None, adsl=No
     for number, row in enumerate(links, 1):
         link_index[(link_subject(row), link_session(row))].append((number, row))
     result, raw_ledger, sex_audit, seen = [], [], [], set()
+    if progress:
+        progress(0, len(scans))
     for input_row, scan in enumerate(scans, 1):
         key = tuple(scan.get(k, '') for k in ENTITIES)
         if key in seen:
@@ -342,6 +344,8 @@ def process(included, scan_links, dxsum, ptdemog, output_dir, apoe=None, adsl=No
         # No complete-case filtering for sex, education or APOE, and no latest-date reduction.
         row.update(CLINICAL_STATUS='hold' if reasons else 'pass', CLINICAL_REASONS=';'.join(reasons))
         result.append(row)
+        if progress:
+            progress(input_row, len(scans))
     image_runs = defaultdict(list)
     for row in result:
         if row.get('IMAGE_ID'):

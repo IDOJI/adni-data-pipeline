@@ -49,6 +49,86 @@ def cohort(tmp_path, monkeypatch, review_module, cfg):
     return app, folder / 'finalization.json', run
 
 
+def test_step7_terminal_preview_and_finalization(cohort, monkeypatch, capsys):
+    pytest.importorskip('rich')
+    monkeypatch.setattr(sys.stdout, 'isatty', lambda: True)
+    monkeypatch.setenv('TERM', 'xterm-256color')
+    app, pointer, run = cohort
+    run('preview')
+    preview = capsys.readouterr().out
+    assert 'ADNI Pipeline | Step 07' in preview and '1/1 runs (100%)' in preview
+    assert 'Review required' in preview and 'Pending 1' in preview
+    assert 'review-preview.tsv' in preview and 'visual_review.tsv' in preview
+    assert 'Success' not in preview and not pointer.exists()
+    with pytest.raises(SystemExit, match='1'):
+        run('finalize', '--cohort-complete')
+    failed = capsys.readouterr().out
+    assert 'Failed' in failed and 'Success' not in failed and 'Saved to' not in failed
+    assert not pointer.exists()
+    run('finalize', '--cohort-complete', '--allow-pending')
+    text = capsys.readouterr().out
+    assert 'Pending runs remain outside clinical eligibility' in text
+    assert text.index('Final imaging decisions recorded') < text.index('Success')
+    assert 'final_qc_master.tsv' in text and str(pointer) in text
+    assert json.loads(pointer.read_text())['pending_reviews'] == 1
+
+
+def test_step7_terminal_iqms(cohort, monkeypatch, capsys, review_module):
+    pytest.importorskip('rich')
+    monkeypatch.setattr(sys.stdout, 'isatty', lambda: True)
+    monkeypatch.setenv('TERM', 'xterm-256color')
+    app, pointer, run = cohort
+    pair, = app.pairs()
+    sub, ses = 'sub-999S9999', 'ses-M000'
+    monkeypatch.setattr(review_module, 'qc_pairs', lambda folder, app: {pair: (sub, ses)})
+    for modality, name in [('func', 'bold'), ('anat', 'T1w')]:
+        path = pair / 'mriqc' / sub / ses / modality / f'{sub}_{ses}_test_{name}.json'
+        path.parent.mkdir(parents=True)
+        path.write_text('{}')
+
+    original_run = review_module.subprocess.run
+
+    def fit(command, **kwargs):
+        if '--execute' not in command:
+            return original_run(command, **kwargs)
+        flags = pointer.parent / 'cohort-iqms/all_IQMs_with_QC_flags_clean.tsv'
+        xcpd.tsv(flags, [dict(sub=sub, ses=ses, qc_status_any='excluded')])
+        return review_module.subprocess.CompletedProcess(command, 0, stderr='There were 3 warnings\n')
+
+    monkeypatch.setattr(review_module.subprocess, 'run', fit)
+    run('iqms')
+    text = capsys.readouterr().out
+    assert '2/2 IQM files (100%)' in text and 'Flagged 1' in text
+    assert 'There were 3 warnings' in text and 'Warnings             3' in text
+    assert text.index('Cohort MRIQC flags saved') < text.index('Success')
+
+
+def test_step7_terminal_clinical_audit(tmp_path, monkeypatch, capsys):
+    from test_final_inclusion import fixture
+
+    pytest.importorskip('rich')
+    monkeypatch.setattr(sys.stdout, 'isatty', lambda: True)
+    monkeypatch.setenv('TERM', 'xterm-256color')
+    qc, _, absence = fixture(tmp_path)
+    master = tmp_path / 'final_qc_master.tsv'
+    master.write_text((tmp_path / 'included.tsv').read_text())
+    (tmp_path / 'final_included_runs.tsv').write_text(master.read_text())
+    (tmp_path / 'summary.json').write_text(json.dumps(dict(cohort_finalization_deferred=False)))
+    (tmp_path / 'dx.csv').rename(tmp_path / 'DXSUM.csv')
+    (tmp_path / 'pt.csv').rename(tmp_path / 'PTDEMOG.csv')
+    script = LAB / '🔴07-quality-control/code/06_00_review_cohort.py'
+    args = [script, tmp_path, 'clinical', '--final-qc', master, '--source-qc', qc,
+            '--tables', tmp_path, '--scan-links', tmp_path / 'links.csv', '--st-absence', absence]
+    monkeypatch.setattr(sys, 'argv', list(map(str, args)))
+    runpy.run_path(str(script), run_name='__main__')
+    text = capsys.readouterr().out
+    assert text.count('1/1 runs (100%)') == 2
+    assert 'Eligible 1' in text and 'ANALYSIS_READY=False' in text and 'inclusion_audit.tsv' in text
+    assert 'Success' in text
+    runpy.run_path(str(script), run_name='__main__')
+    assert 'Existing inclusion records verified' in capsys.readouterr().out
+
+
 def test_preview_then_review_small_site_and_finalize(cohort, capsys):
     app, pointer, run = cohort
     visual = app.hub / 'visual_review.tsv'
