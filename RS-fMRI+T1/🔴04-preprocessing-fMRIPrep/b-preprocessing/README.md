@@ -17,11 +17,9 @@ Run MRIQC and fMRIPrep on BOLD–T1w pairs.
 <a id="choose-slice-timing-and-epi-distortion-correction"></a>
 <a id="cleanup-work"></a>
 
-Start Docker. Replace the first two paths and paste the entire block into Terminal. With the settings shown, Step 4B reads `Step03_BIDS/` and writes `Step04B_preprocessing-fMRIPrep/` beside it.
+Start Docker. Set `REPO` and `ADNI_WORK_DIR` to absolute paths. Run the whole block to process `Step03_BIDS/` and save results in the neighboring `Step04B_preprocessing-fMRIPrep/` folder.
 
-To preview first, remove `#` from the `--dry-run` line. Check the pairs and resource plan, then put `#` back and run the block again.
-
-Both corrections start on. Turn either off independently. Choose at most one job limit and one cleanup option. **Cleanup permanently deletes work files** for sessions verified and published in this run.
+**Cleanup permanently deletes work files** for sessions verified and published in this run.
 
 ```sh
 REPO="/path/to/adni-data-pipeline"
@@ -29,51 +27,27 @@ ADNI_WORK_DIR="/path/to/adni-work"
 STEP_NAME="Step04B_preprocessing-fMRIPrep"
 PREVIOUS_STEP="Step03_BIDS"
 
-(
-  set --
-
-  # Preview only
-  # set -- "$@" --dry-run
-
-  # Select inputs
-  # set -- "$@" --binding "$ADNI_WORK_DIR/Step04A_preparation/binding/07.binding-receipt.json"
-  # set -- "$@" --pairs "$ADNI_WORK_DIR/keys.txt"
-  # set -- "$@" --license "$ADNI_WORK_DIR/license.txt"
-
-  # Disable either correction
-  # set -- "$@" --slice-timing-correction off
-  # set -- "$@" --epi-correction off
-
-  # Limit total resources
-  # set -- "$@" --max-cpus 8
-  # set -- "$@" --max-memory-gib 32
-
-  # Choose one concurrency setting
-  # set -- "$@" --max-jobs 2
-  # set -- "$@" --jobs 2
-
-  # Choose one cleanup scope
-  # set -- "$@" --cleanup-fmriprep-work
-  # set -- "$@" --cleanup-work
-
-  # Show help and exit
-  # set -- "$@" --help
-
-  "$REPO/RS-fMRI+T1/.venv/bin/python" \
-    "$REPO/RS-fMRI+T1/🔴04-preprocessing-fMRIPrep/b-preprocessing/code/03_00_preprocess.py" \
-    "$ADNI_WORK_DIR" \
-    --bids "$ADNI_WORK_DIR/$PREVIOUS_STEP" \
-    --step-dir "$ADNI_WORK_DIR/$STEP_NAME" \
-    "$@"
-)
+"$REPO/RS-fMRI+T1/.venv/bin/python" \
+  "$REPO/RS-fMRI+T1/🔴04-preprocessing-fMRIPrep/b-preprocessing/code/03_00_preprocess.py" \
+  "$ADNI_WORK_DIR" \
+  --bids "$ADNI_WORK_DIR/$PREVIOUS_STEP" \
+  --step-dir "$ADNI_WORK_DIR/$STEP_NAME"
 ```
+
+To preview the plan with up to two pairs running at once, **replace the last line** with the line below and run the whole block.
+
+`--step-dir "$ADNI_WORK_DIR/$STEP_NAME" --dry-run --max-jobs 2`
+
+Check the selected pairs and resources. Remove `--dry-run` and rerun the block to start processing. Add other options on the same line, separated by spaces.
+
+Both corrections start on. Turn either off independently. Choose at most one job limit and one cleanup option.
 
 - `--bids` reads the folder named by `PREVIOUS_STEP`. Copy the Step 3 `STEP_NAME` here if you renamed it.
 - `--step-dir` writes to the folder named by `STEP_NAME`. Reuse it when [resuming](docs/03_00_preprocess.md#resume).
 - `--dry-run` previews the plan. Add `--max-jobs 2` to preview up to two pairs at a time.
-- `--binding` selects a specific receipt. Step 4B normally finds the matching [Step 4A receipt](docs/03_00_preprocess.md#input-paths).
-- `--pairs` selects a subset on the first run. Put one EPI key per line in `keys.txt`.
-- `--license` sets a custom FreeSurfer license path.
+- `--binding "$ADNI_WORK_DIR/Step04A_preparation/binding/07.binding-receipt.json"` selects a specific [Step 4A receipt](docs/03_00_preprocess.md#input-paths). Step 4B normally finds it automatically.
+- `--pairs "$ADNI_WORK_DIR/keys.txt"` selects a subset on the first run. Put one EPI key per line in the file.
+- `--license "/path/to/license.txt"` sets a custom FreeSurfer license path.
 - `--slice-timing-correction off` skips slice timing correction.
 - `--epi-correction off` skips SyN distortion correction. [Correction settings and Excel table](docs/03_00_preprocess.md#correction-table)
 - `--max-cpus 8` caps total CPU use at eight cores.
