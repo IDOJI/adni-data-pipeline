@@ -4,6 +4,10 @@
 
 See how Step 3 checks the selected pairs and when it can use acquisition dates to organize scans.
 
+## 🟩 [Read the BIDS output](02_03_bids_output.md)
+
+Check session names, sidecar fields, participant mappings and reports for missing scans.
+
 ## 🟩 [Restore the original files](02_01_restore_originals.md)
 
 Use the participant’s mapping to recover a missing Step 2 image or its original JSON file.

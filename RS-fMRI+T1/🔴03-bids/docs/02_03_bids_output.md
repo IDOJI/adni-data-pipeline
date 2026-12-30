@@ -1,0 +1,54 @@
+# 🟥 Step 3 · BIDS output
+
+The [Step 3 output example](../README.md#output) shows two participants. Each session contains one resting-state BOLD image and its paired T1w image. Both images have a JSON sidecar with the same filename stem.
+
+## 🟩 Naming rules
+
+| Field | Step 2 | BIDS name or location |
+|---|---|---|
+| Subject ID | `999_S_0001` | `sub-999S0001` |
+| Session | EPI `I801449` + T1w `I902451` | `ses-EPII801449T1I902451` |
+| Resting-state fMRI | `EPI/` | `func/…_task-rest_bold` |
+| T1-weighted MRI | `T1/` | `anat/…_T1w` |
+| Scan date | `2020-01-01` | Recorded as `StudyDate` in each sidecar |
+
+If two EPIs share a T1w, each session contains its own copy of that T1w image. The session names differ because they include the EPI Image ID.
+
+## 🟩 Image JSON files
+
+The [BOLD example](../README.md#output) shows five fields from the [Step 2 JSON](../README.md#input-json) followed by five fields that Step 3 adds. The T1w sidecar describes the anatomical scan and links back to the BOLD scan.
+
+Step 3 reads three fields from each Step 2 filename and stores them as strings in both the BOLD and T1w JSON files.
+
+- `ADNISubjectID` identifies the participant in ADNI.
+- `ImageID` identifies the scan without the leading `I`.
+- `StudyDate` gives the acquisition date of that scan.
+
+- `TaskName` is `"rest"` for resting-state BOLD.
+- `MatchedT1ImageID` in the BOLD JSON identifies the paired T1w scan (`"902451"`).
+- `MatchedFMRIImageID` in the T1w JSON identifies the paired BOLD scan (`"801449"`).
+
+The image JSON holds acquisition metadata, including the series UID when available. Step 4A uses the Step 1 selection and QC records to prepare separate JSON copies for scans with verified repairs. The Step 3 participant mapping retains the original BIDS hashes. Without verified selection records, Step 3 can organize scans, but Step 4A cannot approve them.
+
+## 🟩 Participant mapping
+
+Each participant has one mapping file, such as `sub-999S0001_mapping.json`. It links each BIDS session to the original scans and records the file hashes used to verify the copies.
+
+| Field | Meaning |
+|---|---|
+| `SubjectID` and `BIDSSubjectID` | The participant’s ADNI ID (`999_S_0001`) and BIDS folder name (`sub-999S0001`). |
+| `Sessions` | An array with one entry per BOLD–T1w pair. |
+| `SessionID` and `BatchID` | The BIDS session folder and the name of the study folder for that batch. |
+| `Source.Step2Root` | The path to the Step 2 folder. |
+| `Source.SelectionReceipt` and `Source.SelectionSHA256` | The path and hash of the Step 1 selection record, when available. |
+| `FMRI` and `T1` | The two scans in the session, each with its own `ImageID` and `StudyDate`. |
+| `OriginalStem` and `BIDSStem` | Paths without extensions. The first is relative to the Step 2 folder and the second to the BIDS folder. |
+| `NiftiSHA256` | The hash shared by the original and copied NIfTI image. |
+| `OriginalJSONSHA256` and `BIDSJSONSHA256` | The hashes of the Step 2 and Step 3 JSON files for that scan. |
+| `DICOMManifestSHA256` | The hash of the DICOM file list, when available. |
+
+## 🟩 Missing scans and participants
+
+If Step 3 cannot match the scans, check the [pairing rules](02_00_prepare_bids.md#when-pairing-stops). Resolve unmatched scans before running Step 3 again.
+
+If a participant is missing from BIDS, check the [Step 2 failure report](../../🔴02-dicom-to-nifti/docs/02_04_convert_dicom.md#review-failed-pairs-in-excel). A single `held` or `missing_dicom` scan excludes all visits for that participant. If no participants remain, Step 3 stops without creating a BIDS dataset.
