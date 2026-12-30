@@ -70,7 +70,8 @@ def test_starting_points_and_study_commands():
         'Run the Pipeline', 'Example Outputs', 'Validation and Benchmarks', 'Methods and Citation']
     assert 'RS-fMRI+T1/🔴00-installation/README.md' in readme
     assert 'SNP/07_toy/README.md' in readme
-    assert 'RS-fMRI+T1/support/docs/00_19_pairing_study.md' in readme
+    validation = readme.split('## 🟩 Validation and Benchmarks', 1)[1].split('\n## ', 1)[0]
+    assert 'RS-fMRI' not in validation and 'SNP/06_docs/validation.md' in validation
     overview = (ROOT / 'README.md').read_text()
     steps = overview.split('## 🟩 Pipeline steps\n\n', 1)[1].split('\n\n', 1)[0]
     expected = []
