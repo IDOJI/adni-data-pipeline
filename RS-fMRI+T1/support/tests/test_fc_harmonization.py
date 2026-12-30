@@ -108,6 +108,29 @@ def cli(cfg, *opts):
                            '--config', cfg, *opts], text=True, capture_output=True)
 
 
+def test_step9_checks_export_before_registering_output(tmp_path):
+    from support.start._step_paths import register_step, step_path
+
+    export = register_step(tmp_path, 'Step08', tmp_path / 'Exported scans')
+    export.mkdir()
+    output = tmp_path / 'Custom harmonization'
+    master = tmp_path / 'final_qc_master.tsv'
+    write(master, [dict(config_id='review-id')])
+    s10.save(master.with_name('summary.json'), dict(cohort_finalization_deferred=False))
+    script = ROOT / '🔴09-harmonization/code/07_00_harmonize.py'
+    args = [sys.executable, script, tmp_path, 'audit', '--final-qc', master, '--step-dir', output]
+    for path, message in [(tmp_path / 'Another export', '--export-dir'), (export, 'Missing Step 8 export')]:
+        result = subprocess.run([*args, '--export-dir', path], text=True, capture_output=True)
+        assert result.returncode == 1 and message in result.stderr
+        assert not output.exists() and step_path(tmp_path, 'Step09') != output
+
+    manifest = export / 'analysis/review-id/tsv/999_S_0001/pair/manifest.json'
+    s10.save(manifest, dict(format='tsv', approval=dict(review='other-review')))
+    result = subprocess.run([*args, '--export-dir', export], text=True, capture_output=True)
+    assert result.returncode == 1 and 'differs from the final QC configuration' in result.stderr
+    assert not output.exists()
+
+
 @pytest.mark.parametrize('count', [1, 16])
 def test_step9_terminal_distinguishes_blocked_audit_and_fit(tmp_path, monkeypatch, capsys, count):
     pytest.importorskip('rich')

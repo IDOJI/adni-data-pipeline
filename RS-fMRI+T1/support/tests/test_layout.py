@@ -156,8 +156,7 @@ def test_stage_readme_is_a_complete_default_route(stage):
 
     # Copying the sequence must retain both paths even in the next stage.
     blocks = re.findall(r'```sh\n(.*?)\n```', run, re.S)
-    expected_blocks = {'🔴09-harmonization': 2}.get(stage, 1)
-    assert len(blocks) == expected_blocks
+    assert len(blocks) == 1
     assert page.count('```sh') == len(blocks)
     assert 'BASE_DIR' not in run
     default = STEP_DEFAULTS[f'Step0{step}']
@@ -334,9 +333,18 @@ def test_stage_readme_is_a_complete_default_route(stage):
         assert formats == set(re.findall(r'--format (\w+)', command))
         assert formats == set(re.findall(r'^- `--format (\w+)` — .+', run, re.M))
     elif stage == '🔴09-harmonization':
-        assert '### 🟨 ' in run
-        assert blocks[0].endswith(' audit') and blocks[1].endswith(' fit')
-        assert run.index(blocks[0]) < run.index('audit_passed') < run.index(blocks[1])
+        command = blocks[0]
+        assert f'PREVIOUS_STEP="{STEP_DEFAULTS["Step08"]}"' in command.splitlines()
+        assert '--export-dir "$ADNI_WORK_DIR/$PREVIOUS_STEP"' in command
+        assert '--step-dir "$ADNI_WORK_DIR/$STEP_NAME" "$@"' in command
+        assert re.findall(r'^harmonize_fc (.+)$', command, re.M) == ['audit']
+        assert command.index('harmonize_fc audit') < command.index('audit_passed') < command.index('# harmonize_fc fit')
+        assert 'decisions.tsv' in command and 'batch_design.tsv' in command
+        help_text = subprocess.check_output([sys.executable, '-B', ROOT / stage / 'code' / STAGES[stage],
+                                             '--help'], text=True)
+        options = set(re.findall(r'--[a-z][a-z-]*', help_text))
+        assert options == set(re.findall(r'--[a-z][a-z-]*', command))
+        assert options == set(re.findall(r'^- .*?`(--[a-z][a-z-]*)` — .+', run, re.M))
 
 
 def script_guide(stage):
