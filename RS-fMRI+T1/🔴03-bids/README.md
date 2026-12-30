@@ -12,7 +12,7 @@ Copy each EPI and T1w pair into an independent BIDS session while preserving the
 
 The example shows two synthetic participants in `Step02/`, the default output folder under `ADNI_WORK_DIR`. The first filename, `999_S_0001_EPI_2020-01-01_I801449.json`, shows how to read each part.
 
-- **Subject ID** · `999_S_0001` identifies the participant and names the parent folder.
+- **Subject ID** · `999_S_0001` identifies the participant ID of ADNI study and names the parent folder.
 - **Scan type** · `EPI/` holds resting-state fMRI scans. `T1/` holds T1-weighted anatomical scans.
 - **Acquisition date** · `2020-01-01` is the scan date in `YYYY-MM-DD` format.
 - **Image ID** · `I801449` identifies the EPI scan. Its paired T1w scan has ID `I902451`.
