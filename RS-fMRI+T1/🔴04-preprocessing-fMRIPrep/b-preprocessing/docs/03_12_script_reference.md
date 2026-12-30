@@ -11,11 +11,15 @@ Start Docker and use [`--dry-run`](03_11_run_options.md) to preview scheduling. 
 | `cpu_limits`, `cpus_per_job`, `memory_gib_per_job` | Total CPU limit and per-worker allocation |
 | `concurrent_jobs`, `available_jobs`, `limiting_factors` | Planned concurrency, available slots and bottlenecks |
 
-The scheduler splits CPUs evenly and uses the first acquisition to estimate memory and disk demand. `--max-jobs` caps concurrency. `--jobs` requests a fixed count from the first batch.
+With both `--max-jobs` and `--jobs` commented, Step 4B chooses how many pairs to run at once. It considers the number of pending pairs, available CPUs and RAM. Before starting each pair, it checks current resource use and free disk space.
+
+`--max-jobs 2` limits automatic scheduling to two concurrent pairs. `--jobs 2` requests two pairs from the first batch. Use only one of these options.
 
 For a new run, leave `--max-cpus` and `--max-memory-gib` commented to use the full CPU allocation and share the available memory budget across jobs. The scheduler uses the lowest applicable host, Docker, cgroup and Slurm limits. It accounts for other containers and active reservations.
 
-Automatic scheduling reserves 25% of the memory limit for overhead and checks available RAM before each job. For example, with 32 CPUs, 96 GiB of RAM available to Docker and two pending pairs, the budget is 72 GiB. Each job gets 16 CPUs and 36 GiB when both can run together. The first pair runs alone to measure demand.
+Automatic scheduling reserves 25% of the memory limit for overhead. With 32 CPUs, 96 GiB of RAM available to Docker and ten pending pairs, the memory budget is 72 GiB. With both job options commented, Step 4B plans four concurrent pairs with 8 CPUs and 18 GiB each. With `--max-jobs 2`, it plans two pairs with 16 CPUs and 36 GiB each.
+
+On a first run, the scheduler starts one pair to measure memory and disk demand. The preview can therefore show one available slot even when the plan allows more. After that pair finishes successfully, Step 4B can start more pairs up to the planned count.
 
 Set either option to lower that resource's total budget. Retries reuse the saved per-job allocation.
 

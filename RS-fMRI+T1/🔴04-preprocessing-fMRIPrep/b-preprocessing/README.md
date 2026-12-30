@@ -25,7 +25,7 @@ Start Docker. Replace the first two paths with the full paths to the repository 
 - **Use an option** · Remove only the leading `#` from the line containing that option. Keep `set -- "$@"` and edit the value if needed. Run the entire block.
 - **Preview first** · Change `# set -- "$@" --dry-run` to `set -- "$@" --dry-run`. Check the planned jobs, CPUs and GiB per job. Put the `#` back and rerun the block to start processing.
 
-Choose at most one job setting and one cleanup option. **Cleanup permanently deletes work files** for sessions verified and published in this run.
+Leave both job options commented for automatic scheduling. Choose at most one cleanup option. **Cleanup permanently deletes work files** for sessions verified and published in this run.
 
 ```sh
 REPO="/path/to/adni-data-pipeline"
@@ -50,7 +50,7 @@ PREVIOUS_STEP="Step03_BIDS"
   # set -- "$@" --max-cpus 8
   # set -- "$@" --max-memory-gib 32
 
-  # Choose one concurrency setting
+  # Automatic by default. Uncomment at most one.
   # set -- "$@" --max-jobs 2
   # set -- "$@" --jobs 2
 
@@ -74,14 +74,14 @@ PREVIOUS_STEP="Step03_BIDS"
 
 - `--bids` reads the pairs from the Step 3 participant mappings. Step 3 reports unmatched EPIs separately in `Step03_BIDS_❌fail/`.
 - `--step-dir` writes to the folder named by `STEP_NAME`. Use the same folder to [resume](docs/03_00_preprocess.md#resume).
-- `--dry-run` previews the plan. To preview a limit of two concurrent pairs, also uncomment `--max-jobs 2`.
+- `--dry-run` previews the plan. Uncomment this line alone to see how many pairs Step 4B plans to run at once.
 - `--license` uses a different FreeSurfer license file. Replace the example path with yours.
 - `--slice-timing-correction off` skips slice timing correction.
 - `--epi-correction off` skips SyN distortion correction. You can turn either correction off independently. [Correction settings and Excel table](docs/03_00_preprocess.md#correction-table)
 - `--max-cpus 8` limits all jobs together to eight CPUs.
 - `--max-memory-gib 32` limits all jobs together to 32 GiB of RAM. Leave both limits commented to [share all available CPUs and the memory budget](docs/03_12_script_reference.md#resource-limits) across jobs.
-- `--max-jobs 2` lets the scheduler run up to two pairs at once.
-- `--jobs 2` requests two concurrent pairs from the first batch.
+- `--max-jobs 2` keeps [automatic scheduling](docs/03_12_script_reference.md#resource-limits) and limits it to two pairs at once.
+- `--jobs 2` requests two concurrent pairs from the first batch. Choose only one job option.
 - `--cleanup-fmriprep-work` deletes only fMRIPrep work files.
 - `--cleanup-work` deletes MRIQC and fMRIPrep work files. [Work cleanup](docs/03_00_preprocess.md#cleanup-work)
 - `--help` prints the available options and exits.

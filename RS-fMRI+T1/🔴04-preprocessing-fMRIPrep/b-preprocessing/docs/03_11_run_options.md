@@ -2,6 +2,12 @@
 
 In the [Run block](../README.md#run), set the two absolute paths. For each optional setting, remove the leading `#` and edit the value. Paste the whole block into Terminal. The lines beginning with `set -- "$@"` add options to the Python command at the end.
 
+## 🟩 Preview automatic scheduling
+
+Leave `--max-jobs` and `--jobs` commented. Uncomment only `--dry-run` and run the entire block. Step 4B uses the available CPUs and RAM to plan how many pairs can run at once. It checks free disk space before starting each pair.
+
+The preview shows the planned job count and the CPUs and GiB per job. On a first run, Step 4B starts with one pair to measure resource use. It can then start more pairs as resources allow.
+
 ## 🟩 Preview up to two concurrent pairs
 
 Enable both lines in the Run block. Check the selected pairs and memory per job. The limit applies to concurrent pairs across the full selection. Comment out only `--dry-run` and rerun the block to start processing.
