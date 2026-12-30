@@ -4,7 +4,7 @@
 
 Choose [resting-state fMRI and T1w](RS-fMRI+T1/README.md) to trace each functional scan from its ADNI Image ID to a connectivity matrix and review decision. Choose [SNP processing](SNP/README.md) to check genotyping arrays, coordinate imputation and merge reviewed batches. Each workflow runs independently.
 
-[Try synthetic data](#quick-start) · [Use your own data](#choose-your-starting-point) · [Check the evidence](#validation-and-benchmarks)
+[Quick start](#quick-start) · [Use your own data](#choose-your-starting-point) · [Check the evidence](#validation-and-benchmarks)
 
 ## 🟩 Pipeline at a Glance
 
@@ -16,18 +16,9 @@ Choose [resting-state fMRI and T1w](RS-fMRI+T1/README.md) to trace each function
 
 ## 🟩 Quick Start
 
-Try scan pairing with synthetic data. You need Git and Python 3.11 or 3.12 on macOS, Linux or WSL 2. This example runs without an ADNI account, Docker or a FreeSurfer license.
+For imaging, [set up the environment](RS-fMRI+T1/🔴00-installation/README.md) and [select BOLD and T1w scans](RS-fMRI+T1/🔴01-selection/README.md).
 
-Set up Python in [Step 0](RS-fMRI+T1/🔴00-installation/README.md).
-
-Run in `RS-fMRI+T1/` with the environment active. Each run uses a new folder outside the checkout.
-
-```sh
-TOY_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/adni-pairing.XXXXXX")/run"
-python support/reproducibility/00_24_run_pairing_example.py --root "$TOY_ROOT"
-```
-
-Expect `PASS` in `$TOY_ROOT/verification.json`. Two pairs pass image verification and one tie stays on hold. No scan has undergone preprocessing or clinical review. [Inspect the three decisions](RS-fMRI+T1/support/reproducibility/00_07_run_examples.md#offline-image-id-pairing-example) · [Try the SNP example](SNP/07_toy/README.md)
+[Try the SNP example](SNP/07_toy/README.md)
 
 <a id="choose-your-starting-point"></a><a id="choose-a-workflow"></a>
 
@@ -35,7 +26,6 @@ Expect `PASS` in `$TOY_ROOT/verification.json`. Two pairs pass image verificatio
 
 | What you have | Where to start |
 |---|---|
-| No ADNI data | [Synthetic checks or external OpenNeuro images](RS-fMRI+T1/support/reproducibility/00_07_run_examples.md) |
 | ADNI collections and source quality tables | [Set up a private study](RS-fMRI+T1/🔴00-installation/README.md#run), then [select scans](RS-fMRI+T1/🔴01-selection/README.md) |
 | Selected DICOMs | [Step 2](RS-fMRI+T1/🔴02-dicom-to-nifti/README.md) with the Step 1 selection |
 | Participant NIfTI/JSON folders | [Step 3](RS-fMRI+T1/🔴03-bids/README.md) with the Step 2 folder |
@@ -65,18 +55,9 @@ Expect `PASS` in `$TOY_ROOT/verification.json`. Two pairs pass image verificatio
 
 ## 🟩 Validation and Benchmarks
 
-[Synthetic imaging checks](RS-fMRI+T1/support/docs/00_10_validation.md) test software behavior. The [public imaging example](RS-fMRI+T1/support/reproducibility/00_07_run_examples.md#real-public-image-example) exercises a separate dataset.
+[Synthetic imaging checks](RS-fMRI+T1/support/docs/00_10_validation.md) test software behavior.
 
 **How much does the T1w date matter?** The [ADNI pairing study](RS-fMRI+T1/support/docs/00_19_pairing_study.md) compares selection windows and evaluates the same BOLD acquisition with two anatomical references. Use the [study commands](RS-fMRI+T1/support/workflow/00_25_pairing_study.py) to examine sample retention, registration and FC. Real-cohort results are still needed.
-
-Try the selection comparison in the same terminal after Quick Start.
-
-```sh
-python support/workflow/00_25_pairing_study.py compare-pairing "$TOY_ROOT" --out "$TOY_ROOT-windows"
-cat "$TOY_ROOT-windows/policy_counts.tsv"
-```
-
-In this synthetic example, the same-day rule selects one BOLD scan. A 90-day window selects two scans from the same person. The extra scan adds a second acquisition date for that participant.
 
 The [SNP validation record](SNP/06_docs/validation.md) covers synthetic inputs with offline imputation. Hosted imputation, ancestry inference and the paper-specific heterozygosity exclusion require separate validation.
 

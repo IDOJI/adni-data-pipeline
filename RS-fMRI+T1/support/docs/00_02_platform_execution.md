@@ -32,4 +32,4 @@ Set up WSL 2 and enable Docker Desktop integration for your Linux distribution. 
 
 Use the same inputs, source revision, container digests, seed 1123 and analysis profile when comparing computers.
 
-Run the [public example](../reproducibility/00_07_run_examples.md) in separate roots, then compare its numerical outputs. Synthetic CI passes do not establish a full cross-machine imaging baseline.
+Process the same inputs in separate study folders on each platform and compare numerical outputs. Record software versions, thread counts and seeds for each run.

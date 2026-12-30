@@ -23,8 +23,4 @@ On 2026-11-14, the statMINDlab-derived skeleton and locally developed stages wer
 
 - The project separates BIDS formatting in Step 3 from input preparation in Step 4A. The project recovery code uses Mayo GO/2 and NFQ evidence alongside the adapted statMIND Philips timing parser. Step 4B uses the adapted statMIND session QC tools before MRIQC and fMRIPrep.
 
-## Public reproducibility example
-
-`support/reproducibility/` adds repository-owned synthetic integration fixtures, reference checks, a public-data launcher and numerical comparison. The optional OpenNeuro ds000030 1.0.0 sample is external and licensed under CC0. [The source manifest](reproducibility/public_dataset.json) records its source commit, file hashes, DOI and publication attribution. Private ADNI images, clinical records and software license keys remain excluded. Synthetic example values do not constitute processed ADNI results.
-
 - The processing-time integration includes the user's independent Docker event observer and synthetic tests. Receipt/observed-wall measurements and pause/sleep-aware container execution windows remain separate; only the display formatter is shared. Operational records, private configuration, participant timings and service definitions are excluded.

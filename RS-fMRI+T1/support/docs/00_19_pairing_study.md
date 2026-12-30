@@ -14,35 +14,9 @@
 
 This is a validation protocol and software implementation. No ADNI effect size, safe date threshold or equivalence claim has been established.
 
-## 🟩 Try the study without private data
-
-Run from `RS-fMRI+T1/` in the [installed environment](../../🔴00-installation/README.md#run). This smoke test creates temporary synthetic records and uses the actual selection and BIDS commands. It stops before imaging.
-
-```sh
-EXP="$(mktemp -d)"
-TOY_ROOT="$EXP/example"
-CLI=support/workflow/00_25_pairing_study.py
-python support/reproducibility/00_24_run_pairing_example.py --root "$TOY_ROOT"
-python "$CLI" compare-pairing "$TOY_ROOT" --out "$EXP/comparison"
-printf 'ptid\tstatus\tevidence\tadvisory_clear\n999_S_9999\tunprocessed\tsynthetic\tyes\n' > "$EXP/history.tsv"
-python "$CLI" plan-paired-pilot "$TOY_ROOT" --history "$EXP/history.tsv" --out "$EXP/pilot"
-python support/reproducibility/00_24_run_pairing_example.py --root "$TOY_ROOT" --pilot-inputs "$EXP/pilot"
-for arm in reference alternative
-do
-  python 🔴03-bids/code/02_00_prepare_bids.py "$EXP/pilot/$arm" "$EXP/pilot/$arm/Step02_dicom-to-nifti" &&
-  python 🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py "$EXP/pilot/$arm"
-done
-python "$CLI" verify-paired-inputs "$EXP/pilot" --out "$EXP/inputs"
-python "$CLI" evaluate-paired-fc "$EXP/pilot" --out "$EXP/evaluation"
-python "$CLI" paper-report "$EXP/comparison" --evaluation "$EXP/evaluation" --out "$EXP/report"
-cat "$EXP/report/report.md"
-```
-
-Check that one person contributes one same-day scan and two scans within 90 days. The third BOLD has tied candidates until a past-only policy removes the future candidate. The pilot uses I200 with I100 and I101. Expect a shortfall of 19, two unobserved runs and no FC estimate. The [offline fixture](../reproducibility/00_07_run_examples.md#offline-image-id-pairing-example) is unsuitable for actual preprocessing.
-
 ## 🟩 Compare the existing inventory
 
-Use a separate, access-controlled experiment folder. Keep the original study, selection inputs, cohort snapshots and observations at their recorded paths. Each `--out` must be new and outside the checkout. Keep individual records, dates, Image IDs, review panels and receipt paths private.
+Run from `RS-fMRI+T1/` in the [installed environment](../../🔴00-installation/README.md#run). Use a separate, access-controlled experiment folder. Keep the original study, selection inputs, cohort snapshots and observations at their recorded paths. Each `--out` must be new and outside the checkout. Keep individual records, dates, Image IDs, review panels and receipt paths private.
 
 ```sh
 ADNI_WORK_DIR="/path/to/private/study"
