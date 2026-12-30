@@ -2,7 +2,7 @@
 
 [Set up your study](../../🔴00-installation/README.md#run) · [Stage commands](../../README.md#steps-and-commands)
 
-Set `BASE_DIR` to the parent of `adni-data-pipeline/` and `adni-work/`. Each **Run** block sets `ADNI_WORK_DIR` to the private study and `STEP_NAME` to a folder directly inside it. Choose a name before the first run. Keep it when resuming and leave the saved folders in place.
+Each **Run** block sets `ADNI_WORK_DIR` to the private study and `STEP_NAME` to a folder directly inside it. For Step 3, run from the repository root and enter the full study path. Where a command uses `BASE_DIR`, set it to the parent of `adni-data-pipeline/` and `adni-work/`. Choose a name before the first run. Keep it when resuming and leave the saved folders in place.
 
 `metadata/step-folders.json` records the chosen folder names. [Step 2](../../🔴02-dicom-to-nifti/README.md#run) and [Step 3](../../🔴03-bids/README.md#run) record verified outputs in `metadata/nifti.json` and `metadata/current.json`. Later commands read these records. For an earlier study with existing outputs, omit `--step-dir` to resume its recorded layout.
 
@@ -166,7 +166,7 @@ $ADNI_WORK_DIR/
 
 [Pack and verify](../../🔴06-archive-merge/README.md) each completed batch, then merge all complete archive sets into a fresh cohort before pooled review. A single study may skip this step. Each participant ZIP includes its mapping, originals, BIDS files and batch metadata. Keep the ZIPs with the cohort metadata, index and workbook.
 
-For multiple batches, set `ADNI_WORK_DIR="$BASE_DIR/adni-work/Batch_001"` in Steps 0–5 for the first batch and use `Batch_002` for the next. In Steps 6–9, set `ADNI_WORK_DIR="$BASE_DIR/adni-work"`. Step 7 reads the merged cohort from the recorded Step 6 directory. Keep `review/` and `LONI_download/clindata/` at the parent level for cohort review.
+For multiple batches, use `adni-work/Batch_001/` in Steps 0–5 for the first batch and `Batch_002/` for the next. In Step 3, set `ADNI_WORK_DIR="/path/to/adni-work/Batch_001"` for the first batch. In Steps 6–9, set `ADNI_WORK_DIR="$BASE_DIR/adni-work"`. Step 7 reads the merged cohort from the recorded Step 6 directory. Keep `review/` and `LONI_download/clindata/` at the parent level for cohort review.
 
 ```text
 $ADNI_WORK_DIR/

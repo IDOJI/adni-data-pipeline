@@ -128,11 +128,15 @@ def test_readme_handoff_uses_custom_selection_and_preparation_paths(tmp_path):
     for directory, default, custom in jobs:
         contents = (LAB / directory / 'README.md').read_text()
         block = re.search(r'`{3}sh\n(.*?)\n`{3}', contents, re.S)[1]
-        command = block.replace('BASE_DIR="/path/to/parent"', 'BASE_DIR=' + shlex.quote(str(base)))
-        command = command.replace('REPO="$BASE_DIR/adni-data-pipeline"', 'REPO=' + shlex.quote(str(LAB.parent)))
-        command = command.replace('"$REPO/RS-fMRI+T1/.venv/bin/python"', shlex.quote(sys.executable))
+        if default == 'Step03':
+            command = block.replace('ADNI_WORK_DIR="/path/to/adni-work"', 'ADNI_WORK_DIR=' + shlex.quote(str(study)))
+            command = command.replace('./RS-fMRI+T1/.venv/bin/python', shlex.quote(sys.executable))
+        else:
+            command = block.replace('BASE_DIR="/path/to/parent"', 'BASE_DIR=' + shlex.quote(str(base)))
+            command = command.replace('REPO="$BASE_DIR/adni-data-pipeline"', 'REPO=' + shlex.quote(str(LAB.parent)))
+            command = command.replace('"$REPO/RS-fMRI+T1/.venv/bin/python"', shlex.quote(sys.executable))
         command = command.replace(f'STEP_NAME="{default}"', 'STEP_NAME=' + shlex.quote(custom))
-        subprocess.run(['sh', '-ec', command], cwd=tmp_path, check=True)
+        subprocess.run(['sh', '-ec', command], cwd=LAB.parent, check=True)
         assert (study / custom).is_dir() and not (study / default).exists()
     handoff = json.loads((study / 'metadata/current.json').read_text())
     assert handoff['root'] == str(study / 'BIDS copy')

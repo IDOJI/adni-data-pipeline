@@ -1,6 +1,6 @@
 # 🟥 RS-fMRI + T1w
 
-Set `BASE_DIR` once per **Run** block. Each step writes to `$ADNI_WORK_DIR/$STEP_NAME` and reads the recorded inputs. For multiple batches, use a separate study per batch through Step 5, then their common parent for Steps 6–9. [See the folder layout](support/docs/00_18_study_folder_by_stage.md).
+Each step writes to `$ADNI_WORK_DIR/$STEP_NAME` and reads the recorded inputs. In Step 3, set `ADNI_WORK_DIR` directly. For multiple batches, use a separate study per batch through Step 5, then their common parent for Steps 6–9. [See the folder layout](support/docs/00_18_study_folder_by_stage.md).
 
 <a id="steps-and-commands"></a>
 

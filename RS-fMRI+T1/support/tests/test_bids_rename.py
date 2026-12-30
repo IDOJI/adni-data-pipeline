@@ -74,21 +74,23 @@ def expected_destinations(dataset='bids'):
 
 @pytest.mark.parametrize('destination', [STEP3_DIR, 'BIDS with spaces'])
 def test_documented_run_needs_only_bids_code_and_shared_helpers(tmp_path, destination):
-    base = tmp_path / 'common parent'
-    module = base / 'adni-data-pipeline' / MODULE.name
+    repo = tmp_path / 'checkout with spaces'
+    module = repo / MODULE.name
     for path in (STEP / 'code', MODULE / 'support/start', MODULE / 'support/pipeline'):
         dst = module / path.relative_to(MODULE)
         dst.mkdir(parents=True)
         for script in path.glob('*.py'):
             shutil.copyfile(script, dst / script.name)
-    study = base / 'adni-work'
+    python = module / '.venv/bin/python'
+    python.parent.mkdir(parents=True)
+    python.symlink_to(sys.executable)
+    study = tmp_path / 'separate data' / 'study with spaces'
     make_inputs(study / STEP2_DIR, nested=False)
     (study / destination).mkdir()
-    command = documented_command().replace('BASE_DIR="/path/to/parent"', 'BASE_DIR=' + shlex.quote(str(base)))
-    command = command.replace('"$REPO/RS-fMRI+T1/.venv/bin/python"', shlex.quote(sys.executable))
+    command = documented_command().replace('ADNI_WORK_DIR="/path/to/adni-work"', 'ADNI_WORK_DIR=' + shlex.quote(str(study)))
     if destination != STEP3_DIR:
         command = command.replace('STEP_NAME="Step03"', 'STEP_NAME=' + shlex.quote(destination))
-    result = subprocess.run(['bash', '-eu', '-c', command], env=dict(os.environ, PYTHONPATH=''),
+    result = subprocess.run(['bash', '-eu', '-c', command], cwd=repo, env=dict(os.environ, PYTHONPATH=''),
                             capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     assert (study / destination / 'sourcedata/sub-999S0001.json').is_file()
