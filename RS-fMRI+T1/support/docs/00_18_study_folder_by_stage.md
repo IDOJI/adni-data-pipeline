@@ -84,7 +84,6 @@ Step 3 [pairs scans by filename](../../🔴03-bids/docs/02_00_prepare_bids.md#pa
 ```text
 study/
 ├── metadata/
-│   ├── nifti.json                       # Written after Step 2
 │   └── current.json                     # Active dataset, receipt path and hash
 ├── Step02/                              # Original inputs remain here
 └── Step03/

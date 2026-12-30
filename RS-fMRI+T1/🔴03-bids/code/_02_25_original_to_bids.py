@@ -218,13 +218,13 @@ def prepare_layout(original, dataset, pairs, sources, sidecars, step2, batch_id,
                                bids_nifti=str(image), bids_session_id=ses))
         events.emit('copy', 'Copy BIDS sessions', completed=number, total=len(pairs), images=len(records))
     write_bids_metadata(dataset, scans)
+    directory = dataset / EVIDENCE
+    directory.mkdir(parents=True, exist_ok=True)
     participant_hashes = {}
     for sub, data in participant_records(records, batch_id).items():
         path = dataset / 'sourcedata' / f'{sub}.json'
         conversion.save(path, data)
         participant_hashes[sub] = sha(path)
-    directory = dataset / EVIDENCE
-    directory.mkdir(parents=True, exist_ok=True)
     conversion.write_evidence(directory, records, audits,
                               [*conversion.HASH_FIELDS, 'ORIGINAL_NIFTI', 'ORIGINAL_JSON_SHA256'],
                               [*AUDIT_FIELDS, 'bids_session_id'], None, None,
