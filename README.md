@@ -35,7 +35,7 @@ Expect `PASS` in `$TOY_ROOT/verification.json`. Two pairs pass image verificatio
 
 | What you have | Where to start |
 |---|---|
-| No ADNI data | [Synthetic checks or bundled OpenNeuro images](RS-fMRI+T1/support/reproducibility/00_07_run_examples.md) |
+| No ADNI data | [Synthetic checks or external OpenNeuro images](RS-fMRI+T1/support/reproducibility/00_07_run_examples.md) |
 | ADNI collections and source quality tables | [Set up a private study](RS-fMRI+T1/🔴00-installation/README.md#run), then [select scans](RS-fMRI+T1/🔴01-selection/README.md) |
 | Selected DICOMs | [Step 2](RS-fMRI+T1/🔴02-dicom-to-nifti/README.md) with the Step 1 selection |
 | Participant NIfTI/JSON folders | [Step 3](RS-fMRI+T1/🔴03-bids/README.md) with the Step 2 folder |
