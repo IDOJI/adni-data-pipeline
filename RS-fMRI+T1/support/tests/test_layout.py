@@ -280,19 +280,30 @@ def test_stage_readme_is_a_complete_default_route(stage):
             previous, input_option = 'Step04B', '--preprocessing-dir'
         assert run.index('permanently deletes') < run.index(command)
         assert f'PREVIOUS_STEP="{STEP_DEFAULTS[previous]}"' in command.splitlines()
-        assert f'  # set -- "$@" {input_option} "$ADNI_WORK_DIR/$PREVIOUS_STEP"' in command.splitlines()
-        assert f'  # set -- "$@" --step-dir "$ADNI_WORK_DIR/$STEP_NAME"' in command.splitlines()
-        assert '"$ADNI_WORK_DIR" "$@"' in command.splitlines()[-2]
         help_text = subprocess.check_output([sys.executable, '-B', ROOT / stage / 'code' / STAGES[stage],
                                              '--help'], text=True)
         options = set(re.findall(r'--[a-z][a-z-]*', help_text))
         assert options == set(re.findall(r'--[a-z][a-z-]*', command))
         assert options == set(re.findall(r'--[a-z][a-z-]*', guide))
-        assert not re.search(r'^- .*?`--', run, re.M)
         optional = set(re.findall(r'^  # set -- "\$@" (--[a-z][a-z-]*)', command, re.M))
-        assert optional == options
         active = '\n'.join(line for line in command.splitlines() if not line.lstrip().startswith('#'))
-        assert not re.search(r'--[a-z]', active)
+        if step == '4B':
+            assert active.splitlines()[-5:] == [
+                '    "$ADNI_WORK_DIR" \\',
+                '    --bids "$ADNI_WORK_DIR/$PREVIOUS_STEP" \\',
+                '    --step-dir "$ADNI_WORK_DIR/$STEP_NAME" \\',
+                '    "$@"',
+                ')',
+            ]
+            assert optional == options - {'--bids', '--step-dir'}
+            assert set(re.findall(r'^- `(--[a-z][a-z-]*)', run, re.M)) == options
+        else:
+            assert f'  # set -- "$@" {input_option} "$ADNI_WORK_DIR/$PREVIOUS_STEP"' in command.splitlines()
+            assert '  # set -- "$@" --step-dir "$ADNI_WORK_DIR/$STEP_NAME"' in command.splitlines()
+            assert '"$ADNI_WORK_DIR" "$@"' in command.splitlines()[-2]
+            assert not re.search(r'^- .*?`--', run, re.M)
+            assert optional == options
+            assert not re.search(r'--[a-z]', active)
     elif stage == '🔴04-preprocessing-fMRIPrep/a-preparation':
         assert blocks[0].count('/.venv/bin/python') == 1
         assert f'/{stage}/code/{STAGES[stage]}"' in blocks[0]

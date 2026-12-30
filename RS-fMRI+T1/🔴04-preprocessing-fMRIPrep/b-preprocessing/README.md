@@ -13,16 +13,15 @@ Run MRIQC and fMRIPrep on BOLD–T1w pairs.
 
 ## 🟩 Run 💝
 
-- [Run options](docs/03_11_run_options.md)
-- [Correction settings and Excel table](docs/03_00_preprocess.md#correction-table)
-- [Resource limits](docs/03_12_script_reference.md#resource-limits)
-- [Work cleanup](docs/03_00_preprocess.md#cleanup-work)
-
 <a id="choose-epi-distortion-correction"></a>
 <a id="choose-slice-timing-and-epi-distortion-correction"></a>
 <a id="cleanup-work"></a>
 
-Start Docker and set `REPO` and `ADNI_WORK_DIR` to absolute paths. Remove `#` from each option you need. **Cleanup permanently deletes temporary files.**
+Start Docker. Replace the first two paths and paste the entire block into Terminal. With the settings shown, Step 4B reads `Step03_BIDS/` and writes `Step04B_preprocessing-fMRIPrep/` beside it.
+
+To preview first, remove `#` from the `--dry-run` line. Check the pairs and resource plan, then put `#` back and run the block again.
+
+Both corrections start on. Turn either off independently. Choose at most one job limit and one cleanup option. **Cleanup permanently deletes work files** for sessions verified and published in this run.
 
 ```sh
 REPO="/path/to/adni-data-pipeline"
@@ -33,37 +32,59 @@ PREVIOUS_STEP="Step03_BIDS"
 (
   set --
 
-  # Input and output folders
-  # set -- "$@" --bids "$ADNI_WORK_DIR/$PREVIOUS_STEP"
-  # set -- "$@" --step-dir "$ADNI_WORK_DIR/$STEP_NAME"
+  # Preview only
+  # set -- "$@" --dry-run
 
-  # Inputs and corrections (both on by default)
+  # Select inputs
   # set -- "$@" --binding "$ADNI_WORK_DIR/Step04A_preparation/binding/07.binding-receipt.json"
   # set -- "$@" --pairs "$ADNI_WORK_DIR/keys.txt"
-  # set -- "$@" --slice-timing-correction on
-  # set -- "$@" --epi-correction on
+  # set -- "$@" --license "$ADNI_WORK_DIR/license.txt"
 
-  # Computing resources
+  # Disable either correction
+  # set -- "$@" --slice-timing-correction off
+  # set -- "$@" --epi-correction off
+
+  # Limit total resources
   # set -- "$@" --max-cpus 8
   # set -- "$@" --max-memory-gib 32
-  # Choose at most one job limit
+
+  # Choose one concurrency setting
   # set -- "$@" --max-jobs 2
   # set -- "$@" --jobs 2
 
-  # Preview with --dry-run, then comment it out to process
-  # set -- "$@" --license "$ADNI_WORK_DIR/license.txt"
-  # set -- "$@" --dry-run
-  # Optional cleanup after verification (choose one)
+  # Choose one cleanup scope
   # set -- "$@" --cleanup-fmriprep-work
   # set -- "$@" --cleanup-work
 
+  # Show help and exit
   # set -- "$@" --help
 
   "$REPO/RS-fMRI+T1/.venv/bin/python" \
     "$REPO/RS-fMRI+T1/🔴04-preprocessing-fMRIPrep/b-preprocessing/code/03_00_preprocess.py" \
-    "$ADNI_WORK_DIR" "$@"
+    "$ADNI_WORK_DIR" \
+    --bids "$ADNI_WORK_DIR/$PREVIOUS_STEP" \
+    --step-dir "$ADNI_WORK_DIR/$STEP_NAME" \
+    "$@"
 )
 ```
+
+- `--bids` reads the folder named by `PREVIOUS_STEP`. Copy the Step 3 `STEP_NAME` here if you renamed it.
+- `--step-dir` writes to the folder named by `STEP_NAME`. Reuse it when [resuming](docs/03_00_preprocess.md#resume).
+- `--dry-run` previews the plan. Add `--max-jobs 2` to preview up to two pairs at a time.
+- `--binding` selects a specific receipt. Step 4B normally finds the matching [Step 4A receipt](docs/03_00_preprocess.md#input-paths).
+- `--pairs` selects a subset on the first run. Put one EPI key per line in `keys.txt`.
+- `--license` sets a custom FreeSurfer license path.
+- `--slice-timing-correction off` skips slice timing correction.
+- `--epi-correction off` skips SyN distortion correction. [Correction settings and Excel table](docs/03_00_preprocess.md#correction-table)
+- `--max-cpus 8` caps total CPU use at eight cores.
+- `--max-memory-gib 32` caps total memory at 32 GiB.
+- `--max-jobs 2` lets the scheduler run up to two pairs at once.
+- `--jobs 2` requests two concurrent pairs from the first batch. [Resource limits](docs/03_12_script_reference.md#resource-limits)
+- `--cleanup-fmriprep-work` deletes only fMRIPrep work files.
+- `--cleanup-work` deletes MRIQC and fMRIPrep work files. [Work cleanup](docs/03_00_preprocess.md#cleanup-work)
+- `--help` prints usage and exits.
+
+[Run options and examples](docs/03_11_run_options.md)
 
 <a id="output"></a>
 
