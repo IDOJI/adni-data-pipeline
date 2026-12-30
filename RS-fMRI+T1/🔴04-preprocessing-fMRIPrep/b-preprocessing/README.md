@@ -10,6 +10,18 @@ Use the [Step 3 BIDS dataset](../../🔴03-bids/README.md#output) with its parti
 
 Keep the [FreeSurfer license](../../🔴00-installation/docs/step4b_freesurfer.md) at `$ADNI_WORK_DIR/license.txt` and install the [MRIQC and fMRIPrep images](../../🔴00-installation/docs/step4b_mriqc_fmriprep.md).
 
+### 🟨 Missing metadata when running directly from Step 3
+
+When you skip Step 4A, Step 4B uses the Step 3 JSON files as they are. The table assumes the pair passes the other input checks.
+
+| Missing JSON field | What Step 4B does |
+| --- | --- |
+| `SeriesInstanceUID` (BOLD or T1w) | Continue with the pair. Step 4B checks the Image IDs, pairing and file hashes against the participant mapping. |
+| `PhaseEncodingDirection` (BOLD) | Continue preprocessing without SyN distortion correction. An invalid direction or a conflict with the NIfTI axis skips the entire pair. |
+| `SliceTiming` (BOLD) | Skip the entire BOLD–T1w pair before MRIQC. Empty or invalid timing values also skip the pair. |
+
+Check `decision` and `reason` in the [BOLD image record](docs/03_00_preprocess.md#epi-correction) to see why Step 4B skipped a pair or omitted correction.
+
 <a id="run"></a>
 
 ## 🟩 Run
