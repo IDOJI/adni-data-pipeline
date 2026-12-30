@@ -10,17 +10,9 @@ Copy each EPI–T1w pair into a BIDS session and add study details to the new JS
 
 ### 🟨 Folder Tree
 
-The [Run command](#run) requires the input folder `$ADNI_WORK_DIR/$PREVIOUS_STEP/` to follow the structure shown below. Place each participant’s folder directly inside it. Each participant folder must contain `EPI/` and `T1/` subfolders with matching `.nii.gz` and `.json` files.
+[Input folders, scan filenames and EPI–T1w pairing](docs/02_04_bids_input.md)
 
-The screenshot shows the folders for two synthetic participants in `$ADNI_WORK_DIR/Step02_dicom-to-nifti/`. The first filename is `999_S_0001_EPI_2020-01-01_I801449.json`.
-
-- The **subject ID** `999_S_0001` also names the participant’s folder.
-- The **scan type** is `EPI` for resting-state fMRI and `T1` for a T1-weighted anatomical scan.
-- The **acquisition date** is `2020-01-01` in `YYYY-MM-DD` format.
-- The **Image ID** `I801449` identifies the EPI scan. Its paired T1w scan has ID `I902451`.
-- Each **file pair** shares a filename stem. The `.nii.gz` file contains the image and the `.json` sidecar contains its metadata.
-
-![Step 2 folders for synthetic participants 999_S_0001 and 999_S_0002. Each EPI and T1 folder contains a NIfTI image and a JSON file with the same base name.](../../.github/images/step-3-bids-input.png)
+![Step02_dicom-to-nifti/ folders for synthetic participants 999_S_0001 and 999_S_0002. Each EPI and T1 folder contains a NIfTI image and a JSON file with the same base name.](../../.github/images/step-3-bids-input.png)
 
 <a id="input-json"></a>
 
