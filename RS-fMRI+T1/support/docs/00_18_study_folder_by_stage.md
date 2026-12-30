@@ -4,7 +4,7 @@
 
 Each **Run** block sets `ADNI_WORK_DIR` to the private study and `STEP_NAME` to a folder directly inside it. For Step 3, enter the full paths to the repository in `REPO` and the study in `ADNI_WORK_DIR`. Where a command uses `BASE_DIR`, set it to the parent of `adni-data-pipeline/` and `adni-work/`. Choose a name before the first run. Keep it when resuming and leave the saved folders in place.
 
-`metadata/step-folders.json` records the chosen folder names. [Step 2](../../🔴02-dicom-to-nifti/README.md#run) and [Step 3](../../🔴03-bids/README.md#run) record verified outputs in `metadata/nifti.json` and `metadata/current.json`. Later commands read these records. For an earlier study with existing outputs, omit `--step-dir` to resume its recorded layout.
+`metadata/step-folders.json` tracks folders chosen with `--step-dir`. Pass the [Step 2](../../🔴02-dicom-to-nifti/README.md#run) output folder to [Step 3](../../🔴03-bids/README.md#run) using `PREVIOUS_STEP`. Step 3 records the BIDS dataset in `metadata/current.json`. Step 4A updates `current.json` with the binding receipt. For an earlier study with existing outputs, omit `--step-dir` to resume its recorded layout.
 
 [Step 0](../../🔴00-installation/README.md) keeps the Python environment in the checkout and saves a report for each checked revision under `Step00/`. The examples below use the default folder names.
 
@@ -79,12 +79,11 @@ $ADNI_WORK_DIR/Step02/
 
 ## 🟩 Step 3 · Convert NIfTI to BIDS
 
-Step 3 [pairs scans by filename](../../🔴03-bids/docs/02_00_prepare_bids.md#pair-scans-by-filename), copies NIfTI images independently and preserves the Step 2 originals and original JSON backups. New sidecars include `ADNISubjectID`, `ImageID` and `StudyDate`, with `TaskName: rest` for BOLD only. BOLD and T1w sidecars record their matching Image IDs. Per-participant mappings include `BatchID`, defaulting to the study name or supplied with `--batch-id`.
+Step 3 [pairs scans by filename](../../🔴03-bids/docs/02_00_prepare_bids.md#pair-scans-by-filename), copies NIfTI images independently and reads the original JSON files directly from Step 2. New sidecars include `ADNISubjectID`, `ImageID` and `StudyDate`, with `TaskName: rest` for BOLD only. BOLD and T1w sidecars record their matching Image IDs. Per-participant mappings include `BatchID`, defaulting to the study name or supplied with `--batch-id`.
 
 ```text
 study/
 ├── metadata/
-│   ├── nifti.json                       # Written after Step 2
 │   └── current.json                     # Active dataset, receipt path and hash
 ├── Step02/                              # Original inputs remain here
 └── Step03/
@@ -93,10 +92,7 @@ study/
     ├── sourcedata/conversion/
     │   ├── conversion.json
     │   ├── conversion-audit.tsv
-    │   ├── conversion-hashes.csv
-    │   └── original-json/
-    │       ├── I901.json
-    │       └── I902.json
+    │   └── conversion-hashes.csv
     └── sub-999S9999/ses-EPII901T1I902/
         ├── func/
         │   ├── sub-999S9999_ses-EPII901T1I902_task-rest_bold.nii.gz

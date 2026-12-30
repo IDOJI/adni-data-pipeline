@@ -281,8 +281,8 @@ def test_real_study_entrypoints_archive(tmp_path):
     assert json.loads((evidence / 'original/sourcedata/conversion/conversion.json').read_text()) == {'source': 'Step 2'}
     assert not any((evidence / 'metadata' / name).exists()
                    for name in ('current.json', 'nifti.json', 'binding', 'binding-2'))
-    for original in (study / STEP3_DIR / 'sourcedata/conversion/original-json').glob('*.json'):
-        assert sha(original) == sha(evidence / 'bids' / original.relative_to(study / STEP3_DIR))
+    assert not (study / STEP3_DIR / 'sourcedata/conversion/original-json').exists()
+    assert not (evidence / 'bids/sourcedata/conversion/original-json').exists()
     for path in (study / STEP3_DIR).glob('sub-*/ses-*/*/*'):
         assert sha(path) == sha(tmp_path / 'restored/bids' / path.relative_to(study / STEP3_DIR))
 

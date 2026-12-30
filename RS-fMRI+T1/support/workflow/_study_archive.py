@@ -96,10 +96,6 @@ def study_inputs(root, original=None, dataset=None):
             require(source.resolve() == source and (source.parent == root or source == root),
                     'External or moved Step 2 inputs: specify --original explicitly.')
             raw = source
-    if not raw and (root / 'metadata/nifti.json').is_file():
-        step2 = read_handoff(root, nifti=True)
-        require(step2.root.parent == root, 'External Step 2 inputs: specify --original explicitly.')
-        raw = step2.root
     if not raw:
         raw = next((root / name for name in STEP2_DIRS if (root / name).is_dir()), None)
     return raw, bids
@@ -322,7 +318,7 @@ def populate(root, info, include_work):
             skip = {'current.json', 'nifti.json'}
             skip.update(p.name for p in metadata.iterdir() if re.fullmatch(r'binding(?:-\d+)?', p.name))
         tree(shared, metadata, 'evidence/metadata', skip=skip, allowed=root)
-        if raw.parent == root and (raw.name in STEP2_DIRS or (metadata / 'nifti.json').is_file()):
+        if raw.parent == root:
             tree(shared, raw / 'sourcedata/conversion', 'evidence/original/sourcedata/conversion', allowed=raw)
         tree(shared, step_path(root, 'Step01'), 'evidence/01-selection', allowed=root)
         tree(shared, root / 'review', 'evidence/review', allowed=root)

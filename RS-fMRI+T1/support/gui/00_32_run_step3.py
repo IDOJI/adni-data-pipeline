@@ -68,9 +68,9 @@ def execute(project, folder, record, lock):
 
 
 def main():
-    if len(sys.argv) != 6:
+    if len(sys.argv) != 7:
         raise SystemExit('Launch Step 3 from the Pipeline Manager.')
-    _, descriptor, run_id, study, output, batch = sys.argv
+    _, descriptor, run_id, study, output, batch, previous_step = sys.argv
     lock = int(descriptor)
     folder = run_folder(Path(study), run_id)
     if (lock < 3 or not os.path.samestat(os.fstat(lock), (folder.parent / '.manager.lock').stat())
@@ -80,7 +80,7 @@ def main():
     if record['status'] not in ('starting', 'stopping'):
         raise SystemExit('This run has already started.')
     try:
-        project = Project.parse(study, output, batch)
+        project = Project.parse(study, output, batch, previous_step)
         execute(project, folder, record, lock)
     except Exception as exc:
         print(f'Step 3 supervisor: {exc}', file=sys.stderr)

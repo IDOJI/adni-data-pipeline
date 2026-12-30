@@ -10,15 +10,15 @@
 
 The [Run command](../README.md#run) passes the study folder first and the Step 2 results folder second. Set `PREVIOUS_STEP` to the folder name under `ADNI_WORK_DIR`. For `/path/to/adni-work/Step2/`, use `PREVIOUS_STEP="Step2"`. The second path (`NIFTI_DIR`) takes precedence over automatic selection. The `--bids` option sets the output path.
 
-After a successful conversion in the study, Step 2 writes `metadata/nifti.json`. It records the study path, the conversion action, the output folder (`root`), the path to `sourcedata/conversion/conversion.json` (`receipt`) and that file’s SHA-256 hash. Step 3 checks the recorded hash when using that output. For standalone NIfTI and JSON pairs, pass the input folder directly. Step 3 can read these files without a Step 2 record.
+For a Step 2 conversion, keep `sourcedata/conversion/` inside the input folder. Step 3 checks the audit, image and sidecar hashes, and DICOM series records there. It stops if an image is held or missing. For standalone NIfTI and JSON pairs, Step 3 uses the participant folders and filenames to check the pairs.
 
-If you omit `NIFTI_DIR`, Step 3 uses the verified local Step 2 record when available. Otherwise it looks for participant folders in `Step02/`, `Step2_dcm to nifti/`, `nifti_from_dicom/` or the study root. It falls back to `Step02/` when it finds no input. If several locations match, specify the input path. The Python command also accepts `Step02/` itself as the first argument. With participants in `nifti_from_dicom/` or the study root, the output defaults to `bids/` when you omit `--bids`.
+If you omit `NIFTI_DIR`, Step 3 looks for participant folders in `Step02/`, `Step2_dcm to nifti/`, `nifti_from_dicom/` or the study root. If several locations match, specify the input path. The Python command also accepts `Step02/` itself as the first argument. With participants in `nifti_from_dicom/` or the study root, the output defaults to `bids/` when you omit `--bids`.
 
 ## Pair scans by filename
 
 The folder and filename must agree on participant and modality. Each `.nii.gz` needs a matching `.json`.
 
-- With one T1w per participant, use it for each EPI. Each session receives an independent T1w copy and a JSON sidecar. One original JSON copy is preserved per image.
+- With one T1w per participant, use it for each EPI. Each session receives an independent T1w copy and a JSON sidecar with the matching BOLD Image ID.
 - With multiple T1w images, pair by date first. Pair across dates only if exactly one EPI and one T1w remain.
 - If the pairing is ambiguous, Step 3 stops before publishing any files.
 
@@ -28,7 +28,7 @@ Step 3 copies the dcm2niix fields and adds `ADNISubjectID`, `ImageID` and `Study
 
 Step 3 checks each copy before publishing the complete `Step03/` directory. The `--bids` path selects a different destination. Step 3 records the actual dataset path, conversion record and its hash in `metadata/current.json`. Step 4A updates that file when preparation succeeds.
 
-Keep the [participant mappings, conversion records and original JSON backups](../../🔴06-archive-merge/docs/06_00_archive.md#batch-records) with each batch.
+Keep the [Step 2 originals, participant mappings and conversion records](../../🔴06-archive-merge/docs/06_00_archive.md#batch-records) with each batch.
 
 ## Participant records
 
@@ -41,14 +41,14 @@ Open `Step03/sourcedata/sub-999S0001.json` for the participant `999_S_0001`. The
 | `OriginalStem` | `999_S_0001/EPI/999_S_0001_EPI_2020-01-01_I801449` |
 | `BIDSStem` | `sub-999S0001/ses-EPII801449T1I902451/func/sub-999S0001_ses-EPII801449T1I902451_task-rest_bold` |
 | `NiftiSHA256` | Hash of the original and copied NIfTI |
-| `OriginalJSONSHA256` | Hash of the original dcm2niix JSON and its backup |
+| `OriginalJSONSHA256` | Hash of the original dcm2niix JSON in the Step 2 folder |
 | `BIDSJSONSHA256` | Hash of the annotated sidecar for this session |
 
 When several sessions reuse a T1w, the original hashes agree and the BIDS JSON hashes differ because the paired BOLD ID changes. Step 4A verifies the participant files against the conversion evidence, the selected pairs and both versions of the sidecars.
 
 ## Restore names
 
-Resolve `OriginalStem` from the Step 2 input directory and `BIDSStem` from the BIDS root. Append `.nii.gz` or `.json` to each stem to locate the files. For a missing Step 2 pair of files, recreate the original parent folder and copy the BIDS NIfTI to the original NIfTI path. Restore the original JSON from `Step03/sourcedata/conversion/original-json/I<ImageID>.json`, for example `I801449.json`. Check both restored hashes against the participant record.
+Resolve `OriginalStem` from the input directory recorded as `original` in `Step03/sourcedata/conversion/conversion.json` and `BIDSStem` from the BIDS root. Append `.nii.gz` or `.json` to each stem to locate the files. To recover a missing Step 2 NIfTI, copy its BIDS image to the original path. Restore a missing original JSON from the participant ZIP under `original/<PTID>/` or from a Step 2 backup. Check both hashes against the participant record.
 
 ## Session layout
 

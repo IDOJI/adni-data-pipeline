@@ -104,8 +104,10 @@ def test_step2_preserves_sidecar_and_provenance(tmp_path, modality, payload):
     assert json.loads(manifest.read_text())['instances'] == [
         dict(file=dicom.name, sop_instance_uid='1.2.100.1', sha256=sha(dicom))]
     assert not (output.parent / '02-bids').exists()
-    handoff = json.loads((output.parent / 'metadata/nifti.json').read_text())
-    assert handoff['sha256'] == sha(evidence / 'conversion.json')
+    assert not (output.parent / 'metadata/nifti.json').exists()
+    receipt = json.loads((evidence / 'conversion.json').read_text())
+    assert receipt['evidence_sha256'] == sha(evidence / 'conversion-hashes.csv')
+    assert receipt['audit_sha256'] == sha(evidence / 'conversion-audit.tsv')
 
 
 @pytest.mark.parametrize('payload,folder_date,reason', [

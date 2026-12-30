@@ -28,6 +28,7 @@ def app(tmp_path, monkeypatch):
     monkeypatch.setattr(_project, 'SETTINGS', tmp_path / 'preferences' / 'step3.json')
     monkeypatch.delenv('ADNI_WORK_DIR', raising=False)
     monkeypatch.delenv('STEP_NAME', raising=False)
+    monkeypatch.delenv('PREVIOUS_STEP', raising=False)
     return ui.AppTest.from_file(str(GUI / '00_31_pipeline_manager.py'), default_timeout=15).run()
 
 
@@ -39,16 +40,19 @@ def console(app):
 def test_preview_and_saved_form_do_not_start_a_job(app, tmp_path):
     assert app.button(key='run').disabled
     study, _ = make_study(tmp_path)
+    (study / 'Step02').rename(study / 'Step2')
     app.text_input(key='study').set_value(str(study)).run()
+    app.text_input(key='previous_step').set_value('Step2').run()
     app.text_input(key='output').set_value('BIDS prepared').run()
     app.button(key='save').click().run()
     app.text_input(key='output').set_value('../outside').run()
     assert app.button(key='run').disabled and app.error
     app.button(key='load').click().run()
+    assert app.text_input(key='previous_step').value == 'Step2'
     assert app.text_input(key='output').value == 'BIDS prepared'
     app.button(key='preview').click().run()
     assert not app.exception
-    assert shlex.split(app.code[0].value) == _project.Project(study, 'BIDS prepared').command()
+    assert shlex.split(app.code[0].value) == _project.Project(study, 'BIDS prepared', previous_step='Step2').command()
     assert not (study / 'metadata').exists()
     assert not (study / 'BIDS prepared').exists()
 
@@ -57,7 +61,9 @@ def test_run_open_history_filter_and_download(app, tmp_path):
     from support.gui._console_view import download
 
     study, _ = make_study(tmp_path)
+    (study / 'Step02').rename(study / 'Previous scans')
     app.text_input(key='study').set_value(str(study)).run()
+    app.text_input(key='previous_step').set_value('Previous scans').run()
     app.text_input(key='batch').set_value('Batch <b>one').run()
     runs = []
     for output in ('Step03', 'BIDS second'):
@@ -65,6 +71,8 @@ def test_run_open_history_filter_and_download(app, tmp_path):
         app.button(key='run').click().run()
         run_id = _runs.history(study)[0]['id']
         assert wait_run(study, run_id)['status'] == 'succeeded'
+        receipt = json.loads((study / output / 'sourcedata/conversion/conversion.json').read_text())
+        assert receipt['original'] == str(study / 'Previous scans')
         app.run()
         assert app.selectbox(key='history_id').value == run_id
         assert f'{output}</span>' in console(app)

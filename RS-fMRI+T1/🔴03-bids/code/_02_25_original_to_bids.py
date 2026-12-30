@@ -9,7 +9,7 @@ import shutil
 
 from support.pipeline import _scan_contract as conversion
 from support.pipeline._participant_metadata import paired_metadata, participant_records
-from support.pipeline._shared import REPO, new_output, read, read_json, sha, write
+from support.pipeline._shared import REPO, new_output, read, read_json, resident, sha, write
 from support.start._events import ExecutionEvents
 from support.start._study import read_handoff, save_handoff
 
@@ -59,12 +59,18 @@ def managed_records(original):
     if any(p.resolve() != p or not p.is_file() for p in (manifest, hashes, audit)):
         raise ValueError('Incomplete or redirected Original conversion evidence')
     run = read_json(manifest)
-    if sha(hashes) != run['evidence_sha256'] or sha(audit) != run['audit_sha256']:
+    if (not isinstance(run, dict) or sha(hashes) != run.get('evidence_sha256')
+            or sha(audit) != run.get('audit_sha256')):
         raise ValueError('Step 2 conversion evidence changed')
     records = read(hashes, conversion.ORIGINAL_HASH_FIELDS)
     indexed = {r['SOURCE_IMAGE_ID']: r for r in records}
     if len(records) != len(indexed):
         raise ValueError('Duplicate Image ID in Original conversion evidence')
+    audits = read(audit, ('IMAGE_ID', 'status'))
+    if any(row['status'] != 'converted' for row in audits):
+        raise ValueError('Step 2 has held or missing scans. Review the conversion audit.')
+    if sorted(row['IMAGE_ID'] for row in audits) != sorted(indexed):
+        raise ValueError('Step 2 conversion audit and image records disagree')
     return indexed, run
 
 
@@ -132,22 +138,24 @@ def source_files(original, rows, dataset, events):
     managed, step2 = managed_records(original)
     if managed is not None and set(managed) != {row['IMAGE_ID'] for row in rows}:
         raise ValueError('Participant files differ from the Step 2 conversion evidence')
-    files, sources = {}, {}
+    files, sources, sidecars = {}, {}, {}
     for number, row in enumerate(rows, 1):
         iid = row['IMAGE_ID']
         stem = original_stem(row)
         image, sidecar = (original / stem.with_suffix(ext) for ext in SUFFIXES)
         for path in (image, sidecar):
             events.checkpoint()
-            if not path.is_file() or path.resolve() != path:
+            if path.resolve() != path or not resident(path):
                 raise ValueError(f'Missing or redirected NIfTI/JSON file: {path}')
             files[path] = fingerprint(path)
         nifti_hash = sha(image)
         events.checkpoint()
-        json_hash = sha(sidecar)
-        meta = read_json(sidecar)
+        raw_json = sidecar.read_bytes()
+        json_hash = hashlib.sha256(raw_json).hexdigest()
+        meta = json.loads(raw_json)
         if not isinstance(meta, dict):
             raise ValueError(f'Expected a JSON object: {sidecar}')
+        sidecars[iid] = meta
         record = managed[iid] if managed is not None else None
         uid = record['SERIES_UID'] if record else meta.get('SeriesInstanceUID', '')
         if record and meta.get('SeriesInstanceUID', uid) != uid:
@@ -163,7 +171,7 @@ def source_files(original, rows, dataset, events):
                             ORIGINAL_NIFTI=str(relative), ORIGINAL_JSON_SHA256=json_hash,
                             DICOM_MANIFEST_SHA256=record['DICOM_MANIFEST_SHA256'] if record else '')
         events.emit('check', 'Check original images', completed=number, total=len(rows))
-    return files, sources, step2
+    return files, sources, sidecars, step2
 
 
 def write_bids_metadata(dataset, scans):
@@ -185,8 +193,8 @@ def copy_verified(source, target, digest, events):
         raise ValueError(f'Copy differs from the original file: {source}')
 
 
-def prepare_layout(original, dataset, pairs, sources, step2, batch_id, events):
-    """Stage independent session files and keep one original JSON per Image ID."""
+def prepare_layout(original, dataset, pairs, sources, sidecars, step2, batch_id, events):
+    """Build each session from the verified Step 2 images and metadata."""
     scans = defaultdict(list)
     records, audits = [], []
     for number, (epi, t1) in enumerate(pairs, 1):
@@ -199,14 +207,9 @@ def prepare_layout(original, dataset, pairs, sources, step2, batch_id, events):
             iid = row['IMAGE_ID']
             source = original / original_stem(row)
             image = stem.with_suffix('.nii.gz')
-            sidecar = source.with_suffix('.json')
             published = stem.with_suffix('.json')
-            backup = EVIDENCE / 'original-json' / f'I{iid}.json'
-            (dataset / backup.parent).mkdir(parents=True, exist_ok=True)
-            if not (dataset / backup).exists():
-                copy_verified(sidecar, dataset / backup, sources[iid]['ORIGINAL_JSON_SHA256'], events)
             copy_verified(source.with_suffix('.nii.gz'), dataset / image, sources[iid]['NIFTI_SHA256'], events)
-            meta = paired_metadata(read_json(dataset / backup), row, counterpart['IMAGE_ID'])
+            meta = paired_metadata(sidecars[iid], row, counterpart['IMAGE_ID'])
             conversion.save(dataset / published, meta)
             scans[sub, ses].append(dict(filename=str(image.relative_to(Path(sub, ses)))))
             records.append(dict(sources[iid], BIDS_NIFTI=str(image),
@@ -215,13 +218,13 @@ def prepare_layout(original, dataset, pairs, sources, step2, batch_id, events):
                                bids_nifti=str(image), bids_session_id=ses))
         events.emit('copy', 'Copy BIDS sessions', completed=number, total=len(pairs), images=len(records))
     write_bids_metadata(dataset, scans)
+    directory = dataset / EVIDENCE
+    directory.mkdir(parents=True, exist_ok=True)
     participant_hashes = {}
     for sub, data in participant_records(records, batch_id).items():
         path = dataset / 'sourcedata' / f'{sub}.json'
         conversion.save(path, data)
         participant_hashes[sub] = sha(path)
-    directory = dataset / EVIDENCE
-    directory.mkdir(parents=True, exist_ok=True)
     conversion.write_evidence(directory, records, audits,
                               [*conversion.HASH_FIELDS, 'ORIGINAL_NIFTI', 'ORIGINAL_JSON_SHA256'],
                               [*AUDIT_FIELDS, 'bids_session_id'], None, None,
@@ -290,7 +293,7 @@ def copy_to_bids(study, original, destination, *, batch_id=None, events=None):
     with TemporaryDirectory(dir=destination.parent, prefix='.adni-bids-') as tmp:
         dataset = Path(tmp) / 'dataset'
         dataset.mkdir(mode=0o700)
-        files, sources, step2 = source_files(original, rows, dataset, events)
-        prepare_layout(original, dataset, pairs, sources, step2, batch_id, events)
+        files, sources, sidecars, step2 = source_files(original, rows, dataset, events)
+        prepare_layout(original, dataset, pairs, sources, sidecars, step2, batch_id, events)
         publish_layout(study, dataset, destination, files, empty_folder=empty_folder, events=events)
     return len(rows), destination / 'sourcedata'

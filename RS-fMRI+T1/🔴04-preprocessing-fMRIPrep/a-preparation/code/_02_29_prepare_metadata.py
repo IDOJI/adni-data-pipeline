@@ -1,4 +1,5 @@
 """Validate the conversion and prepare only evidence-backed sidecars outside the BIDS dataset."""
+import hashlib
 from importlib import import_module
 import json
 from pathlib import Path
@@ -6,7 +7,7 @@ from tempfile import TemporaryDirectory
 
 from support.pipeline import _scan_contract as conversion
 from support.pipeline._participant_metadata import paired_metadata, participant_records
-from support.pipeline._shared import proof_files, read, read_json, sha, unchanged
+from support.pipeline._shared import proof_files, read, read_json, resident, sha, unchanged
 
 EVIDENCE = conversion.EVIDENCE
 HASH_FIELDS = conversion.HASH_FIELDS
@@ -58,13 +59,27 @@ def _verify_participants(dataset, run, evidence):
             raise ValueError(f'Participant metadata changed or conflicts with the conversion evidence for {sub}.')
 
 
-def _verify_enrichment(directory, row, source, meta, version):
-    """Replay the exact Step 3 additions from the archived converter output."""
+def _original_json_path(directory, run, source):
+    """Use the input pinned by this conversion, even after a later Step 2 run."""
+    if run['source_layout'] == 'Renamed':
+        # Older in-place conversions moved the source and kept only this copy.
+        return directory / 'original-json' / f"I{source['IMAGE_ID']}.json"
+    original = run.get('original')
+    if not isinstance(original, str) or not Path(original).is_absolute():
+        raise ValueError('Missing or invalid Step 2 input path in the conversion record.')
+    return Path(original) / conversion.original_stem(source).with_suffix('.json')
+
+
+def _verify_enrichment(directory, run, row, source, meta, version):
+    """Replay the exact Step 3 additions from the original converter output."""
     iid = row['SOURCE_IMAGE_ID']
-    path = directory / 'original-json' / f'I{iid}.json'
-    if path.resolve() != path or not path.is_file() or sha(path) != row['ORIGINAL_JSON_SHA256']:
+    path = _original_json_path(directory, run, source)
+    if path.resolve() != path or not resident(path):
         raise ValueError('Original JSON changed or is missing for I' + iid)
-    raw = read_json(path)
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != row['ORIGINAL_JSON_SHA256']:
+        raise ValueError('Original JSON changed or is missing for I' + iid)
+    raw = json.loads(data)
     if not isinstance(raw, dict):
         raise ValueError('Expected an original JSON object for I' + iid)
     expected = (paired_metadata(raw, source, source['matched_id']) if version == 2
@@ -144,7 +159,7 @@ def verify_conversion(dataset, receipt):
                     or row['SERIES_UID'] != source['SERIES_UID']):
                 raise ValueError('Missing or conflicting SeriesInstanceUID for I' + iid)
             if version:
-                _verify_enrichment(directory, row, source, meta, version)
+                _verify_enrichment(directory, run, row, source, meta, version)
             # A reused T1w gets a distinct BIDS JSON for each matched BOLD.
             signature = (row['NIFTI_SHA256'], row['ORIGINAL_JSON_SHA256'], row['DICOM_MANIFEST_SHA256'])
             if version != 2:
@@ -266,7 +281,8 @@ def prepare_metadata(dataset, proof, hashes, out, *, philips_nfq=None):
             for row in evidence:
                 iid = row['SOURCE_IMAGE_ID']
                 if enriched:
-                    sources[f'archived_json_{iid}'] = dataset / EVIDENCE / 'original-json' / f'I{iid}.json'
+                    key = 'step2_json' if run['source_layout'] == 'Copied' else 'archived_json'
+                    sources[f'{key}_{iid}'] = _original_json_path(dataset / EVIDENCE, run, selected[row['BIDS_NIFTI']])
                 if row['DICOM_MANIFEST_SHA256']:
                     sources[f'dicom_{iid}'] = dataset / EVIDENCE / 'series' / f'I{iid}.json'
         for n, path in enumerate(sorted(tables)):

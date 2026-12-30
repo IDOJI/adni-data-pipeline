@@ -187,7 +187,13 @@ def test_stage_readme_is_a_complete_default_route(stage):
         assert 'Step 2 Results' in inputs and 'Step 1' not in inputs
         assert 'Step02/' in inputs and 'Step03/' in output
         assert 'participants.tsv' not in output and '── task-rest_bold.json' not in output
-        assert 'sub-999S0001.json' in output and 'original-json/' in output
+        assert 'sub-999S0001.json' in output and 'original-json/' not in output
+        assert re.findall(r'^### 🟨 (.+)$', output, re.M) == ['Folder Tree', 'JSON', 'Naming rules']
+        source = json.loads(re.search(r'```json\n(.*?)\n```', inputs, re.S)[1])
+        sidecar = json.loads(re.search(r'```json\n(.*?)\n```', output, re.S)[1])
+        assert sidecar == dict(source, ADNISubjectID='999_S_0001', ImageID='801449',
+                               StudyDate='2020-01-01', TaskName='rest', MatchedT1ImageID='902451')
+        assert 'sub-999S0001_ses-EPII801449T1I902451_task-rest_bold.json' in output
         assert 'bids_path_mapping.json' not in output
         assert 'MatchedFMRIImageID' in output and 'MatchedT1ImageID' in output
         assert all(key in output for key in ('ADNISubjectID', 'ImageID', 'StudyDate', 'TaskName'))

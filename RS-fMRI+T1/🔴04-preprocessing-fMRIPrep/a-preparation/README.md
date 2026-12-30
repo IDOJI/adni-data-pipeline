@@ -6,7 +6,7 @@ Recover missing BOLD metadata from verified sources and decide which BOLD–T1w 
 
 ## 🟩 Input
 
-The [Step 3 BIDS dataset](../../🔴03-bids/README.md#output), its conversion records and the [Step 1 selection and source QC](../../🔴01-selection/README.md#output).
+The [Step 3 BIDS dataset](../../🔴03-bids/README.md#output) and its conversion records, the [Step 2 original JSON files](../../🔴02-dicom-to-nifti/README.md#output) and the [Step 1 selection and source QC](../../🔴01-selection/README.md#output).
 
 <a id="run"></a>
 

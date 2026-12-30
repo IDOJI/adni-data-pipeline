@@ -355,11 +355,11 @@ def test_v4_pair_layout_preserves_cross_date_and_reused_t1(tmp_path, direct_dico
             output = tmp_path / 'Converted scans'
             dataset = tmp_path / 'BIDS sessions'
             step2_args.append(output)
-            args.extend(['--bids', dataset])
+            args.extend([output, '--bids', dataset])
             # Retain a previous folder while selecting the new Step 2 output.
             (tmp_path / STEP2_DIR / '999_S_9999').mkdir(parents=True)
         subprocess.run([*step2_args, '--dicom', dicom], check=True)
-        assert json.loads((tmp_path / 'metadata/nifti.json').read_text())['root'] == str(output)
+        assert not (tmp_path / 'metadata/nifti.json').exists()
         prepared = output / '999_S_9999'
         assert sorted(p.name for p in prepared.glob('T1/*')) == [
             '999_S_9999_T1_2019-12-30_I100.json', '999_S_9999_T1_2019-12-30_I100.nii.gz']
@@ -367,9 +367,10 @@ def test_v4_pair_layout_preserves_cross_date_and_reused_t1(tmp_path, direct_dico
         manifest = prepared.parent / direct.EVIDENCE / 'conversion.json'
         original_json = {p.stem.rsplit('_I', 1)[1]: p.read_bytes() for p in prepared.glob('*/*.json')}
         saved = manifest.read_bytes()
-        manifest.write_bytes(saved + b' ')
+        manifest.write_text(json.dumps({**json.loads(saved), 'audit_sha256': '0' * 64}))
         failure = subprocess.run(args, text=True, capture_output=True)
-        assert failure.returncode and 'Study output changed' in failure.stderr
+        assert failure.returncode and 'Step 2 conversion evidence changed' in failure.stderr
+        assert not dataset.exists()
         assert not (tmp_path / 'metadata/bids_path_mapping.json').exists()
         manifest.write_bytes(saved)
         # Even managed Step 2 results can be copied while Step 1 is unavailable.
@@ -378,19 +379,23 @@ def test_v4_pair_layout_preserves_cross_date_and_reused_t1(tmp_path, direct_dico
         parked.rename(receipt)
         assert json.loads((tmp_path / 'metadata/current.json').read_text())['root'] == str(dataset)
         assert not (tmp_path / '02-bids').exists()
-        from support.workflow._study_archive import study_inputs
+        from support.workflow._study_archive import discover, populate, study_inputs
         assert study_inputs(tmp_path) == (output, dataset)
+        shared = populate(tmp_path, discover(tmp_path), include_work=False)
+        archived = shared.files['evidence/original/sourcedata/conversion/conversion.json'][0]
+        assert archived == manifest
     evidence = read(metadata.verify_conversion(dataset, receipt))
     assert len(evidence) == 4 and {r['SOURCE_IMAGE_ID'] for r in evidence} == {'100', '200', '201'}
     if not direct_dicom:
         run = json.loads((dataset / direct.EVIDENCE / 'conversion.json').read_text())
         assert (run['source_layout'], run['sidecar_fields_version']) == ('Copied', 2)
+        assert run['original'] == str(output) and run['step2'] == json.loads(saved)
         for row in evidence:
             iid = row['SOURCE_IMAGE_ID']
-            backup = dataset / direct.EVIDENCE / 'original-json' / f'I{iid}.json'
+            source_json = output / (row['ORIGINAL_NIFTI'].removesuffix('.nii.gz') + '.json')
             sidecar = (dataset / row['BIDS_NIFTI']).with_suffix('').with_suffix('.json')
-            assert backup.read_bytes() == original_json[iid]
-            assert row['ORIGINAL_JSON_SHA256'] == sha(backup)
+            assert source_json.read_bytes() == original_json[iid]
+            assert row['ORIGINAL_JSON_SHA256'] == sha(source_json)
             assert row['CONVERTED_JSON_SHA256'] == sha(sidecar)
             expected = dict(json.loads(original_json[iid]), ADNISubjectID='999_S_9999', ImageID=iid,
                             StudyDate='2019-12-30' if iid == '100' else '2020-01-01')
@@ -399,6 +404,7 @@ def test_v4_pair_layout_preserves_cross_date_and_reused_t1(tmp_path, direct_dico
             else:
                 expected['MatchedFMRIImageID'] = sidecar.parent.parent.name.split('EPII')[1].split('T1I')[0]
             assert json.loads(sidecar.read_text()) == expected
+        assert not (dataset / direct.EVIDENCE / 'original-json').exists()
         participant = dataset / 'sourcedata/sub-999S9999.json'
         saved = participant.read_bytes()
         data = json.loads(saved)
@@ -408,12 +414,16 @@ def test_v4_pair_layout_preserves_cross_date_and_reused_t1(tmp_path, direct_dico
         with pytest.raises(ValueError, match='Participant metadata changed'):
             metadata.verify_conversion(dataset, receipt)
         participant.write_bytes(saved)
-        backup = dataset / direct.EVIDENCE / 'original-json/I100.json'
-        saved = backup.read_bytes()
-        backup.write_bytes(saved + b' ')
+        original_t1, = prepared.glob('T1/*I100.json')
+        saved = original_t1.read_bytes()
+        original_t1.write_bytes(saved + b' ')
         with pytest.raises(ValueError, match='Original JSON changed'):
             metadata.verify_conversion(dataset, receipt)
-        backup.write_bytes(saved)
+        original_t1.unlink()
+        with pytest.raises(ValueError, match='Original JSON changed or is missing'):
+            metadata.verify_conversion(dataset, receipt)
+        original_t1.write_bytes(saved)
+        assert metadata.verify_conversion(dataset, receipt) == dataset / direct.EVIDENCE / 'conversion-hashes.csv'
         assert not (dataset / 'participants.tsv').exists()
         assert not (dataset / 'task-rest_bold.json').exists()
         assert 'task_metadata_sha256' not in run
@@ -564,7 +574,8 @@ def test_philips_repair_is_pinned_to_mapped_epi_and_stage_one_nfq(tmp_path, use_
     with pytest.raises(ValueError, match='fingerprint changed'):
         binding.verify_plan(out / binding.NAMES['receipt'], plan['epi_key'])
     original_epi, = original.glob('*/EPI/*I200.json')
-    assert original_epi.read_bytes() == (dataset / direct.EVIDENCE / 'original-json/I200.json').read_bytes()
+    assert not (dataset / direct.EVIDENCE / 'original-json').exists()
+    assert sha(original_epi) == next(r['ORIGINAL_JSON_SHA256'] for r in read(hashes) if r['SOURCE_IMAGE_ID'] == '200')
     assert 'SliceTiming' not in json.loads(raw.read_text())
     assert {p: sha(p) for p in dataset.rglob('*') if p.is_file()} == baseline
 

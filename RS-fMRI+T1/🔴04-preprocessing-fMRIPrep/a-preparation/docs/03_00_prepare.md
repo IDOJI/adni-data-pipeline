@@ -10,7 +10,7 @@
 
 Step 4A reads the last successful [BIDS conversion](../../../🔴03-bids/README.md) and the [Step 1 QC records](../../../🔴01-selection/docs/01_02_check_source_quality.md). For an [existing dataset](02_08_verify_image_pairs.md#bind-an-existing-dataset), supply the BIDS path and conversion evidence.
 
-1. Check the selected images against the conversion records. For new Step 3 datasets, verify the original JSON hashes and reproduce the added fields. Restore a missing series UID in a working copy only when Step 1 and the Step 2 DICOM evidence agree.
+1. Check the selected images against the conversion records. Step 4A reads the original JSON files from the input folder recorded in the Step 3 `conversion.json`, checks their hashes and reproduces the added fields. Restore a missing series UID in a working copy only when Step 1 and the Step 2 DICOM evidence agree.
 2. Verify each BOLD–T1w pair against the selected Image IDs, acquisition dates, series UIDs and file hashes. Record the verified inputs in a binding receipt.
 3. [Read the decision](02_08_verify_image_pairs.md#read-the-decision) for each pair. Step 4B uses only pairs marked `PREPROCESSING_READY`.
 

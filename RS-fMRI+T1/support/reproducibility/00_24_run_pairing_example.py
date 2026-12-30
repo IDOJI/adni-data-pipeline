@@ -142,17 +142,17 @@ def verify(root):
         iid = record['SOURCE_IMAGE_ID']
         image = bids_root / record['BIDS_NIFTI']
         sidecar = image.with_suffix('').with_suffix('.json')
-        backup = bids_root / f'sourcedata/conversion/original-json/I{iid}.json'
-        for ext, target in [('.nii.gz', image), ('.json', backup)]:
-            original = source_dir + '/' + record['ORIGINAL_NIFTI'].removesuffix('.nii.gz') + ext
-            source = root / original
-            expect('Step 2 source hash', sha(source), hashes[original])
+        stem = source_dir + '/' + record['ORIGINAL_NIFTI'].removesuffix('.nii.gz')
+        for ext, target in [('.nii.gz', image), ('.json', sidecar)]:
+            source = root / (stem + ext)
+            expect('Step 2 source hash', sha(source), hashes[stem + ext])
             expect('Independent Step 3 copy', not source.samefile(target), True)
-            expect('Step 3 copy hash', sha(target), hashes[original])
-        expect('Original JSON hash', sha(backup), record['ORIGINAL_JSON_SHA256'])
+        expect('Step 3 image hash', sha(image), hashes[stem + '.nii.gz'])
+        original_json = root / (stem + '.json')
+        expect('Original JSON hash', sha(original_json), record['ORIGINAL_JSON_SHA256'])
         expect('BIDS JSON hash', sha(sidecar), record['CONVERTED_JSON_SHA256'])
         row = dict(PTID=SUBJECT, IMAGE_ID=iid, MRI_STUDY_DATE=record['STUDY_DATE'], MODALITY=record['MODALITY'])
-        raw = binding.read_json(backup)
+        raw = binding.read_json(original_json)
         expected = paired_metadata(raw, row, matches[iid]) if version == 2 else bids_metadata(raw, row)
         expect('BIDS metadata', binding.read_json(sidecar), expected)
     bound = step_path(root, 'Step04A') / 'binding/07.binding-receipt.json'
@@ -191,7 +191,7 @@ def pilot_inputs(root, pilot):
             for suffix in ('.nii.gz', '.json'):
                 relative = Path(SUBJECT) / modality / (stem + suffix)
                 original = (source_dir / relative).as_posix()
-                source = images[iid] if suffix == '.nii.gz' else bids / f'sourcedata/conversion/original-json/I{iid}.json'
+                source = images[iid] if suffix == '.nii.gz' else root / original
                 target = pilot / arm / STEP2_DIR / relative
                 expect('Synthetic source hash', sha(source), hashes[original])
                 if target.exists():

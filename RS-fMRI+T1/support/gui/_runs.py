@@ -167,7 +167,7 @@ def start(project):
             with (folder / 'stdout.log').open('ab') as out, (folder / 'stderr.log').open('ab') as err:
                 proc = subprocess.Popen(
                     [sys.executable, str(WORKER), str(lock), run_id, str(project.study),
-                     project.output, project.batch],
+                     project.output, project.batch, project.previous_step],
                     pass_fds=(lock,), start_new_session=True, cwd=LAB, stdin=subprocess.DEVNULL,
                     stdout=out, stderr=err)
         except OSError as exc:
