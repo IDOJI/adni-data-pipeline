@@ -1,9 +1,8 @@
 """Audit or harmonize eligible 4S256 functional connectivity across scanners."""
-from importlib import import_module
-import sys
-from pathlib import Path
-
 from hashlib import sha256
+from importlib import import_module
+from pathlib import Path
+import sys
 
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -77,6 +76,7 @@ def report_result(events, summary, output):
 
 def main():
     cli = parser(__doc__, ('audit', 'fit'), step='Step09')
+    cli.epilog = 'Run audit first. Review decisions.tsv and batch_design.tsv before running fit.'
     for flag, label in [('inclusion', 'Step 7 inclusion folder'), ('final-qc', 'Finalized XCP-D master TSV'),
                         ('scanners', 'Reviewed scanner map TSV'), ('output', 'New result directory')]:
         cli.add_argument('--' + flag, type=Path, help=label)
