@@ -6,21 +6,39 @@ Step 3 reads the Step 1 selection receipt and checks each participant, modality,
 
 ## Incomplete participants
 
-Step 3 checks the conversion audit even when a participant has no folder in Step 2. A single `held` or `missing_dicom` scan excludes that participant from BIDS, including all successful visits. Other participants can proceed. If every participant is excluded, Step 3 stops before creating a BIDS dataset. Review the [Step 2 failure report](../../🔴02-dicom-to-nifti/docs/02_04_convert_dicom.md#review-failed-pairs-in-excel) for the affected pairs and errors. Step 3 does not create a separate failure workbook.
+Step 3 checks the audit even when a participant has no folder in Step 2. A single `held` or `missing_dicom` scan excludes that participant from BIDS, including any successful visits. Other participants can proceed.
+
+If every participant is excluded, Step 3 stops before creating a BIDS dataset. Review the [Excel report from Step 2](../../🔴02-dicom-to-nifti/docs/02_04_convert_dicom.md#review-failed-pairs-in-excel) to find the affected Image IDs and error messages.
 
 ## Pair scans by filename
 
-When no verified selection is available, Step 3 can still organize images using the acquisition dates in the filenames. These rules alone cannot approve scans for preprocessing.
+Without a verified Step 1 mapping, Step 3 uses the participant ID and acquisition dates in the filenames. For each EPI it considers only T1w scans from that participant in the current input folder.
 
-- **One T1w** pairs with every EPI for that participant, even across dates.
-- **Multiple T1w scans** must have distinct dates. Each EPI pairs with the T1w acquired on the same day. Several EPIs can share that T1w.
-- **Unmatched scans** can pair across dates only when exactly one EPI and one unused T1w remain.
+1. Find the smallest absolute difference in calendar days. A same-day T1w takes priority.
+2. Accept a unique closest T1w up to 28 days earlier or later, including when only one T1w exists. Several EPIs can share it.
+3. Skip the EPI if no T1w qualifies or two or more T1w scans tie for the closest date. The terminal lists the Image ID and reason. Other EPIs from that participant can still proceed.
 
-For example, if the EPIs are from January 1 and 3 and the T1w scans are from January 1 and 4, Step 3 first pairs the January 1 scans. It then pairs the January 3 EPI with the January 4 T1w.
+For an EPI on January 29, both January 1 and February 26 are 28 days away. Either alone qualifies. If both are present and there is no closer T1w, Step 3 skips the EPI.
+
+To change the window, append `--max-pair-days N` to the [Step 3 command](../README.md#run). Use a nonnegative integer. Zero allows same-day pairs only. This option never changes verified Step 1 pairs. Step 6 preserves the batch’s pairings when combining studies.
+
+## Review unmatched EPIs in Excel
+
+Open `<STEP_NAME>_❌fail/failed_scans.xlsx` beside the BIDS output. The workbook has one row per EPI that Step 3 could not pair by date. Step 3 leaves the original files in place.
+
+| Subject ID | EPI Image ID | EPI Date | Candidate T1 ID | T1 Date | Δ Days | Error Message |
+|---|---|---|---|---|---|---|
+| 999_S_0001 | I801449 | 2020-01-01 | I902451 | 2020-02-15 | +45 | No T1w within 28 days of the EPI. |
+| 999_S_0002 | I801450 | 2020-03-01 | | | | No T1w available for this participant. |
+| 999_S_0003 | I801451 | 2020-05-10 | I902453, I902454 | 2020-05-09, 2020-05-11 | -1, +1 | Tied nearest T1w scans at 1 day: I902453, I902454. |
+
+**Δ Days** equals the T1w date minus the EPI date. The closest T1w appears even when it falls outside the window. Tied IDs, dates and intervals appear in matching order. If the participant has no T1w, all three candidate cells are empty.
+
+The workbook omits participants already excluded by the Step 2 conversion audit. Step 3 keeps that [Step 2 report](../../🔴02-dicom-to-nifti/docs/02_04_convert_dicom.md#review-failed-pairs-in-excel) separate. Choose a fresh output name for a retry to preserve earlier reports.
 
 ## When pairing stops
 
-Step 3 stops if the files disagree with the verified selection. When pairing by filename, it stops if either scan type is missing, two T1w scans share a date or any scans remain unmatched.
+Step 3 stops without publishing a dataset if no pairs remain. If a verified selection conflicts with the inputs, Step 3 stops and requires you to resolve the conflict.
 
 Each NIfTI image needs a JSON file with the same filename stem. The filename must match the participant and scan folders. Step 3 also stops if the JSON conflicts with the scan identity, date, task or paired Image ID.
 

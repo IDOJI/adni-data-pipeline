@@ -68,6 +68,8 @@ PREVIOUS_STEP="Step02_dicom-to-nifti"
 ```text
 $ADNI_WORK_DIR/
 ├── Step02_dicom-to-nifti/                          # Original inputs remain here
+├── Step03_BIDS_❌fail/                            # Only for unmatched EPIs
+│   └── failed_scans.xlsx
 └── Step03_BIDS/
     ├── .bidsignore                     # Excludes pipeline records from BIDS validation
     ├── dataset_description.json        # Records the dataset name, BIDS version and generator

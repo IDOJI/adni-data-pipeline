@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 
+from openpyxl import load_workbook
 import pytest
 
 from support.start._study import STEP2_DIR, STEP3_DIR
@@ -110,6 +111,7 @@ def test_documented_run_needs_only_bids_code_and_shared_helpers(tmp_path, input_
     assert not (study / 'metadata/current.json').exists()
     assert not (study / destination / 'sourcedata').exists()
     assert not (study / destination / STEP3_DIR).exists()
+    assert not (study / (destination + '_❌fail')).exists()
     assert not (study / (destination + '_failed')).exists()
     assert not (study / (destination + '_fail')).exists()
 
@@ -195,7 +197,7 @@ def test_standalone_run_retains_inputs_and_makes_independent_copies(tmp_path, ne
     assert snapshot(study).items() >= originals.items()
 
 
-@pytest.mark.parametrize('problem', ['missing', 'mismatched', 'duplicate-id', 'competing',
+@pytest.mark.parametrize('problem', ['missing', 'mismatched', 'duplicate-id',
                                      'existing-bids', 'conflicting-metadata', 'conflicting-pair'])
 def test_ambiguous_or_conflicting_input_is_unchanged(tmp_path, problem):
     study = tmp_path / 'study with spaces'
@@ -210,10 +212,6 @@ def test_ambiguous_or_conflicting_input_is_unchanged(tmp_path, problem):
         for ext in ('.nii.gz', '.json'):
             source = root / ('999_S_0002/EPI/999_S_0002_EPI_2020-02-02_I803' + ext)
             source.rename(Path(str(source).replace('I803', 'I801')))
-    elif problem == 'competing':
-        t1 = root / '999_S_0001/T1/999_S_0001_T1_2020-01-01_I902'
-        for ext in ('.nii.gz', '.json'):
-            Path(str(t1).replace('I902', 'I905') + ext).write_bytes(Path(str(t1) + ext).read_bytes())
     elif problem == 'conflicting-metadata':
         Path(str(epi) + '.json').write_text('{"ImageID": "999"}')
     elif problem == 'existing-bids':
@@ -228,6 +226,103 @@ def test_ambiguous_or_conflicting_input_is_unchanged(tmp_path, problem):
     after = snapshot(study)
     assert all(after.get(name) == value for name, value in before.items())
     assert not any(name.startswith('bids/sub-') and name not in before for name in after)
+
+
+def test_filename_pairing_uses_the_nearest_scan_and_skips_only_unmatched_epi(tmp_path):
+    study = tmp_path / 'study with spaces'
+    root = study / STEP2_DIR
+    for kind, scans in [
+            ('T1', [('2020-02-01', '900'), ('2020-02-11', '901'), ('2020-04-20', '902'), ('2020-04-20', '903')]),
+            ('EPI', [('2020-01-03', '800'), ('2020-01-04', '801'), ('2020-02-01', '802'),
+                     ('2020-02-06', '803'), ('2020-02-07', '804'), ('2020-03-10', '805'),
+                     ('2020-04-20', '806')])]:
+        folder = root / '999_S_0001' / kind
+        folder.mkdir(parents=True)
+        for day, iid in scans:
+            stem = folder / f'999_S_0001_{kind}_{day}_I{iid}'
+            stem.with_suffix('.json').write_text('{}')
+            stem.with_suffix('.nii.gz').write_bytes(iid.encode())
+    before = snapshot(root)
+    result = run_step(study)
+    assert result.returncode == 0, result.stderr
+    assert 'I800' in result.stderr and 'within 28 days' in result.stderr
+    assert 'I803' in result.stderr and 'I806' in result.stderr and 'Tied nearest' in result.stderr
+    mapping, = (study / STEP3_DIR).glob('sub-*/*_mapping.json')
+    sessions = json.loads(mapping.read_text())['Sessions']
+    assert {s['FMRI']['ImageID']: s['T1']['ImageID'] for s in sessions} == {
+        '801': '900', '802': '900', '804': '901', '805': '901'}
+    assert 'Copied 6 acquisitions' in result.stdout
+    folder = study / (STEP3_DIR + '_❌fail')
+    workbook = folder / 'failed_scans.xlsx'
+    assert list(folder.iterdir()) == [workbook]
+    assert str(workbook) in result.stderr
+    assert not (study / (STEP3_DIR + '_fail')).exists()
+    sheet = load_workbook(workbook).active
+    assert sheet.freeze_panes == 'A2' and sheet.auto_filter.ref == 'A1:G4'
+    header, far, tied, duplicate = sheet.values
+    assert header == ('Subject ID', 'EPI Image ID', 'EPI Date', 'Candidate T1 ID',
+                      'T1 Date', 'Δ Days', 'Error Message')
+    assert far[:6] == ('999_S_0001', 'I800', '2020-01-03', 'I900', '2020-02-01', 29)
+    assert '28 days' in far[-1]
+    assert tied[1:6] == ('I803', '2020-02-06', 'I900, I901', '2020-02-01, 2020-02-11', '-5, +5')
+    assert duplicate[1:6] == ('I806', '2020-04-20', 'I902, I903', '2020-04-20, 2020-04-20', '0, 0')
+    assert 'Tied' in tied[-1] and 'Tied' in duplicate[-1]
+    assert snapshot(root) == before and not list(study.rglob('cross-date-pairs.tsv'))
+
+
+@pytest.mark.parametrize('gap,limit,success', [(28, 28, True), (29, 28, False), (1, 0, False), (0, 0, True)])
+def test_single_t1_still_obeys_the_date_limit(tmp_path, gap, limit, success):
+    study = tmp_path / 'study'
+    root = study / STEP2_DIR
+    for kind, day, iid in [('EPI', gap + 1, '801'), ('T1', 1, '901')]:
+        stem = root / '999_S_0001' / kind / f'999_S_0001_{kind}_2020-01-{day:02d}_I{iid}'
+        stem.parent.mkdir(parents=True)
+        stem.with_suffix('.json').write_text('{}')
+        stem.with_suffix('.nii.gz').write_bytes(iid.encode())
+    result = subprocess.run([sys.executable, STEP / 'code/02_00_prepare_bids.py', study,
+                             '--max-pair-days', str(limit)], capture_output=True, text=True)
+    assert (result.returncode == 0) == success, result.stderr
+    assert (study / STEP3_DIR).exists() == success
+    report = study / (STEP3_DIR + '_❌fail') / 'failed_scans.xlsx'
+    if success:
+        assert not report.parent.exists()
+    else:
+        assert 'No unambiguous' in result.stderr and str(report) in result.stderr
+        header, row = load_workbook(report).active.values
+        assert row[3:6] == ('I901', '2020-01-01', -gap)
+        assert f'within {limit} days' in row[-1]
+
+
+def test_saved_unmatched_epi_without_t1_uses_custom_folder(tmp_path):
+    study = tmp_path / 'study'
+    root = study / STEP2_DIR
+    stem = root / '999_S_0001/EPI/999_S_0001_EPI_2020-01-01_I801'
+    stem.parent.mkdir(parents=True)
+    stem.with_suffix('.json').write_text('{}')
+    stem.with_suffix('.nii.gz').write_bytes(b'input')
+    destination = study / 'My BIDS'
+    cmd = [sys.executable, STEP / 'code/02_00_prepare_bids.py', study, root, '--bids', destination]
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    report = study / 'My BIDS_❌fail/failed_scans.xlsx'
+    assert result.returncode == 1 and str(report) in result.stderr
+    assert not destination.exists()
+    _, row = load_workbook(report).active.values
+    assert row[:6] == ('999_S_0001', 'I801', '2020-01-01', None, None, None)
+    assert 'No T1w available' in row[-1]
+    saved = report.read_bytes()
+    assert subprocess.run(cmd, capture_output=True).returncode != 0
+    assert report.read_bytes() == saved and not destination.exists()
+
+
+def test_selection_without_a_mapping_uses_dates(tmp_path):
+    study = tmp_path / 'study'
+    make_inputs(study / STEP2_DIR, nested=False)
+    receipt = study / 'Step01_selection/images/07.run-manifest.json'
+    receipt.parent.mkdir(parents=True)
+    receipt.write_text(json.dumps(dict(kind='image_pair_selection_v4', inputs={}, outputs={})))
+    result = run_step(study)
+    assert result.returncode == 0, result.stderr
+    assert len(list((study / STEP3_DIR).glob('sub-*/ses-*'))) == 2
 
 
 def test_shared_t1_has_independent_copies_without_step1(tmp_path):
@@ -442,18 +537,25 @@ def test_sibling_dataset_from_study_or_input_directory(tmp_path, input_directory
 
 
 @pytest.mark.parametrize('after_rename', [False, True])
-def test_interrupted_publication_preserves_a_consistent_dataset(tmp_path, monkeypatch, after_rename):
+@pytest.mark.parametrize('interrupt_report', [False, True])
+def test_interrupted_publication_preserves_a_consistent_dataset(tmp_path, monkeypatch, after_rename, interrupt_report):
     from importlib import import_module
 
     source = import_module('🔴03-bids.code._02_25_original_to_bids')
     study = tmp_path / 'study'
-    originals = make_inputs(study, False)
+    make_inputs(study, False)
     (study / '02-bids').mkdir()
     destination = study / 'bids'
+    report = study / 'bids_❌fail'
+    if interrupt_report:
+        epi = study / '999_S_0001/EPI/999_S_0001_EPI_2021-01-01_I999'
+        epi.with_suffix('.json').write_text('{}')
+        epi.with_suffix('.nii.gz').write_bytes(b'input')
+    originals = snapshot(study)
     rename = Path.rename
 
     def interrupt(path, target):
-        if target == destination:
+        if target == (report if interrupt_report else destination):
             if after_rename:
                 rename(path, target)
             raise KeyboardInterrupt
@@ -462,7 +564,7 @@ def test_interrupted_publication_preserves_a_consistent_dataset(tmp_path, monkey
     monkeypatch.setattr(Path, 'rename', interrupt)
     with pytest.raises(KeyboardInterrupt):
         source.copy_to_bids(study, study, study / 'bids')
-    assert not destination.exists()
+    assert not destination.exists() and not report.exists()
     assert not (study / '02-bids/current.json').exists()
     assert snapshot(study) == originals
 

@@ -42,7 +42,8 @@ def bids(args):
     state = bids_state_dir(study, output=destination)
     with stage_folder(study, state.name):
         check_conversion_output(study, 'Step03', destination)
-        count, folder = source.copy_to_bids(study, original, destination, events=args.events)
+        count, folder = source.copy_to_bids(study, original, destination, events=args.events,
+                                            max_pair_days=args.max_pair_days)
         if args.events.console is None:
             print(f'Copied {count} acquisitions into {destination}. See {folder}/sub-<id>/sub-<id>_mapping.json')
 
@@ -54,7 +55,11 @@ def main():
                      help=f'Step 2 output path containing participant folders (default: study/{STEP2_DIR} '
                           'or a recognized earlier layout)')
     cli.add_argument('--bids', type=Path, help=f'BIDS destination (default: study/{STEP3_DIR} for Step 2 inputs)')
+    cli.add_argument('--max-pair-days', type=int, default=source.MAX_PAIR_DAYS,
+                     help='Maximum absolute EPI–T1w date gap without a verified mapping (default: 28 days)')
     args = cli.parse_intermixed_args()
+    if args.max_pair_days < 0:
+        cli.error('--max-pair-days must be nonnegative.')
     if str(args.nifti_dir) in ('original', 'nifti', 'convert', 'bind') and not args.nifti_dir.is_dir():
         cli.error('Step 3 takes the study folder and optionally a NIfTI directory.')
     try:
