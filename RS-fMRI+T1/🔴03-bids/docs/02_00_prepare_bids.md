@@ -39,7 +39,7 @@ Open `Step03/sourcedata/sub-999S0001.json` for the participant `999_S_0001`. The
 | `ImageID` | `801449` |
 | `StudyDate` | `2020-01-01` |
 | `OriginalStem` | `999_S_0001/EPI/999_S_0001_EPI_2020-01-01_I801449` |
-| `BIDSStem` | `sub-999S0001/ses-EPII801449T1I902/func/sub-999S0001_ses-EPII801449T1I902_task-rest_bold` |
+| `BIDSStem` | `sub-999S0001/ses-EPII801449T1I902451/func/sub-999S0001_ses-EPII801449T1I902451_task-rest_bold` |
 | `NiftiSHA256` | Hash of the original and copied NIfTI |
 | `OriginalJSONSHA256` | Hash of the original dcm2niix JSON and its backup |
 | `BIDSJSONSHA256` | Hash of the annotated sidecar for this session |
@@ -54,20 +54,20 @@ Resolve `OriginalStem` from the Step 2 input directory and `BIDSStem` from the B
 
 The BIDS subject label is the ADNI participant ID (PTID) without underscores. For example, `123_S_4567` becomes `123S4567`, so the subject directory is `sub-123S4567/`.
 
-The session label `ses-EPII801449T1I902` uses the EPI and T1w Image IDs read from the filenames. The colored markers identify the three IDs in the example below. Omit the markers and their annotations when copying paths.
+The session label `ses-EPII801449T1I902451` uses the EPI and T1w Image IDs read from the filenames. The colored markers identify the three IDs in the example below. Omit the markers and their annotations when copying paths.
 
 ```text
 Step03/
 ├── dataset_description.json
 └── sub-123S4567/                     🔵 Subject ID: 123S4567
-    └── ses-EPII801449T1I902/            🟠 EPI ID: 801449 · 🟣 T1w ID: 902
+    └── ses-EPII801449T1I902451/         🟠 EPI ID: 801449 · 🟣 T1w ID: 902451
         ├── func/
-        │   ├── sub-123S4567_ses-EPII801449T1I902_task-rest_bold.nii.gz
-        │   └── sub-123S4567_ses-EPII801449T1I902_task-rest_bold.json
+        │   ├── sub-123S4567_ses-EPII801449T1I902451_task-rest_bold.nii.gz
+        │   └── sub-123S4567_ses-EPII801449T1I902451_task-rest_bold.json
         ├── anat/
-        │   ├── sub-123S4567_ses-EPII801449T1I902_T1w.nii.gz
-        │   └── sub-123S4567_ses-EPII801449T1I902_T1w.json
-        └── sub-123S4567_ses-EPII801449T1I902_scans.tsv
+        │   ├── sub-123S4567_ses-EPII801449T1I902451_T1w.nii.gz
+        │   └── sub-123S4567_ses-EPII801449T1I902451_T1w.json
+        └── sub-123S4567_ses-EPII801449T1I902451_scans.tsv
 ```
 
 ## Choose a revised BIDS destination

@@ -44,9 +44,9 @@ Download the IDs in `Step01/images/09.download-candidates.txt` from IDA. Extract
 
 ```text
 sourcedata/
-├── batch-a/ADNI/123_S_4567/Resting_State/2020-01-01_12_00/I801/
+├── batch-a/ADNI/123_S_4567/Resting_State/2020-01-01_12_00/I801449/
 │   └── *.dcm
-└── batch-b/ADNI/123_S_4567/MPRAGE/2020-01-04_12_31_36.0/I902/
+└── batch-b/ADNI/123_S_4567/MPRAGE/2020-01-04_12_31_36.0/I902451/
     └── *.dcm
 ```
 
