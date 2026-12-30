@@ -1,54 +1,31 @@
-# Install software by stage
+# 🟥 Install the full pipeline
 
-Use the [Step 0 environment](../README.md#run) and run these commands from `RS-fMRI+T1/`. Steps 1, 3 and 8 use the Python packages already installed there.
+## 🟩 Prepare the host
 
-## Optional Step 3 interface
+Start with [Step 0 · Run](../README.md#run). Keep the same terminal in `RS-fMRI+T1/` so that `ADNI_WORK_DIR` points to your private study folder. The shared environment already includes [neuroCombat](step9_neurocombat.md).
 
-The [Pipeline Manager](../../support/gui/README.md) adds a local Step 3 interface and Rich terminal output. Install it in the Step 0 environment.
+1. Install [dcm2niix](step2_dcm2niix.md) and check its version.
+2. Install and start [Docker](step4b_docker.md). Save your [FreeSurfer license](step4b_freesurfer.md) in the study folder.
+3. Install [R](step7_r.md) and run the [cohort QC package installation](step7_r_packages.md).
 
-```sh
-if .venv/bin/python -m pip --version >/dev/null 2>&1; then
-  .venv/bin/python -m pip install -r support/gui/requirements.txt
-else
-  uv pip install --python .venv/bin/python -r support/gui/requirements.txt
-fi
-```
+## 🟩 Load all three images
 
-For Rich alone, replace `-r support/gui/requirements.txt` with `rich==14.3.4`. The standard Step 3 command works without either option.
-
-## dcm2niix
-
-Before Step 2, install [dcm2niix](https://github.com/rordenlab/dcm2niix#install) with `brew install dcm2niix` on macOS or `sudo apt install dcm2niix` on Ubuntu. Check that `command -v dcm2niix` prints a path.
-
-## Docker images
-
-1. Start Docker Desktop on macOS or Docker Engine on Linux. Check the [platform instructions](../../support/docs/00_02_platform_execution.md) for Windows and WSL 2.
-2. Put your FreeSurfer license in `$ADNI_WORK_DIR/license.txt`.
-3. Load the pinned Linux AMD64 images for MRIQC and fMRIPrep (Step 4B) and XCP-D (Step 5).
+Run this once for both [Step 4B](step4b_mriqc_fmriprep.md) and [Step 5](step5_xcpd.md). The loader checks each image against its pinned digest and platform.
 
 ```sh
+command -v dcm2niix &&
+command -v Rscript &&
+test -s "$ADNI_WORK_DIR/license.txt" &&
 docker info &&
 .venv/bin/python 🔴00-installation/code/00_01_load_images.py --stage all
 ```
 
-To load one stage at a time, replace `all` with `step4` for Step 4B or `step5` for Step 5. The loader verifies each image. For a license outside the study folder, see [Step 4B input paths](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_00_preprocess.md#input-paths).
+Look for three `Verified` lines for MRIQC, fMRIPrep and XCP-D. For multiple batches, put a license file in each batch study folder or use the [explicit license path](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_00_preprocess.md#input-paths).
 
-MRIQC and fMRIPrep use TemplateFlow inside their images. They may need network access to download additional files. [Step 5](../../🔴05-postprocessing-XCP-D/docs/04_00_postprocess.md#resources) creates a separate writable cache for XCP-D.
+## 🟩 Choose optional tools
 
-## Export formats
+- [Rich](step3_python.md#rich) adds a progress display to Step 3.
+- [PyArrow](step8_pyarrow.md) enables Parquet. [Rscript](step8_rds.md) from Step 7 also handles RDS.
+- For custom atlas extraction, see [atlas sources](../../🔴05-postprocessing-XCP-D/docs/04_03_choose_atlas.md) and [TemplateFlow labels](../../🔴05-postprocessing-XCP-D/docs/04_04_cache_public_atlases.md).
 
-Step 8 writes TSV by default. [BIDS image copies](../../🔴08-export/docs/05_01_load_analysis_outputs.md#eligible-bids-images) use the same Python environment. For Parquet with the Step 9 NumPy version, run `.venv/bin/python -m pip install pyarrow==20.0.0`. For RDS, install R with `Rscript` on `PATH`.
-
-## R packages
-
-Before Step 7, install R with `Rscript` on `PATH`. This command installs packages in the checkout's `.R-library/` and checks that [rrobot](https://cran.r-project.org/package=rrobot) supports `iso_seed`.
-
-```sh
-mkdir -p .R-library &&
-R_LIBS_USER="$PWD/.R-library" Rscript --vanilla -e '
-  packages <- c("tidyverse", "ggrain", "shadowtext", "patchwork", "rrobot")
-  install.packages(packages, lib = Sys.getenv("R_LIBS_USER"), repos = "https://cloud.r-project.org")
-  stopifnot(all(vapply(packages, requireNamespace, logical(1), quietly = TRUE)),
-            "iso_seed" %in% names(formals(rrobot::SHASH_out)))
-'
-```
+Continue to [Step 1](../../🔴01-selection/README.md).

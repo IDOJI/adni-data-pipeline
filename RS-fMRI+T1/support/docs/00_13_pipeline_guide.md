@@ -8,13 +8,15 @@ Step 4 links to two parts. Use the stage format for each part and link Step 4A t
 
 Use `# 🟥 ` for the page title and References, `## 🟩 ` for sections and `### 🟨 ` for subsections. Separate each square from its heading with a thin space (U+2009). Keep the `run` and `output` anchors so links from other guides stay valid.
 
-Start with the stage title followed immediately by these five level-two headings in order.
+Start with the stage title followed by these five level-two headings in order.
 
 1. **Purpose** — Describe the operation and result in one sentence.
 2. **Input** — List the required paths or prerequisites.
 3. **Run** — Give one copyable default sequence. Separate commands that require human review and place irreversible warnings before the command.
 4. **Output** — Identify the result, its location and a concrete success check.
 5. **Next** — Link only the next step number. Return to the overview after Step 9.
+
+In Step 0, place `# 🟥 Installation` between Output and Next. Under `## 🟩 Step 1` through `## 🟩 Step 9`, link each stage README and its installation guides. Include both parts of Step 4. Use `stepN_tool.md` for these guides and keep shared setup in the numbered Step 0 guides.
 
 After **Next**, finish with the level-one heading `# 🟥 References`. On one line, link **Guides** to `docs/` and **Code** to `code/`, separated by ` · `. In Step 1, append the Mermaid source link to the same line.
 

@@ -6,4 +6,4 @@ Verify the nine stage directories and their README, code and guide paths without
 
 ## 🟩 [Load Docker images](00_01_load_images.py)
 
-Pull and verify the images pinned by the preprocessing and postprocessing configurations. [Choose images by stage](../docs/00_01_software.md#docker-images)
+Pull and verify the images pinned by the preprocessing and postprocessing configurations. [Step 4B](../docs/step4b_mriqc_fmriprep.md) · [Step 5](../docs/step5_xcpd.md) · [All images](../docs/00_01_software.md#load-all-three-images)

@@ -49,7 +49,7 @@ Open the reports under `$CASE/derivatives/mriqc/`. Before [running fMRIPrep](03_
 
 ## Fit cohort IQM thresholds
 
-Fit the full reference population with a private cohort configuration and a new output folder. [Install R dependencies](../../../🔴00-installation/docs/00_01_software.md#r-packages), including `rrobot` with `SHASH_out(..., iso_seed=...)`.
+Fit the full reference population with a private cohort configuration and a new output folder. [Install R dependencies](../../../🔴00-installation/docs/step7_r_packages.md), including `rrobot` with `SHASH_out(..., iso_seed=...)`.
 
 ```sh
 python support/workflow/_00_19_iqm_seeded.py --config "$DATA/config/iqm-cohort.yaml" \
