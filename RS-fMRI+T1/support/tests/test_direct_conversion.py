@@ -386,7 +386,7 @@ def test_failed_pairs_without_participant_folder(tmp_path, complete):
                              tmp_path, original], capture_output=True, text=True)
     assert result.returncode == 1 and 'held or missing' in result.stderr
     assert not (original / '999_S_0002').exists()
-    report_dir = tmp_path / 'Step02_fail'
+    report_dir = tmp_path / 'Step02_❌fail'
     report = report_dir / 'failed_scans.xlsx'
     assert {p.relative_to(report_dir).as_posix() for p in report_dir.rglob('*') if p.is_file()} == {
         'failed_scans.xlsx'}

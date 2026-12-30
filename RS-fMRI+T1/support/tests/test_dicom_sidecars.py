@@ -116,7 +116,7 @@ def test_step2_preserves_sidecar_and_provenance(tmp_path, modality, payload):
     assert receipt['evidence_sha256'] == sha(evidence / 'conversion-hashes.csv')
     assert receipt['audit_sha256'] == sha(evidence / 'conversion-audit.tsv')
     assert result.stdout == f'Converted 1/1 Image IDs. See {evidence}/conversion-audit.tsv\n'
-    assert not (output.parent / (STEP2_DIR + '_fail')).exists()
+    assert not (output.parent / (STEP2_DIR + '_❌fail')).exists()
 
 
 @pytest.mark.parametrize('scenario', ['converted', 'held', 'altered audit'])
@@ -188,7 +188,7 @@ def test_step2_reports_unpaired_failures_beside_the_audit_folder(tmp_path, failu
     assert row['status'] == ('missing_dicom' if failure == 'missing' else 'held')
     if failure == 'converter':
         assert 'test failure' in row['reason']
-    report = study / (STEP2_DIR + '_fail') / 'failed_scans.xlsx'
+    report = study / (STEP2_DIR + '_❌fail') / 'failed_scans.xlsx'
     assert str(report) in result.stderr
     header, error = load_workbook(report).active.values
     assert header == ('Subject ID', 'EPI Image ID', 'T1 Image ID', 'Error Message')

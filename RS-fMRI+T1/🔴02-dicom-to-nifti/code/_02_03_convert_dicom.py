@@ -169,7 +169,7 @@ def failed_pairs(audits, pairs):
 
 
 def failure_folder(destination):
-    return destination.with_name(destination.name + '_fail')
+    return destination.with_name(destination.name + '_❌fail')
 
 
 def convert(receipt, dicom, destination, *, events=None):

@@ -64,7 +64,7 @@ $ADNI_WORK_DIR/
 │   └── sourcedata/
 │       └── conversion/
 │           └── conversion-audit.tsv
-└── Step02_fail/
+└── Step02_❌fail/
     └── failed_scans.xlsx
 ```
 
@@ -82,7 +82,10 @@ Open `sourcedata/conversion/conversion-audit.tsv` in the output folder. There's 
 
 ### 🟨 Example of `failed_scans.xlsx`
 
-If a scan fails, Step 2 keeps successful conversions, prints the report path and exits with a nonzero status. The report folder is named `<STEP_NAME>_fail`. With the default settings, open `Step02_dicom-to-nifti_fail/failed_scans.xlsx`.
+If a scan fails, Step 2 keeps successful conversions, prints the report path and exits with a nonzero status. It adds `_❌fail` to the folder name you chose for `STEP_NAME`.
+
+- With `STEP_NAME="Step02"` as shown above, open `Step02_❌fail/failed_scans.xlsx`.
+- With the default name in the Run block, open `Step02_dicom-to-nifti_❌fail/failed_scans.xlsx`.
 
 Open the **Errors** sheet. Each row shows an affected EPI–T1 pair. The first word in **Error Message** tells you which scan to check. These examples use fictional IDs.
 
