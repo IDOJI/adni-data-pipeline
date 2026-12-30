@@ -123,6 +123,25 @@ def test_settings_roundtrip_and_symlink_rejection(tmp_path, monkeypatch):
         _project.save_settings(project)
 
 
+@pytest.mark.parametrize('result', ['cancelled', 'succeeded', 'failed'])
+def test_final_record_waits_for_worker_lock(tmp_path, result):
+    study, _ = make_study(tmp_path)
+    run_id = 'b' * 32
+    folder = _runs.run_folder(study, run_id)
+    folder.mkdir(parents=True)
+    record = dict(id=run_id, status=result, started=1, finished=2, message='Done',
+                  study=str(study), batch='', output='Step03')
+    with (folder.parent / '.manager.lock').open('wb') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        lock.write(run_id.encode('ascii'))
+        lock.flush()
+        (folder / 'run.json').write_text(json.dumps(record))
+        assert _runs.history(study)[0]['status'] == 'finishing'
+        assert not _runs.stop(study, run_id)
+        assert not (folder / '.stop').exists()
+    assert _runs.read_run(study, run_id) == record
+
+
 def test_stop_requested_before_command_launch(tmp_path, monkeypatch):
     worker = import_module('support.gui.00_32_run_step3')
     study, _ = make_study(tmp_path)

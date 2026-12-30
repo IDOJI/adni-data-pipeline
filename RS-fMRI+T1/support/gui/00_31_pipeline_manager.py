@@ -122,7 +122,7 @@ def controls():
                 preview(project)
             if current:
                 if st.button('Stop', type='primary', icon=':material/stop:', key='stop', width='stretch',
-                             disabled=current['status'] == 'stopping'):
+                             disabled=current['status'] in ('stopping', 'finishing')):
                     try:
                         _runs.stop(study, current['id'])
                     except (ValueError, OSError) as exc:

@@ -14,7 +14,7 @@ from uuid import uuid4
 from ._project import LAB, Project, write_json
 
 WORKER = Path(__file__).with_name('00_32_run_step3.py')
-ACTIVE = {'starting', 'running', 'stopping'}
+ACTIVE = {'starting', 'running', 'stopping', 'finishing'}
 FINAL = {'succeeded', 'failed', 'cancelled', 'interrupted'}
 LOGS = ('events.jsonl', 'stdout.log', 'stderr.log')
 
@@ -104,6 +104,10 @@ def read_run(study, run_id):
             state['status'] = 'stopping'
     elif 'finished' not in state or 'message' not in state:
         raise ValueError('Missing final run details.')
+    elif active == run_id:
+        # The worker writes its final record just before releasing the study lock.
+        # Keep the Run button disabled until a new worker can acquire it.
+        state['status'] = 'finishing'
     return state
 
 
@@ -123,7 +127,7 @@ def history(study):
 
 def stop(study, run_id):
     """Request a stop for this run only. No signals or commands come from editable history."""
-    if read_run(study, run_id)['status'] not in ACTIVE:
+    if read_run(study, run_id)['status'] not in ('starting', 'running'):
         return False
     folder = run_folder(study, run_id)
     try:

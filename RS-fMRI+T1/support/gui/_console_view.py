@@ -12,7 +12,7 @@ import streamlit as st
 
 from ._runs import ACTIVE, LOGS, events, read_file, run_folder
 
-LABEL = dict(ready='Ready', starting='Starting', running='Running', stopping='Stopping',
+LABEL = dict(ready='Ready', starting='Starting', running='Running', stopping='Stopping', finishing='Finishing',
              cancelled='Stopped', succeeded='Complete', failed='Failed', interrupted='Interrupted')
 
 
@@ -37,6 +37,8 @@ def stage_progress(status, latest):
     kind = latest.get('kind')
     if status == 'succeeded':
         return 100, 'BIDS dataset verified', '100%'
+    if status == 'finishing':
+        return (100 if kind == 'verified' else 0), 'Finishing the run', ''
     if status in ('cancelled', 'failed', 'interrupted', 'stopping'):
         return 0, {'cancelled': 'Stopped before publication', 'failed': 'Review the execution console',
                    'interrupted': 'Worker disconnected', 'stopping': 'Stop requested'}[status], ''
