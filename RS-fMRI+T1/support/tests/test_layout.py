@@ -114,14 +114,17 @@ def test_stage_readme_is_a_complete_default_route(stage):
     assert heading and references.strip() == ' · '.join(links)
     assert all(link not in body for link in links)
     if step == '0':
-        installation, next_heading, after = body.partition('\n## 🟩 Next\n')
-        assert installation.startswith('# 🟥 Installation\n')
-        assert next_heading and '<a id="installation"></a>' in installation
+        environment, heading, rest = body.partition('\n# 🟥 Installation\n')
+        installation, next_heading, after = rest.partition('\n## 🟩 Next\n')
+        assert environment.startswith('# 🟥 Set up the environment\n')
+        assert heading and next_heading and '<a id="installation"></a>' in environment
         assert '```' not in body
-        assert '<a id="stage-guides"></a>' in installation
+        assert '<a id="stage-guides"></a>' in environment
         setup = ROOT / stage / 'docs/00_01_environment.md'
         assert next(local_links(ROOT / stage / 'README.md')) == setup
-        assert '- [🟩 Step 0 · Set up the environment](docs/00_01_environment.md)' in installation
+        assert '- [🟩 Step 0 · Set up the environment](docs/00_01_environment.md)' in environment
+        assert '](docs/00_02_manual_setup.md) (optional)' in environment
+        assert 'Step 0 ·' not in installation
         page = body = setup.read_text()
     assert page.startswith(f'# 🟥 Step {step} · ')
     intro, *sections = body.split('\n## ')
@@ -444,6 +447,9 @@ def test_reader_guides_have_visible_github_outlines():
         if guide == ROOT / 'README.md' or guide in stage_readmes:
             assert last_heading == '# 🟥 References', guide
             headings.pop()
+        if guide == ROOT / '🔴00-installation/README.md':
+            assert headings == [1, 1, 2]
+            continue
         if (len(headings) < 2 or headings[0] != 1 or headings.count(1) != 1
                 or any(b > a + 1 for a, b in zip(headings, headings[1:]))):
             problems.append(f'{guide.relative_to(REPO)}: heading levels {headings}')

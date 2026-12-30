@@ -1,10 +1,6 @@
-# 🟥 Installation
-
-<a id="installation"></a>
+# 🟥 Set up the environment
 
 First set up the shared Python environment and your study folder. New studies use `01-collections/` for scan lists, `02-sourcedata/` for DICOMs and `shared-*` folders for tables, records and reviews. Existing studies keep their original paths.
-
-Then install the tools for the stages you plan to run. Step 2 requires dcm2niix. Step 4B requires Docker, a FreeSurfer license and the MRIQC and fMRIPrep images.
 
 <a id="run"></a>
 <a id="output"></a>
@@ -12,7 +8,12 @@ Then install the tools for the stages you plan to run. Step 2 requires dcm2niix.
 - [🟩 Step 0 · Set up the environment](docs/00_01_environment.md)
   - [Configure paths and inspect Docker commands for manual runs](docs/00_02_manual_setup.md) (optional)
 
+<a id="installation"></a>
 <a id="stage-guides"></a>
+
+# 🟥 Installation
+
+Install the tools for the stages you plan to run. Step 2 requires dcm2niix. Step 4B requires Docker, a FreeSurfer license and the MRIQC and fMRIPrep images.
 
 From `RS-fMRI+T1/`, follow the guides below using the paths you set in Step 0. Complete the Python check before starting scan selection.
 
