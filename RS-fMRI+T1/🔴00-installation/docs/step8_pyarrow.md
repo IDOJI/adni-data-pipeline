@@ -2,7 +2,7 @@
 
 ## 🟩 Install PyArrow
 
-For `--format parquet`, install PyArrow 20.0.0 in the [shared Python environment](../README.md#run). This version works with the NumPy version pinned for Step 9. Run from `RS-fMRI+T1/`.
+For `--format parquet`, install PyArrow 20.0.0 in the [shared Python environment](00_01_environment.md#run). This version works with the NumPy version pinned for Step 9. Run from `RS-fMRI+T1/`.
 
 ```sh
 .venv/bin/python -m pip install pyarrow==20.0.0 &&

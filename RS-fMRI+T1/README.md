@@ -9,7 +9,7 @@ Each step writes to `$ADNI_WORK_DIR/$STEP_NAME` and reads the recorded inputs. I
 
 ## 🟩 Pipeline steps
 
-- [0 · Set up the environment](🔴00-installation/README.md)
+- [0 · Install the pipeline](🔴00-installation/README.md)
 - [1 · Select BOLD and T1w scans](🔴01-selection/README.md)
 - [2 · Convert DICOM to NIfTI](🔴02-dicom-to-nifti/README.md)
 - [3 · Build BIDS](🔴03-bids/README.md)

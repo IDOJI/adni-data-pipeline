@@ -118,7 +118,12 @@ def test_stage_readme_is_a_complete_default_route(stage):
         before, heading, rest = body.partition('\n# 🟥 Installation\n')
         installation, next_heading, after = rest.partition('\n## 🟩 Next\n')
         assert heading and next_heading and '<a id="installation"></a>' in before
-        body = before + next_heading + after
+        assert '```' not in body
+        assert '<a id="stage-guides"></a>' in installation
+        setup = ROOT / stage / 'docs/00_01_environment.md'
+        assert next(local_links(ROOT / stage / 'README.md')) == setup
+        assert '- [🟩 Step 0 · Set up the environment](docs/00_01_environment.md)' in installation
+        page = body = setup.read_text()
     intro, *sections = body.split('\n## ')
     assert intro.strip() == page.splitlines()[0]
     labels = ['Purpose', 'Input', 'Run 💝', 'Output', 'Next']
@@ -127,6 +132,9 @@ def test_stage_readme_is_a_complete_default_route(stage):
     for anchor, label in (('run', 'Run 💝'), ('output', 'Output')):
         assert f'<a id="{anchor}"></a>\n\n## 🟩 {label}\n' in page
     purpose, inputs, run, output, next_step = [s.partition('\n')[2].strip() for s in sections]
+    if step == '0':
+        assert '](../README.md#stage-guides)' in next_step
+        next_step = after.strip()
     if stage == '🔴04-preprocessing-fMRIPrep/a-preparation':
         purpose, separator, tree = purpose.partition('\n\n```text\n')
         assert separator and tree.endswith('\n```')

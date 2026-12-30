@@ -16,7 +16,7 @@ This is a validation protocol and software implementation. No ADNI effect size, 
 
 ## 🟩 Compare the existing inventory
 
-Run from `RS-fMRI+T1/` in the [installed environment](../../🔴00-installation/README.md#run). Use a separate, access-controlled experiment folder. Keep the original study, selection inputs, cohort snapshots and observations at their recorded paths. Each `--out` must be new and outside the checkout. Keep individual records, dates, Image IDs, review panels and receipt paths private.
+Run from `RS-fMRI+T1/` in the [installed environment](../../🔴00-installation/docs/00_01_environment.md#run). Use a separate, access-controlled experiment folder. Keep the original study, selection inputs, cohort snapshots and observations at their recorded paths. Each `--out` must be new and outside the checkout. Keep individual records, dates, Image IDs, review panels and receipt paths private.
 
 ```sh
 ADNI_WORK_DIR="/path/to/private/study"

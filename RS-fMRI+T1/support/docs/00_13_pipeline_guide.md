@@ -8,7 +8,7 @@ Step 4 links to two parts. Use the stage format for each part and link Step 4A t
 
 Use `# 🟥 ` for the page title and References, `## 🟩 ` for sections and `### 🟨 ` for subsections. Separate each square from its heading with a thin space (U+2009). Keep the `run` and `output` anchors so links from other guides stay valid.
 
-Start with the stage title followed by these five level-two headings in order.
+For Steps 1–9, start with the stage title followed by these five level-two headings in order.
 
 1. **Purpose** — Describe the operation and result in one sentence.
 2. **Input** — List the required paths or prerequisites.
@@ -16,7 +16,9 @@ Start with the stage title followed by these five level-two headings in order.
 4. **Output** — Identify the result, its location and a concrete success check.
 5. **Next** — Link only the next step number. Return to the overview after Step 9.
 
-In Step 0, place `# 🟥 Installation` between Output and Next. List Steps 1–9 as bullets. Link each step number and task name together to its stage README, as in `🟩 Step 1 · Selection`. Nest each installation guide in a separate bullet under its step. Nest `🟨 Step 4A · Preparation` and `🟨 Step 4B · MRIQC and fMRIPrep` under `🟩 Step 4 · fMRIPrep preprocessing`, each with its own README link and guides. Use `stepN_tool.md` for these guides and keep shared setup in the numbered Step 0 guides.
+In Step 0, put `# 🟥 Installation` directly after the page title and before Next. Start the list with `🟩 Step 0 · Set up the environment` linked to `docs/00_01_environment.md`. Keep the shared setup command, its inputs and outputs in that guide and link back to the stage guides before Step 1.
+
+For Steps 1–9, link each step number and task name together to its stage README, as in `🟩 Step 1 · Selection`. Nest each installation guide in a separate bullet under its step. Nest `🟨 Step 4A · Preparation` and `🟨 Step 4B · MRIQC and fMRIPrep` under `🟩 Step 4 · fMRIPrep preprocessing`, each with its own README link and guides. Use `stepN_tool.md` for these guides.
 
 After **Next**, finish with the level-one heading `# 🟥 References`. On one line, link **Guides** to `#installation` in Step 0 and to `docs/` in Steps 1–9. Add the **Code** link to `code/` after ` · `. In Step 1, append the Mermaid source link to the same line.
 

@@ -1,6 +1,6 @@
 # 🟥 Study folder by stage
 
-[Set up your study](../../🔴00-installation/README.md#run) · [Stage commands](../../README.md#steps-and-commands)
+[Set up your study](../../🔴00-installation/docs/00_01_environment.md#run) · [Stage commands](../../README.md#steps-and-commands)
 
 Each **Run** block sets `ADNI_WORK_DIR` to the private study and `STEP_NAME` to a folder directly inside it. Set `REPO` and `ADNI_WORK_DIR` to their full paths. Choose a name before the first run. Keep it when resuming and leave the saved folders in place.
 

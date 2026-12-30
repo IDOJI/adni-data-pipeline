@@ -2,7 +2,7 @@
 
 ## 🟩 Install the optional interface
 
-After [Step 0](../../🔴00-installation/README.md#run), install Streamlit and Rich from `RS-fMRI+T1/`.
+After [Step 0](../../🔴00-installation/docs/00_01_environment.md#run), install Streamlit and Rich from `RS-fMRI+T1/`.
 
 ```sh
 if .venv/bin/python -m pip --version >/dev/null 2>&1; then

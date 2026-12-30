@@ -2,7 +2,7 @@
 
 ## 🟩 Install the converter
 
-Step 2 runs [dcm2niix](https://github.com/rordenlab/dcm2niix#install) to convert DICOM series into NIfTI images and JSON sidecars. The [shared Python setup](../README.md#run) provides pydicom for reading the DICOM headers.
+Step 2 runs [dcm2niix](https://github.com/rordenlab/dcm2niix#install) to convert DICOM series into NIfTI images and JSON sidecars. The [shared Python setup](00_01_environment.md#run) provides pydicom for reading the DICOM headers.
 
 Choose one command for your system.
 

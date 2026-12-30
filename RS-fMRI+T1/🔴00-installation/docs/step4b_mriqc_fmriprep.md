@@ -2,7 +2,7 @@
 
 ## 🟩 Load the preprocessing images
 
-Start [Docker](step4b_docker.md) and prepare the [FreeSurfer license](step4b_freesurfer.md). From `RS-fMRI+T1/`, run the loader with the [Step 0 environment](../README.md#run).
+Start [Docker](step4b_docker.md) and prepare the [FreeSurfer license](step4b_freesurfer.md). From `RS-fMRI+T1/`, run the loader with the [Step 0 environment](00_01_environment.md#run).
 
 ```sh
 docker info &&
