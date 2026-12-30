@@ -99,6 +99,8 @@ $ADNI_WORK_DIR/
 
 The BOLD sidecar combines [Step 2 acquisition metadata](#input-json) with the participant ID, scan ID, date, task and paired T1w ID.
 
+The T1w sidecar uses `MatchedFMRIImageID` to identify the paired BOLD scan.
+
 ```json
 {
   "Manufacturer": "Siemens",
@@ -113,8 +115,6 @@ The BOLD sidecar combines [Step 2 acquisition metadata](#input-json) with the pa
   "MatchedT1ImageID": "902451"
 }
 ```
-
-The T1w sidecar uses `MatchedFMRIImageID` to identify the paired BOLD scan.
 
 ## 🟩 Next
 
