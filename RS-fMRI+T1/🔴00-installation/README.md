@@ -44,8 +44,6 @@ mkdir -p "$ADNI_WORK_DIR/collections" "$ADNI_WORK_DIR/metadata" "$ADNI_WORK_DIR/
 
 Check for `RS-fMRI+T1 study directories verified.` and a `Step00/doctor-<commit>.json` report. The Python environment stays in `RS-fMRI+T1/.venv/`.
 
-For the optional Step 3 interface, see [GUI installation](docs/00_01_software.md#optional-step-3-interface).
-
 Install [dcm2niix](docs/00_01_software.md#dcm2niix) for Step 2, [Docker images and a FreeSurfer license](docs/00_01_software.md#docker-images) for Steps 4B–5, and [R packages](docs/00_01_software.md#r-packages) for Step 7.
 
 ## 🟩 Next
