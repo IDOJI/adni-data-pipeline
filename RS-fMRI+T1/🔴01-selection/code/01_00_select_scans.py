@@ -1,11 +1,15 @@
 """Choose ADNI images using their source QC, image IDs and acquisition dates."""
 from importlib import import_module
 import sys
+from time import monotonic
 from pathlib import Path
 
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from support.start._console import terminal
+from support.start._events import ExecutionEvents
+from support.start._step_paths import step_path
 from support.start._study import existing, parser, run, settings, step_folder
 from support.pipeline._shared import proof_files, read, snapshot, verify_bundle
 qc = import_module('🔴01-selection.code.source_qc._01_01_audit_source_qc')
@@ -14,7 +18,14 @@ selection = import_module('🔴01-selection.code.image_selection._01_04_select_i
 
 def select(args):
     data = args.study
+    events = args.events
     tables = (args.tables or data / 'LONI_download/clindata').expanduser().resolve()
+    inputs = data / 'collections'
+    if args.epi or args.t1:
+        inputs = f"EPI {args.epi or inputs / 'EPI.csv'}  ·  T1w {args.t1 or inputs / 'T1.csv'}"
+    events.emit('start', 'Select scans', study=str(data), original=str(inputs),
+                tables=str(tables), destination=str(step_path(data, args.step, args.step_dir)), batch_id=data.name)
+    warnings = []
     sources = {'MRIQC': existing(args.mriqc or tables / 'MRIQC.csv')}
     for name, override, filename in [('ADNI3_QC', args.adni3_qc, 'MAYO_ADNI3.csv'),
                                      ('GO2_QC', args.go2_qc, 'MAYO_GO2.csv'),
@@ -22,13 +33,19 @@ def select(args):
         if override or (tables / filename).is_file():
             sources[name] = existing(override or tables / filename)
         elif name != 'DELETED':
-            print(f'Source QC has no {filename}. Check whether this table applies to your study.')
+            warnings.append(f'Source QC has no {filename}. Check whether this table applies to your study.')
     nfq_paths = args.nfq or ([tables / 'NFQ.csv'] if (tables / 'NFQ.csv').is_file() else [])
     nfq = {str(i): existing(path) for i, path in enumerate(nfq_paths, 1)}
     if not nfq:
-        print('No NFQ table supplied. EPI scans lack documented NFQ grades.')
+        warnings.append('No NFQ table supplied. EPI scans lack documented NFQ grades.')
+    for warning in warnings:
+        if events.console is None:
+            print(warning)
+        else:
+            events.emit('warning', warning)
     collections = [dict(modality=m, path=str(existing(path or data / 'collections' / (m + '.csv'))))
                    for m, path in [('T1', args.t1), ('EPI', args.epi)]]
+    events.emit('check', '✓ Collection exports and QC files located')
     with step_folder(args) as folder:
         qdir, images = folder / 'source-qc', folder / 'images'
         cfg = dict(collections=collections, source_qc=qdir, output_dir=images)
@@ -41,23 +58,39 @@ def select(args):
                 raise ValueError('Source QC inputs changed. Use a new study folder.')
         else:
             qc.process(sources, nfq, qdir)
-        if images.exists():
-            summary = proof_files(images / '07.run-manifest.json')['summary']
-        else:
-            summary = selection.run(config, metadata_dir=data / 'metadata')
+        events.emit('check', '✓ Source QC checked')
+        if not images.exists():
+            last_update = 0
+
+            def progress(completed, total):
+                nonlocal last_update
+                now = monotonic()
+                if completed in (0, total) or now - last_update >= 0.1:
+                    events.emit('pair', 'Matching EPI scans', completed=completed, total=total)
+                    last_update = now
+
+            selection.run(config, metadata_dir=data / 'metadata', progress=progress if events.console else None)
+        summary = proof_files(images / '07.run-manifest.json')['summary']
         review = images / '05.pairing-review.csv'
-        if review.is_file():
-            for row in read(review):
-                args.errors.add(row['READINESS_BLOCKERS'], status='Held', subject=row['PTID'],
-                                epi=row['EPI_IMAGE_ID'], t1=row['PROPOSED_T1_IMAGE_ID'], evidence=review)
-        print(f"Download list: {images / '09.download-candidates.txt'}")
-        print(f"Download tiers: {summary['download_tiers']}")
-        if 'selected_pairs' in summary:
-            print(f"Selected pairs: {summary['selected_pairs']}")
-            print(f"Session mapping: {data / 'metadata/bids_session_mapping.tsv'}")
+        held = read(review) if review.is_file() else []
+        for row in held:
+            args.errors.add(row['READINESS_BLOCKERS'], status='Held', subject=row['PTID'],
+                            epi=row['EPI_IMAGE_ID'], t1=row['PROPOSED_T1_IMAGE_ID'], evidence=review)
+        if held:
+            events.emit('warning', f'{len(held):,} EPI scans held for review · {review}', count=len(held))
+        download = images / '09.download-candidates.txt'
+        mapping = data / 'metadata/bids_session_mapping.tsv'
+        if events.console is None:
+            print(f"Download list: {download} · Download tiers: {summary['download_tiers']} · "
+                  f"Selected pairs: {summary['selected_pairs']} · Held: {len(held)} · Session mapping: {mapping}")
+        else:
+            counts = summary['download_by_modality']
+            events.emit('verified', 'Selection verified', participants=summary['selected_participants'],
+                        pairs=summary['selected_pairs'], held=len(held), epi=counts.get('EPI', 0),
+                        t1=counts.get('T1', 0), download=str(download), mapping=str(mapping))
 
 
-if __name__ == '__main__':
+def main():
     cli = parser(__doc__, step='Step01')
     for flag, meaning in [
         ('tables', 'Directory containing the QC tables'),
@@ -70,4 +103,18 @@ if __name__ == '__main__':
     ]:
         cli.add_argument('--' + flag, type=Path, help=meaning)
     cli.add_argument('--nfq', type=Path, action='append', help='NFQ CSV, repeat for multiple exports')
-    run(cli, select, stage='01-selection')
+    args = cli.parse_args()
+    args.events = ExecutionEvents(console=terminal(step=1))
+    try:
+        run(cli, select, args=args, stage='01-selection')
+    except KeyboardInterrupt:
+        args.events.emit('cancelled', 'Scan selection interrupted')
+        raise
+    except (Exception, SystemExit):
+        args.events.emit('error', 'Scan selection failed')
+        raise
+    args.events.finish()
+
+
+if __name__ == '__main__':
+    main()

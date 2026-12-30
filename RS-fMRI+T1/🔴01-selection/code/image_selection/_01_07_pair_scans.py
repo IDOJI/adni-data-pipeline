@@ -235,7 +235,7 @@ def propose(links):
     return top, status
 
 
-def build_pairs(images, policy=None):
+def build_pairs(images, policy=None, *, progress=None):
     """Return (all T1 pool rows, all within-subject links, one row per EPI).
 
     Clinical date matching and physical BIDS validation are separate stages.
@@ -263,6 +263,8 @@ def build_pairs(images, policy=None):
             by_subject[row["PTID"]].append(row)
     epis = [row for row in images if row["MODALITY"] == "EPI" and row.get("SERIES_CLASS") != "non_target"]
     all_links, manifest = [], []
+    if progress and epis:
+        progress(0, len(epis))
     for epi in epis:
         links = [make_link(epi, t1, policy) for t1 in by_subject[epi["PTID"]]]
         top, status = propose(links)
@@ -311,4 +313,6 @@ def build_pairs(images, policy=None):
             "READINESS_BLOCKERS": ";".join(blockers),
         })
         all_links.extend(links)
+        if progress:
+            progress(len(manifest), len(epis))
     return pool, all_links, manifest

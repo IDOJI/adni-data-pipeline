@@ -839,6 +839,37 @@ def study_inputs(study):
     return tables
 
 
+def test_step1_terminal_counts_reused_t1_and_verifies_retry(tmp_path, monkeypatch, capsys):
+    pytest.importorskip('rich')
+    study = tmp_path / 'Study [A]'
+    tables = study_inputs(study)
+    epi = study / 'collections/EPI.csv'
+    write(epi, read(epi) + [collection('201', Phase='ADNI3', Description='Resting State fMRI', Age='70')])
+    mriqc = tables / 'MRIQC.csv'
+    write(mriqc, read(mriqc) + [dict(spine('201'), SeriesInstanceUID='1.2.201',
+                                    SeriesDescription='Resting State fMRI')])
+    grades = tables / 'MAYO_ADNI3.csv'
+    write(grades, read(grades) + [quality('201', SERIESINSTANCEUID='1.2.201')])
+    nfq = tables / 'NFQ.csv'
+    write(nfq, read(nfq) + [dict(read(nfq)[0], LONIImage='I201', SeriesInstanceUID='1.2.201')])
+    cli = import_module('🔴01-selection.code.01_00_select_scans')
+    output = study / 'Custom selection'
+    monkeypatch.setattr(sys, 'argv', [cli.__file__, str(study), '--step-dir', str(output)])
+    monkeypatch.setattr(sys.stdout, 'isatty', lambda: True)
+    monkeypatch.setenv('TERM', 'xterm-256color')
+    cli.main()
+    text = capsys.readouterr().out
+    assert 'ADNI Pipeline | Step 01' in text and str(output) in text
+    assert 'Selected pairs  2' in text and 'Download IDs    3' in text and 'EPI 2  ·  T1w 1' in text
+    assert text.index('2/2 EPIs (100%)') < text.index('download list verified') < text.index('Success')
+    (output / 'images/09.download-candidates.txt').write_text('')
+    with pytest.raises(SystemExit) as exc:
+        cli.main()
+    assert exc.value.code == 1
+    text = capsys.readouterr().out
+    assert 'Failed' in text and 'Success' not in text and 'Saved to' not in text
+
+
 def test_scan_deletions_are_optional_and_study_exclusions_are_separate(tmp_path):
     script = '🔴01-selection/code/01_00_select_scans.py'
     for variant in ('absent', 'automatic', 'deleted', 'exclusions'):

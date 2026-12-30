@@ -318,7 +318,7 @@ def publish_bundle(stage, out, metadata, paths):
                 raise
 
 
-def run(config, *, metadata_dir=None):
+def run(config, *, metadata_dir=None, progress=None):
     config = Path(config).resolve()
     cfg = json.loads(config.read_text())
     if set(cfg) - {'collections', 'source_qc', 'output_dir', 'metadata_dir', 'policy', 'confirmed_exclusions'}:
@@ -356,7 +356,8 @@ def run(config, *, metadata_dir=None):
     for row in images:
         classify_download(row)
     policy = pairing.load_policy(cfg.get('policy'))
-    pool, links, epis = pairing.build_pairs(images, policy)
+    options = {'progress': progress} if progress is not None else {}
+    pool, links, epis = pairing.build_pairs(images, policy, **options)
     pairs = selected_pairs(epis, row_audit)
     selected_ids = {row[key] for row in pairs for key in ('epi_image_id', 't1_image_id')}
     for row in images:
