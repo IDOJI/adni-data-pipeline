@@ -8,7 +8,9 @@ Prepare the study folder and install the tools for Steps 1–9 before selecting 
 
 Install [Git](https://git-scm.com/install/) and [Python 3.11 or 3.12](https://www.python.org/downloads/) with `venv` and `pip`. On Windows, use a [WSL 2 terminal](../support/docs/00_02_platform_execution.md#windows-with-wsl-2).
 
-Set `REPO` to the repository path. The command clones the repository if needed. Choose a private `ADNI_WORK_DIR` outside the checkout. For Python 3.12, use `python3.12` below.
+Set `REPO` to the full path where you want to clone [IDOJI/adni-data-pipeline](https://github.com/IDOJI/adni-data-pipeline), including the folder name. For example, `REPO="$HOME/Research/adni-data-pipeline"` clones the repository into `adni-data-pipeline` under `Research`. Choose a new or empty folder, or point to an existing clone.
+
+Choose a private `ADNI_WORK_DIR` outside the repository. For Python 3.12, use `python3.12` below.
 
 <a id="run"></a>
 
@@ -19,9 +21,11 @@ REPO="/path/to/adni-data-pipeline"
 ADNI_WORK_DIR="/path/to/adni-work"
 STEP_NAME="Step00"
 
-(
-  test -d "$REPO/RS-fMRI+T1" || git clone https://github.com/IDOJI/adni-data-pipeline.git "$REPO"
-) &&
+if [ -e "$REPO/.git" ] && [ -d "$REPO/RS-fMRI+T1" ]; then
+  printf 'Using existing repository at %s\n' "$REPO"
+else
+  git clone https://github.com/IDOJI/adni-data-pipeline.git "$REPO"
+fi &&
 cd "$REPO/RS-fMRI+T1" &&
 python3.11 -m venv .venv &&
 . .venv/bin/activate &&
