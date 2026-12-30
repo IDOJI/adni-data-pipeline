@@ -12,7 +12,7 @@ Incomplete conversion returns a nonzero exit status and keeps successful outputs
 
 ## Review failed pairs in Excel
 
-When a scan is `held` or `missing_dicom`, Step 2 creates `<STEP_NAME>_fail/failed_scans.xlsx` beside the conversion folder. Each row gives the Subject ID, EPI Image ID, T1 Image ID and error message for an affected pair. If two EPIs share a failed T1w scan, both pairs appear. If both scans in a pair failed, the error message includes both reasons. For older selections without a pairing table, the report lists each failed scan and leaves the unknown partner ID blank.
+When a scan is `held` or `missing_dicom`, Step 2 creates `<STEP_NAME>_❌fail/failed_scans.xlsx` beside the conversion folder. Each row gives the Subject ID, EPI Image ID, T1 Image ID and error message for an affected pair. If two EPIs share a failed T1w scan, both pairs appear. If both scans in a pair failed, the error message includes both reasons. For older selections without a pairing table, the report lists each failed scan and leaves the unknown partner ID blank.
 
 ## Inspect conversion records
 
