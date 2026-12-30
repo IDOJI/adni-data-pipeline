@@ -6,42 +6,50 @@ Use XCP-D to denoise eligible BOLD runs and compute regional measures and functi
 
 ## 🟩 Input
 
-`Step04B_preprocessing-fMRIPrep/preprocessed-pairs.json`, the [complete `Step04B_preprocessing-fMRIPrep/derivatives/fmriprep/` dataset](docs/04_00_postprocess.md#input) and the [XCP-D image](../🔴00-installation/docs/step5_xcpd.md).
+Use the [Step 4B output folder](docs/04_00_postprocess.md#input) containing `preprocessed-pairs.json` and the complete `derivatives/fmriprep/` dataset. Load the [XCP-D image](../🔴00-installation/docs/step5_xcpd.md) before running Step 5.
 
 <a id="run"></a>
 
 ## 🟩 Run 💝
 
-- `REPO` — The full path to the `adni-data-pipeline/` repository from Step 0.
-- `ADNI_WORK_DIR` — The full path to the study folder containing the Step 4B results.
-- `STEP_NAME` — The folder name for XCP-D results, including denoised runs and connectivity matrices. Use `Step05_postprocessing-XCP-D` by default and keep the same name for retries.
-
-### 🟨 Keep temporary files (default)
-
-```sh
-REPO="/path/to/adni-data-pipeline"
-ADNI_WORK_DIR="/path/to/adni-work"
-STEP_NAME="Step05_postprocessing-XCP-D"
-
-"$REPO/RS-fMRI+T1/.venv/bin/python" \
-  "$REPO/RS-fMRI+T1/🔴05-postprocessing-XCP-D/code/04_00_postprocess.py" \
-  "$ADNI_WORK_DIR" --step-dir "$ADNI_WORK_DIR/$STEP_NAME"
-```
+[Run options](docs/04_00_postprocess.md#input-paths) · [XCP-D settings](docs/04_00_postprocess.md#pipeline-settings) · [Resource limits](docs/04_00_postprocess.md#resources) · [Work cleanup](docs/04_00_postprocess.md#cleanup-work)
 
 <a id="cleanup-work"></a>
 
-### 🟨 Free disk space after each session
-
-**[`--cleanup-xcpd-work`](docs/04_00_postprocess.md#cleanup-work) permanently deletes new XCP-D work directories after the session’s outputs pass verification.** Step 5 keeps existing work, derivatives, QC reports and execution records. Repeat the option when resuming to clean up new attempts.
+Set `REPO` and `ADNI_WORK_DIR`. Uncomment only the options you need, including the path options if you change the folder names. **Cleanup permanently deletes new XCP-D work files after each verified session.**
 
 ```sh
 REPO="/path/to/adni-data-pipeline"
 ADNI_WORK_DIR="/path/to/adni-work"
 STEP_NAME="Step05_postprocessing-XCP-D"
+PREVIOUS_STEP="Step04B_preprocessing-fMRIPrep"
 
-"$REPO/RS-fMRI+T1/.venv/bin/python" \
-  "$REPO/RS-fMRI+T1/🔴05-postprocessing-XCP-D/code/04_00_postprocess.py" \
-  "$ADNI_WORK_DIR" --step-dir "$ADNI_WORK_DIR/$STEP_NAME" --cleanup-xcpd-work
+(
+  set --
+
+  # Input and output folders
+  # set -- "$@" --preprocessing-dir "$ADNI_WORK_DIR/$PREVIOUS_STEP"
+  # set -- "$@" --step-dir "$ADNI_WORK_DIR/$STEP_NAME"
+
+  # XCP-D pipeline settings
+  # set -- "$@" --license "$ADNI_WORK_DIR/license.txt"
+  # set -- "$@" --templateflow "$ADNI_WORK_DIR/templateflow"
+
+  # Computing resources
+  # set -- "$@" --max-cpus 8
+  # set -- "$@" --max-memory-gib 32
+  # set -- "$@" --max-jobs 2
+
+  # Run controls
+  # set -- "$@" --dry-run
+  # set -- "$@" --cleanup-xcpd-work
+
+  # set -- "$@" --help
+
+  "$REPO/RS-fMRI+T1/.venv/bin/python" \
+    "$REPO/RS-fMRI+T1/🔴05-postprocessing-XCP-D/code/04_00_postprocess.py" \
+    "$ADNI_WORK_DIR" "$@"
+)
 ```
 
 <a id="output"></a>

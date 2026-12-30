@@ -7,11 +7,17 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from support.start._events import run_imaging
+from support.start._step_paths import step_path
 from support.start._study import parser, step_folder
 from support.start._imaging import resource_options
 
 
 def process(args):
+    if args.preprocessing_dir is not None:
+        expected = step_path(args.study, 'Step04B')
+        requested = args.preprocessing_dir.expanduser()
+        if requested.is_symlink() or requested.resolve() != expected:
+            raise ValueError(f'--preprocessing-dir must match the study’s Step 4B folder: {expected}')
     workflow = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_17_postprocessing')
     with step_folder(args) as folder:
         workflow.postprocess(args, folder)
@@ -21,6 +27,7 @@ def main():
     cli = parser(__doc__, step='Step05')
     cli.allow_abbrev = False
     cli.set_defaults(action='postprocess')
+    cli.add_argument('--preprocessing-dir', type=Path, help='Step 4B folder (default: recorded study folder)')
     cli.add_argument('--templateflow', type=Path, help='Writable TemplateFlow cache for XCP-D')
     cli.add_argument('--cleanup-xcpd-work', action='store_true',
                      help='Delete only new XCP-D work after verifying each session')
