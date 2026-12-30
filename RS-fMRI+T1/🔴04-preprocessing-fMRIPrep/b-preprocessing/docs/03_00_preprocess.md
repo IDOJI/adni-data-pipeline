@@ -4,7 +4,7 @@
 
 ## Select the binding
 
-[Run Step 4B](../README.md#run) with the study folder. Step 4A records the active binding in `metadata/current.json` as a local receipt path and hash. Repeat Step 4A after each new conversion. The default receipt is `Step04A/binding/07.binding-receipt.json`. Legacy studies may use `02-bids/binding/`.
+[Run Step 4B](../README.md#run) with the study folder. The default receipt is `Step04A/binding/07.binding-receipt.json`. For multiple bindings, use `--binding` with the intended receipt. Legacy studies may use `02-bids/binding/`.
 
 - If several receipts exist without an active record, add `--binding "/path/to/07.binding-receipt.json"`. An explicit `--bids` must match the verified dataset.
 - To process a subset, add `--pairs "/path/to/keys.txt"` on the first run. Use one verified `EPI_KEY` per line from the [Step 4A execution manifest](../../a-preparation/docs/02_08_verify_image_pairs.md).

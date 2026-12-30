@@ -62,7 +62,7 @@ ARCHIVE_ROOT="$ADNI_WORK_DIR/$STEP_NAME/archives"
 ## 🟩 Output
 
 - Each [archive set](docs/06_00_archive.md#batch-records) in `Step06/archives/<batch>/` contains participant ZIPs, `cohort_metadata.zip`, `batch_metadata.json`, `archive-index.json` and `processing_master.xlsx`.
-- The merged cohort in `Step06/cohort/` has one `bids/sourcedata/sub-<id>.json` per participant, the combined results and `metadata/archive-merge.json`.
+- The merged cohort in `Step06/cohort/` has one `bids/sub-<id>/sub-<id>_mapping.json` per participant, the combined results and `metadata/archive-merge.json`.
 
 ## 🟩 Next
 

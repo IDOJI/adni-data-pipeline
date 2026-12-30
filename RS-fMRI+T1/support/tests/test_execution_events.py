@@ -11,7 +11,7 @@ from openpyxl import load_workbook
 import pytest
 
 from support.start._events import ExecutionEvents
-from support.start._study import read_handoff
+from support.start._study import study_bids
 
 
 CLI = Path(__file__).resolve().parents[2] / '🔴03-bids/code/02_00_prepare_bids.py'
@@ -70,7 +70,7 @@ def test_private_stream_preserves_cli_and_counts_reused_t1(study, stream, cancel
                             pass_fds=(stream[0], cancel_pipe[0]), capture_output=True, text=True, timeout=15)
     assert result.returncode == 0, result.stderr
     target = study / 'Step03'
-    assert result.stdout == f'Copied 3 acquisitions into {target}. See {target}/sourcedata/sub-<id>.json\n'
+    assert result.stdout == f'Copied 3 acquisitions into {target}. See {target}/sub-<id>/sub-<id>_mapping.json\n'
     events = records(stream)
     assert [e['kind'] for e in events] == [
         'start', 'discovery', 'check', 'check', 'check', 'copy', 'copy', 'publish', 'verified']
@@ -83,7 +83,8 @@ def test_private_stream_preserves_cli_and_counts_reused_t1(study, stream, cancel
     assert {key: events[-1][key] for key in counts} == counts
     assert all(type(events[-1][key]) is int for key in counts)
     assert len(list(target.rglob('*.nii.gz'))) == 4
-    assert read_handoff(study).root == target
+    assert study_bids(study) == target
+    assert not (study / 'metadata/current.json').exists()
 
 
 @pytest.mark.parametrize('value', ['A' * 32, 'a' * 31, '../events.jsonl'])
@@ -154,25 +155,26 @@ def test_cancel_boundary(study, stream, cancel_pipe, monkeypatch, phase):
         assert exc.value.code == 130
         assert records(stream)[-1]['kind'] == 'cancelled'
         assert 'publish' not in [e['kind'] for e in records(stream)]
-        assert read_handoff(study) is None
+        assert study_bids(study) is None
         assert not (study / 'Step03').exists()
         assert not (study / 'metadata/pipeline_errors.xlsx').exists()
     else:
         cli.main()
         assert records(stream)[-1]['kind'] == 'verified'
-        assert read_handoff(study).root == study / 'Step03'
+        assert study_bids(study) == study / 'Step03'
     assert not list(study.glob('.adni-bids-*'))
 
 
-def test_reject_unverified_handoff(study, stream, monkeypatch):
+def test_reject_unverified_participant_mapping(study, stream, monkeypatch):
     cli = import_module('🔴03-bids.code.02_00_prepare_bids')
     monkeypatch.setattr(sys, 'argv', [str(CLI), str(study)])
-    monkeypatch.setattr(cli.source, 'read_handoff', lambda study: None)
+    monkeypatch.setattr(cli.source, 'read_participant', lambda path: {})
     with pytest.raises(SystemExit) as exc:
         cli.main()
     assert exc.value.code == 1
     assert [e['kind'] for e in records(stream)[-2:]] == ['publish', 'error']
-    assert read_handoff(study).root == study / 'Step03'
+    assert study_bids(study) is None
+    assert not (study / 'Step03').exists()
 
 
 @pytest.mark.parametrize('rich_available', [True, False])
@@ -190,7 +192,7 @@ def test_tty_with_optional_rich(study, monkeypatch, capsys, rich_available):
     if rich_available:
         assert 'Step 03' in output and 'EPI 2' in output and 'T1 1' in output
         assert 'BIDS NIfTI 4' in output and '2/2 sessions (100%)' in output
-        assert 'Study [A]' in output and 'BIDS root and handoff receipt' in output
+        assert 'Study [A]' in output and 'BIDS root and participant mappings' in output
         assert 'Success · 00:00:' in output
         assert 'Copied 3 acquisitions' not in output
     else:

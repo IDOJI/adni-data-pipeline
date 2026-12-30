@@ -29,8 +29,8 @@ def test_pairing_guide_checks_a_tie_and_two_distinct_sessions(tmp_path):
                   if r['EPI_IMAGE_ID'] == '200' and r['REFERENCE_ELIGIBLE'] == 'True') == [('100', '0'), ('101', '10')]
     source_root = root / STEP2_DIR
     bids_root = root / STEP3_DIR
-    assert not (bids_root / 'sourcedata/conversion/original-json').exists()
-    data = json.loads((bids_root / 'sourcedata/sub-999S9999.json').read_text())
+    assert not (bids_root / 'sourcedata').exists()
+    data = json.loads((bids_root / 'sub-999S9999/sub-999S9999_mapping.json').read_text())
     assert not (root / 'metadata/bids_path_mapping.json').exists()
     assert len(data['Sessions']) == 2
     for session in data['Sessions']:

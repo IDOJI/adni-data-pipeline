@@ -8,12 +8,11 @@ import re
 import shutil
 
 from support.pipeline import _scan_contract as conversion
-from support.pipeline._participant_metadata import paired_metadata, participant_records
+from support.pipeline._participant_metadata import (MAPPING_IGNORE, mapping_path, paired_metadata,
+                                                    participant_records, read_participant)
 from support.pipeline._shared import REPO, new_output, read, read_json, resident, sha, write
 from support.start._events import ExecutionEvents
-from support.start._study import read_handoff, save_handoff
 
-AUDIT_FIELDS = conversion.AUDIT_FIELDS
 EVIDENCE = conversion.EVIDENCE
 original_stem = conversion.original_stem
 SUFFIXES = ('.nii.gz', '.json')
@@ -92,7 +91,6 @@ def validate_dicom_record(original, row, rec, relative, nifti_hash, json_hash):
     source = json.loads(record_data)
     if source['image_id'] != iid or source['series_uid'] != row['SERIES_UID'] or not source['instances']:
         raise ValueError(f'Original DICOM identity differs for I{iid}')
-    return record_path, record_data
 
 
 def filename_pairs(rows):
@@ -133,7 +131,7 @@ def fingerprint(path):
     return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
 
 
-def source_files(original, rows, dataset, events):
+def source_files(original, rows, events):
     """Check all file pairs and carry forward any Step 2 provenance by Image ID."""
     managed, step2 = managed_records(original)
     if managed is not None and set(managed) != {row['IMAGE_ID'] for row in rows}:
@@ -162,10 +160,7 @@ def source_files(original, rows, dataset, events):
             raise ValueError(f'Step 2 series UID differs from the sidecar for I{iid}')
         relative = image.relative_to(original)
         if record is not None:
-            path, data = validate_dicom_record(original, dict(row, SERIES_UID=uid), record, relative,
-                                               nifti_hash, json_hash)
-            (dataset / path).parent.mkdir(parents=True, exist_ok=True)
-            (dataset / path).write_bytes(data)
+            validate_dicom_record(original, dict(row, SERIES_UID=uid), record, relative, nifti_hash, json_hash)
         sources[iid] = dict(SOURCE_PTID=row['PTID'], STUDY_DATE=row['MRI_STUDY_DATE'], MODALITY=row['MODALITY'],
                             SOURCE_IMAGE_ID=iid, SERIES_UID=uid, NIFTI_SHA256=nifti_hash,
                             ORIGINAL_NIFTI=str(relative), ORIGINAL_JSON_SHA256=json_hash,
@@ -181,7 +176,8 @@ def write_bids_metadata(dataset, scans):
          DatasetType='raw', GeneratedBy=[{'Name': conversion.GENERATOR}]))
     (dataset / 'README').write_text(
         'Each session contains resting BOLD and T1w scans identified by their ADNI Image IDs. '
-        'See sourcedata/sub-<id>.json for the session mapping and acquisition dates.\n')
+        'See sub-<id>/sub-<id>_mapping.json for the session mapping and acquisition dates.\n')
+    (dataset / '.bidsignore').write_text(MAPPING_IGNORE)
 
 
 def copy_verified(source, target, digest, events):
@@ -196,7 +192,7 @@ def copy_verified(source, target, digest, events):
 def prepare_layout(original, dataset, pairs, sources, sidecars, step2, batch_id, events):
     """Build each session from the verified Step 2 images and metadata."""
     scans = defaultdict(list)
-    records, audits = [], []
+    records = []
     for number, (epi, t1) in enumerate(pairs, 1):
         sub = 'sub-' + epi['PTID'].replace('_', '')
         ses = conversion.pair_session_id(epi['IMAGE_ID'], t1['IMAGE_ID'])
@@ -214,55 +210,44 @@ def prepare_layout(original, dataset, pairs, sources, sidecars, step2, batch_id,
             scans[sub, ses].append(dict(filename=str(image.relative_to(Path(sub, ses)))))
             records.append(dict(sources[iid], BIDS_NIFTI=str(image),
                                 CONVERTED_JSON_SHA256=sha(dataset / published)))
-            audits.append(dict({key: row[key] for key in AUDIT_FIELDS[:5]}, status='converted', reason='',
-                               bids_nifti=str(image), bids_session_id=ses))
         events.emit('copy', 'Copy BIDS sessions', completed=number, total=len(pairs), images=len(records))
     write_bids_metadata(dataset, scans)
-    directory = dataset / EVIDENCE
-    directory.mkdir(parents=True, exist_ok=True)
-    participant_hashes = {}
-    for sub, data in participant_records(records, batch_id).items():
-        path = dataset / 'sourcedata' / f'{sub}.json'
-        conversion.save(path, data)
-        participant_hashes[sub] = sha(path)
-    conversion.write_evidence(directory, records, audits,
-                              [*conversion.HASH_FIELDS, 'ORIGINAL_NIFTI', 'ORIGINAL_JSON_SHA256'],
-                              [*AUDIT_FIELDS, 'bids_session_id'], None, None,
-                              source_layout='Copied', session_scheme='image_ids', original=str(original),
-                              step2=step2, sidecar_fields_version=2, batch_id=batch_id,
-                              participant_hashes=participant_hashes)
+    source = dict(Step2Root=str(original), SelectionReceipt=(step2 or {}).get('selection'),
+                  SelectionSHA256=(step2 or {}).get('selection_sha256'))
+    participants = participant_records(records, batch_id, source=source)
+    for sub, data in participants.items():
+        conversion.save(dataset / mapping_path(sub), data)
+    return participants
 
 
-def publish_layout(study, dataset, destination, files, *, empty_folder, events):
+def publish_layout(dataset, destination, files, participants, *, empty_folder, events):
     """Publish only a complete dataset. Never move or remove the input files."""
     for source, expected in files.items():
         events.checkpoint()
         if source.resolve() != source or fingerprint(source) != expected:
             raise ValueError(f'Input changed during BIDS conversion: {source}')
     generated = layout_files(dataset)
-    receipt = destination / EVIDENCE / 'conversion.json'
     try:
         if destination.is_symlink() or (destination.exists() and (not empty_folder or any(destination.iterdir()))):
             raise ValueError('BIDS destination already exists')
         events.checkpoint()
         events.emit('publish', 'Publish BIDS dataset')
         dataset.rename(destination)
-        save_handoff(study, 'convert', destination, receipt)
+        for sub, expected in participants.items():
+            path = destination / mapping_path(sub)
+            if read_participant(path) != expected:
+                raise ValueError(f'Published dataset does not match the participant mapping for {sub}.')
+        if layout_files(destination) != generated:
+            raise ValueError('Published dataset does not match the staged files.')
     except BaseException:
         if not dataset.exists():
-            # An interruption after the atomic handoff can leave a complete published study.
-            if read_handoff(study, pinned=str(receipt)) is not None:
-                raise
             if layout_files(destination) != generated:
                 raise RuntimeError(f'BIDS output changed during publication. Preserve {destination}')
             destination.rename(dataset)
             if empty_folder:
                 destination.mkdir(mode=0o700)
         raise
-    handoff = read_handoff(study)
-    if handoff is None or handoff.root != destination or handoff.receipt != receipt:
-        raise ValueError('Published dataset does not match the active study record')
-    events.emit('verified', 'Verified study record')
+    events.emit('verified', 'Verified participant records')
 
 
 def layout_files(root):
@@ -293,7 +278,7 @@ def copy_to_bids(study, original, destination, *, batch_id=None, events=None):
     with TemporaryDirectory(dir=destination.parent, prefix='.adni-bids-') as tmp:
         dataset = Path(tmp) / 'dataset'
         dataset.mkdir(mode=0o700)
-        files, sources, sidecars, step2 = source_files(original, rows, dataset, events)
-        prepare_layout(original, dataset, pairs, sources, sidecars, step2, batch_id, events)
-        publish_layout(study, dataset, destination, files, empty_folder=empty_folder, events=events)
-    return len(rows), destination / 'sourcedata'
+        files, sources, sidecars, step2 = source_files(original, rows, events)
+        participants = prepare_layout(original, dataset, pairs, sources, sidecars, step2, batch_id, events)
+        publish_layout(dataset, destination, files, participants, empty_folder=empty_folder, events=events)
+    return len(rows), destination

@@ -138,9 +138,10 @@ def test_readme_handoff_uses_custom_selection_and_preparation_paths(tmp_path):
         command = command.replace(f'STEP_NAME="{default}"', 'STEP_NAME=' + shlex.quote(custom))
         subprocess.run(['sh', '-ec', command], cwd=tmp_path, check=True)
         assert (study / custom).is_dir() and not (study / default).exists()
-    handoff = json.loads((study / 'metadata/current.json').read_text())
-    assert handoff['root'] == str(study / 'BIDS copy')
-    receipt = Path(handoff['receipt'])
-    assert receipt == study / 'Ready pairs/binding/07.binding-receipt.json'
+    assert not (study / 'metadata/current.json').exists()
+    receipt = study / 'Ready pairs/binding/07.binding-receipt.json'
+    assert receipt.is_file()
+    mapping = study / 'BIDS copy/sub-999S9999/sub-999S9999_mapping.json'
+    assert any(item['path'] == str(mapping) for item in json.loads(receipt.read_text())['inputs'].values())
     selection = json.loads(receipt.read_text())['inputs']['pairing_receipt']['path']
     assert selection == str(study / 'Chosen scans/images/07.run-manifest.json')

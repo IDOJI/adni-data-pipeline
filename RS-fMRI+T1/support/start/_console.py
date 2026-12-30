@@ -69,7 +69,7 @@ class Terminal:
                                f"                   Original EPI {event['epi']}  ·  Original T1 {event['t1']}",
                                style='cyan')
         elif kind == 'verified':
-            self.console.print(f'{clock}  Verified BIDS root and handoff receipt', style='green')
+            self.console.print(f'{clock}  Verified BIDS root and participant mappings', style='green')
         elif kind == 'error':
             # The numbered command already reports the diagnostic on stderr.
             self.summary('Failed', event['elapsed_seconds'], 'bold dark_orange')

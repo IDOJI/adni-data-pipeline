@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import shutil
 
-from support.pipeline._participant_metadata import validate_participant
+from support.pipeline._participant_metadata import MAPPING_IGNORE, is_mapping, mapping_path, validate_participant
 
 from support.pipeline import _xcpd_contract as runs
 from support.pipeline._scan_contract import image_id, participant, scan_date
@@ -100,7 +100,7 @@ def export_bids(folder, selected, archived, target, evidence):
     else:
         root = folder.parent / 'bids'
         records = {str(folder.parent / rel): value for rel, value in archived.items()
-                   if rel.startswith('bids/sourcedata/sub-')}
+                   if rel.startswith('bids/') and is_mapping(rel)}
 
     visits = defaultdict(dict)
     for (ptid, pair_id), decisions in selected.items():
@@ -139,9 +139,12 @@ def export_bids(folder, selected, archived, target, evidence):
 
     emit('dataset_description.json', content=encoded(dict(Name='ADNI eligible sessions', DatasetType='raw',
                                                          BIDSVersion='1.10.0')))
+    emit('.bidsignore', content=MAPPING_IGNORE.encode())
     for sub, approved in visits.items():
-        relative = f'sourcedata/{sub}.json'
+        relative = mapping_path(sub).as_posix()
         source = root / relative
+        if str(source) not in records:
+            source = root / 'sourcedata' / f'{sub}.json'
         check(source.resolve() == source and source.is_file() and records.get(str(source)) == sha(source),
               f'Missing or changed Step 3 mapping for {sub}.')
         evidence[str(source)] = records[str(source)]

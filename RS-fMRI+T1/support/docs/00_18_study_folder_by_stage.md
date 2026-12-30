@@ -4,11 +4,11 @@
 
 Each **Run** block sets `ADNI_WORK_DIR` to the private study and `STEP_NAME` to a folder directly inside it. For Step 3, enter the full paths to the repository in `REPO` and the study in `ADNI_WORK_DIR`. Where a command uses `BASE_DIR`, set it to the parent of `adni-data-pipeline/` and `adni-work/`. Choose a name before the first run. Keep it when resuming and leave the saved folders in place.
 
-`metadata/step-folders.json` tracks folders chosen with `--step-dir`. Pass the [Step 2](../../🔴02-dicom-to-nifti/README.md#run) output folder to [Step 3](../../🔴03-bids/README.md#run) using `PREVIOUS_STEP`. Step 3 records the BIDS dataset in `metadata/current.json`. Step 4A updates `current.json` with the binding receipt. For an earlier study with existing outputs, omit `--step-dir` to resume its recorded layout.
+`metadata/step-folders.json` tracks folders chosen with `--step-dir`. Pass the [Step 2](../../🔴02-dicom-to-nifti/README.md#run) output folder to [Step 3](../../🔴03-bids/README.md#run) using `PREVIOUS_STEP`. Each Step 3 participant folder contains its own mapping. For an earlier study with existing outputs, omit `--step-dir` to resume its recorded layout.
 
 [Step 0](../../🔴00-installation/README.md) keeps the Python environment in the checkout and saves a report for each checked revision under `Step00/`. The examples below use the default folder names.
 
-The trees follow the synthetic participant `999_S_9999`. EPI I901 was acquired on 2020-01-01 and T1 I902 on 2020-01-04. Their mapping row has `interval_days=3`.
+The trees follow the synthetic participant `999_S_9999`. EPI I901234 was acquired on 2020-01-01 and T1 I902345 on 2020-01-04. Their mapping row has `interval_days=3`.
 
 <a id="stage-01"></a>
 
@@ -46,10 +46,10 @@ Use `09.download-candidates.txt` in ADNI IDA to download the selected images. Ex
 
 ```text
 $ADNI_WORK_DIR/LONI_download/sourcedata/
-├── batch-a/ADNI/999_S_9999/Resting_State/2020-01-01/I901/
+├── batch-a/ADNI/999_S_9999/Resting_State/2020-01-01/I901234/
 │   ├── <instance-1>.dcm
 │   └── …
-└── batch-b/999_S_9999/T1/2020-01-04/I902/
+└── batch-b/999_S_9999/T1/2020-01-04/I902345/
     ├── <instance-1>.dcm
     └── …
 ```
@@ -64,11 +64,11 @@ Pass a common download folder or a single participant folder with `--dicom /path
 $ADNI_WORK_DIR/Step02/
 ├── 999_S_9999/
 │   ├── EPI/
-│   │   ├── 999_S_9999_EPI_2020-01-01_I901.nii.gz
-│   │   └── 999_S_9999_EPI_2020-01-01_I901.json
+│   │   ├── 999_S_9999_EPI_2020-01-01_I901234.nii.gz
+│   │   └── 999_S_9999_EPI_2020-01-01_I901234.json
 │   └── T1/
-│       ├── 999_S_9999_T1_2020-01-04_I902.nii.gz
-│       └── 999_S_9999_T1_2020-01-04_I902.json
+│       ├── 999_S_9999_T1_2020-01-04_I902345.nii.gz
+│       └── 999_S_9999_T1_2020-01-04_I902345.json
 └── sourcedata/conversion/
     ├── conversion-audit.tsv
     ├── conversion-hashes.csv
@@ -82,25 +82,20 @@ $ADNI_WORK_DIR/Step02/
 Step 3 [pairs scans by filename](../../🔴03-bids/docs/02_00_prepare_bids.md#pair-scans-by-filename), copies NIfTI images independently and reads the original JSON files directly from Step 2. New sidecars include `ADNISubjectID`, `ImageID` and `StudyDate`, with `TaskName: rest` for BOLD only. BOLD and T1w sidecars record their matching Image IDs. Per-participant mappings include `BatchID`, set to the study folder name.
 
 ```text
-study/
-├── metadata/
-│   └── current.json                     # Active dataset, receipt path and hash
+$ADNI_WORK_DIR/
 ├── Step02/                              # Original inputs remain here
 └── Step03/
+    ├── .bidsignore
     ├── dataset_description.json
-    ├── sourcedata/sub-999S9999.json       # Sessions, paths, hashes and batch ID
-    ├── sourcedata/conversion/
-    │   ├── conversion.json
-    │   ├── conversion-audit.tsv
-    │   └── conversion-hashes.csv
-    └── sub-999S9999/ses-EPII901T1I902/
+    ├── sub-999S9999/sub-999S9999_mapping.json
+    └── sub-999S9999/ses-EPII901234T1I902345/
         ├── func/
-        │   ├── sub-999S9999_ses-EPII901T1I902_task-rest_bold.nii.gz
-        │   └── sub-999S9999_ses-EPII901T1I902_task-rest_bold.json
+        │   ├── sub-999S9999_ses-EPII901234T1I902345_task-rest_bold.nii.gz
+        │   └── sub-999S9999_ses-EPII901234T1I902345_task-rest_bold.json
         ├── anat/
-        │   ├── sub-999S9999_ses-EPII901T1I902_T1w.nii.gz
-        │   └── sub-999S9999_ses-EPII901T1I902_T1w.json
-        └── sub-999S9999_ses-EPII901T1I902_scans.tsv
+        │   ├── sub-999S9999_ses-EPII901234T1I902345_T1w.nii.gz
+        │   └── sub-999S9999_ses-EPII901234T1I902345_T1w.json
+        └── sub-999S9999_ses-EPII901234T1I902345_scans.tsv
 ```
 
 <a id="stage-04a"></a>
@@ -109,7 +104,7 @@ study/
 
 Step 4A checks the selected participant and each scan’s date, Image ID and series UID against the BIDS files, conversion hashes and image headers. It uses Step 1 QC to recover missing BOLD phase encoding and Philips slice timing when the evidence is unambiguous. The execution manifest gives the readiness decision and any reason for holding the pair. The example below shows a paired Step 3 conversion. Binding a standalone BIDS import also requires the reviewed selection and independent conversion evidence. [Pair verification guide](../../🔴04-preprocessing-fMRIPrep/a-preparation/docs/02_08_verify_image_pairs.md)
 
-Step 4A updates `metadata/current.json` with the local receipt path and hash. The receipt is in `Step04A/binding/`. Legacy studies may retain `02-bids/binding/`.
+Step 4A writes its receipt to `Step04A/binding/07.binding-receipt.json`. Legacy studies may retain `02-bids/binding/`.
 
 ```text
 $ADNI_WORK_DIR/Step04A/binding/
@@ -136,7 +131,7 @@ $ADNI_WORK_DIR/
     └── derivatives/fmriprep/
         ├── dataset_description.json
         ├── sub-999S9999.html
-        └── sub-999S9999/ses-EPII901T1I902/func/
+        └── sub-999S9999/ses-EPII901234T1I902345/func/
 ```
 
 <a id="stage-05"></a>
@@ -153,7 +148,7 @@ $ADNI_WORK_DIR/
     └── derivatives/xcp_d/
         ├── dataset_description.json
         ├── sub-999S9999.html
-        └── sub-999S9999/ses-EPII901T1I902/func/
+        └── sub-999S9999/ses-EPII901234T1I902345/func/
 ```
 
 <a id="stage-06"></a>
@@ -173,7 +168,7 @@ $ADNI_WORK_DIR/
     │   ├── Batch_001/
     │   └── Batch_002/
     └── cohort/
-        ├── bids/sourcedata/
+        ├── bids/sub-<id>/sub-<id>_mapping.json
         ├── metadata/archive-merge.json
         └── 03-imaging/merged-review.json
 ```
@@ -203,7 +198,7 @@ $ADNI_WORK_DIR/Step07/
 [Step 8](../../🔴08-export/README.md) exports only runs with `final_qc_status=include` and `INCLUSION_STATUS=eligible`. By default, follow the scan index to the labelled Pearson connectivity matrix for each atlas. [`--format bids`](../../🔴08-export/docs/05_01_load_analysis_outputs.md#eligible-bids-images) copies only eligible Step 3 image pairs to `Step08/analysis/<config-id>/bids/`.
 
 ```text
-$ADNI_WORK_DIR/Step08/analysis/<config-id>/tsv/999_S_9999/EPII901T1I902/
+$ADNI_WORK_DIR/Step08/analysis/<config-id>/tsv/999_S_9999/EPII901234T1I902345/
 ├── scans.tsv
 └── <run_dir>/atlas-<atlas>/
     ├── roi_timeseries.tsv

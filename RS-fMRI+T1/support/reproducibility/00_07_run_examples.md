@@ -25,7 +25,7 @@ Expect `PASS` in `$PAIR_ROOT/verification.json`. All three BOLD scans share a vi
 | I201 | January 9 | I101 on January 11 | `Step03/sub-999S9999/ses-EPII201T1I101/` contains independent copies of both images. The positive interval means the T1w came two days later. |
 | I202 | January 6 | Both T1w scans are five days away | `Step01/images/05.pairing-review.csv` lists the tie. No BIDS session is created for I202. |
 
-The BIDS dataset is rooted directly at `Step03/`. `Step03/sourcedata/sub-<id>.json` records each participant’s source-to-copy paths, and the original JSON files remain in `Step02/`. The binding receipt is `Step04A/binding/07.binding-receipt.json`. Its two execution plans passed identity checks. Neither pair has undergone imaging or clinical review. To recheck the saved evidence without writing files, run
+The BIDS dataset is rooted directly at `Step03/`. `Step03/sub-<id>/sub-<id>_mapping.json` records each participant’s source-to-copy paths, and the original JSON files remain in `Step02/`. The binding receipt is `Step04A/binding/07.binding-receipt.json`. Its two execution plans passed identity checks. Neither pair has undergone imaging or clinical review. To recheck the saved evidence without writing files, run
 
 ```sh
 python support/reproducibility/00_24_run_pairing_example.py --root "$PAIR_ROOT" --verify-only

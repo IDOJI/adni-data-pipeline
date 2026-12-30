@@ -46,7 +46,7 @@ def bids(args):
         check_conversion_output(study, 'Step03', destination)
         count, folder = source.copy_to_bids(study, original, destination, events=args.events)
         if args.events.console is None:
-            print(f'Copied {count} acquisitions into {destination}. See {folder}/sub-<id>.json')
+            print(f'Copied {count} acquisitions into {destination}. See {folder}/sub-<id>/sub-<id>_mapping.json')
 
 
 def main():

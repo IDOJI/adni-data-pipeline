@@ -9,7 +9,7 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from support.start._step_paths import register_step, step_path
-from support.start._study import (bids_state_dir, existing, parser, read_handoff, run, save_handoff, selection_receipt,
+from support.start._study import (bids_state_dir, existing, parser, read_handoff, run, selection_receipt,
                                   settings, stage_folder, study_bids)
 from support.pipeline._shared import new_output
 
@@ -87,8 +87,11 @@ def prepare(args):
         parent = register_step(args.study, 'Step04A', args.step_dir)
     with stage_folder(args.study, state.name) as folder:
         selection_path = args.selection or step_path(args.study, 'Step01') / 'images/07.run-manifest.json'
-        previous = None if args.bids else read_handoff(args.study)
-        bids_root = previous.root if previous else args.bids or study_bids(args.study) or args.study / 'bids'
+        bids_root = args.bids or study_bids(args.study)
+        previous = None
+        if not bids_root:
+            previous = read_handoff(args.study)
+            bids_root = previous.root if previous else args.study / 'bids'
         bids_root = bids_root.expanduser().resolve()
         bind_dir = args.binding_dir
         if previous and previous.action == 'bind' and not bind_dir and not args.step_dir:
@@ -101,7 +104,7 @@ def prepare(args):
         description = bids_root / 'dataset_description.json'
         generators = binding.read_json(description).get('GeneratedBy', []) if description.is_file() else []
         manifest = bids_root / EVIDENCE / 'conversion.json'
-        conversion = binding.read_json(manifest) if manifest.is_file() else {}
+        conversion = metadata.conversion_record(bids_root)
         upstream = conversion.get('step2') or conversion
         if not args.selection and not selection_path.is_file() and upstream.get('selection'):
             selection_path = existing(upstream['selection'])
@@ -111,6 +114,10 @@ def prepare(args):
             if not args.evidence or existing(args.evidence).is_relative_to(bids_root):
                 raise ValueError('Binding a standalone NIfTI import requires independent --evidence from outside BIDS.')
             evidence = existing(args.evidence)
+        elif 'participant_files' in conversion:
+            if args.evidence:
+                raise ValueError('Use the participant records in the selected BIDS dataset.')
+            evidence = conversion['participant_files']
         elif any(g.get('Name') == GENERATOR for g in generators) or manifest.is_file():
             if conversion.get('session_scheme') == 'image_ids' and selection.get('kind') == SELECTION_VERSION:
                 evidence = existing(manifest.parent / 'conversion-hashes.csv')  # Replayed by the paired binder.
@@ -119,7 +126,7 @@ def prepare(args):
             if args.evidence and existing(args.evidence) != evidence:
                 raise ValueError('Use the conversion evidence recorded with this BIDS dataset.')
         else:
-            captured = folder / 'conversion-hashes.csv'  # Historical external conversion receipts.
+            captured = state / 'conversion-hashes.csv'  # Historical external conversion receipts.
             fallback = captured if captured.exists() else args.study / 'review/conversion-hashes.csv'
             evidence = existing(args.evidence or fallback)
         paired = conversion.get('session_scheme') == 'image_ids' and selection.get('kind') == SELECTION_VERSION
@@ -135,13 +142,14 @@ def prepare(args):
             raise ValueError(f'Redirected binding folder: {bind_dir}')
         bind_dir = bind_dir.resolve()
         bound = bind_dir / '07.binding-receipt.json'
+        evidence_files = evidence if isinstance(evidence, list) else [evidence]
         if not bound.is_file() and not (bind_dir / 'settings.json').is_file():
-            new_output(bind_dir, [bids_root, receipt, evidence])
+            new_output(bind_dir, [bids_root, receipt, *evidence_files])
             bind_dir.mkdir(parents=True)
         config = settings(bind_dir / 'settings.json', dict(
             step4a=True, prepare_metadata=paired,
             images=outputs['candidates']['path'], epi_manifest=outputs['epi']['path'],
-            pairing_receipt=receipt, bids_roots=[bids_root], hash_evidence=[evidence], output_dir=bind_dir))
+            pairing_receipt=receipt, bids_roots=[bids_root], hash_evidence=evidence_files, output_dir=bind_dir))
         if bound.exists():
             saved, plans = binding.verified_plans(bound)
             if paired:
@@ -156,14 +164,13 @@ def prepare(args):
         print(f"Verified pairs: {summary['preprocessing_ready']}. Review {bind_dir}")
         if not summary['preprocessing_ready']:
             raise ValueError('No pairs are ready for imaging. See 04.epi-execution-manifest.csv.')
-        save_handoff(args.study, 'bind', bids_root, bound)
 
 
 def main():
     cli = parser(__doc__, step='Step04A')
     cli.set_defaults(action='bind')
     cli.add_argument('--selection', type=Path, help='Step 1 selection receipt')
-    cli.add_argument('--bids', type=Path, help='Existing dataset (default: recorded Step 3 output)')
+    cli.add_argument('--bids', type=Path, help='Existing dataset (default: the only BIDS dataset in the study)')
     cli.add_argument('--evidence', type=Path, help='Independent conversion hash CSV or source-mapping JSON')
     cli.add_argument('--binding-dir', type=Path, help='Fresh output folder for a revised preparation')
     cli.add_argument('--mayo-qc', type=Path, help='Mayo GO/2 QC table recorded by Step 1')

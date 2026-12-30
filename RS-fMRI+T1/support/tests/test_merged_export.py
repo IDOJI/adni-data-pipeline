@@ -98,7 +98,7 @@ def test_merged_export_is_limited_to_eligible_runs(tmp_path, workspace):
     else:
         archive('merge', *sets, '--output', dest)
         cohort = dest
-    mapping = json.loads((cohort / 'bids/sourcedata/sub-999S9999.json').read_text())
+    mapping = json.loads((cohort / 'bids/sub-999S9999/sub-999S9999_mapping.json').read_text())
     assert {r['BatchID']: r['FMRI']['ImageID'] for r in mapping['Sessions']} == {'Batch_' + i: i for i in ids}
     out = dest / 'Approved exports'
     assert export(dest, '--step-dir', out).returncode != 0 and not (out / 'analysis').exists()
@@ -121,7 +121,7 @@ def verify_bids_subset(study, source):
     result = export(study, '--format', 'bids')
     assert result.returncode == 0, result.stdout + result.stderr
     root, = (step_path(study, 'Step08') / 'analysis').glob('*/bids')
-    data = json.loads((root / 'sourcedata/sub-999S9999.json').read_text())
+    data = json.loads((root / 'sub-999S9999/sub-999S9999_mapping.json').read_text())
     session, = data['Sessions']
     assert session['SessionID'] == 'ses-EPII200T1I100'
     assert {p.name for p in root.glob('sub-*/ses-*')} == {session['SessionID']}
@@ -141,7 +141,7 @@ def test_single_study_bids_export_uses_the_frozen_participant_record(tmp_path):
     study, _ = make_batch(tmp_path, '200')
     approve(study)
     source = study / STEP3_DIR
-    record = source / 'sourcedata/sub-999S9999.json'
+    record = source / 'sub-999S9999/sub-999S9999_mapping.json'
     saved = record.read_bytes()
     record.write_bytes(saved + b'\n')
     assert export(study, '--format', 'bids').returncode != 0

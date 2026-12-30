@@ -35,11 +35,14 @@ def parser(description, actions=(), *, step=None):
 
 
 def study_bids(study):
-    """Find the standard BIDS location, with a fallback for earlier studies."""
-    for name in STEP3_DIRS:
-        named = study / name
-        if (named / 'dataset_description.json').is_file():
-            return named
+    """Use a single BIDS dataset, including one with a custom Step 3 folder name."""
+    candidates = [path for path in study.iterdir() if not path.name.startswith('.')
+                  and (path / 'dataset_description.json').is_file()
+                  and (path.name in (*STEP3_DIRS, 'bids') or any(path.glob('sub-*/sub-*_mapping.json')))]
+    if len(candidates) > 1:
+        raise ValueError('Multiple BIDS datasets found. Choose one with --bids.')
+    if candidates:
+        return candidates[0]
     for dataset in (study / 'bids', study / '02-bids/rawdata'):
         if dataset.exists() or dataset.is_symlink():
             return dataset
@@ -71,33 +74,8 @@ def handoff_path(study, *, output=None):
     return path
 
 
-def save_handoff(study, action, root, receipt):
-    """Record the active BIDS dataset after conversion or binding succeeds."""
-    from support.pipeline._shared import sha
-    if action not in ('convert', 'bind'):
-        raise ValueError('Expected a BIDS conversion or binding.')
-    # Binding records a receipt for an existing dataset in the study's current state directory.
-    path = handoff_path(study, output=None if action == 'bind' else root)
-    if path.exists():
-        previous = json.loads(path.read_text())
-        if not isinstance(previous, dict) or previous.get('study') != str(study):
-            raise ValueError(f'Refusing to replace an unrelated study record: {path}')
-    record = dict(study=study, action=action, root=root, receipt=receipt, sha256=sha(receipt))
-    managed = study_bids(study)
-    if managed and managed.resolve() == root:
-        record['managed'] = managed
-    with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, delete=False) as stream:
-        temporary = Path(stream.name)
-        try:
-            json.dump(record, stream, default=str, indent=2)
-            stream.write('\n')
-            stream.flush()
-            temporary.replace(path)
-        finally:
-            temporary.unlink(missing_ok=True)
-
-
 def read_handoff(study, *, pinned=None):
+    """Read existing study records from earlier releases only."""
     from support.pipeline._shared import sha
     path = handoff_path(study)
     if not path.exists():
@@ -174,7 +152,8 @@ def locate_study(args):
                          'For external BIDS, pass the study folder and use --bids for binding or preprocessing.')
     if managed:
         use_managed_bids(args, root, root / dataset_name)
-    elif getattr(args, 'action', None) in ('run', 'preprocess') and args.bids is None:
+    elif (getattr(args, 'action', None) in ('run', 'preprocess') and args.bids is None
+          and not getattr(args, 'binding', None)):
         args.bids = study_bids(root)
         args.inferred_bids = True
     return root

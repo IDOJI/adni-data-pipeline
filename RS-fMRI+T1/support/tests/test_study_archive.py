@@ -254,7 +254,7 @@ def test_real_study_entrypoints_archive(tmp_path):
     assert '1 participants' in archive('pack', study / STEP3_DIR, '--dry-run')
     archive('pack', study / STEP2_DIR, '--output', tmp_path / 'packed')
     archive('verify', tmp_path / 'packed')
-    mapping = study / STEP3_DIR / 'sourcedata/sub-999S9999.json'
+    mapping = study / STEP3_DIR / 'sub-999S9999/sub-999S9999_mapping.json'
     session, = json.loads(mapping.read_text())['Sessions']
     paths = [(session[role]['OriginalStem'] + ext, session[role]['BIDSStem'] + ext)
              for role in ('FMRI', 'T1') for ext in ('.nii.gz', '.json')]
@@ -262,7 +262,7 @@ def test_real_study_entrypoints_archive(tmp_path):
     with zipfile.ZipFile(tmp_path / 'packed/999_S_9999.zip') as package:
         files = json.loads(package.read('manifest.json'))['files']
         assert files['metadata/batch_metadata.json']['sha256'] == sha(batch)
-        assert files['bids/sourcedata/sub-999S9999.json']['sha256'] == sha(mapping)
+        assert files['bids/sub-999S9999/sub-999S9999_mapping.json']['sha256'] == sha(mapping)
         for src, dst in paths:
             record = files['original/' + src]
             assert record['sha256'] == sha(study / STEP2_DIR / src)
@@ -275,14 +275,14 @@ def test_real_study_entrypoints_archive(tmp_path):
         assert sha(original) == sha(study / STEP2_DIR / src) and not original.samefile(restored / 'bids' / dst)
     evidence = restored / 'archive-records/batch-0001/cohort_metadata/evidence'
     assert (evidence / '02-bids/binding/07.binding-receipt.json').is_file()
-    assert json.loads((restored / 'bids/sourcedata/sub-999S9999.json').read_text()) == json.loads(mapping.read_text())
+    assert json.loads((restored / 'bids/sub-999S9999/sub-999S9999_mapping.json').read_text()) == json.loads(mapping.read_text())
     assert sha(evidence / 'batch_metadata.json') == sha(batch)
-    assert not (evidence / 'bids/sourcedata/sub-999S9999.json').exists()
+    assert not (evidence / 'bids/sub-999S9999/sub-999S9999_mapping.json').exists()
     assert json.loads((evidence / 'original/sourcedata/conversion/conversion.json').read_text()) == {'source': 'Step 2'}
     assert not any((evidence / 'metadata' / name).exists()
                    for name in ('current.json', 'nifti.json', 'binding', 'binding-2'))
-    assert not (study / STEP3_DIR / 'sourcedata/conversion/original-json').exists()
-    assert not (evidence / 'bids/sourcedata/conversion/original-json').exists()
+    assert not (study / STEP3_DIR / 'sourcedata').exists()
+    assert not (evidence / 'bids/sourcedata').exists()
     for path in (study / STEP3_DIR).glob('sub-*/ses-*/*/*'):
         assert sha(path) == sha(tmp_path / 'restored/bids' / path.relative_to(study / STEP3_DIR))
 
@@ -401,7 +401,7 @@ def test_relocated_review_checks_original_execution_and_phase(tmp_path, repaired
     assert read(final.with_name('final_included_runs.tsv')) == []
 
 
-def test_pack_follows_current_bids_conversion_and_its_own_source(tmp_path):
+def test_pack_uses_explicit_bids_when_two_conversions_exist(tmp_path):
     import shutil
     study = tmp_path / 'revisions'
     first, second = study / STEP2_DIR, study / 'new inputs'
@@ -414,10 +414,11 @@ def test_pack_follows_current_bids_conversion_and_its_own_source(tmp_path):
     revised = study / 'new BIDS'
     cli(cmd, study, second, '--bids', revised)
     packed = tmp_path / 'archives'
-    archive('pack', study, '--output', packed)
+    assert '--bids' in archive('pack', study, '--dry-run', fail=True)
+    archive('pack', study, '--bids', revised, '--output', packed)
     with zipfile.ZipFile(packed / '999_S_9999.zip') as z:
         manifest = json.loads(z.read('manifest.json'))
         assert manifest['files']['original/' + epi.relative_to(second).as_posix()]['sha256'] == sha(epi)
     assert json.loads((packed / 'batch_metadata.json').read_text())['BatchID'] == study.name
-    assert 'active input' in archive('pack', study / STEP3_DIR, '--dry-run', fail=True)
+    assert '1 participants' in archive('pack', study / STEP3_DIR, '--dry-run')
     assert '1 participants' in archive('pack', study, '--bids', study / STEP3_DIR, '--dry-run')

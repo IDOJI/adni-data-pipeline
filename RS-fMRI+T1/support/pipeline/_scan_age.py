@@ -3,7 +3,7 @@ from collections import defaultdict
 from pathlib import Path
 import json
 
-from support.pipeline._participant_metadata import validate_participant
+from support.pipeline._participant_metadata import is_mapping, validate_participant
 from support.pipeline._scan_contract import image_id, scan_date, selected_rows, pair_mapping
 from support.pipeline._session_mapping import study_selection, mapped_scan
 from support.pipeline._shared import finish, read, sha, snapshot, unchanged, verify_bundle
@@ -63,7 +63,7 @@ def merged_inputs(study, folder, *, need_age=True, need_qc=True):
             continue
         relevant = (parts[2] == 'cohort_metadata' and parts[3:5] == ('evidence', 'scan-age.tsv') or
                     parts[2] == 'cohort_metadata' and parts[3:6] == ('evidence', '01-selection', 'source-qc') or
-                    parts[3:5] == ('bids', 'sourcedata') and name.endswith('.json'))
+                    parts[3] == 'bids' and is_mapping(name))
         if not relevant:
             continue
         path = (study / name).resolve()
@@ -76,7 +76,7 @@ def merged_inputs(study, folder, *, need_age=True, need_qc=True):
         raise ValueError('Archived clinical evidence changed during verification.')
     ages, quality, seen_pairs = defaultdict(list), {}, {}
     for batch, paths in batches.items():
-        members = [p for n, p in paths.items() if '/bids/sourcedata/' in n]
+        members = [p for n, p in paths.items() if Path(n).parts[3] == 'bids' and is_mapping(n)]
         if not members:
             continue
         selected = {}

@@ -187,7 +187,8 @@ def test_stage_readme_is_a_complete_default_route(stage):
         assert 'Step 2 Results' in inputs and 'Step 1' not in inputs
         assert 'Step02/' in inputs and 'Step03/' in output
         assert 'participants.tsv' not in output and '── task-rest_bold.json' not in output
-        assert 'sub-999S0001.json' in output and 'original-json/' not in output
+        assert 'sub-999S0001_mapping.json' in output and 'sub-999S0002_mapping.json' in output
+        assert all(x not in page for x in ('sourcedata/', 'metadata/current.json', 'conversion.json'))
         assert re.findall(r'^### 🟨 (.+)$', output, re.M) == ['Folder Tree', 'JSON', 'Naming rules']
         source = json.loads(re.search(r'```json\n(.*?)\n```', inputs, re.S)[1])
         sidecar = json.loads(re.search(r'```json\n(.*?)\n```', output, re.S)[1])
@@ -414,7 +415,9 @@ assert Path(module.__file__).resolve() == root.joinpath(*sys.argv[2].split('.'))
                    cwd=tmp_path, check=True)
     command = [sys.executable, '-I', root / '🔴03-bids/code/02_00_prepare_bids.py', study]
     subprocess.run(command, check=True)
-    assert (study / 'Step03/sourcedata/conversion/conversion.json').is_file()
+    assert list((study / 'Step03').glob('sub-*/sub-*_mapping.json'))
+    assert not (study / 'Step03/sourcedata').exists()
+    assert not (study / 'metadata/current.json').exists()
     assert not (study / 'Step04A/binding').exists()
     detached.rename(root / '🔴04-preprocessing-fMRIPrep/a-preparation')
     prepare = [sys.executable, '-I', root / '🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study]

@@ -16,7 +16,7 @@ Pass the study folder followed by the Step 2 folder containing the NIfTI and JSO
 
 ## 🟩 [_02_25_original_to_bids.py](_02_25_original_to_bids.py)
 
-Pair scans by filename, copy the images and preserve the original JSON. Use the [participant record rules](../../support/pipeline/_participant_metadata.py) to add reciprocal Image IDs to BIDS sidecars and record each session under `sourcedata/`.
+Pair scans by filename, copy the images and preserve the original JSON. Use the [participant record rules](../../support/pipeline/_participant_metadata.py) to add reciprocal Image IDs to BIDS sidecars and record each session in the participant’s mapping.
 
 <a id="script-02-01"></a>
 

@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 
 from support.pipeline._shared import write
-from support.pipeline._participant_metadata import validate_participant
+from support.pipeline._participant_metadata import MAPPING_IGNORE, mapping_path, validate_participant
 from support.pipeline._scan_contract import MAPPING_FIELDS, image_id
 from support.start._derivatives import report_index
 from support.workflow._archive_batch import check_preprocessing
@@ -31,8 +31,9 @@ def target(batch, data, name):
         require(subject != SHARED, 'Unexpected participant batch metadata in shared ZIP.')
         return records / path
     if first == 'bids':
-        if path.parts[1:2] == ('sourcedata',):
-            require(subject != SHARED and name == f"bids/sourcedata/{data['bids_subject']}.json",
+        if path.parts[1:2] == ('sourcedata',) or path.name.endswith('_mapping.json'):
+            sub = data.get('bids_subject', '')
+            require(subject != SHARED and name in (f'bids/sourcedata/{sub}.json', 'bids/' + mapping_path(sub).as_posix()),
                     'Mismatched BIDS participant mapping path.')
             return records / path
         if name == 'bids/dataset_description.json':
@@ -181,7 +182,9 @@ class Cohort:
         if sub:
             require(sub.startswith('sub-') and ptid(sub) == subject and 'bids/dataset_description.json' in data['files']
                     and any(p.startswith('bids/' + sub + '/') for p in data['files']), 'Incomplete BIDS subject.')
-        mapping_name = f'bids/sourcedata/{sub}.json'
+        mapping_name = 'bids/' + mapping_path(sub).as_posix()
+        if mapping_name not in self.metadata:
+            mapping_name = f'bids/sourcedata/{sub}.json'
         mapped = mapping_name in self.metadata
         if PARTICIPANT_BATCH in self.metadata:
             info = self.metadata[PARTICIPANT_BATCH]
@@ -318,8 +321,12 @@ class Cohort:
             path.write_bytes(encoded(info))
         metadata = root / 'metadata'
         metadata.mkdir()
+        if self.participants:
+            ignore = root / 'bids/.bidsignore'
+            ignore.write_text(MAPPING_IGNORE)
+            self.paths[key('bids/.bidsignore')] = Path('bids/.bidsignore'), digest(ignore)
         for participant in self.participants.values():
-            rel = Path('bids/sourcedata') / (participant['BIDSSubjectID'] + '.json')
+            rel = Path('bids') / mapping_path(participant['BIDSSubjectID'])
             path = root / rel
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(encoded(participant))

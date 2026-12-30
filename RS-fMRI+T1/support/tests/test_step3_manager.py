@@ -1,5 +1,4 @@
 """Exercise the optional Step 3 manager through its detached worker."""
-import csv
 import fcntl
 import hashlib
 from importlib import import_module
@@ -77,9 +76,10 @@ def test_worker_runs_documented_argv_and_preserves_step2(tmp_path):
     assert not _runs.stop(study, run_id)
     assert not (tmp_path / 'PWNED').exists()
     assert len(list(project.destination.rglob('*_bold.nii.gz'))) == 2
-    with (project.destination / 'sourcedata/conversion/conversion-hashes.csv').open() as stream:
-        records = list(csv.DictReader(stream))
-    assert sum(row['SOURCE_IMAGE_ID'] == '200' for row in records) == 2  # One shared T1, copied per session.
+    mapping = project.destination / 'sub-999S9999/sub-999S9999_mapping.json'
+    sessions = json.loads(mapping.read_text())['Sessions']
+    assert [s['T1']['ImageID'] for s in sessions] == ['200', '200']
+    assert not (project.destination / 'sourcedata').exists()
     for path, digest in originals.items():
         assert hashlib.sha256(path.read_bytes()).hexdigest() == digest
     with pytest.raises(ValueError, match='already in use'):

@@ -100,12 +100,13 @@ def test_documented_run_needs_only_bids_code_and_shared_helpers(tmp_path, input_
     result = subprocess.run(['bash', '-eu', '-c', command], cwd=tmp_path, env=dict(os.environ, PYTHONPATH=''),
                             capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
-    assert (study / destination / 'sourcedata/sub-999S0001.json').is_file()
-    receipt = json.loads((study / destination / 'sourcedata/conversion/conversion.json').read_text())
-    assert receipt['original'] == str(study / input_name)
+    mapping = study / destination / 'sub-999S0001/sub-999S0001_mapping.json'
+    session, = json.loads(mapping.read_text())['Sessions']
+    assert session['Source']['Step2Root'] == str(study / input_name)
     assert not (study / 'metadata/bids_path_mapping.json').exists()
     assert all((study / path).is_file() for path in expected_destinations(destination))
-    assert json.loads((study / 'metadata/current.json').read_text())['root'] == str(study / destination)
+    assert not (study / 'metadata/current.json').exists()
+    assert not (study / destination / 'sourcedata').exists()
     assert not (study / destination / STEP3_DIR).exists()
 
 
@@ -117,16 +118,18 @@ def test_standalone_run_retains_inputs_and_makes_independent_copies(tmp_path, ne
     assert result.returncode == 0, result.stdout + result.stderr
     root = study / 'nifti_from_dicom' if nested else study
     bids = study / 'bids'
-    manifest = json.loads((bids / 'sourcedata/conversion/conversion.json').read_text())
-    assert not (bids / 'sourcedata/conversion/original-json').exists()
+    assert not (bids / 'sourcedata').exists()
+    assert not (study / '02-bids/current.json').exists()
+    assert (bids / '.bidsignore').read_text() == 'sub-*/sub-*_mapping.json\n'
+    assert len(list(bids.glob('sub-*/sub-*_mapping.json'))) == len(PAIRS)
     mapped, targets, copies = set(), set(), []
     for participant, date, epi, t1 in PAIRS:
         subject = 'sub-' + participant.replace('_', '')
-        mapping = bids / 'sourcedata' / f'{subject}.json'
-        assert manifest['participant_hashes'][subject] == hashlib.sha256(mapping.read_bytes()).hexdigest()
+        mapping = bids / subject / f'{subject}_mapping.json'
         data = json.loads(mapping.read_text())
         assert data['SubjectID'] == participant and data['BIDSSubjectID'] == subject
         session, = data['Sessions']
+        assert session['Source']['Step2Root'] == str(root)
         assert session['BatchID'] == study.name and session['SessionID'] == f'ses-EPII{epi}T1I{t1}'
         for role, image, counterpart in [('FMRI', epi, t1), ('T1', t1, epi)]:
             scan = session[role]
@@ -218,13 +221,13 @@ def test_shared_t1_has_independent_copies_without_step1(tmp_path):
     assert result.returncode == 0, result.stderr
     assert receipt.read_text() == 'intentionally unreadable as JSON'
     bids = study / 'bids'
-    data = json.loads((bids / 'sourcedata/sub-999S0001.json').read_text())
+    data = json.loads((bids / 'sub-999S0001/sub-999S0001_mapping.json').read_text())
     one, two = [session['T1'] for session in data['Sessions']]
     assert one['OriginalStem'] == two['OriginalStem']
     assert one['OriginalJSONSHA256'] == two['OriginalJSONSHA256']
     assert one['NiftiSHA256'] == two['NiftiSHA256']
     assert one['BIDSJSONSHA256'] != two['BIDSJSONSHA256']
-    assert not (bids / 'sourcedata/conversion/original-json').exists()
+    assert not (bids / 'sourcedata').exists()
     original = one['OriginalStem'] + '.json'
     assert (study / original).read_bytes() == files[original][1]
     assert one['OriginalJSONSHA256'] == hashlib.sha256(files[original][1]).hexdigest()
@@ -248,7 +251,7 @@ def test_batch_id_and_legacy_mapping(tmp_path):
     assert legacy.read_bytes() == b'existing mapping'
     assert not (study / 'metadata/bids_path_mapping-2.json').exists()
     assert result.returncode == 0, result.stderr
-    mapping = json.loads((study / 'bids/sourcedata/sub-999S0001.json').read_text())
+    mapping = json.loads((study / 'bids/sub-999S0001/sub-999S0001_mapping.json').read_text())
     assert mapping['Sessions'][0]['BatchID'] == study.name
     assert run_step(study, batch_id='Batch_001').returncode != 0
 
@@ -314,9 +317,10 @@ def test_explicit_input_checks_local_step2_evidence(tmp_path, problem):
         assert not output.exists() and not (study / 'metadata/current.json').exists()
         return
     assert result.returncode == 0, result.stderr
-    receipt = json.loads((output / conversion.EVIDENCE / 'conversion.json').read_text())
-    assert receipt['original'] == str(latest)
-    assert (output / 'sourcedata/sub-999S0001.json').is_file()
+    mapping = json.loads((output / 'sub-999S0001/sub-999S0001_mapping.json').read_text())
+    session, = mapping['Sessions']
+    assert session['Source']['Step2Root'] == str(latest)
+    assert not (output / 'sourcedata').exists()
 
 
 @pytest.mark.parametrize('explicit', [False, True])
@@ -331,8 +335,8 @@ def test_old_step2_record_is_ignored(tmp_path, explicit):
     selected = custom if explicit else default
     result = run_step(study, custom if explicit else None)
     assert result.returncode == 0, result.stderr
-    receipt = json.loads((study / STEP3_DIR / 'sourcedata/conversion/conversion.json').read_text())
-    assert receipt['original'] == str(selected)
+    mapping = json.loads((study / STEP3_DIR / 'sub-999S0001/sub-999S0001_mapping.json').read_text())
+    assert mapping['Sessions'][0]['Source']['Step2Root'] == str(selected)
     assert stale.read_bytes() == b'unreadable legacy record'
 
 
@@ -345,8 +349,8 @@ def test_ambiguous_folders_require_an_explicit_input(tmp_path):
     assert not (study / 'bids').exists() and not (study / STEP3_DIR).exists()
     result = run_step(study, study / 'nifti_from_dicom')
     assert result.returncode == 0, result.stderr
-    receipt = json.loads((study / 'bids/sourcedata/conversion/conversion.json').read_text())
-    assert receipt['original'] == str(study / 'nifti_from_dicom')
+    mapping = json.loads((study / 'bids/sub-999S0001/sub-999S0001_mapping.json').read_text())
+    assert mapping['Sessions'][0]['Source']['Step2Root'] == str(study / 'nifti_from_dicom')
 
 
 @pytest.mark.parametrize('problem', ['interrupted', 'corrupted'])
@@ -396,10 +400,10 @@ def test_sibling_dataset_from_study_or_input_directory(tmp_path, input_directory
     assert (target / 'dataset_description.json').is_file()
     assert not (target / 'participants.tsv').exists() and not (target / 'task-rest_bold.json').exists()
     assert not (target / 'bids').exists()
-    assert not (target / 'sourcedata/conversion/original-json').exists()
-    assert json.loads((study / 'metadata/current.json').read_text())['root'] == str(target)
+    assert not (target / 'sourcedata').exists()
+    assert not (study / 'metadata/current.json').exists()
     assert not (study / 'metadata/bids_path_mapping.json').exists()
-    for path in (target / 'sourcedata').glob('sub-*.json'):
+    for path in target.glob('sub-*/sub-*_mapping.json'):
         session, = json.loads(path.read_text())['Sessions']
         assert session['BatchID'] == study.name
         for role in ('FMRI', 'T1'):
@@ -415,42 +419,27 @@ def test_sibling_dataset_from_study_or_input_directory(tmp_path, input_directory
                     assert hashlib.sha256(dst.read_bytes()).hexdigest() == scan['BIDSJSONSHA256']
 
 
-@pytest.mark.parametrize('after_replace', [False, True])
-def test_interrupted_current_record_preserves_a_consistent_dataset(tmp_path, monkeypatch, after_replace):
+@pytest.mark.parametrize('after_rename', [False, True])
+def test_interrupted_publication_preserves_a_consistent_dataset(tmp_path, monkeypatch, after_rename):
     from importlib import import_module
-    from support.start._study import read_handoff
 
     source = import_module('🔴03-bids.code._02_25_original_to_bids')
     study = tmp_path / 'study'
     originals = make_inputs(study, False)
     (study / '02-bids').mkdir()
-    current = study / '02-bids/current.json'
-    replace = Path.replace
+    destination = study / 'bids'
+    rename = Path.rename
 
     def interrupt(path, target):
-        if target == current:
-            if after_replace:
-                replace(path, target)
+        if target == destination:
+            if after_rename:
+                rename(path, target)
             raise KeyboardInterrupt
-        return replace(path, target)
+        return rename(path, target)
 
-    monkeypatch.setattr(Path, 'replace', interrupt)
+    monkeypatch.setattr(Path, 'rename', interrupt)
     with pytest.raises(KeyboardInterrupt):
         source.copy_to_bids(study, study, study / 'bids')
-    if not after_replace:
-        assert not (study / 'bids').exists()
-        assert read_handoff(study) is None
-        assert snapshot(study) == originals
-        return
-
-    assert read_handoff(study).root == study / 'bids'
-    for mapping in (study / 'bids/sourcedata').glob('sub-*.json'):
-        session, = json.loads(mapping.read_text())['Sessions']
-        for role in ('FMRI', 'T1'):
-            scan = session[role]
-            stem = study / 'bids' / scan['BIDSStem']
-            assert stem.with_suffix('.nii.gz').is_file() and stem.with_suffix('.json').is_file()
-            source = scan['OriginalStem'] + '.json'
-            assert (study / source).read_bytes() == originals[source][1]
-            assert not (study / source).samefile(stem.with_suffix('.json'))
-            assert hashlib.sha256(originals[source][1]).hexdigest() == scan['OriginalJSONSHA256']
+    assert not destination.exists()
+    assert not (study / '02-bids/current.json').exists()
+    assert snapshot(study) == originals

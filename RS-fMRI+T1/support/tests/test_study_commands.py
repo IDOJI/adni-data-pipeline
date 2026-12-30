@@ -922,8 +922,9 @@ for ext in ('.nii.gz', '.json'):
     assert len(list(nifti.glob('999_S_9999/*/*'))) == 4
     if external_bids:
         managed.symlink_to(rawdata, target_is_directory=True)
-    recorded = read(rawdata / 'sourcedata/conversion/conversion-hashes.csv')
-    assert not (rawdata / 'sourcedata/conversion/original-json').exists()
+    from support.pipeline._participant_metadata import participant_rows
+    recorded = list(participant_rows(rawdata / 'sub-999S9999/sub-999S9999_mapping.json'))
+    assert not (rawdata / 'sourcedata').exists()
     for record in recorded:
         iid = record['SOURCE_IMAGE_ID']
         source_json = nifti / (record['ORIGINAL_NIFTI'].removesuffix('.nii.gz') + '.json')
@@ -932,7 +933,7 @@ for ext in ('.nii.gz', '.json'):
         assert sha(source_json) == record['ORIGINAL_JSON_SHA256']
         assert sha(sidecar) == record['CONVERTED_JSON_SHA256']
         assert 'SeriesInstanceUID' not in json.loads(sidecar.read_text())
-        assert record['DICOM_MANIFEST_SHA256'] == sha(rawdata / f'sourcedata/conversion/series/I{iid}.json')
+        assert record['DICOM_MANIFEST_SHA256'] == sha(nifti / f'sourcedata/conversion/series/I{iid}.json')
     assert {r['SOURCE_IMAGE_ID']: r['NIFTI_SHA256'] for r in recorded} == {
         r['SOURCE_IMAGE_ID'].lstrip('I'): r['NIFTI_SHA256'] for r in read(tmp_path / 'hashes.csv')}
     assert 'Verified pairs: 1' in cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study, *bids_args).stdout
@@ -1098,8 +1099,7 @@ def test_bind_reports_unsigned_epi_and_restores_matched_mayo_direction(tmp_path,
     missing, = (study / 'bids').glob('sub-*/ses-EPII201T1I100/func/*.json')
     assert ('PhaseEncodingDirection' in json.loads(bold.read_text())) == (not recover)
     assert 'PhaseEncodingDirection' not in json.loads(missing.read_text())
-    evidence = study / 'bids/sourcedata/conversion'
-    assert not json.loads((evidence / 'conversion.json').read_text()).get('phase_encoding')
+    assert not (study / 'bids/sourcedata').exists()
     before = {p: sha(p) for p in (study / 'bids').rglob('*') if p.is_file()}
     assert not (study / '02-bids/binding').exists()
     prepare = '🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py'
@@ -1184,8 +1184,8 @@ def test_new_bids_destination_keeps_previous_binding(tmp_path):
         inputs = [] if number == 1 else [tmp_path / f'input {number}']
         cli(command, study, *inputs, '--bids', dataset)
         source_root = original if not inputs else inputs[0]
-        assert not (dataset / 'sourcedata/conversion/original-json').exists()
-        mapping = dataset / 'sourcedata/sub-999S9999.json'
+        assert not (dataset / 'sourcedata').exists()
+        mapping = dataset / 'sub-999S9999/sub-999S9999_mapping.json'
         session, = json.loads(mapping.read_text())['Sessions']
         for role in ('FMRI', 'T1'):
             scan = session[role]
@@ -1198,7 +1198,8 @@ def test_new_bids_destination_keeps_previous_binding(tmp_path):
         saved[mapping] = sha(mapping)
         output = folder / ('binding' if number == 1 else f'binding-{number}')
         for _ in range(2):
-            assert str(output) in cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study).stdout
+            assert str(output) in cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study,
+                                      '--bids', dataset).stdout
         receipt = output / '07.binding-receipt.json'
         evidence = json.loads(receipt.read_text())['inputs']
         for role in ('FMRI', 'T1'):
@@ -1206,8 +1207,8 @@ def test_new_bids_destination_keeps_previous_binding(tmp_path):
             record = evidence['step2_json_' + scan['ImageID']]
             assert Path(record['path']) == source_root / (scan['OriginalStem'] + '.json')
             assert record['sha256'] == scan['OriginalJSONSHA256']
-        current = json.loads((folder / 'current.json').read_text())
-        assert current['root'] == str(dataset) and current['receipt'] == str(receipt)
+        assert not (folder / 'current.json').exists()
+        assert any(item['path'] == str(mapping) for item in evidence.values())
         saved[receipt] = sha(receipt)
         assert all(sha(path) == digest for path, digest in saved.items())
 
@@ -1231,7 +1232,7 @@ def test_preparation_preserves_previous_binding_and_follows_the_new_receipt(tmp_
     before = sha(current)
     cli(prepare, study)
     assert old.read_text() == '{}' and sha(current) == before
-    assert json.loads((study / '02-bids/current.json').read_text())['receipt'] == str(current)
+    assert not (study / '02-bids/current.json').exists()
 
 
 def test_revised_bids_and_binding_follow_the_study(tmp_path, imaging, monkeypatch, capsys):
@@ -1261,10 +1262,9 @@ def test_revised_bids_and_binding_follow_the_study(tmp_path, imaging, monkeypatc
                 runpy.run_path(str(entry), run_name='__main__')
         return capsys.readouterr().err
 
-    assert 'Run Step 4A' in preview(success=False)
-    cli(prepare, study, '--binding-dir', revised)
+    cli(prepare, study, '--bids', dataset, '--binding-dir', revised)
     receipt = revised / '07.binding-receipt.json'
-    assert str(revised) in cli(prepare, study).stdout
+    assert str(revised) in cli(prepare, study, '--bids', dataset, '--binding-dir', revised).stdout
     assert sha(default) == original
     assert imaging.cohort_plans(receipt, None, dataset)
     # A detached validator or changed source must fail before the first Docker call or cohort lock.
@@ -1283,23 +1283,15 @@ def test_revised_bids_and_binding_follow_the_study(tmp_path, imaging, monkeypatc
     preview()
     preview('--binding', receipt)
     preview('--binding', default)
-    assert 'does not match' in preview('--bids', study / 'bids', success=False)
+    assert 'does not match' in preview('--binding', receipt, '--bids', study / 'bids', success=False)
     assert 'does not match' in preview('--binding', default, '--bids', dataset, success=False)
     assert seen == [1, 1, 1] and not (study / '03-imaging').exists()
-    saved = receipt.read_bytes()
-    receipt.write_bytes(saved + b' ')
-    assert 'changed' in preview(success=False)
-    receipt.write_bytes(saved)
-    pointer = study / '02-bids/current.json'
-    pointer.write_text(json.dumps(dict(json.loads(pointer.read_text()), study=str(tmp_path))))
-    assert 'Invalid record for this study' in preview(success=False)
-    pointer.unlink()
+    assert not (study / '02-bids/current.json').exists()
     local = study / '02-bids/revised-binding'
     cli(prepare, study, '--bids', dataset, '--binding-dir', local)
-    pointer.unlink()
     assert '--binding' in preview(success=False)
     default.rename(default.with_suffix('.saved'))
-    preview()
+    preview('--binding', local / receipt.name)
     assert seen == [1, 1, 1, 1]
     assert not (study / '03-imaging').exists()
     plan, = imaging.cohort_plans(receipt, None)
@@ -1376,7 +1368,7 @@ def test_existing_original_to_bids(tmp_path, identity):
     cli('🔴03-bids/code/02_00_prepare_bids.py', managed, original)
     assert all(sha(path) == digest for path, digest in source_hashes.items())
     moved = {p: sha(p) for p in managed.glob('sub-*/ses-*/*/*') if p.is_file()}
-    assert not (managed / 'sourcedata/conversion/original-json').exists()
+    assert not (managed / 'sourcedata').exists()
     images = [digest for p, digest in moved.items() if p.name.endswith('.nii.gz')]
     assert sorted(images) == sorted(digest for p, digest in source_hashes.items() if p.name.endswith('.nii.gz'))
     source_epi, = original.glob('*/EPI/*I200.json')
@@ -1465,7 +1457,7 @@ def test_standalone_original_without_stage_one(tmp_path):
     source_hashes = make_existing_original(tmp_path, original)
     cli('🔴03-bids/code/02_00_prepare_bids.py', study)
     assert all(sha(path) == digest for path, digest in source_hashes.items())
-    mapping = json.loads((study / 'bids/sourcedata/sub-999S9999.json').read_text())
+    mapping = json.loads((study / 'bids/sub-999S9999/sub-999S9999_mapping.json').read_text())
     session, = mapping['Sessions']
     for scan in (session['FMRI'], session['T1']):
         assert sha(study / 'bids' / (scan['BIDSStem'] + '.nii.gz')) == source_hashes[original / (scan['OriginalStem'] + '.nii.gz')]

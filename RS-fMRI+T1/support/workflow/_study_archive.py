@@ -9,6 +9,7 @@ import re
 from support.workflow._archive_batch import add_batch, load_mapping, record_versions
 from support.workflow._archive_files import Bundle, FORMAT, INDEX, PTID, SHARED, checked, destination, digest, encoded, require
 from support.pipeline._shared import read
+from support.pipeline._participant_metadata import participant_source
 from support.pipeline import _scan_contract as _selection_identity
 from support.start._step_paths import derivative_root, step_path
 from support.start._study import STEP2_DIRS, STEP3_DIRS, bids_state_dir, read_handoff, study_bids
@@ -81,16 +82,20 @@ def mapped_row(meta):
 
 def study_inputs(root, original=None, dataset=None):
     """Use the input recorded by the chosen BIDS conversion, even after a later Step 2 run."""
-    if not dataset and (root / 'metadata/current.json').is_file():
+    bids = dataset or study_bids(root)
+    if not bids and (root / 'metadata/current.json').is_file():
         current = read_handoff(root)
         require(current.root.parent == root, 'External BIDS dataset: specify --bids explicitly.')
-        dataset = current.root
-    bids = dataset or study_bids(root)
+        bids = current.root
     raw = original
     if bids and not raw:
         receipt = bids / _selection_identity.EVIDENCE / 'conversion.json'
         require(receipt.resolve() == receipt, 'Redirected BIDS conversion record.')
         conversion = load(receipt, {})
+        if not conversion:
+            source = participant_source(bids)
+            if source:
+                conversion = dict(source, source_layout='Copied')
         if conversion.get('source_layout') == 'Copied':
             source = Path(conversion['original'])
             require(source.resolve() == source and (source.parent == root or source == root),
@@ -245,12 +250,23 @@ def archive_binding(root, people, shared, datasets):
         receipt = Path(cohort['receipt'])
         expected = cohort['sha256']
     else:
-        current = read_handoff(root)
-        if current and current.action != 'bind':
-            return {}
-        receipt = current.receipt if current else bids_state_dir(root) / 'binding/07.binding-receipt.json'
-        if not current and not receipt.is_file():
-            return {}
+        folder = step_path(root, 'Step04A')
+        if not folder.exists():
+            folder = bids_state_dir(root)
+        candidates = sorted(folder.glob('*/07.binding-receipt.json'))
+        if len(candidates) > 1:
+            roots = {str(path.resolve()) for path in datasets.values()}
+            candidates = [p for p in candidates if load(p.parent / 'settings.json', {}).get('bids_roots')
+                          == sorted(roots)]
+            require(len(candidates) == 1, 'Choose a study with one Step 4A binding for this BIDS dataset.')
+        if candidates:
+            receipt, = candidates
+        else:
+            current = read_handoff(root)
+            if not current or current.action != 'bind':
+                return {}
+            receipt = current.receipt
+            require(digest(receipt) == current.sha256, 'Binding receipt changed.')
         expected = digest(receipt)
     require(receipt.name == '07.binding-receipt.json' and receipt.resolve() == receipt
             and digest(receipt) == expected, 'Binding receipt changed or redirected.')
@@ -456,6 +472,10 @@ def master(directory, subjects):
 def pack(root, output, *, include_work=False, dry_run=False, original=None, dataset=None):
     if (root.name in (*STEP2_DIRS, *STEP3_DIRS) or (root / 'dataset_description.json').is_file()
             or (root / _selection_identity.EVIDENCE / 'conversion.json').is_file()):
+        if dataset is None and (root / 'dataset_description.json').is_file():
+            dataset = root
+        if original is None and root.name in STEP2_DIRS:
+            original = root
         raw, bids = study_inputs(root.parent, original, dataset)
         if raw and bids and (bids / 'dataset_description.json').is_file():
             require(root in (raw, bids), 'This is not the active input. Specify the study, --original and --bids.')
