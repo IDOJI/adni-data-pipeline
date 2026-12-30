@@ -79,9 +79,9 @@ PREVIOUS_STEP="Step02"
 $ADNI_WORK_DIR/
 ├── Step02/                          # Original inputs remain here
 └── Step03/
-    ├── .bidsignore
-    ├── dataset_description.json
-    ├── README
+    ├── .bidsignore                     # Excludes pipeline records from BIDS validation
+    ├── dataset_description.json        # Records the dataset name, BIDS version and generator
+    ├── README                          # Summarizes the dataset and points to participant mappings
     ├── sub-999S0001/
     │   ├── sub-999S0001_mapping.json
     │   └── ses-EPII801449T1I902451/

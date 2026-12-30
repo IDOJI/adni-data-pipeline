@@ -6,7 +6,7 @@ Save each batch as verified participant ZIPs and combine the batches before coho
 
 ## 🟩 Input
 
-Completed Step 5 studies under `adni-work/Batch_001/` and `adni-work/Batch_002/`. Use a different `ADNI_WORK_DIR` for each batch during Steps 1–5. A single study can go directly to [Step 7](../🔴07-quality-control/README.md).
+Completed Step 5 studies. Use a different `ADNI_WORK_DIR` for each batch during Steps 1–5. A single study can go directly to [Step 7](../🔴07-quality-control/README.md).
 
 <a id="run"></a>
 
@@ -24,12 +24,12 @@ BASE_DIR="/path/to/parent"
 REPO="$BASE_DIR/adni-data-pipeline"
 ADNI_WORK_DIR="$BASE_DIR/adni-work"
 STEP_NAME="Step06"
-ARCHIVE_DIR="$ADNI_WORK_DIR/$STEP_NAME/archives/Batch_001"
+ARCHIVE_DIR="$ADNI_WORK_DIR/$STEP_NAME/archives/study"
 
 # 3. Pack and verify this batch
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
   "$REPO/RS-fMRI+T1/🔴06-archive-merge/code/06_00_archive.py" \
-  pack "$ADNI_WORK_DIR/Batch_001" --output "$ARCHIVE_DIR" &&
+  pack "/path/to/study" --output "$ARCHIVE_DIR" &&
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
   "$REPO/RS-fMRI+T1/🔴06-archive-merge/code/06_00_archive.py" \
   verify "$ARCHIVE_DIR"
@@ -52,7 +52,7 @@ ARCHIVE_ROOT="$ADNI_WORK_DIR/$STEP_NAME/archives"
 # 3. Combine the verified archives for cohort review
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
   "$REPO/RS-fMRI+T1/🔴06-archive-merge/code/06_00_archive.py" \
-  merge "$ARCHIVE_ROOT/Batch_001" "$ARCHIVE_ROOT/Batch_002" \
+  merge "$ARCHIVE_ROOT/study" "$ARCHIVE_ROOT/another-study" \
   --step-dir "$ADNI_WORK_DIR/$STEP_NAME"
 ```
 
