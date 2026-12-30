@@ -55,8 +55,6 @@ For imaging, [set up the environment](RS-fMRI+T1/🔴00-installation/README.md) 
 
 ## 🟩 Validation and Benchmarks
 
-[Synthetic imaging checks](RS-fMRI+T1/support/docs/00_10_validation.md) test software behavior.
-
 **How much does the T1w date matter?** The [ADNI pairing study](RS-fMRI+T1/support/docs/00_19_pairing_study.md) compares selection windows and evaluates the same BOLD acquisition with two anatomical references. Use the [study commands](RS-fMRI+T1/support/workflow/00_25_pairing_study.py) to examine sample retention, registration and FC. Real-cohort results are still needed.
 
 The [SNP validation record](SNP/06_docs/validation.md) covers synthetic inputs with offline imputation. Hosted imputation, ancestry inference and the paper-specific heterozygosity exclusion require separate validation.
