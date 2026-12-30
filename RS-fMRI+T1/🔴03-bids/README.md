@@ -61,6 +61,8 @@ PREVIOUS_STEP="Step02_dicom-to-nifti"
 
 ## 🟩 Output
 
+[File names, JSON fields, participant mappings and missing scans](docs/02_03_bids_output.md)
+
 ### 🟨 Folder Tree
 
 `Step03_BIDS/` contains one folder per participant. Each `_mapping.json` links the original scans to their BIDS sessions. Each session holds a BOLD scan in `func/` and a T1w scan in `anat/`.
@@ -113,10 +115,6 @@ The BOLD sidecar combines [Step 2 acquisition metadata](#input-json) with the pa
 ```
 
 The T1w sidecar uses `MatchedFMRIImageID` to identify the paired BOLD scan.
-
-### 🟨 Naming rules
-
-[File names, JSON fields, participant mappings and missing scans](docs/02_03_bids_output.md)
 
 ## 🟩 Next
 
