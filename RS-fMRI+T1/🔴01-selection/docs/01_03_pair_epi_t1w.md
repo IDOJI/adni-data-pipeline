@@ -2,7 +2,7 @@
 
 ## Find the candidates
 
-In `Step01/images/`, look up the EPI Image ID in `03.epi-t1-candidates.csv`. Each row links it to one T1w from the same participant. Compare `REFERENCE_ELIGIBLE`, `METADATA_PRIORITY_RANK` and `REVIEW_FLAGS` against the [ranking rules](01_04_pairing_criteria.md#rank-t1w-candidates). The full T1w pool is in `02.t1-reference-pool.csv`.
+In `Step01_selection/images/`, look up the EPI Image ID in `03.epi-t1-candidates.csv`. Each row links it to one T1w from the same participant. Compare `REFERENCE_ELIGIBLE`, `METADATA_PRIORITY_RANK` and `REVIEW_FLAGS` against the [ranking rules](01_04_pairing_criteria.md#rank-t1w-candidates). The full T1w pool is in `02.t1-reference-pool.csv`.
 
 ## Check the decision
 

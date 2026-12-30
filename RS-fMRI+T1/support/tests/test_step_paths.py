@@ -122,8 +122,9 @@ def test_readme_handoff_uses_custom_selection_and_preparation_paths(tmp_path):
     example = runpy.run_path(str(LAB / 'support/reproducibility/00_24_run_pairing_example.py'))
     study = tmp_path / 'private study with spaces'
     example['make_inputs'](study)
-    jobs = [('🔴01-selection', 'Step01', 'Chosen scans'), ('🔴03-bids', 'Step03', 'BIDS copy'),
-            ('🔴04-preprocessing-fMRIPrep/a-preparation', 'Step04A', 'Ready pairs')]
+    (study / 'Step02').rename(study / 'Step02_dicom-to-nifti')
+    jobs = [('🔴01-selection', 'Step01_selection', 'Chosen scans'), ('🔴03-bids', 'Step03_BIDS', 'BIDS copy'),
+            ('🔴04-preprocessing-fMRIPrep/a-preparation', 'Step04A_preparation', 'Ready pairs')]
     for directory, default, custom in jobs:
         contents = (LAB / directory / 'README.md').read_text()
         block = re.search(r'`{3}sh\n(.*?)\n`{3}', contents, re.S)[1]

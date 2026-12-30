@@ -4,7 +4,7 @@ Use the **sessionwise profile** for [Step 4A verified pairs](../../a-preparation
 
 | Need | Workflow | Where to look |
 |---|---|---|
-| Standard verified study, FreeSurfer surfaces and 91k CIFTI | [Run Step 4B](../README.md#run) | `Step04B/derivatives/fmriprep/` |
+| Standard verified study, FreeSurfer surfaces and 91k CIFTI | [Run Step 4B](../README.md#run) | `Step04B_preprocessing-fMRIPrep/derivatives/fmriprep/` |
 | One verified pair with manual checks | [MRIQC](03_02_measure_image_quality.md) then [sessionwise fMRIPrep](03_04_process_sessionwise.md#what-the-fmriprep-options-do) | `$CASE/derivatives/fmriprep/` |
 | Registration iterations for a manual run | [Launch fMRIPrep with ANTs logging](03_05_log_ants_iterations.md) | Same derivatives plus attempt logs |
 | One BIDS session with volume-only outputs and aCompCor | [Volume workflow](03_06_run_volume_profile.md#what-the-volume-fmriprep-options-do) | Configured `fmriprep_output` and `xcpd_output` |

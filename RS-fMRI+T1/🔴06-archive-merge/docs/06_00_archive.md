@@ -4,7 +4,7 @@ Use this stage after processing each batch. A single study can skip it and proce
 
 [![Pack, verify and merge](../../../.github/diagrams/06_00_code_archive.png)](../../../.github/diagrams/06_00_code_archive.mmd)
 
-The [default Run commands](../README.md#run) keep `archives/` and `cohort/` together in `Step06/`. The merge option `--step-dir` records that choice for Steps 7–9. For the standalone `--output` examples below, use the resulting cohort directory itself as `ADNI_WORK_DIR` after merging.
+The [default Run commands](../README.md#run) keep `archives/` and `cohort/` together in `Step06_archive-merge/`. The merge option `--step-dir` records that choice for Steps 7–9. For the standalone `--output` examples below, use the resulting cohort directory itself as `ADNI_WORK_DIR` after merging.
 
 ## 🟩 Pack one study per batch
 

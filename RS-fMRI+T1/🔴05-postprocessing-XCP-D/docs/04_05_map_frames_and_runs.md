@@ -14,12 +14,12 @@ raw="/DATA/bids/$func/$stem"
 pre="/DATA/fmriprep/$func/${stem}_space-MNI152NLin6Asym_desc-preproc_bold"
 denoised="/DATA/xcp_d/$func/${stem}_space-MNI152NLin6Asym_desc-denoised_bold"
 outliers="/DATA/xcp_d/$func/${stem}_outliers.tsv"
-inclusion="/DATA/Step07/inclusion"
+inclusion="/DATA/Step07_quality-control/inclusion"
 image_id=999999999
 audit="/DATA/audit/run-001"
 ```
 
-For a standard study, use the pair’s `Step04B/cases/I<image-id>/pair/processing/bids/` copy with matching session labels. Read the datasets from `Step04B/derivatives/fmriprep/` and `Step05/derivatives/xcp_d/`. Use `$ADNI_WORK_DIR/Step07/inclusion` for the audit. Choose a new output directory for each run.
+For a standard study, use the pair’s `Step04B_preprocessing-fMRIPrep/cases/I<image-id>/pair/processing/bids/` copy with matching session labels. Read the datasets from `Step04B_preprocessing-fMRIPrep/derivatives/fmriprep/` and `Step05_postprocessing-XCP-D/derivatives/xcp_d/`. Use `$ADNI_WORK_DIR/Step07_quality-control/inclusion` for the audit. Choose a new output directory for each run.
 
 ## Map censored frames
 

@@ -16,12 +16,12 @@ For Python 3.12, use `python3.12` below.
 
 - `REPO` — The full path to the [IDOJI/adni-data-pipeline](https://github.com/IDOJI/adni-data-pipeline) repository, including the folder name. For example, `REPO="$HOME/Research/adni-data-pipeline"` clones the repository there if the folder is missing or empty. You can also use an existing clone.
 - `ADNI_WORK_DIR` — The full path to your private study folder outside the repository. This folder holds your ADNI data and pipeline results.
-- `STEP_NAME` — The name of the folder inside `ADNI_WORK_DIR` for the installation report. The default is `Step00`, so the report goes in `$ADNI_WORK_DIR/Step00/`.
+- `STEP_NAME` — The name of the folder inside `ADNI_WORK_DIR` for the installation report. The default is `Step00_installation`, so the report goes in `$ADNI_WORK_DIR/Step00_installation/`.
 
 ```sh
 REPO="/path/to/adni-data-pipeline"
 ADNI_WORK_DIR="/path/to/adni-work"
-STEP_NAME="Step00"
+STEP_NAME="Step00_installation"
 
 if [ -e "$REPO/.git" ] && [ -d "$REPO/RS-fMRI+T1" ]; then
   printf 'Using existing repository at %s\n' "$REPO"
@@ -43,7 +43,7 @@ mkdir -p "$ADNI_WORK_DIR/collections" "$ADNI_WORK_DIR/metadata" "$ADNI_WORK_DIR/
 
 ## 🟩 Output
 
-Check for `RS-fMRI+T1 study directories verified.` and a `Step00/doctor-<commit>.json` report. The Python environment stays in `RS-fMRI+T1/.venv/`.
+Check for `RS-fMRI+T1 study directories verified.` and a `Step00_installation/doctor-<commit>.json` report. The Python environment stays in `RS-fMRI+T1/.venv/`.
 
 <a id="installation"></a>
 

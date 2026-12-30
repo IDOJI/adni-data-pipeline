@@ -19,12 +19,12 @@ Under `$ADNI_WORK_DIR`, save the [IDA exports](docs/01_01_request_adni_access.md
 
 - `REPO` — The full path to the `adni-data-pipeline/` repository from Step 0.
 - `ADNI_WORK_DIR` — The full path to the private study folder from Step 0. It contains `collections/` and `LONI_download/clindata/`.
-- `STEP_NAME` — The folder name for the scan selection records and download list. The default is `Step01`.
+- `STEP_NAME` — The folder name for the scan selection records and download list. The default is `Step01_selection`.
 
 ```sh
 REPO="/path/to/adni-data-pipeline"
 ADNI_WORK_DIR="/path/to/adni-work"
-STEP_NAME="Step01"
+STEP_NAME="Step01_selection"
 
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
   "$REPO/RS-fMRI+T1/🔴01-selection/code/01_00_select_scans.py" \
@@ -35,9 +35,9 @@ STEP_NAME="Step01"
 
 ## 🟩 Output
 
-[Check both Image IDs and dates](docs/01_00_select_scans.md) in `metadata/bids_session_mapping.tsv`. Review held pairs, including ADNI4, in `Step01/images/05.pairing-review.csv`.
+[Check both Image IDs and dates](docs/01_00_select_scans.md) in `metadata/bids_session_mapping.tsv`. Review held pairs, including ADNI4, in `Step01_selection/images/05.pairing-review.csv`.
 
-Download the IDs in `Step01/images/09.download-candidates.txt` from IDA. Extract the DICOMs under `LONI_download/sourcedata/` with their original names.
+Download the IDs in `Step01_selection/images/09.download-candidates.txt` from IDA. Extract the DICOMs under `LONI_download/sourcedata/` with their original names.
 
 ```text
 sourcedata/

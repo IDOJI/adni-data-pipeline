@@ -6,7 +6,7 @@
 
 ## Eligible BIDS images
 
-Append `--format bids` to the [Run command](../README.md#run) to create `Step08/analysis/<config-id>/bids/`. This optional export makes independent copies of the Step 3 BOLD and matching T1w NIfTI and JSON files, records only the included sessions in each participant JSON and writes a scan list per session. It needs the participant records created in Step 3 and enough space for the copies.
+Append `--format bids` to the [Run command](../README.md#run) to create `Step08_export/analysis/<config-id>/bids/`. This optional export makes independent copies of the Step 3 BOLD and matching T1w NIfTI and JSON files, records only the included sessions in each participant JSON and writes a scan list per session. It needs the participant records created in Step 3 and enough space for the copies.
 
 The files retain their original Step 3 bytes. Step 4A corrections and processed derivatives stay in the study. Keep the archive sets for restoration.
 
@@ -14,7 +14,7 @@ The files retain their original Step 3 bytes. Step 4A corrections and processed 
 
 TSV is the default. For [Parquet](../../🔴00-installation/docs/step8_pyarrow.md) or [RDS](../../🔴00-installation/docs/step8_rds.md), add `--format parquet` or `--format rds`. Use a PyArrow release compatible with your NumPy version.
 
-Each bundle lives under `Step08/analysis/<config-id>/<format>/<participant>/<pair>/`. Rerunning the command verifies the existing bundle. Changed sources or files stop the export and leave the bundle intact.
+Each bundle lives under `Step08_export/analysis/<config-id>/<format>/<participant>/<pair>/`. Rerunning the command verifies the existing bundle. Changed sources or files stop the export and leave the bundle intact.
 
 ## Find a successful run
 

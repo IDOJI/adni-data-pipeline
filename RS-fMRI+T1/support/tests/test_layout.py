@@ -147,17 +147,24 @@ def test_stage_readme_is_a_complete_default_route(stage):
     assert page.count('```sh') == len(blocks)
     initialized = blocks if stage in cleanup or step == '6' else blocks[:1]
     assert 'BASE_DIR' not in run
+    title = stage.split('-', 1)[1]
+    if step == '3':
+        title = 'BIDS'
+    elif step == '4A':
+        title = 'preparation'
+    elif step == '4B':
+        title = title.split('/')[0]
     for command in initialized:
         assert command.splitlines()[:3] == [
             'REPO="/path/to/adni-data-pipeline"',
             'ADNI_WORK_DIR="/path/to/adni-work"',
-            f'STEP_NAME="Step0{step}"',
+            f'STEP_NAME="Step0{step}_{title}"',
         ]
     if step in ('2', '3'):
         assert blocks[0].count('/.venv/bin/python') == 1
         assert f'/{stage}/code/{STAGES[stage]}"' in blocks[0]
         if step == '3':
-            assert 'PREVIOUS_STEP="Step02"' in blocks[0].splitlines()
+            assert 'PREVIOUS_STEP="Step02_dicom-to-nifti"' in blocks[0].splitlines()
             assert blocks[0].endswith('"$ADNI_WORK_DIR" "$ADNI_WORK_DIR/$PREVIOUS_STEP" \\\n'
                                       '  --bids "$ADNI_WORK_DIR/$STEP_NAME"')
         else:
@@ -200,13 +207,13 @@ def test_stage_readme_is_a_complete_default_route(stage):
         assert 'LONI_download/sourcedata/' in output and '*.dcm' in output
     elif stage == '🔴02-dicom-to-nifti':
         assert 'LONI_download/sourcedata/' in inputs and '07.run-manifest.json' in inputs
-        assert all(value in output for value in ('Step02/<PTID>/', '`EPI/`', '`T1/`', 'matching JSON'))
+        assert all(value in output for value in ('Step02_dicom-to-nifti/<PTID>/', '`EPI/`', '`T1/`', 'matching JSON'))
         assert all(label in inputs for label in ('ADNI_raw_dcm/', 'Subject ID', 'Scan name', 'Acquisition date and time',
                                                   'Image ID', 'DICOM file'))
         assert 'dcm2niix' in output and 'unchanged' in output
     elif stage == '🔴03-bids':
         assert 'Step 2 Results' in inputs and 'Step 1' not in inputs
-        assert 'Step02/' in inputs and 'Step03/' in output
+        assert 'Step02_dicom-to-nifti/' in inputs and 'Step03_BIDS/' in output
         assert 'participants.tsv' not in output and '── task-rest_bold.json' not in output
         assert 'sub-999S0001_mapping.json' in output and 'sub-999S0002_mapping.json' in output
         assert all(x not in page for x in ('sourcedata/', 'metadata/current.json', 'conversion.json'))
