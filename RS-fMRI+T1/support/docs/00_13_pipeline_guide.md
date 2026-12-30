@@ -18,13 +18,13 @@ Start with the stage title followed by these five level-two headings in order.
 
 In Step 0, place `# 🟥 Installation` between Output and Next. List Steps 1–9 as bullets. Link each label, such as `🟩 Step 1`, to its stage README and nest each installation guide in a separate bullet under that step. Nest Steps 4A and 4B under Step 4, each with its own README link and guides. Use `stepN_tool.md` for these guides and keep shared setup in the numbered Step 0 guides.
 
-After **Next**, finish with the level-one heading `# 🟥 References`. On one line, link **Guides** to `docs/` and **Code** to `code/`, separated by ` · `. In Step 1, append the Mermaid source link to the same line.
+After **Next**, finish with the level-one heading `# 🟥 References`. On one line, link **Guides** to `#installation` in Step 0 and to `docs/` in Steps 1–9. Add the **Code** link to `code/` after ` · `. In Step 1, append the Mermaid source link to the same line.
 
 Keep the CSV selection diagram and an example DICOM tree in Step 1. Update both the Mermaid source and the white-background PNG when changing a diagram.
 
 ## Guides and scripts
 
-- Group the links in `docs/README.md` by task. Give each option, recovery procedure or method one home. Keep attribution with the material it covers.
+- List every Step 0 guide once under **Installation** in the stage README. For Steps 1–9, group links by task in `docs/README.md`. Give each option, recovery procedure or method one home. Keep attribution with the material it covers.
 - List each script once in `code/README.md` and link the role to a local heading. Use numbered entry points and import underscore-prefixed helpers directly.
 - Set `REPO`, `ADNI_WORK_DIR` and `STEP_NAME` in the first Run block. Step 3 takes the two full paths directly. Other steps use `BASE_DIR` to construct them. Pass the study and its chosen output directory to the command. Read prior outputs from verified records. Keep each review or cleanup decision separate. Move retired tools and guides to `legacy/`. Keep private data and settings outside the checkout.
 
