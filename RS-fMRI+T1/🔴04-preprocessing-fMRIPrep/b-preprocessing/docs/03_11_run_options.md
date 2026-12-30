@@ -4,9 +4,10 @@
 
 In the [Run block](../README.md#run), set `REPO` to the absolute path of the repository and `ADNI_WORK_DIR` to the absolute path of the study folder. For example, if the dataset is `/path/to/adni-work/Step03_BIDS/`, use `/path/to/adni-work` as the study folder.
 
-Set `PREVIOUS_STEP` to the folder name you used for `STEP_NAME` in Step 3. The command passes `$ADNI_WORK_DIR/$PREVIOUS_STEP` to `--bids`. For a dataset at `/path/to/adni-work/Step03_BIDS/`, use `PREVIOUS_STEP="Step03_BIDS"`.
+With all options commented out, Step 4B finds the single Step 3 dataset in `ADNI_WORK_DIR` and uses `Step04B_preprocessing-fMRIPrep` for new runs.
 
-New runs use `Step04B_preprocessing-fMRIPrep` by default. To choose another folder directly inside the study, edit `STEP_NAME`. The command passes `$ADNI_WORK_DIR/$STEP_NAME` to `--step-dir`. Use the same name for retries.
+- To select an input folder, set `PREVIOUS_STEP` to the folder name used in Step 3 and uncomment the `--bids` line.
+- To choose a different output folder, set `STEP_NAME` and uncomment the `--step-dir` line. Keep the same output folder for retries.
 
 Remove the leading `#` from each option you need and edit its value. Each `set -- "$@"` line adds an option to the command. The final `"$@"` passes the options to Python and preserves spaces in paths.
 
@@ -14,7 +15,7 @@ Remove the leading `#` from each option you need and edit its value. Each `set -
 
 Step 4B uses the selected Step 3 dataset and its matching Step 4A receipt when available. See [dataset selection and verification](03_00_preprocess.md#input-paths) for ambiguous inputs and incomplete preparation.
 
-- If the study contains several datasets, set `PREVIOUS_STEP` to the folder you want to process. If you omit `--bids`, automatic discovery requires a single dataset.
+- If the study contains several datasets, select one with `PREVIOUS_STEP` and uncomment `--bids`.
 - Use `--binding` to select a specific `07.binding-receipt.json`. When you also supply `--bids`, the receipt must refer to that dataset.
 - Use `--pairs` on the first run to select a subset. Put one EPI key per line in `keys.txt`, using the participant ID, BOLD acquisition date and BOLD Image ID. A synthetic example is `999_S_9999:2020-01-01:I901234`.
 - Use `--license` if the FreeSurfer license is stored outside the default `$ADNI_WORK_DIR/license.txt` path.

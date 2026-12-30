@@ -257,8 +257,8 @@ def test_stage_readme_is_a_complete_default_route(stage):
                                                      'Preprocessing Skipped', 'EPI Correction Skipped'))
         assert run.index('permanently deletes') < run.index(command)
         assert f'PREVIOUS_STEP="{STEP_DEFAULTS["Step03"]}"' in command.splitlines()
-        assert '  set -- "$@" --bids "$ADNI_WORK_DIR/$PREVIOUS_STEP"' in command.splitlines()
-        assert '  set -- "$@" --step-dir "$ADNI_WORK_DIR/$STEP_NAME"' in command.splitlines()
+        assert '  # set -- "$@" --bids "$ADNI_WORK_DIR/$PREVIOUS_STEP"' in command.splitlines()
+        assert '  # set -- "$@" --step-dir "$ADNI_WORK_DIR/$STEP_NAME"' in command.splitlines()
         assert '"$ADNI_WORK_DIR" "$@"' in command.splitlines()[-2]
         help_text = subprocess.check_output([sys.executable, '-B', ROOT / stage / 'code' / STAGES[stage],
                                              '--help'], text=True)
@@ -266,10 +266,10 @@ def test_stage_readme_is_a_complete_default_route(stage):
         assert options == set(re.findall(r'--[a-z][a-z-]*', command))
         guide = (docs / '03_11_run_options.md').read_text()
         assert options == set(re.findall(r'--[a-z][a-z-]*', guide))
-        assert options == set(re.findall(r'^- .*?`(--[a-z][a-z-]*)` — .+', run, re.M))
-        assert options - {'--bids', '--step-dir'} == set(re.findall(r'^  # set -- "\$@" (--[a-z][a-z-]*)', command, re.M))
+        assert not re.search(r'^- .*?`--', run, re.M)
+        assert options == set(re.findall(r'^  # set -- "\$@" (--[a-z][a-z-]*)', command, re.M))
         active = '\n'.join(line for line in command.splitlines() if not line.lstrip().startswith('#'))
-        assert set(re.findall(r'--[a-z][a-z-]*', active)) == {'--bids', '--step-dir'}
+        assert not re.search(r'--[a-z][a-z-]*', active)
     elif stage == '🔴04-preprocessing-fMRIPrep/a-preparation' or stage in cleanup:
         assert blocks[0].count('/.venv/bin/python') == 1
         assert f'/{stage}/code/{STAGES[stage]}"' in blocks[0]
