@@ -9,13 +9,15 @@ import re
 import shutil
 import subprocess
 import sys
+from tempfile import NamedTemporaryFile
 
 import yaml
 
+from support.start._error_log import append_errors, failure_folder, new_error_sheet
 from support.start._step_paths import derivative_root
 from support.pipeline import _preprocessing_inputs as inputs
 from support.pipeline._preprocessed_pairs import PINNED_IMAGES, case_evidence, handoff_evidence, pair_link
-from support.pipeline._shared import read, read_json, sha
+from support.pipeline._shared import new_output, read, read_json, sha
 from support.start._study import LAB, existing, fixed_text, settings, template
 from support.start._imaging import (
     case_path, check_bids_root, ensure_docker_ready, intake_status, limits, preparation_receipt, preview, writable_paths,
@@ -233,7 +235,7 @@ def publish_case(plan, folder, receipt, prep, *, cleanup_work=None):
                 print(f'Warning: work cleanup incomplete for {link.name}: {exc}', file=sys.stderr, flush=True)
 
 
-def preprocessing_inputs(args, folder, prior, correction):
+def preprocessing_inputs(args, folder, prior, correction, timing='on'):
     """Prefer verified preparation for new runs and preserve the input choice on retries."""
     bids = args.bids
     direct = (folder / inputs.MANIFEST).exists()
@@ -261,9 +263,55 @@ def preprocessing_inputs(args, folder, prior, correction):
     if folder.is_relative_to(root) or root.is_relative_to(folder):
         raise ValueError('Keep the Step 4B output folder separate from the Step 3 dataset.')
     keys = set(existing(args.pairs).read_text().splitlines()) if args.pairs else None
-    record, files = inputs.step3_inputs(root, keys, correction)
+    record, files = inputs.step3_inputs(root, keys, correction, timing)
     plans = check_cohort(record['plans'], root) if record['plans'] else []
     return folder / inputs.MANIFEST, plans, record, files
+
+
+def report_missing_metadata(folder, record, paths):
+    """Summarize the original selection once, including sessions excluded before intake."""
+    skipped, uncorrected = [], []
+    for path in sorted(paths.values()):
+        image = read_json(path)
+        if (image.get('slice_timing_correction', 'on') == 'on' and image['decision'] == 'skipped'
+                and image['reason'] == 'Missing SliceTiming'):
+            rows = skipped
+        elif (image['epi_correction'] == 'on' and image['decision'] == 'preprocess'
+              and image['sdc'] == 'none' and image['reason'] == 'Missing PhaseEncodingDirection'):
+            rows = uncorrected
+        else:
+            continue
+        rows.append((image['ptid'], 'I' + image['epi_image_id'], image['date'], 'I' + image['t1_image_id'],
+                     image['t1_date'], image['batch_id'], image['reason']))
+    if not skipped and not uncorrected:
+        return
+
+    from openpyxl import load_workbook
+
+    headers = ('Subject ID', 'EPI Image ID', 'EPI Date', 'T1 Image ID', 'T1 Date', 'Batch ID', 'Reason')
+    sheets = {'Preprocessing Skipped': skipped, 'EPI Correction Skipped': uncorrected}
+    target = failure_folder(folder) / 'failed_scans.xlsx'
+    if target.resolve() != target or target.is_symlink():
+        raise ValueError(f'Redirected failure report: {target}')
+    if target.exists():
+        existing_report = load_workbook(target, read_only=True)
+        try:
+            if existing_report.sheetnames != list(sheets) or any(
+                    list(existing_report[name].values) != [headers, *rows] for name, rows in sheets.items()):
+                raise ValueError(f'Existing failure report differs from the Step 4B selection: {target}')
+        finally:
+            existing_report.close()
+        return
+    new_output(target.parent, [record['bids_root']], allow_empty=True)
+    workbook = None
+    for title, rows in sheets.items():
+        sheet = new_error_sheet(headers, (18, 17, 15, 17, 15, 28, 42), workbook=workbook, title=title)
+        append_errors(sheet, rows, len(headers))
+        workbook = sheet.parent
+    with NamedTemporaryFile(dir=folder, suffix='.xlsx') as temporary:
+        workbook.save(temporary)
+        target.parent.mkdir(mode=0o700, exist_ok=True)
+        os.link(temporary.name, target)
 
 
 def report_selection(args, record, plans, dry_run):
@@ -281,10 +329,10 @@ def report_selection(args, record, plans, dry_run):
             args.errors.add(item['reason'], status='Skipped', subject=item['ptid'], epi=item['epi_image_id'],
                             t1=item['t1_image_id'], session=item['session'], evidence=item['bold_json'])
     syn = sum(plan['sdc'] == 'syn' for plan in plans)
-    missing = sum(not plan['phase_encoding_direction'] for plan in plans)
+    missing = sum(plan['epi_correction'] == 'on' and not plan['phase_encoding_direction'] for plan in plans)
     message = (f"Step 3 · {len(plans)} ready · {len(skipped)} skipped · "
                f"SyN requested for {syn} · without correction {len(plans) - syn} "
-               f"({missing} without PhaseEncodingDirection)")
+               f"({missing} skipped for missing PhaseEncodingDirection)")
     if events and events.console:
         events.emit('check', message)
     else:
@@ -306,6 +354,16 @@ def report_handoff(events, folder, plans, handoff):
                 held=held, receipt=str(receipt))
 
 
+def correction_option(args, previous, recorded, name, label):
+    """A saved run without an explicit setting used the original on default."""
+    value = getattr(args, name, None) or previous.get(name, recorded.get(name, 'on'))
+    if value not in ('on', 'off'):
+        raise ValueError(f'Choose on or off for {label} correction.')
+    if any(source and source.get(name, 'on') != value for source in (previous, recorded)):
+        raise ValueError(f'{label} correction differs from the existing run. Use the original setting.')
+    return value
+
+
 def preprocess(args, folder):
     dry_run = getattr(args, 'dry_run', False)
     prior = json.loads((folder / 'cohort.json').read_text()) if (folder / 'cohort.json').is_file() else {}
@@ -315,11 +373,10 @@ def preprocess(args, folder):
     if saved.is_symlink():
         raise ValueError(f'Redirected Step 3 input record: {saved}')
     recorded = read_json(saved) if saved.is_file() else {}
-    default = recorded.get('epi_correction', 'on')
-    correction = getattr(args, 'epi_correction', None) or previous.get('epi_correction', default)
-    if previous and correction != previous.get('epi_correction', 'on'):
-        raise ValueError('EPI correction differs from the existing run. Use the original setting.')
-    receipt, plans, record, files = preprocessing_inputs(args, folder, prior, correction)
+    correction = correction_option(args, previous, recorded, 'epi_correction', 'EPI')
+    timing = correction_option(args, previous, recorded, 'slice_timing_correction', 'Slice timing')
+    legacy = recorded and 'slice_timing_correction' not in recorded
+    receipt, plans, record, files = preprocessing_inputs(args, folder, prior, correction, None if legacy else timing)
     events = getattr(args, 'events', None)
     rich = events is not None and events.console is not None
     if rich:
@@ -342,8 +399,11 @@ def preprocess(args, folder):
             if path.is_symlink():
                 raise ValueError(f'Redirected Step 4B image record: {path}')
             fixed_text(path, content)
-        inputs.image_records(folder, record)
-        settings(receipt, record)
+    if not dry_run and receipt == saved:
+        paths = inputs.image_records(folder, record or recorded)
+        if record:
+            settings(receipt, record)
+        report_missing_metadata(folder, record or recorded, paths)
     report_selection(args, record, plans, dry_run)
     if record and not plans:
         if rich:
@@ -391,6 +451,8 @@ def preprocess(args, folder):
     prep['freesurfer_license'] = str(license_file)
     if not previous or 'epi_correction' in previous:
         prep['epi_correction'] = correction
+    if not previous or 'slice_timing_correction' in previous:
+        prep['slice_timing_correction'] = timing
     if plans[0].get('session_scheme') == 'image_ids':
         prep['work_root'] = str(args.study / 'work')
     if config.exists():

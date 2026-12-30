@@ -56,6 +56,9 @@ def case_evidence(folder, receipt, plan, prep, compare_runtime):
     evidence = dict(epi_key=plan['epi_key'], epi_image_id=plan['epi_image_id'], t1_image_id=plan['t1_image_id'],
                     subject=plan['subject'], session=session, ptid=plan['ptid'], date=plan['date'],
                     config_sha256=sha(cfg_path), intake_sha256=sha(intake), status='held')
+    if (cfg.get('slice_timing_correction', 'on') != prep.get('slice_timing_correction', 'on')
+            or ('sdc' in plan and plan.get('slice_timing_correction', 'on') != cfg.get('slice_timing_correction', 'on'))):
+        raise ValueError(f'Slice timing correction differs from the input list: {cfg_path}')
     if 'epi_correction' in prep:
         expected_sdc = plan.get('sdc', 'syn' if prep['epi_correction'] == 'on' else 'none')
         if runs[0].get('sdc') != expected_sdc:
@@ -133,6 +136,8 @@ def handoff_evidence(folder, *, persist=False):
     if record.get('version') == inputs.VERSION:
         result['skipped'] = record['skipped']
         result['epi_correction'] = record['epi_correction']
+        if 'slice_timing_correction' in record:
+            result['slice_timing_correction'] = record['slice_timing_correction']
     if pairs and plans[0].get('session_scheme') == 'image_ids':
         sources = [('sub-' + item['subject'], 'ses-' + item['session'], Path(item['pair']) / 'fmriprep',
                     {name.removeprefix('fmriprep/'): digest for name, digest in item['artifacts_sha256'].items()

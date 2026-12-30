@@ -24,21 +24,56 @@ Step03_BIDS/
     └── func/sub-999S9999_ses-EPII901T1I902_task-rest_bold.{nii.gz,json}
 ```
 
-The participant mapping must agree with the original image files, sidecars and reciprocal Image IDs. With Step 4A, each execution plan identifies the Step 3 NIfTI and the JSON to use for that scan. A changed hash stops the run. Step 4B checks slice timing against the NIfTI slice axis and BOLD repetition time. Missing, empty or invalid timing skips that pair before MRIQC. The other pairs continue.
+The participant mapping must agree with the original image files, sidecars and reciprocal Image IDs. With Step 4A, each execution plan identifies the Step 3 NIfTI and the JSON to use for that scan. A changed hash stops the run. Step 4B checks the BOLD repetition time and rejects conflicting acquisition axes with either correction setting.
 
 <a id="epi-correction"></a>
 
-## Choose EPI distortion correction
+## Choose slice timing and EPI distortion correction
 
-With `--epi-correction on` (default), Step 4B requests fieldmap-less SyN only for a valid BOLD `PhaseEncodingDirection` (`i`, `i-`, `j`, `j-`, `k` or `k-`). An absent direction skips SyN for that session. A malformed direction or contradictory axis skips the pair. With `--epi-correction off`, all eligible sessions run without SyN. Both settings use `--ignore fieldmaps`. [fMRIPrep 25.2.7 options](https://fmriprep.org/en/25.2.7/usage.html)
+With `--slice-timing-correction on` (default), Step 4B checks BOLD `SliceTiming` against the slice axis and repetition time. Missing, empty or invalid timing skips the pair before MRIQC. With `--slice-timing-correction off`, fMRIPrep receives `--ignore fieldmaps slicetiming` and Step 4B leaves the original JSON unchanged.
+
+With `--epi-correction on` (default), Step 4B requests fieldmap-less SyN only for a valid BOLD `PhaseEncodingDirection` (`i`, `i-`, `j`, `j-`, `k` or `k-`). An absent direction skips SyN for that session. A malformed direction or contradictory axis skips the pair. With `--epi-correction off`, all eligible sessions run without SyN. Both settings ignore field maps. [fMRIPrep 25.2.7 options](https://fmriprep.org/en/25.2.7/usage.html)
+
+<a id="correction-table"></a>
+
+### Direct Step 3 inputs and Excel entries
+
+The first two columns show `--slice-timing-correction` and `--epi-correction`. Step 4B reads the Step 3 JSON files unchanged. Both correction options default to `on`. The table assumes the pair passes all other input checks. An empty `SliceTiming` array counts as missing.
+
+| Slice timing | EPI correction | Missing BOLD metadata | Preprocessing decision | Excel worksheet |
+|---|---|---|---|---|
+| `on` | `on` | `SliceTiming` only or both fields | Skip the pair before MRIQC | **Preprocessing Skipped** |
+| `on` | `on` | `PhaseEncodingDirection` only | Continue without SyN | **EPI Correction Skipped** |
+| `on` | `on` | Neither field | Request both corrections | No entry |
+| `on` | `off` | `SliceTiming` only or both fields | Skip the pair before MRIQC | **Preprocessing Skipped** |
+| `on` | `off` | `PhaseEncodingDirection` only or neither field | Request slice timing correction only | No entry |
+| `off` | `on` | `PhaseEncodingDirection` only or both fields | Continue without either correction | **EPI Correction Skipped** |
+| `off` | `on` | `SliceTiming` only or neither field | Request SyN only | No entry |
+| `off` | `off` | Any combination | Continue without either correction | No entry |
+
+Each image appears on at most one worksheet. If both fields are missing, Step 4B checks whether slice timing is required first. A pair skipped before MRIQC never appears on the EPI correction worksheet.
+
+A missing `SeriesInstanceUID` on either image is allowed. Step 4B checks Image IDs, pairing and file hashes against the participant mapping. Invalid timing when required, a malformed phase direction or conflicting axes can exclude a pair. Check the [BOLD image record](#epi-correction) for these exclusions.
+
+### Image records
 
 For a direct Step 3 run, open `Step04B_preprocessing-fMRIPrep/images/I901234.json` for BOLD image I901234. The file includes the batch, participant, session, paired T1w Image ID, dates, BOLD JSON hash, slice timing and phase-encoding direction.
 
 - `decision` records whether the pair enters preprocessing (`preprocess`) or is skipped (`skipped`).
-- `epi_correction` records the requested setting. `sdc` is `syn` for a SyN request, `none` for preprocessing without correction or `null` for a skipped pair. `reason` explains a skip or omitted correction.
-- `step3-inputs.json` records the file hashes for retries. To confirm what fMRIPrep applied, read the susceptibility distortion correction entry in the session HTML report.
+- `slice_timing_correction` and `epi_correction` record the requested settings. Older image records with no slice timing option used `on`. `sdc` is `syn` for a SyN request, `none` for preprocessing without correction or `null` for a skipped pair. `reason` explains a skip or omitted correction.
+- `step3-inputs.json` records the file hashes for retries. To confirm what fMRIPrep applied, read the session HTML report.
 
 The [Step 6 cohort merge](../../../🔴06-archive-merge/docs/06_00_archive.md#merge-into-a-fresh-cohort) restores these files under `cohort/03-imaging/images/`.
+
+<a id="missing-metadata-report"></a>
+
+## Review missing metadata in Excel
+
+For direct Step 3 runs, Step 4B writes `<STEP_NAME>_❌fail/failed_scans.xlsx` beside the selected output folder only when at least one row qualifies. Each row identifies the participant, EPI and T1w Image IDs, acquisition dates, batch and reason.
+
+Use the [decision table](#correction-table) to identify the worksheet for each image. Disabled corrections, malformed values and other input failures do not create rows.
+
+The workbook records input decisions before Docker starts. Check `preprocessed-pairs.json` for published results. A dry run writes nothing. A retry reuses the original selection without adding duplicate rows.
 
 <a id="processing-order"></a>
 
@@ -56,7 +91,7 @@ Each container uses its own TemplateFlow defaults. Step 4B runs without a host c
 
 ## Resume an interrupted run
 
-Run the same command against the original study. Add `--dry-run` first to [preview resource limits](03_12_script_reference.md#resource-limits). The runner rechecks the input record and EPI keys saved in `Step04B_preprocessing-fMRIPrep/cohort.json` and reuses the per-pair allocation. Keep the original EPI correction setting. Use a fresh study for a different cohort or correction setting.
+Run the same command against the original study. Add `--dry-run` first to [preview resource limits](03_12_script_reference.md#resource-limits). The runner rechecks the input record and EPI keys saved in `Step04B_preprocessing-fMRIPrep/cohort.json` and reuses the per-pair allocation. Keep both original correction settings. Use a fresh study for a different cohort or correction setting.
 
 - **Held at intake.** Check `Step04B_preprocessing-fMRIPrep/cases/I901/pair/processing/results/step5/intake_decisions.tsv` for `phase_supported_upstream` and `failed_checks`. A held pair stays outside the published set.
 - **Failed attempt.** Inspect the latest `run.json` and `console.log` under the case’s `pair/processing/logs/`. Correct the failure before retrying. If the cache signature differs, preserve the cache and check the recorded inputs and settings before starting a fresh study. The worker checks completed stages and retries a failed stage.

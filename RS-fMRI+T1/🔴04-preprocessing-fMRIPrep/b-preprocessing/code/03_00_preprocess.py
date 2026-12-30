@@ -23,6 +23,8 @@ def main():
     cli.add_argument('--bids', type=Path, help='Step 3 BIDS directory (default: the only dataset in the study)')
     cli.add_argument('--binding', type=Path, help='Select a specific Step 4A receipt instead of automatic discovery')
     cli.add_argument('--pairs', type=Path, help='One EPI key per line')
+    cli.add_argument('--slice-timing-correction', choices=('on', 'off'),
+                     help='Require SliceTiming for correction or ignore slice timing (default: on for new runs)')
     cli.add_argument('--epi-correction', choices=('on', 'off'),
                      help='SyN distortion correction when PhaseEncodingDirection is present (default: on for new runs)')
     resource_options(cli).add_argument('--jobs', type=int, metavar='N', help='Run N pairs concurrently')

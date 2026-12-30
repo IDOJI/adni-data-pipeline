@@ -16,13 +16,18 @@ HEADERS = ('Time (UTC)', 'Stage', 'Command', 'Status', 'Participant', 'EPI Image
            'T1 Image ID', 'BIDS Session', 'Reason', 'Evidence', 'Run ID')
 
 
-def new_error_sheet(headers, widths):
+def failure_folder(destination):
+    """Keep the scan workbook beside its stage output, including custom folder names."""
+    return destination.with_name(destination.name + '_❌fail')
+
+
+def new_error_sheet(headers, widths, *, workbook=None, title='Errors'):
     from openpyxl import Workbook
     from openpyxl.styles import Font
     from openpyxl.utils import get_column_letter
 
-    sheet = Workbook().active
-    sheet.title = 'Errors'
+    sheet = Workbook().active if workbook is None else workbook.create_sheet()
+    sheet.title = title
     sheet.append(headers)
     sheet.freeze_panes = 'A2'
     for index, width in enumerate(widths, 1):

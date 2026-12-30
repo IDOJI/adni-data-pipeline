@@ -30,7 +30,7 @@ def comparison(left, right, field):
     return 'unknown' if not a or not b else 'match' if a == b else 'mismatch'
 
 
-def slice_direction(header, meta, *, require_phase=True):
+def slice_direction(header, meta, *, require_phase=True, require_slice=True):
     """Resolve the slice index order and reject contradictory acquisition axes."""
     directions = ('i', 'j', 'k', 'i-', 'j-', 'k-')
     freq, phase, axis = header.get_dim_info()
@@ -52,6 +52,8 @@ def slice_direction(header, meta, *, require_phase=True):
             raise ValueError('NIfTI/JSON slice axis mismatch')
         axis = 'ijk'.index(declared[0])
     if axis is None:
+        if not require_slice:
+            return None
         raise ValueError('Slice axis unverified; no assumed k axis')
     if axis in axes or axis == freq:
         raise ValueError('Slice and in-plane encoding axes coincide.')

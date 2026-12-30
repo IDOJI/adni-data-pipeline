@@ -96,8 +96,11 @@ def inspect(cfg):
         if not np.isclose(tr, func.header.get_zooms()[3], rtol=0, atol=1e-5):
             raise ValueError(f'{stem}: NIfTI and JSON repetition times differ')
         try:
-            slicedirection = scanner.slice_direction(func.header, meta, require_phase=case.get('sdc') != 'none')
-            scanner.verify_slice_timing(func.shape, meta, slicedirection)
+            timing = cfg.get('slice_timing_correction', 'on') == 'on'
+            slicedirection = scanner.slice_direction(func.header, meta, require_phase=case.get('sdc') != 'none',
+                                                     require_slice=timing)
+            if timing:
+                scanner.verify_slice_timing(func.shape, meta, slicedirection)
         except ValueError as exc:
             raise ValueError(f'{stem}: {exc}') from exc
         match = [item for item in evidence if item.get('subject') == sub and str(item.get('session')) == ses]
