@@ -1,4 +1,4 @@
-# Step 4B · Scripts
+# 🟥 Step 4B · Scripts
 
 | Origin<br>🟢 statMIND<br>🟡 Project | Script | Use | Role |
 |:---:|---|---|---|
@@ -45,203 +45,203 @@
 
 <a id="script-03-00"></a>
 
-## [03_00_preprocess.py](03_00_preprocess.py)
+## 🟩 [03_00_preprocess.py](03_00_preprocess.py)
 
 Binding and BIDS → Native derivatives and handoff.
 
 <a id="script-03-01"></a>
 
-## [_03_01_imaging.py](sessionwise_preprocessing/_03_01_imaging.py)
+## 🟩 [_03_01_imaging.py](sessionwise_preprocessing/_03_01_imaging.py)
 
 Run intake, MRIQC and fMRIPrep for each eligible pair. Verify the outputs and write `preprocessed-pairs.json`.
 
 <a id="script-02-21"></a>
 
-## [_02_21_prepare_pair.py](bids_identity/_02_21_prepare_pair.py)
+## 🟩 [_02_21_prepare_pair.py](bids_identity/_02_21_prepare_pair.py)
 
 Recheck the binding plan and stage the verified BOLD and T1w files with their prepared sidecars in a private BIDS folder.
 
 <a id="script-02-22"></a>
 
-## [_02_22_prepare_seeded_pair.py](bids_identity/_02_22_prepare_seeded_pair.py)
+## 🟩 [_02_22_prepare_seeded_pair.py](bids_identity/_02_22_prepare_seeded_pair.py)
 
 Check the runtime settings before preparing or running an isolated pair.
 
 <a id="script-02-23"></a>
 
-## [_02_23_verify_continuation.py](bids_identity/_02_23_verify_continuation.py)
+## 🟩 [_02_23_verify_continuation.py](bids_identity/_02_23_verify_continuation.py)
 
 Compare the saved runtime and its inputs with the binding before resuming or reusing outputs.
 
 <a id="script-02-12"></a>
 
-## [_02_12_nifti_parser.py](session_qc/_02_12_nifti_parser.py)
+## 🟩 [_02_12_nifti_parser.py](session_qc/_02_12_nifti_parser.py)
 
 Extract the NIfTI dimensions, voxel sizes and JSON acquisition fields for the intake record.
 
 <a id="script-02-14"></a>
 
-## [_02_14_run_session_heuristics.py](session_qc/create_report/_02_14_run_session_heuristics.py)
+## 🟩 [_02_14_run_session_heuristics.py](session_qc/create_report/_02_14_run_session_heuristics.py)
 
 Read the intake metadata CSV and export the session checks and retained subject list.
 
 <a id="script-02-15"></a>
 
-## [_02_15_report_config.py](session_qc/create_report/scripts/_02_15_report_config.py)
+## 🟩 [_02_15_report_config.py](session_qc/create_report/scripts/_02_15_report_config.py)
 
 Map each acquisition measure to its column in the intake CSV.
 
 <a id="script-02-16"></a>
 
-## [_02_16_heuristics.py](session_qc/create_report/scripts/_02_16_heuristics.py)
+## 🟩 [_02_16_heuristics.py](session_qc/create_report/scripts/_02_16_heuristics.py)
 
 Test file presence, scan depth, repetition time, duration, phase field of view and coil.
 
 <a id="script-02-17"></a>
 
-## [_02_17_plots.py](session_qc/create_report/scripts/_02_17_plots.py)
+## 🟩 [_02_17_plots.py](session_qc/create_report/scripts/_02_17_plots.py)
 
 Plot scan depth, repetition time and duration for the session report.
 
 <a id="script-02-18"></a>
 
-## [_02_18_session_pipeline.py](session_qc/create_report/scripts/_02_18_session_pipeline.py)
+## 🟩 [_02_18_session_pipeline.py](session_qc/create_report/scripts/_02_18_session_pipeline.py)
 
 Run the checks in groups and report which sessions passed or failed each group.
 
 <a id="script-03-02"></a>
 
-## [_03_02_make_source_manifest.py](sessionwise_preprocessing/_03_02_make_source_manifest.py)
+## 🟩 [_03_02_make_source_manifest.py](sessionwise_preprocessing/_03_02_make_source_manifest.py)
 
 Source images and sidecars → File hashes.
 
 <a id="script-03-03"></a>
 
-## [_03_03_run_seeded_session.py](sessionwise_preprocessing/_03_03_run_seeded_session.py)
+## 🟩 [_03_03_run_seeded_session.py](sessionwise_preprocessing/_03_03_run_seeded_session.py)
 
 Session configuration → Seeded execution record.
 
 <a id="script-03-04"></a>
 
-## [_03_04_run_session.py](sessionwise_preprocessing/_03_04_run_session.py)
+## 🟩 [_03_04_run_session.py](sessionwise_preprocessing/_03_04_run_session.py)
 
 Isolated BIDS and filters → Images, confounds and IQMs.
 
 <a id="script-03-06"></a>
 
-## [_03_06_publish_pairs.py](sessionwise_preprocessing/_03_06_publish_pairs.py)
+## 🟩 [_03_06_publish_pairs.py](sessionwise_preprocessing/_03_06_publish_pairs.py)
 
 Verified stage outputs → Published pair.
 
 <a id="script-02-24"></a>
 
-## [_02_24_review_continuation.py](bids_identity/_02_24_review_continuation.py)
+## 🟩 [_02_24_review_continuation.py](bids_identity/_02_24_review_continuation.py)
 
 Check the documented decision and the original pair identity before allowing a retry.
 <a id="script-03-05"></a>
 
-## [_03_05_observe_session.py](sessionwise_preprocessing/_03_05_observe_session.py)
+## 🟩 [_03_05_observe_session.py](sessionwise_preprocessing/_03_05_observe_session.py)
 
 Running containers → Observation records.
 
 <a id="script-03-07"></a>
 
-## [03_07_mriqc_participant.slurm](slurm/03_07_mriqc_participant.slurm)
+## 🟩 [03_07_mriqc_participant.slurm](slurm/03_07_mriqc_participant.slurm)
 
 BIDS participant → Participant IQMs.
 
 <a id="script-03-08"></a>
 
-## [03_08_mriqc_group.slurm](slurm/03_08_mriqc_group.slurm)
+## 🟩 [03_08_mriqc_group.slurm](slurm/03_08_mriqc_group.slurm)
 
 Participant IQMs → Group reports.
 
 <a id="script-03-10"></a>
 
-## [03_10_make_bids_filters.py](slurm/03_10_make_bids_filters.py)
+## 🟩 [03_10_make_bids_filters.py](slurm/03_10_make_bids_filters.py)
 
 BIDS session labels → BIDS filters.
 
 <a id="script-03-11"></a>
 
-## [03_11_run_fmriprep_bids_filter_array_all.sh](slurm/03_11_run_fmriprep_bids_filter_array_all.sh)
+## 🟩 [03_11_run_fmriprep_bids_filter_array_all.sh](slurm/03_11_run_fmriprep_bids_filter_array_all.sh)
 
 Filters and BIDS → fMRIPrep array jobs.
 
 <a id="script-03-12"></a>
 
-## [03_12_fmriprep_error_report.py](diagnostics/03_12_fmriprep_error_report.py)
+## 🟩 [03_12_fmriprep_error_report.py](diagnostics/03_12_fmriprep_error_report.py)
 
 fMRIPrep logs → Error summary.
 
 <a id="script-03-13"></a>
 
-## [03_13_rerun_fmriprep_bold_create_job_array.sh](slurm/03_13_rerun_fmriprep_bold_create_job_array.sh)
+## 🟩 [03_13_rerun_fmriprep_bold_create_job_array.sh](slurm/03_13_rerun_fmriprep_bold_create_job_array.sh)
 
 Incomplete runs → Retry array.
 
 <a id="script-03-14"></a>
 
-## [03_14_fmriprep_rerun_synflag_array.slurm](slurm/03_14_fmriprep_rerun_synflag_array.slurm)
+## 🟩 [03_14_fmriprep_rerun_synflag_array.slurm](slurm/03_14_fmriprep_rerun_synflag_array.slurm)
 
 Retry array and BIDS → SyN derivatives.
 
 <a id="script-03-15"></a>
 
-## [03_15_fmriprep_rerun_nosynflag_array.slurm](slurm/03_15_fmriprep_rerun_nosynflag_array.slurm)
+## 🟩 [03_15_fmriprep_rerun_nosynflag_array.slurm](slurm/03_15_fmriprep_rerun_nosynflag_array.slurm)
 
 Retry array and BIDS → Alternative derivatives.
 
 <a id="script-03-16"></a>
 
-## [03_16_activate_when_idle.py](diagnostics/03_16_activate_when_idle.py)
+## 🟩 [03_16_activate_when_idle.py](diagnostics/03_16_activate_when_idle.py)
 
 Worker state → Logging activation.
 
 <a id="script-03-17"></a>
 
-## [_03_17_log_registration.py](diagnostics/_03_17_log_registration.py)
+## 🟩 [_03_17_log_registration.py](diagnostics/_03_17_log_registration.py)
 
 Preprocessing command → Registration logs.
 
 <a id="script-03-18"></a>
 
-## [03_18_ants_registration](diagnostics/03_18_ants_registration)
+## 🟩 [03_18_ants_registration](diagnostics/03_18_ants_registration)
 
 ANTs command arguments → Registration trace.
 
 <a id="script-03-19"></a>
 
-## [03_19_export_processing_times.py](diagnostics/03_19_export_processing_times.py)
+## 🟩 [03_19_export_processing_times.py](diagnostics/03_19_export_processing_times.py)
 
 Attempt records → Timing tables.
 
 <a id="script-03-20"></a>
 
-## [03_20_seeded_volume_workflow.py](volume_workflow/03_20_seeded_volume_workflow.py)
+## 🟩 [03_20_seeded_volume_workflow.py](volume_workflow/03_20_seeded_volume_workflow.py)
 
 Volume configuration → Seeded volume derivatives.
 
 <a id="script-03-21"></a>
 
-## [_03_21_volume_workflow.py](volume_workflow/_03_21_volume_workflow.py)
+## 🟩 [_03_21_volume_workflow.py](volume_workflow/_03_21_volume_workflow.py)
 
 Volume configuration → Volume derivatives.
 
 <a id="script-03-22"></a>
 
-## [03_22_qc_images.py](volume_workflow/03_22_qc_images.py)
+## 🟩 [03_22_qc_images.py](volume_workflow/03_22_qc_images.py)
 
 Volume derivatives → Review images and statistics.
 
 <a id="script-03-23"></a>
 
-## [_03_23_audit_outputs.py](volume_workflow/_03_23_audit_outputs.py)
+## 🟩 [_03_23_audit_outputs.py](volume_workflow/_03_23_audit_outputs.py)
 
 Volume output tree → Output audit.
 
 <a id="script-03-24"></a>
 
-## [_03_24_repair_xcpd_metadata.py](volume_workflow/_03_24_repair_xcpd_metadata.py)
+## 🟩 [_03_24_repair_xcpd_metadata.py](volume_workflow/_03_24_repair_xcpd_metadata.py)
 
 Selected derivative metadata → Repaired metadata.

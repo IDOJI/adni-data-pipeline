@@ -1,4 +1,4 @@
-# Step 1 · Scripts
+# 🟥 Step 1 · Scripts
 
 | Origin<br>🟡 First project version | Script | Use | Role |
 |:---:|---|---|---|
@@ -12,42 +12,42 @@
 
 <a id="script-01-00"></a>
 
-## [01_00_select_scans.py](01_00_select_scans.py)
+## 🟩 [01_00_select_scans.py](01_00_select_scans.py)
 
 Read both collections and the ADNI tables from the study folder. Run source QC before selecting pairs. On a rerun, verify the existing receipts.
 
 <a id="script-01-01"></a>
 
-## [_01_01_audit_source_qc.py](source_qc/_01_01_audit_source_qc.py)
+## 🟩 [_01_01_audit_source_qc.py](source_qc/_01_01_audit_source_qc.py)
 
 Combine Mayo and NFQ evidence in `Step01/source-qc/image_qc.tsv`. The accompanying `artifact.json` records the source and output hashes.
 
 <a id="script-01-02"></a>
 
-## [_01_02_qc_registry.py](source_qc/_01_02_qc_registry.py)
+## 🟩 [_01_02_qc_registry.py](source_qc/_01_02_qc_registry.py)
 
 Use `MRIQC.csv` to identify each acquisition. Match Mayo grades and the optional scan exclusion list by Image ID. A listed ID blocks selection.
 
 <a id="script-01-03"></a>
 
-## [_01_03_nfq_quality.py](source_qc/_01_03_nfq_quality.py)
+## 🟩 [_01_03_nfq_quality.py](source_qc/_01_03_nfq_quality.py)
 
 Match `OVERALLQC` to a BOLD scan by Image ID or series UID. Without either identifier, require a unique match on participant, date, series number and time.
 
 <a id="script-01-04"></a>
 
-## [_01_04_select_images.py](image_selection/_01_04_select_images.py)
+## 🟩 [_01_04_select_images.py](image_selection/_01_04_select_images.py)
 
 Join the collections to the QC records using [normalized Image IDs and dates](../../support/pipeline/_scan_contract.py). Write selected pairs, review files and unique download IDs. The receipt records the hashes of these outputs.
 
 <a id="script-01-06"></a>
 
-## [_01_06_series_evidence.py](image_selection/_01_06_series_evidence.py)
+## 🟩 [_01_06_series_evidence.py](image_selection/_01_06_series_evidence.py)
 
 Compare IDA descriptions with the MRIQC series type. Require evidence of rest for BOLD and flag conflicting scanner details.
 
 <a id="script-01-07"></a>
 
-## [_01_07_pair_scans.py](image_selection/_01_07_pair_scans.py)
+## 🟩 [_01_07_pair_scans.py](image_selection/_01_07_pair_scans.py)
 
 Rank each participant’s T1w candidates for each EPI. Prefer an eligible same-day scan. Hold ties and pairs with unresolved checks.

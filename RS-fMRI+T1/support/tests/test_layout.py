@@ -236,7 +236,7 @@ def assert_index_table(index, header, files, *, origins=None, guide=None):
     assert found, index
     if origins is not None:
         stage = index.parent.parent.relative_to(ROOT).as_posix()
-        assert preceding.strip() == f'# Step {STEP_LABELS[stage]} · Scripts', index
+        assert preceding.strip() == f'# 🟥 Step {STEP_LABELS[stage]} · Scripts', index
         table, _, extra = table.strip().partition('\n\n')
         if selection:
             assert 'statmind' not in index.read_text().lower()
@@ -600,7 +600,7 @@ def test_stage_guides_credit_the_pinned_protocol_and_identify_script_origins(scr
             assert upstream in script_guide(stage).read_text(), stage
         guide = script_guide(stage)
         index = code / 'README.md'
-        sections = re.findall(r'^## \[([^]]+)\]\(([^)]+)\)\n\n([^\n]+)', index.read_text(), re.M)
+        sections = re.findall(r'^## 🟩 \[([^]]+)\]\(([^)]+)\)\n\n([^\n]+)', index.read_text(), re.M)
         assert len(sections) == len(tracked), stage
         assert {code / path for _, path, _ in sections} == tracked
         for label, path, text in sections:

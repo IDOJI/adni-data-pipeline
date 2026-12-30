@@ -1,4 +1,4 @@
-# Step 7 · Scripts
+# 🟥 Step 7 · Scripts
 
 | Origin<br>🟢 statMIND<br>🟡 Project | Script | Use | Role |
 |:---:|---|---|---|
@@ -17,72 +17,72 @@
 
 <a id="script-06-00"></a>
 
-## [06_00_review_cohort.py](06_00_review_cohort.py)
+## 🟩 [06_00_review_cohort.py](06_00_review_cohort.py)
 
 Cohort derivatives and reviews → QC and inclusion records.
 
 <a id="script-06-11"></a>
 
-## [_06_11_cohort_review.py](_06_11_cohort_review.py)
+## 🟩 [_06_11_cohort_review.py](_06_11_cohort_review.py)
 
 Cohort evidence and reviewed flags → Imaging decisions and clinical eligibility.
 
 <a id="script-06-08"></a>
 
-## [06_08_mriqc_outliers.R](06_08_mriqc_outliers.R)
+## 🟩 [06_08_mriqc_outliers.R](06_08_mriqc_outliers.R)
 
 Cohort IQMs → Outlier flags.
 
 <a id="script-06-02"></a>
 
-## [_06_02_summarize_motion_from_confounds.py](_06_02_summarize_motion_from_confounds.py)
+## 🟩 [_06_02_summarize_motion_from_confounds.py](_06_02_summarize_motion_from_confounds.py)
 
 Confounds table → Motion metrics.
 
 <a id="script-06-03"></a>
 
-## [_06_03_extract_euler_from_freesurfer.py](_06_03_extract_euler_from_freesurfer.py)
+## 🟩 [_06_03_extract_euler_from_freesurfer.py](_06_03_extract_euler_from_freesurfer.py)
 
 Surface reconstruction logs → Hemisphere Euler values.
 
 <a id="script-06-04"></a>
 
-## [_06_04_finalize_inclusion.py](_06_04_finalize_inclusion.py)
+## 🟩 [_06_04_finalize_inclusion.py](_06_04_finalize_inclusion.py)
 
 Motion, surfaces and QC → Imaging decisions.
 
 <a id="script-06-06"></a>
 
-## [_06_06_validate_clinical.py](_06_06_validate_clinical.py)
+## 🟩 [_06_06_validate_clinical.py](_06_06_validate_clinical.py)
 
 Scan dates and assessments → Clinical eligibility.
 
 <a id="script-06-07"></a>
 
-## [_06_07_validate_inclusion.py](_06_07_validate_inclusion.py)
+## 🟩 [_06_07_validate_inclusion.py](_06_07_validate_inclusion.py)
 
 Clinical and imaging evidence → Inclusion audit.
 
 <a id="script-06-01"></a>
 
-## [06_01_motion_duration.py](06_01_motion_duration.py)
+## 🟩 [06_01_motion_duration.py](06_01_motion_duration.py)
 
 Confounds and repetition time → Retained duration and frame masks.
 
 <a id="script-06-05"></a>
 
-## [06_05_build_imaging_input.py](06_05_build_imaging_input.py)
+## 🟩 [06_05_build_imaging_input.py](06_05_build_imaging_input.py)
 
 Imaging and clinical sources → Linked visit table.
 
 <a id="script-06-09"></a>
 
-## [_06_09_make_sample_size_table.py](_06_09_make_sample_size_table.py)
+## 🟩 [_06_09_make_sample_size_table.py](_06_09_make_sample_size_table.py)
 
 Sample-size manifest → Sample-size table.
 
 <a id="script-06-10"></a>
 
-## [06_10_plot_clinical_visits.py](06_10_plot_clinical_visits.py)
+## 🟩 [06_10_plot_clinical_visits.py](06_10_plot_clinical_visits.py)
 
 Clinical and scan dates → Participant timelines.
