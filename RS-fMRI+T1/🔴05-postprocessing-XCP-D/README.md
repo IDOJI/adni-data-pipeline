@@ -6,7 +6,7 @@ Use XCP-D to denoise eligible BOLD runs and compute regional measures and functi
 
 ## 🟩 Input
 
-`Step04B/preprocessed-pairs.json`, the [complete `Step04B/derivatives/fmriprep/` dataset](docs/04_00_postprocess.md#input) and the [XCP-D image](../🔴00-installation/docs/00_01_software.md#docker-images).
+`Step04B/preprocessed-pairs.json`, the [complete `Step04B/derivatives/fmriprep/` dataset](docs/04_00_postprocess.md#input) and the [XCP-D image](../🔴00-installation/docs/step5_xcpd.md).
 
 <a id="run"></a>
 

@@ -8,7 +8,7 @@
 
 - If several receipts exist without an active record, add `--binding "/path/to/07.binding-receipt.json"`. An explicit `--bids` must match the verified dataset.
 - To process a subset, add `--pairs "/path/to/keys.txt"` on the first run. Use one verified `EPI_KEY` per line from the [Step 4A execution manifest](../../a-preparation/docs/02_08_verify_image_pairs.md).
-- For a license outside the study folder, supply `--license "/path/to/license.txt"`. Check [installation and images](../../../🔴00-installation/docs/00_01_software.md#docker-images) first.
+- For a license outside the study folder, supply `--license "/path/to/license.txt"`. Check [installation and images](../../../🔴00-installation/docs/step4b_mriqc_fmriprep.md) first.
 
 ## Check the BIDS session
 

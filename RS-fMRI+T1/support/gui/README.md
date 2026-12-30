@@ -1,6 +1,20 @@
 # 🟥 Step 3 · Pipeline Manager
 
-[Install the optional interface](../../🔴00-installation/docs/00_01_software.md#optional-step-3-interface). On macOS, double-click [00_31_pipeline_manager.command](00_31_pipeline_manager.command) in Finder. From `RS-fMRI+T1/` on any supported system, run
+## 🟩 Install the optional interface
+
+After [Step 0](../../🔴00-installation/README.md#run), install Streamlit and Rich from `RS-fMRI+T1/`.
+
+```sh
+if .venv/bin/python -m pip --version >/dev/null 2>&1; then
+  .venv/bin/python -m pip install -r support/gui/requirements.txt
+else
+  uv pip install --python .venv/bin/python -r support/gui/requirements.txt
+fi
+```
+
+## 🟩 Launch
+
+On macOS, double-click [00_31_pipeline_manager.command](00_31_pipeline_manager.command) in Finder. From `RS-fMRI+T1/` on any supported system, run
 
 ```sh
 bash support/gui/00_31_pipeline_manager.command

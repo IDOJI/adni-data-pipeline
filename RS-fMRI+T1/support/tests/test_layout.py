@@ -110,10 +110,15 @@ def test_stage_readme_is_a_complete_default_route(stage):
         links.append('[Mermaid source](../../.github/diagrams/01_selection.mmd)')
     assert heading and references.strip() == ' · '.join(links)
     assert all(link not in body for link in links)
+    if step == '0':
+        before, heading, rest = body.partition('\n# 🟥 Installation\n')
+        installation, next_heading, after = rest.partition('\n## 🟩 Next\n')
+        assert heading and next_heading and '<a id="installation"></a>' in before
+        body = before + next_heading + after
     intro, *sections = body.split('\n## ')
     assert intro.strip() == page.splitlines()[0]
     labels = ['Purpose', 'Input', 'Run', 'Output', 'Next']
-    assert re.findall(r'^## (.+)', page, re.MULTILINE) == [f'🟩 {label}' for label in labels]
+    assert re.findall(r'^## (.+)', body, re.MULTILINE) == [f'🟩 {label}' for label in labels]
     assert all(line.startswith('### 🟨 ') for line in re.findall(r'^###.*', page, re.MULTILINE))
     for label in ('Run', 'Output'):
         assert f'<a id="{label.lower()}"></a>\n\n## 🟩 {label}\n' in page
@@ -175,6 +180,14 @@ def test_stage_readme_is_a_complete_default_route(stage):
         software = ROOT / stage / 'docs/00_01_software.md'
         assert software in set(local_links(ROOT / stage / 'README.md'))
         assert '00_01_load_images.py --stage all' in software.read_text()
+        sections = re.split(r'^## 🟩 Step (\d+)\n', installation, flags=re.M)
+        assert sections[1::2] == list('123456789')
+        for number, section in zip(sections[1::2], sections[2::2]):
+            targets = {path for path, label in STEP_LABELS.items() if label.startswith(number)}
+            if number == '4':
+                targets.add('🔴04-preprocessing-fMRIPrep')
+            assert all(f'(../{path}/README.md)' in section for path in targets)
+            assert re.search(rf'\(docs/step{number}[ab]?_\w+\.md\)', section)
     elif stage == '🔴01-selection':
         assert 'LONI_download/sourcedata/' in output and '*.dcm' in output
     elif stage == '🔴02-dicom-to-nifti':
@@ -315,6 +328,9 @@ def test_reader_guides_have_visible_github_outlines():
         if guide == ROOT / 'README.md' or guide in stage_readmes:
             assert last_heading == '# 🟥 References', guide
             headings.pop()
+        if guide == ROOT / '🔴00-installation/README.md':
+            assert headings.count(1) == 2 and '# 🟥 Installation' in guide.read_text().splitlines()
+            headings.pop(headings.index(1, 1))
         if (len(headings) < 2 or headings[0] != 1 or headings.count(1) != 1
                 or any(b > a + 1 for a, b in zip(headings, headings[1:]))):
             problems.append(f'{guide.relative_to(REPO)}: heading levels {headings}')
