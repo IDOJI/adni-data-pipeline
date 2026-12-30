@@ -22,7 +22,6 @@ Each step writes to `$ADNI_WORK_DIR/$STEP_NAME` and reads the recorded inputs. I
 - [8 · Export eligible scans and results](🔴08-export/README.md)
 - [9 · Harmonize connectivity with ComBat](🔴09-harmonization/README.md)
 
-For preprocessed images and confounds, stop after Step 4B. Step 6 can be skipped for a single study. Step 7 requires human review. Step 8 exports eligible runs. Step 9 applies to eligible cross-sectional cohorts.
 
 <a id="references"></a>
 
