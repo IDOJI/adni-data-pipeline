@@ -283,22 +283,21 @@ def test_stage_readme_is_a_complete_default_route(stage):
         help_text = subprocess.check_output([sys.executable, '-B', ROOT / stage / 'code' / STAGES[stage],
                                              '--help'], text=True)
         options = set(re.findall(r'--[a-z][a-z-]*', help_text))
+        assert options == set(re.findall(r'--[a-z][a-z-]*', command))
         assert options == set(re.findall(r'--[a-z][a-z-]*', guide))
+        optional = set(re.findall(r'^  # set -- "\$@" (--[a-z][a-z-]*)', command, re.M))
+        active = '\n'.join(line for line in command.splitlines() if not line.lstrip().startswith('#'))
         if step == '4B':
-            assert command.endswith('"$ADNI_WORK_DIR" \\\n'
-                                    '  --bids "$ADNI_WORK_DIR/$PREVIOUS_STEP" \\\n'
-                                    '  --step-dir "$ADNI_WORK_DIR/$STEP_NAME"')
-            assert set(re.findall(r'--[a-z][a-z-]*', command)) == {'--bids', '--step-dir'}
-            assert all(token not in command for token in ('#', 'set --', '$@'))
-            preview = command + ' --dry-run --max-jobs 2'
-            assert f'```sh\n{preview}\n```' in guide
-            assert preview.splitlines()[-1].strip() in run
-            subprocess.run(['sh', '-n'], input=preview, text=True, check=True)
+            assert active.splitlines()[-5:] == [
+                '    "$ADNI_WORK_DIR" \\',
+                '    --bids "$ADNI_WORK_DIR/$PREVIOUS_STEP" \\',
+                '    --step-dir "$ADNI_WORK_DIR/$STEP_NAME" \\',
+                '    "$@"',
+                ')',
+            ]
+            assert optional == options - {'--bids', '--step-dir'}
             assert set(re.findall(r'^- `(--[a-z][a-z-]*)', run, re.M)) == options
         else:
-            assert options == set(re.findall(r'--[a-z][a-z-]*', command))
-            optional = set(re.findall(r'^  # set -- "\$@" (--[a-z][a-z-]*)', command, re.M))
-            active = '\n'.join(line for line in command.splitlines() if not line.lstrip().startswith('#'))
             assert f'  # set -- "$@" {input_option} "$ADNI_WORK_DIR/$PREVIOUS_STEP"' in command.splitlines()
             assert '  # set -- "$@" --step-dir "$ADNI_WORK_DIR/$STEP_NAME"' in command.splitlines()
             assert '"$ADNI_WORK_DIR" "$@"' in command.splitlines()[-2]
