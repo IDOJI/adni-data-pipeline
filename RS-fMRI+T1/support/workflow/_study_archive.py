@@ -11,7 +11,7 @@ from support.workflow._archive_files import Bundle, FORMAT, INDEX, PTID, SHARED,
 from support.pipeline._shared import read
 from support.pipeline._participant_metadata import VERIFICATION, participant_source
 from support.pipeline import _scan_contract as _selection_identity
-from support.start._step_paths import derivative_root, step_path
+from support.start._step_paths import derivative_root, step_path, study_folders
 from support.start._study import STEP2_DIRS, STEP3_DIRS, bids_state_dir, read_handoff, study_bids
 
 OPTIONAL_BIDS_FILES = ('participants.tsv', 'task-rest_bold.json')
@@ -83,7 +83,7 @@ def mapped_row(meta):
 def study_inputs(root, original=None, dataset=None):
     """Use the input recorded by the chosen BIDS conversion, even after a later Step 2 run."""
     bids = dataset or study_bids(root)
-    if not bids and (root / 'metadata/current.json').is_file():
+    if not bids and (study_folders(root).metadata / 'current.json').is_file():
         current = read_handoff(root)
         require(current.root.parent == root, 'External BIDS dataset: specify --bids explicitly.')
         bids = current.root
@@ -157,7 +157,7 @@ def discover(root, original=None, dataset=None):
                 require(not data['bids_subject'], 'Duplicate subject labels.')
                 data.update(bids_subject=p.name, status='BIDS')
                 datasets[data['subject']] = bids
-        mapping = root / 'metadata/bids_session_mapping.tsv'
+        mapping = study_folders(root).metadata / 'bids_session_mapping.tsv'
         if mapping.is_file() and not (bids / VERIFICATION).is_file():
             for row in read(mapping, MAPPING_FIELDS[:7]):
                 data = person(row['subject_id'])
@@ -366,7 +366,7 @@ def populate(root, info, include_work):
         for directory in sorted(derivative_roots):
             record_versions(versions, tool_versions(directory))
         prepared = archive_binding(root, people, shared, datasets)
-        metadata = root / 'metadata'
+        metadata = study_folders(root).metadata
         skip = set()
         if bids_state_dir(root) == metadata and metadata.is_dir():
             skip = {'current.json', 'nifti.json'}
@@ -381,7 +381,7 @@ def populate(root, info, include_work):
                 tree(shared, quality, 'evidence/01-selection/source-qc', allowed=quality)
         else:
             tree(shared, step_path(root, 'Step01'), 'evidence/01-selection', allowed=root)
-        tree(shared, root / 'review', 'evidence/review', allowed=root)
+        tree(shared, study_folders(root).review, 'evidence/review', allowed=root)
         # The archive format is independent of local folder names.
         for directory, names in (
                 (imaging, ('resources', 'cohort.json', 'preprocessed-pairs.json',

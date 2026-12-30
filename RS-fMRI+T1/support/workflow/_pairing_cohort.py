@@ -9,7 +9,7 @@ import random
 import re
 
 from support.pipeline._shared import read, sha, snapshot, write
-from support.start._step_paths import derivative_root, step_path
+from support.start._step_paths import derivative_root, step_path, study_folders
 selection = import_module('🔴01-selection.code.image_selection._01_04_select_images')
 from support.pipeline import _scan_contract as _selection_identity
 VERSION = _selection_identity.VERSION
@@ -270,7 +270,7 @@ def prepare_arm(proof, plan, arm, root):
     """Rerun the real selector on an explicit experimental subset, never edit a receipt."""
     config = json.loads(Path(proof['inputs']['config']['path']).read_text())
     ids = {row[field] for row in plan for field in ('epi_image_id', arm)}
-    directory = root / 'collections'
+    directory = study_folders(root).collections
     directory.mkdir(parents=True)
     collections = []
     for i, entry in enumerate(config['collections']):
@@ -294,7 +294,7 @@ def prepare_arm(proof, plan, arm, root):
     file = folder / 'selection.json'
     file.parent.mkdir()
     file.write_text(json.dumps(cfg, indent=2) + '\n')
-    selection.run(file, metadata_dir=root / 'metadata')
+    selection.run(file, metadata_dir=study_folders(root).metadata)
     receipt = selection_path(root)
     generated = proof_files(receipt)
     actual = {(r['subject_id'], image_id(r['epi_image_id']), image_id(r['t1_image_id']),

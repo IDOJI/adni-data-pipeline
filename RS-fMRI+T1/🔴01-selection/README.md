@@ -8,8 +8,8 @@ Match each eligible resting-state fMRI scan (EPI) to one T1w scan and list the I
 
 Under `$ADNI_WORK_DIR`, save the [IDA exports](docs/01_01_request_adni_access.md#export-the-collections) and [quality tables](docs/01_02_check_source_quality.md).
 
-- `collections/` — `EPI.csv` and `T1.csv`.
-- `LONI_download/clindata/` — `MRIQC.csv`, `NFQ.csv` and the relevant Mayo grades (`MAYO_GO2.csv` for GO/2, `MAYO_ADNI3.csv` for ADNI3).
+- `01-collections/` — `EPI.csv` and `T1.csv`.
+- `shared-clindata/` — `MRIQC.csv`, `NFQ.csv` and the relevant Mayo grades (`MAYO_GO2.csv` for GO/2, `MAYO_ADNI3.csv` for ADNI3).
 
 [![IDA collections and ADNI quality tables determine which EPI–T1w pairs enter the download list.](../../.github/diagrams/01_selection.png)](../../.github/diagrams/01_selection.png)
 
@@ -18,7 +18,7 @@ Under `$ADNI_WORK_DIR`, save the [IDA exports](docs/01_01_request_adni_access.md
 ## 🟩 Run 💝
 
 - `REPO` — The full path to the `adni-data-pipeline/` repository from Step 0.
-- `ADNI_WORK_DIR` — The full path to the private study folder from Step 0. It contains `collections/` and `LONI_download/clindata/`.
+- `ADNI_WORK_DIR` — The full path to the private study folder from Step 0. It contains `01-collections/` and `shared-clindata/`.
 - `STEP_NAME` — The folder name for the scan selection records and download list. The default is `Step01_selection`.
 
 ```sh
@@ -35,12 +35,12 @@ STEP_NAME="Step01_selection"
 
 ## 🟩 Output
 
-[Check both Image IDs and dates](docs/01_00_select_scans.md) in `metadata/bids_session_mapping.tsv`. Review held pairs, including ADNI4, in `Step01_selection/images/05.pairing-review.csv`.
+[Check both Image IDs and dates](docs/01_00_select_scans.md) in `shared-metadata/bids_session_mapping.tsv`. Review held pairs, including ADNI4, in `Step01_selection/images/05.pairing-review.csv`.
 
-Download the IDs in `Step01_selection/images/09.download-candidates.txt` from IDA. Extract the DICOMs under `LONI_download/sourcedata/` with their original names.
+Download the IDs in `Step01_selection/images/09.download-candidates.txt` from IDA. Extract the DICOMs under `02-sourcedata/` with their original names.
 
 ```text
-sourcedata/
+02-sourcedata/
 ├── batch-a/ADNI/123_S_4567/Resting_State/2020-01-01_12_00/I801449/
 │   └── *.dcm
 └── batch-b/ADNI/123_S_4567/MPRAGE/2020-01-04_12_31_36.0/I902451/

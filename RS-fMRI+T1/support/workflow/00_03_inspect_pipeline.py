@@ -122,6 +122,17 @@ def render_config(config_path, output_dir, handoff=None):
     overrides = raw.get('pipeline_overrides', raw.get('upstream_overrides', {}))
     if not isinstance(overrides, dict):
         raise ValueError('pipeline_overrides must be a mapping')
+    from support.start._step_paths import study_folders
+    folders = study_folders(values['data_root'])
+    paths = template['paths']
+    paths['raw_dicom_dir'] = str(folders.dicom)
+    paths['study_files_dir'] = str(folders.tables)
+    for key in ('participants_tsv', 'adni_fmri_metadata_csv'):
+        paths[key] = str(folders.tables / Path(paths[key]).name)
+    if folders.collections.name == '01-collections':
+        paths['raw_metadata_dir'] = str(folders.collections)
+        paths['collection_csv'] = str(folders.collections / Path(paths['collection_csv']).name)
+        paths['raw_zip_dir'] = str(folders.dicom / 'zipped_imaging_data')
     merge(template, overrides)
     variables = {'ADNI_BASE': str(values['data_root']), 'SCRATCH': str(values['scratch_root']),
                  'CONTAINERS_DIR': str(values['containers_root']), 'REPO_ROOT': str(PIPELINE),
@@ -265,12 +276,14 @@ def main():
                 p.error('--step-dir requires --study')
             result = doctor()
             if a.study:
-                from support.start._step_paths import register_step
+                from support.start._step_paths import register_step, study_folders
                 from support.start._study import settings, stage_folder
                 study = external(a.study)
                 study.mkdir(parents=True, exist_ok=True)
                 target = register_step(study, 'Step00', a.step_dir)
                 with stage_folder(study, target.name) as folder:
+                    for path in study_folders(study):
+                        path.mkdir(mode=0o700, parents=True, exist_ok=True)
                     settings(folder / f"doctor-{result['repository_commit']}.json", result)
         elif a.action == 'prepare-config':
             result = render_config(a.lab_config, a.output_dir, a.handoff)

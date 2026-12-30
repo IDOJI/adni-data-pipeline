@@ -11,7 +11,7 @@ from test_study_commands import cli, postprocessing
 def test_cli_appends_failures_from_two_stages_to_one_workbook(tmp_path):
     cli('🔴01-selection/code/01_00_select_scans.py', tmp_path, success=False)
     cli('🔴04-preprocessing-fMRIPrep/b-preprocessing/code/03_00_preprocess.py', tmp_path, success=False)
-    sheet = load_workbook(tmp_path / 'metadata/pipeline_errors.xlsx')['Errors']
+    sheet = load_workbook(tmp_path / 'shared-metadata/pipeline_errors.xlsx')['Errors']
     headers, *rows = sheet.values
     errors = [dict(zip(headers, row)) for row in rows]
     assert [(r['Stage'], r['Status']) for r in errors] == [('01-selection', 'Error'), ('04b-preprocessing', 'Error')]

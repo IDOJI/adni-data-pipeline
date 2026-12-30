@@ -13,7 +13,7 @@ From `RS-fMRI+T1/`, use the [manual paths](../../🔴00-installation/docs/00_02_
 ```sh
 python 🔴07-quality-control/code/_06_07_validate_inclusion.py \
   --source-qc "$DATA/Step01_selection/source-qc" --clinical "$RESULTS/qc/clinical" \
-  --confirmed-st-absence "$DATA/review/confirmed-st-absence.csv" \
+  --confirmed-st-absence "$DATA/shared-review/confirmed-st-absence.csv" \
   --output-dir "$RESULTS/qc/inclusion"
 ```
 

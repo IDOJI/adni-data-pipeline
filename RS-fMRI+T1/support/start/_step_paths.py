@@ -3,6 +3,42 @@ from contextlib import contextmanager
 import json
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from typing import NamedTuple
+
+
+class StudyFolders(NamedTuple):
+    collections: Path
+    dicom: Path
+    tables: Path
+    metadata: Path
+    review: Path
+
+
+CURRENT = ('01-collections', '02-sourcedata', 'shared-clindata', 'shared-metadata', 'shared-review')
+PREVIOUS = ('collections', 'LONI_download/sourcedata', 'LONI_download/clindata', 'metadata', 'review')
+PREVIOUS_ROOTS = ('collections', 'LONI_download', 'metadata', 'review')
+
+
+def study_folders(study):
+    """Resolve the whole study together, including partial setups and read-only previews."""
+    def present(names):
+        return [path for path in (study / name for name in names) if path.exists() or path.is_symlink()]
+
+    current = present(CURRENT)
+    previous = present(PREVIOUS_ROOTS)
+    # Standalone run history does not contain a previous study's inputs or registry.
+    history = study / 'metadata'
+    if (current and previous == [history] and not history.is_symlink() and history.is_dir()
+            and (history / 'runs').is_dir() and not (history / 'runs').is_symlink()
+            and all(item.name == 'runs' for item in history.iterdir())):
+        previous = []
+    if current and previous:
+        raise ValueError(f'Mixed study layouts: {current[0]} and {previous[0]}. Use one layout per study.')
+    folders = StudyFolders(*(study / name for name in (PREVIOUS if previous else CURRENT)))
+    for path in (study / 'LONI_download', *folders):
+        if path.is_symlink() or (path.exists() and not path.is_dir()):
+            raise ValueError(f'Invalid or redirected study folder: {path}')
+    return folders
 
 # Keep the keys in step-folders.json stable across changes to the display names.
 STEP_DEFAULTS = {
@@ -19,7 +55,7 @@ STEP_DEFAULTS = {
     'Step09': 'Step09_harmonization',
 }
 STEPS = ('Step00', 'Step01', 'Step04A', 'Step04B', 'Step05', 'Step06', 'Step07', 'Step08', 'Step09')
-RESERVED = {'metadata', 'review', 'collections', 'LONI_download', 'work', 'templateflow',
+RESERVED = {*CURRENT, *PREVIOUS_ROOTS, 'work', 'templateflow',
             'derivatives', 'bids', 'nifti_from_dicom', 'original', 'archive-records',
             '01-selection', '02-bids', '03-imaging', '04-harmonization',
             'Step2_dcm to nifti', 'Step3_bids'}
@@ -57,7 +93,7 @@ def _validate(study, step, name):
 
 
 def _folders(study):
-    record = study / 'metadata/step-folders.json'
+    record = study_folders(study).metadata / 'step-folders.json'
     if record.is_symlink() or record.parent.is_symlink():
         raise ValueError(f'Redirected step directory record: {record}')
     saved = json.loads(record.read_text()) if record.exists() else {}
@@ -105,7 +141,7 @@ def _previous(study, step):
     if step == 'Step08' and (imaging / 'analysis').exists():
         return imaging
     if step == 'Step04A':
-        for old in (study / 'metadata', study / '02-bids'):
+        for old in (study_folders(study).metadata, study / '02-bids'):
             if (old / 'binding').is_dir():
                 return old
     return None
@@ -144,7 +180,7 @@ def reserve_step(study, step, requested=None):
     """Publish the chosen name atomically. An interrupted merge must not redirect QC."""
     from support.start._study import stage_folder
 
-    with stage_folder(study, 'metadata'):
+    with stage_folder(study, study_folders(study).metadata.name):
         target = step_path(study, step, requested)
         record, saved = _folders(study)
         if step not in saved and target.name not in RESERVED:
@@ -184,7 +220,7 @@ def merged_study(study):
     if 'Step06' not in saved:
         return study
     root = study / saved['Step06'] / 'cohort'
-    receipt = root / 'metadata/archive-merge.json'
+    receipt = study_folders(root).metadata / 'archive-merge.json'
     if receipt.resolve() != receipt or not receipt.is_file():
         raise ValueError(f'Complete Step 6 before reviewing the cohort: {root}')
     return root
@@ -193,7 +229,7 @@ def merged_study(study):
 def imaging_path(study):
     """A restored cohort keeps its portable archive layout."""
     root = merged_study(study)
-    if (root / 'metadata/archive-merge.json').is_file():
+    if (study_folders(root).metadata / 'archive-merge.json').is_file():
         return root / '03-imaging'
     return step_path(study, 'Step04B')
 

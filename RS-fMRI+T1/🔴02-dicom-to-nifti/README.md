@@ -8,7 +8,7 @@ In this step, you'll turn the DICOM files for each scan you selected in Step 1 i
 
 In your study folder, check that you have both of these from Step 1.
 
-- [The downloaded scans](../🔴01-selection/README.md#output) in `LONI_download/sourcedata/`. Each scan can span several DICOM files (`.dcm`).
+- [The downloaded scans](../🔴01-selection/README.md#output) in `02-sourcedata/`. Each scan can span several DICOM files (`.dcm`).
 - `Step01_selection/images/07.run-manifest.json`, which tells the script which scans to convert.
 
 The script uses [dcm2niix](../🔴00-installation/docs/step2_dcm2niix.md), the conversion tool you installed in Step 0.
@@ -30,7 +30,7 @@ Here's how to read the example under `ADNI_raw_dcm/` in the screenshot. The IDs 
 Replace the two example paths with your own, then run the whole block in your terminal.
 
 - `REPO` is the full path to the `adni-data-pipeline/` folder from Step 0.
-- `ADNI_WORK_DIR` is the full path to your private study folder, the one containing `Step01_selection/` and `LONI_download/`.
+- `ADNI_WORK_DIR` is the full path to your private study folder, the one containing `Step01_selection/` and `02-sourcedata/`.
 - `STEP_NAME` names the new folder inside your study folder. You can keep the name shown below.
 
 ```sh

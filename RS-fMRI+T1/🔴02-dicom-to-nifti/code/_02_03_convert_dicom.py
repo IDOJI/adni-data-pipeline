@@ -16,6 +16,7 @@ from support.pipeline._scan_contract import (
 )
 from support.pipeline._shared import new_output, proof_files, read, read_json, sha
 from support.start._error_log import append_errors, new_error_sheet
+from support.start._step_paths import study_folders
 from support.start._events import ExecutionEvents
 from support.start._study import selection_receipt
 
@@ -257,7 +258,7 @@ def convert(receipt, dicom, destination, *, events=None):
 
 
 def convert_images(args, destination, selection):
-    dicom = (args.dicom or args.study / 'LONI_download/sourcedata').expanduser().resolve()
+    dicom = (args.dicom or study_folders(args.study).dicom).expanduser().resolve()
     events = args.events
     events.emit('start', 'Convert DICOM to NIfTI', study=str(args.study), original=str(dicom),
                 destination=str(destination), batch_id=args.study.name, selection=str(selection))

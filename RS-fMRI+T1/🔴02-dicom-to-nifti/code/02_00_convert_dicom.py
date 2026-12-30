@@ -27,7 +27,7 @@ def main():
     cli = parser(__doc__)
     cli.add_argument('nifti_dir', metavar='NIFTI_DIR', nargs='?', type=Path,
                      help=f'New NIfTI output folder (default: study/{STEP2_DIR})')
-    cli.add_argument('--dicom', type=Path, help='Extracted DICOM root (default: study/LONI_download/sourcedata)')
+    cli.add_argument('--dicom', type=Path, help='Extracted DICOM root (default: study/02-sourcedata or the existing download folder)')
     cli.add_argument('--selection', type=Path, help='Existing selection receipt')
     cli.set_defaults(action='nifti')
     args = cli.parse_intermixed_args()

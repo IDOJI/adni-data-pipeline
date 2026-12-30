@@ -11,7 +11,7 @@ import tempfile
 from typing import NamedTuple
 
 from ._error_log import StudyErrors
-from ._step_paths import STEP_DEFAULTS, register_step, step_path
+from ._step_paths import CURRENT, PREVIOUS_ROOTS, STEP_DEFAULTS, register_step, step_path, study_folders
 
 LAB = Path(__file__).resolve().parents[2]
 PIPELINE = LAB / 'support/pipeline'
@@ -54,7 +54,7 @@ def study_bids(study):
 
 def bids_state_dir(study, *, output=None):
     """Keep the numbered layout's handoffs with the study metadata."""
-    metadata = study / 'metadata'
+    metadata = study_folders(study).metadata
     if (any((study / name).is_dir() for name in STEP2_DIRS)
             or any((study / name / 'dataset_description.json').is_file() for name in STEP3_DIRS)
             or (metadata / 'current.json').is_file()):
@@ -136,7 +136,7 @@ def locate_study(args):
                 raise ValueError('The two Step 2 input paths disagree.')
             args.nifti_dir = path.resolve()
         path = path.resolve().parent
-    study_markers = ('collections', 'LONI_download', 'metadata', 'Step01', STEP_DEFAULTS['Step01'],
+    study_markers = (*CURRENT, *PREVIOUS_ROOTS, 'Step01', STEP_DEFAULTS['Step01'],
                      '01-selection', '02-bids', '03-imaging', 'bids',
                      *STEP2_DIRS, *STEP3_DIRS)
     marked_study = any((path / marker).is_dir() for marker in study_markers)
@@ -168,6 +168,7 @@ def run(cli, entry, *, args=None, stage=None):
         args = cli.parse_args()
     try:
         args.study = locate_study(args)
+        study_folders(args.study)
     except (ValueError, KeyError, OSError, RuntimeError) as exc:
         cli.error(str(exc))
     action = getattr(args, 'action', None) or 'select'

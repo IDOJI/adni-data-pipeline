@@ -2,7 +2,7 @@
 
 ## Prepare imaging dates
 
-For Image ID sessions, save `review/imaging-visits.csv` with `sub`, `ses`, `Subject_ID`, `Scan_Date` and `DIAGNOSIS`, then [plot the visits](#plot-clinical-visits).
+For Image ID sessions, save `shared-review/imaging-visits.csv` with `sub`, `ses`, `Subject_ID`, `Scan_Date` and `DIAGNOSIS`, then [plot the visits](#plot-clinical-visits).
 
 ### Link visit labels to dates
 
@@ -13,10 +13,10 @@ Prepare `scan-visits.csv` with `Subject_ID`, `VISCODE` and `Scan_Date`. Keep one
 ```sh
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
   "$REPO/RS-fMRI+T1/🔴07-quality-control/code/06_05_build_imaging_input.py" \
-  --included "$ADNI_WORK_DIR/review/included_sessions.tsv" \
-  --mastersheet "$ADNI_WORK_DIR/review/scan-visits.csv" \
-  --dxsum "$ADNI_WORK_DIR/LONI_download/clindata/DXSUM.csv" \
-  --output "$ADNI_WORK_DIR/review/imaging-visits.csv"
+  --included "$ADNI_WORK_DIR/shared-review/included_sessions.tsv" \
+  --mastersheet "$ADNI_WORK_DIR/shared-review/scan-visits.csv" \
+  --dxsum "$ADNI_WORK_DIR/shared-clindata/DXSUM.csv" \
+  --output "$ADNI_WORK_DIR/shared-review/imaging-visits.csv"
 ```
 
 ## Plot clinical visits
@@ -26,11 +26,11 @@ The plot uses `PTID`, `VISCODE2` and `EXAMDATE` from DXSUM. Add `--adas`, `--mms
 ```sh
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
   "$REPO/RS-fMRI+T1/🔴07-quality-control/code/06_10_plot_clinical_visits.py" \
-  --imaging "$ADNI_WORK_DIR/review/imaging-visits.csv" \
-  --dxsum "$ADNI_WORK_DIR/LONI_download/clindata/DXSUM.csv" \
-  --output "$ADNI_WORK_DIR/review/timeline.html" \
-  --hist-output "$ADNI_WORK_DIR/review/gaps.html" \
-  --combined-output "$ADNI_WORK_DIR/review/combined.html"
+  --imaging "$ADNI_WORK_DIR/shared-review/imaging-visits.csv" \
+  --dxsum "$ADNI_WORK_DIR/shared-clindata/DXSUM.csv" \
+  --output "$ADNI_WORK_DIR/shared-review/timeline.html" \
+  --hist-output "$ADNI_WORK_DIR/shared-review/gaps.html" \
+  --combined-output "$ADNI_WORK_DIR/shared-review/combined.html"
 ```
 
 The timeline uses a 180-day matching window by default. For cohort decisions, use the [clinical eligibility checks](06_05_audit_eligibility.md).

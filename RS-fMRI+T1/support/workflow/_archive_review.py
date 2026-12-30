@@ -5,6 +5,7 @@ from copy import copy
 import json
 import re
 
+from support.start._step_paths import study_folders
 from support.workflow._archive_files import checked, digest, encoded, require
 from support.pipeline._shared import read
 
@@ -131,7 +132,7 @@ def publish(root, groups, subjects):
             records[rel] = item
     require(records and set(records) == {p.parent.relative_to(root / '03-imaging').as_posix()
             for p in (root / '03-imaging/results').glob('*/*/pair_metadata.json')}, 'Incomplete review inventory.')
-    review = dict(policy=policy, pairs=records, mapping=digest(root / 'metadata/bids_session_mapping.tsv'))
+    review = dict(policy=policy, pairs=records, mapping=digest(study_folders(root).metadata / 'bids_session_mapping.tsv'))
     path = root / '03-imaging/merged-review.json'
     path.write_bytes(encoded(review))
     return 'pending_review'
@@ -156,7 +157,7 @@ def open_review(folder, xcpd, *, review_dir=None):
     from support.pipeline._session_mapping import mapped_scan
 
     root = folder.parent
-    receipt = json.loads((root / 'metadata/archive-merge.json').read_text())
+    receipt = json.loads((study_folders(root).metadata / 'archive-merge.json').read_text())
     require(receipt['imaging_review'] == 'pending_review', 'Storage-only archive. Use completed study sets for Step 7.')
     path = folder / 'merged-review.json'
     require(digest(path) == receipt['review_sha256'], 'Merged review evidence changed.')
@@ -259,9 +260,9 @@ def open_review(folder, xcpd, *, review_dir=None):
 def merged_mapping(root, review=None):
     if review is None:
         path = root / '03-imaging/merged-review.json'
-        receipt = json.loads((root / 'metadata/archive-merge.json').read_text())
+        receipt = json.loads((study_folders(root).metadata / 'archive-merge.json').read_text())
         require(digest(path) == receipt['review_sha256'], 'Merged review evidence changed.')
         review = json.loads(path.read_text())
-    mapping = root / 'metadata/bids_session_mapping.tsv'
+    mapping = study_folders(root).metadata / 'bids_session_mapping.tsv'
     require(digest(mapping) == review['mapping'], 'Merged session mapping changed.')
     return {(r['bids_subject_id'], r['bids_session_id']): r for r in read(mapping)}

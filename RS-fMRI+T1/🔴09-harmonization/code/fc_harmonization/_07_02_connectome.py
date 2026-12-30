@@ -57,14 +57,14 @@ def verified_merged_sources(study, master, rows, config_id, inputs):
     from support.pipeline._xcpd_review import validate_qc_policy
     from support.workflow._archive_review import merged_mapping
 
-    from support.start._step_paths import merged_study, step_path
+    from support.start._step_paths import merged_study, step_path, study_folders
 
     final_path = step_path(study, 'Step07') / 'finalization.json'
     study = merged_study(study)
     folder = study / '03-imaging'
     review_path = folder / 'merged-review.json'
-    archive_path = study / 'metadata/archive-merge.json'
-    mapping_path = study / 'metadata/bids_session_mapping.tsv'
+    archive_path = study_folders(study).metadata / 'archive-merge.json'
+    mapping_path = study_folders(study).metadata / 'bids_session_mapping.tsv'
     paths = (review_path, archive_path, mapping_path, final_path)
     require(all(p.resolve() == p for p in paths), 'Redirected merged review evidence.')
     inputs.update(snapshot(paths))

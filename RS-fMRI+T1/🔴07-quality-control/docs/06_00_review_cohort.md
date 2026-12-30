@@ -20,7 +20,7 @@ For missing MRIQC flags, check `Step07_quality-control/cohort-iqms/`. If the fla
 
 ## Slice timing evidence
 
-Prepare `review/confirmed-st-absence.csv` after checking the source images. Use one row per confirmed absence, with `ST_STATUS=confirmed_absent` and a traceable `EVIDENCE_REF`. A missing sidecar alone is insufficient. Use just the header if review confirms zero exclusions.
+Prepare `shared-review/confirmed-st-absence.csv` after checking the source images. Use one row per confirmed absence, with `ST_STATUS=confirmed_absent` and a traceable `EVIDENCE_REF`. A missing sidecar alone is insufficient. Use just the header if review confirms zero exclusions.
 
 ```csv
 IMAGE_ID,PTID,MRI_STUDY_DATE,ST_STATUS,EVIDENCE_REF

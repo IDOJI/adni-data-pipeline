@@ -4,7 +4,9 @@
 
 # 🟥 Installation
 
-First set up the shared Python environment and your study folder. Then install the tools for the stages you plan to run. Step 2 requires dcm2niix. Step 4B requires Docker, a FreeSurfer license and the MRIQC and fMRIPrep images.
+First set up the shared Python environment and your study folder. New studies use `01-collections/` for scan lists, `02-sourcedata/` for DICOMs and `shared-*` folders for tables, records and reviews. Existing studies keep their original paths.
+
+Then install the tools for the stages you plan to run. Step 2 requires dcm2niix. Step 4B requires Docker, a FreeSurfer license and the MRIQC and fMRIPrep images.
 
 <a id="run"></a>
 <a id="output"></a>

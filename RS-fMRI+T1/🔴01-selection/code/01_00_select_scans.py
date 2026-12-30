@@ -9,7 +9,7 @@ if not __package__:
 
 from support.start._console import terminal
 from support.start._events import ExecutionEvents
-from support.start._step_paths import step_path
+from support.start._step_paths import step_path, study_folders
 from support.start._study import existing, parser, run, settings, step_folder
 from support.pipeline._shared import proof_files, read, snapshot, verify_bundle
 qc = import_module('🔴01-selection.code.source_qc._01_01_audit_source_qc')
@@ -19,8 +19,9 @@ selection = import_module('🔴01-selection.code.image_selection._01_04_select_i
 def select(args):
     data = args.study
     events = args.events
-    tables = (args.tables or data / 'LONI_download/clindata').expanduser().resolve()
-    inputs = data / 'collections'
+    folders = study_folders(data)
+    tables = (args.tables or folders.tables).expanduser().resolve()
+    inputs = folders.collections
     if args.epi or args.t1:
         inputs = f"EPI {args.epi or inputs / 'EPI.csv'}  ·  T1w {args.t1 or inputs / 'T1.csv'}"
     events.emit('start', 'Select scans', study=str(data), original=str(inputs),
@@ -43,7 +44,7 @@ def select(args):
             print(warning)
         else:
             events.emit('warning', warning)
-    collections = [dict(modality=m, path=str(existing(path or data / 'collections' / (m + '.csv'))))
+    collections = [dict(modality=m, path=str(existing(path or folders.collections / (m + '.csv'))))
                    for m, path in [('T1', args.t1), ('EPI', args.epi)]]
     events.emit('check', '✓ Collection exports and QC files located')
     with step_folder(args) as folder:
@@ -69,7 +70,7 @@ def select(args):
                     events.emit('pair', 'Matching EPI scans', completed=completed, total=total)
                     last_update = now
 
-            selection.run(config, metadata_dir=data / 'metadata', progress=progress if events.console else None)
+            selection.run(config, metadata_dir=folders.metadata, progress=progress if events.console else None)
         summary = proof_files(images / '07.run-manifest.json')['summary']
         review = images / '05.pairing-review.csv'
         held = read(review) if review.is_file() else []
@@ -79,7 +80,7 @@ def select(args):
         if held:
             events.emit('warning', f'{len(held):,} EPI scans held for review · {review}', count=len(held))
         download = images / '09.download-candidates.txt'
-        mapping = data / 'metadata/bids_session_mapping.tsv'
+        mapping = folders.metadata / 'bids_session_mapping.tsv'
         if events.console is None:
             print(f"Download list: {download} · Download tiers: {summary['download_tiers']} · "
                   f"Selected pairs: {summary['selected_pairs']} · Held: {len(held)} · Session mapping: {mapping}")
@@ -92,6 +93,7 @@ def select(args):
 
 def main():
     cli = parser(__doc__, step='Step01')
+    cli.epilog = 'By default, read EPI.csv and T1.csv from 01-collections/ and QC tables from shared-clindata/.'
     for flag, meaning in [
         ('tables', 'Directory containing the QC tables'),
         ('mriqc', 'Acquisition registry (MRIQC.csv)'),

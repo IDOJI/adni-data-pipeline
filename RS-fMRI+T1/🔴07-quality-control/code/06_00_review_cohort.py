@@ -7,7 +7,7 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from support.start._events import run_imaging
-from support.start._step_paths import merged_study, step_path
+from support.start._step_paths import merged_study, step_path, study_folders
 from support.start._study import parser, step_folder
 
 
@@ -15,10 +15,10 @@ def process(args):
     review = import_module('🔴07-quality-control.code._06_11_cohort_review')
     with step_folder(args) as folder:
         if args.events.console:
-            merged = merged_study(args.study) / 'metadata/archive-merge.json'
+            merged = study_folders(merged_study(args.study)).metadata / 'archive-merge.json'
             if args.action == 'clinical':
                 inputs = [args.final_qc or folder / 'finalization.json',
-                          args.tables or args.study / 'LONI_download/clindata']
+                          args.tables or study_folders(args.study).tables]
             else:
                 inputs = [merged if merged.is_file() else step_path(args.study, 'Step05') / 'processed-pairs.json']
                 if args.action != 'iqms':
