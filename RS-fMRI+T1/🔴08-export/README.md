@@ -49,7 +49,7 @@ PREVIOUS_STEP="Step07_quality-control"
 
 Each run with `final_qc_status=include` and `INCLUSION_STATUS=eligible` has [analysis tables and FC matrices](docs/05_01_load_analysis_outputs.md) under `Step08_export/analysis/<config-id>/tsv/<PTID>/<pair>/`.
 
-To copy the eligible NIfTI and JSON files instead, append [`--format bids`](docs/05_01_load_analysis_outputs.md#eligible-bids-images) to the Run command.
+The [BIDS export](docs/05_01_load_analysis_outputs.md#eligible-bids-images) writes eligible image pairs to `Step08_export/analysis/<config-id>/bids/`.
 
 ## 🟩 Next
 
