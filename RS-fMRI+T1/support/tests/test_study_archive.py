@@ -105,7 +105,7 @@ def test_step6_terminal_reports_archives_and_verified_outputs(tmp_path, monkeypa
     run('pack', study_b, '--output', second)
     merged = run('merge', first, second, '--step-dir', step)
     assert '4/4 ZIPs (100%)' in merged and 'Mapped pairs 2' in merged
-    assert str(step / 'cohort/metadata/archive-merge.json') in merged and 'Success' in merged
+    assert str(step / 'cohort/shared-metadata/archive-merge.json') in merged and 'Success' in merged
     (first / (person + '.zip')).write_bytes(b'damaged')
     failed = run('verify', first, fail=True)
     assert 'Failed' in failed and 'Success' not in failed and 'Saved to' not in failed
@@ -134,7 +134,7 @@ def test_legacy_pack_keeps_holds_and_deduplicates(tmp_path):
     assert (target / 'derivatives/xcp_d/sub-ADNI999S9999/test.tsv').read_text() == 'FC'
     assert (target / 'derivatives/fmriprep/sub-ADNI999S9999.html').is_file()
     assert not (target / 'bids/participants.tsv').exists()
-    receipt = json.loads((target / 'metadata/archive-merge.json').read_text())
+    receipt = json.loads((target / 'shared-metadata/archive-merge.json').read_text())
     assert receipt['bids_participants'] == 1
     assert receipt['imaging_review'] == 'storage_only'
     assert 'Storage-only' in cli('🔴07-quality-control/code/06_00_review_cohort.py', target, 'iqms', success=False).stderr
@@ -157,14 +157,14 @@ def test_independent_batches_and_collisions(tmp_path):
         archive('pack', root, '--output', dest)
         assert 'new output' in archive('pack', root, '--output', dest, fail=True)
     archive('merge', a, b, '--output', merged)
-    assert json.loads((merged / 'metadata/archive-merge.json').read_text())['bids_participants'] == 2
+    assert json.loads((merged / 'shared-metadata/archive-merge.json').read_text())['bids_participants'] == 2
     for name in ('participants.tsv', 'task-rest_bold.json'):
         assert not (merged / 'bids' / name).exists()
         for index, directory in enumerate(('bids', STEP3_DIR)):
             original = tmp_path / f'host {index}' / directory / name
             evidence = merged / 'archive-records' / f'batch-{index+1:04d}' / 'cohort_metadata/evidence/bids' / name
             assert evidence.read_bytes() == original.read_bytes()
-    assert len(read(merged / 'metadata/bids_session_mapping.tsv')) == 2
+    assert len(read(merged / 'shared-metadata/bids_session_mapping.tsv')) == 2
     assert len(list((merged / 'derivatives/fmriprep').glob('sub-*'))) == 2
     assert len(list((merged / '03-imaging/analysis').rglob('test.tsv'))) == 2
     assert 'new output' in archive('merge', a, '--output', merged, fail=True)
@@ -209,7 +209,7 @@ def test_old_archive_keeps_optional_metadata_only_as_evidence(tmp_path):
     assert not (dest / 'bids/task-rest_bold.json').exists()
 
 
-@pytest.mark.parametrize('folder, state', [(STEP2_DIR, 'metadata'), ('nifti_from_dicom', '02-bids')])
+@pytest.mark.parametrize('folder, state', [(STEP2_DIR, 'shared-metadata'), ('nifti_from_dicom', '02-bids')])
 def test_pack_original_only_honors_active_lock(tmp_path, folder, state):
     root = tmp_path / 'study'
     original = put(root / folder / '999_S_9999/EPI/999_S_9999_EPI_2020-01-01_I200.json', {})
@@ -275,7 +275,7 @@ def test_multiple_visits_share_one_t1_and_restore_report_links(tmp_path):
     archive('merge', archive_dir, '--output', dest)
     assert not (dest / 'bids/participants.tsv').exists()
     assert not (dest / 'bids/task-rest_bold.json').exists()
-    assert len(read(dest / 'metadata/bids_session_mapping.tsv')) == 2
+    assert len(read(dest / 'shared-metadata/bids_session_mapping.tsv')) == 2
     assert len(list((dest / 'bids/sub-999S9999').glob('*/anat/*.nii.gz'))) == 2
     link = dest / 'derivatives/fmriprep' / rel
     assert link.is_symlink() and link.resolve().is_relative_to(dest)
@@ -309,7 +309,7 @@ def test_step4b_image_decisions_follow_each_participant_across_batches(tmp_path)
 
     merged = tmp_path / 'merged'
     archive('merge', *packages, '--output', merged)
-    receipt = json.loads((merged / 'metadata/archive-merge.json').read_text())
+    receipt = json.loads((merged / 'shared-metadata/archive-merge.json').read_text())
     for name, content in originals.items():
         path = merged / '03-imaging/images' / name
         assert path.read_bytes() == content

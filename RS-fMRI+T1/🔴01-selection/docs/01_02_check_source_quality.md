@@ -17,7 +17,7 @@ Find the Image ID in `Step01_selection/source-qc/image_qc.tsv`. Check `QC_REASON
 
 ## Optional exclusions
 
-- **Deletion records** — Step 1 reads `LONI_download/clindata/DELMRSCANS.csv` only when present. Use `--deleted FILE` to specify another path. Supply `IMAGEID`, `SUBJECTID`, `SCANDATE` and `DELETEDATE`. An Image ID match blocks selection.
+- **Deletion records** — Step 1 reads `shared-clindata/DELMRSCANS.csv` only when present. Use `--deleted FILE` to specify another path. Supply `IMAGEID`, `SUBJECTID`, `SCANDATE` and `DELETEDATE`. An Image ID match blocks selection.
 - **Study exclusions** — Pass `--exclusions FILE` with `IMAGE_ID`, `PTID`, `MRI_STUDY_DATE`, `MODALITY`, `REASON` and `CONFIRMED`. Each row needs a matching acquisition, a reason and affirmative confirmation.
 
 ## Inspect missing grades

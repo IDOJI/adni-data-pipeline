@@ -912,10 +912,10 @@ def test_study_root_named_bids_prefers_its_canonical_dataset(tmp_path, monkeypat
     assert study.locate_study(args) == work and args.bids == work / 'bids'
 
 
-def study_inputs(study):
-    tables = study / 'LONI_download/clindata'
+def study_inputs(study, *, earlier=True):
+    tables = study / ('LONI_download/clindata' if earlier else 'shared-clindata')
     tables.mkdir(parents=True)
-    collections = study / 'collections'
+    collections = study / ('collections' if earlier else '01-collections')
     collections.mkdir()
     scans, grades = [], []
     for iid, kind, label, desc in [('100', 'T1', 'T1w', 'MPRAGE'), ('200', 'EPI', 'BOLD', 'Resting State fMRI')]:
@@ -989,9 +989,10 @@ def test_scan_deletions_are_optional_and_study_exclusions_are_separate(tmp_path)
 
 
 @pytest.mark.parametrize('external_bids', [False, True])
-def test_study_select_convert_bind_clinical(tmp_path, imaging, external_bids):
+@pytest.mark.parametrize('earlier', [False, True])
+def test_study_select_convert_bind_clinical(tmp_path, imaging, external_bids, earlier):
     study = tmp_path / 'private study'
-    tables = study_inputs(study)
+    tables = study_inputs(study, earlier=earlier)
     managed = study / 'bids'
     for location in (study, managed):
         cli('🔴01-selection/code/01_00_select_scans.py', location)
@@ -1003,9 +1004,9 @@ def test_study_select_convert_bind_clinical(tmp_path, imaging, external_bids):
         del metadata['SeriesInstanceUID']
         sidecar.write_text(json.dumps(metadata))
     from test_direct_conversion import source
-    review = study / 'review'
+    review = study / ('review' if earlier else 'shared-review')
     review.mkdir()
-    raw = study / 'LONI_download/sourcedata'
+    raw = study / ('LONI_download/sourcedata' if earlier else '02-sourcedata')
     source(raw, '100')
     source(raw, '200')
     # Isolate the third-party executable; the source checks, receipts and binding are real.
@@ -1088,7 +1089,7 @@ for ext in ('.nii.gz', '.json'):
     index = session_index(study, [plan['session']])
     label = ('sub-' + plan['subject'], 'ses-' + plan['session'])
     assert mapped_scan(index, *label, '200', plan['date'], t1_id='100', t1_date=plan['t1_date']) == read(
-        study / 'metadata/bids_session_mapping.tsv')[0]
+        study / ('metadata' if earlier else 'shared-metadata') / 'bids_session_mapping.tsv')[0]
     qc_folder = study / '03-imaging'
     qc_folder.mkdir(exist_ok=True)
     pair = qc_folder / 'results' / plan['ptid'] / plan['session']
@@ -1793,7 +1794,7 @@ def test_standalone_original_without_stage_one(tmp_path):
     prepare = '🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py'
     assert '07.run-manifest.json' in cli(prepare, study, success=False).stderr
     assert not (study / '02-bids/binding').exists()
-    study_inputs(study)
+    study_inputs(study, earlier=False)
     cli('🔴01-selection/code/01_00_select_scans.py', study)
     assert 'Verified pairs: 1' in cli(prepare, study).stdout
 
@@ -1812,7 +1813,7 @@ def test_historical_original_requires_independent_evidence(tmp_path):
         assert sha(converted) == sha(source)
         assert converted.with_suffix('').with_suffix('.json').is_file()
     cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study, success=False)
-    study_inputs(study)
+    study_inputs(study, earlier=False)
     cli('🔴01-selection/code/01_00_select_scans.py', study)
     assert 'independent --evidence' in cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study, success=False).stderr
     verified = cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study, '--evidence', tmp_path / 'hashes.csv')

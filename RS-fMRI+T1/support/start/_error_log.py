@@ -8,7 +8,10 @@ from threading import Lock
 from uuid import uuid4
 
 
-WORKBOOK = 'metadata/pipeline_errors.xlsx'
+from ._step_paths import study_folders
+
+
+WORKBOOK = 'pipeline_errors.xlsx'
 HEADERS = ('Time (UTC)', 'Stage', 'Command', 'Status', 'Participant', 'EPI Image ID',
            'T1 Image ID', 'BIDS Session', 'Reason', 'Evidence', 'Run ID')
 
@@ -45,7 +48,7 @@ def append_errors(sheet, rows, message_column):
 
 class StudyErrors:
     def __init__(self, study, stage, action):
-        self.path = study / WORKBOOK
+        self.path = study_folders(study).metadata / WORKBOOK
         self.stage = stage
         self.action = action
         self.run_id = uuid4().hex

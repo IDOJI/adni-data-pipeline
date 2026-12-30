@@ -34,9 +34,7 @@ python3.11 -m venv .venv &&
 python -m pip install -r requirements.txt -r 🔴09-harmonization/code/fc_harmonization/requirements.txt &&
 python support/workflow/00_03_inspect_pipeline.py doctor \
   --study "$ADNI_WORK_DIR" --step-dir "$ADNI_WORK_DIR/$STEP_NAME" &&
-python 🔴00-installation/code/00_00_check_layout.py &&
-mkdir -p "$ADNI_WORK_DIR/collections" "$ADNI_WORK_DIR/metadata" "$ADNI_WORK_DIR/review" \
-  "$ADNI_WORK_DIR/LONI_download/clindata" "$ADNI_WORK_DIR/LONI_download/sourcedata"
+python 🔴00-installation/code/00_00_check_layout.py
 ```
 
 <a id="output"></a>
@@ -47,18 +45,34 @@ The pipeline uses Python and its installed packages from `$REPO/RS-fMRI+T1/.venv
 
 In `$ADNI_WORK_DIR`, look for `Step00_installation/doctor-<commit>.json`. This report lists the stages and summarizes the source code checks. The filename includes the Git commit ID of the version checked. If you changed `STEP_NAME`, look in that folder instead of `Step00_installation/`.
 
-The last command creates the input folders so each step can find its files at a predictable path. Step 1 uses scan lists and quality tables from `collections/` and `LONI_download/clindata/` to decide which images to download.
+The `doctor` command prepares these folders for a new study. **Before Step 1, add CSV files to `01-collections/` and `shared-clindata/`.** The step uses them to decide which images to download.
 
 | Step | Folder in `$ADNI_WORK_DIR` | What goes there |
 | --- | --- | --- |
 | **0** | `Step00_installation/` | The pipeline saves the installation report. |
-| **0–9** | `metadata/` | The pipeline tracks step folders in `step-folders.json` and saves the scan pairs from Step 1 in `bids_session_mapping.tsv`. |
-| **1** | `collections/` | Save the IDA scan lists as `EPI.csv` and `T1.csv`. |
-| **1** | `LONI_download/clindata/` | Save the ADNI quality tables, including `MRIQC.csv` and `NFQ.csv`. |
-| **2** | `LONI_download/sourcedata/` | Extract the DICOM images selected in Step 1. |
-| **7** | `LONI_download/clindata/` | Add the clinical tables `DXSUM.csv` and `PTDEMOG.csv`. |
-| **7** | `review/` | Save your findings on missing slice timing in `confirmed-st-absence.csv`. |
-| **9** | `review/` | Save the reviewed scanner labels in `scanners.tsv`. |
+| **0–9** | `shared-metadata/` | The pipeline tracks step folders in `step-folders.json` and saves the scan pairs from Step 1 in `bids_session_mapping.tsv`. |
+| **1** | `01-collections/` | Save the IDA scan lists as `EPI.csv` and `T1.csv`. |
+| **1** | `shared-clindata/` | Save the ADNI quality tables, including `MRIQC.csv` and `NFQ.csv`. |
+| **2** | `02-sourcedata/` | Extract the DICOM images selected in Step 1. |
+| **7** | `shared-clindata/` | Add the clinical tables `DXSUM.csv` and `PTDEMOG.csv`. |
+| **7** | `shared-review/` | Save your findings on missing slice timing in `confirmed-st-absence.csv`. |
+| **9** | `shared-review/` | Save the reviewed scanner labels in `scanners.tsv`. |
+
+<a id="existing-study"></a>
+
+### 🟨 Resume an existing study
+
+Use the same `ADNI_WORK_DIR` and keep each existing output folder name. For example, if your report is in `Step00/`, set `STEP_NAME="Step00"` when repeating setup. The commands recognize the earlier folder names automatically. Keep the files in their original locations and use those paths in any manual commands.
+
+| New study | Earlier study |
+| --- | --- |
+| `01-collections/` | `collections/` |
+| `02-sourcedata/` | `LONI_download/sourcedata/` |
+| `shared-clindata/` | `LONI_download/clindata/` |
+| `shared-metadata/` | `metadata/` |
+| `shared-review/` | `review/` |
+
+If the command reports mixed layouts, check the two paths it prints and use one set of folders per study.
 
 ## 🟩 Next
 

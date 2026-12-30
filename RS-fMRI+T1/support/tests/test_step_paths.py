@@ -54,12 +54,36 @@ def test_previous_step_names_stay_pinned_on_retry(tmp_path):
         assert not (tmp_path / STEP_DEFAULTS[key]).exists()
 
 
+def test_run_history_alone_does_not_redirect_a_new_study(tmp_path):
+    (tmp_path / 'shared-metadata').mkdir()
+    history = tmp_path / 'metadata/runs'
+    history.mkdir(parents=True)
+    register_step(tmp_path, 'Step01')
+    assert (tmp_path / 'shared-metadata/step-folders.json').is_file()
+    assert not (history.parent / 'step-folders.json').exists()
+    (history.parent / 'current.json').touch()
+    with pytest.raises(ValueError, match='Mixed study layouts'):
+        step_path(tmp_path, 'Step01')
+
+
+def test_mixed_study_stops_before_creating_a_second_record(tmp_path):
+    record = tmp_path / 'metadata/step-folders.json'
+    record.parent.mkdir()
+    record.write_text('{"Step00": "Step00"}')
+    (tmp_path / '01-collections').mkdir()
+    with pytest.raises(ValueError, match='Mixed study layouts'):
+        register_step(tmp_path, 'Step01')
+    assert record.read_text() == '{"Step00": "Step00"}'
+    assert not (tmp_path / 'shared-metadata').exists()
+
+
 @pytest.mark.parametrize('name', ['metadata', 'collections', 'Step02', 'Step01', 'nested/output', '../outside',
-                                   'work', 'derivatives', 'stEP05', 'review', '.git', 'LONI_download'])
+                                   'work', 'derivatives', 'stEP05', 'review', '.git', 'LONI_download',
+                                   '01-collections', '02-sourcedata', 'shared-clindata', 'shared-metadata', 'shared-review'])
 def test_distinct_directories_only(tmp_path, name):
     with pytest.raises(ValueError):
         register_step(tmp_path, 'Step04B', tmp_path / name)
-    assert not (tmp_path / 'metadata/step-folders.json').exists()
+    assert not (tmp_path / 'shared-metadata/step-folders.json').exists()
 
 
 def test_overlapping_or_redirected_output_is_not_adopted(tmp_path):
@@ -82,7 +106,7 @@ def test_overlapping_or_redirected_output_is_not_adopted(tmp_path):
 def test_conversion_avoids_other_steps_and_inputs(tmp_path, step, other):
     reserved = register_step(tmp_path, 'Step04A', tmp_path / 'For review')
     for target in (reserved, reserved / 'nested', tmp_path / other, tmp_path / STEP_DEFAULTS[other],
-                   tmp_path / 'Step08', tmp_path / 'Step08_export', tmp_path / 'collections'):
+                   tmp_path / 'Step08', tmp_path / 'Step08_export', tmp_path / 'collections', tmp_path / '02-sourcedata'):
         with pytest.raises(ValueError, match='reserved'):
             check_conversion_output(tmp_path, step, target)
     for name in (step, 'Other scans'):
@@ -131,9 +155,14 @@ def test_existing_study_keeps_its_original_outputs(tmp_path):
     assert not (tmp_path / 'Fresh review').exists()
 
 
-def test_readme_handoff_uses_custom_selection_and_preparation_paths(tmp_path, scan_inputs):
+@pytest.mark.parametrize('earlier', [False, True])
+def test_readme_handoff_uses_custom_selection_and_preparation_paths(tmp_path, scan_inputs, earlier):
     study = tmp_path / 'private study with spaces'
     scan_inputs(study)
+    if not earlier:
+        (study / 'collections').rename(study / '01-collections')
+        (study / 'LONI_download/clindata').rename(study / 'shared-clindata')
+        (study / 'LONI_download').rmdir()
     jobs = [('🔴01-selection', 'Step01_selection', 'Chosen scans'), ('🔴03-bids', 'Step03_BIDS', 'BIDS copy'),
             ('🔴04-preprocessing-fMRIPrep/a-preparation', 'Step04A_preparation', 'Ready pairs')]
     for directory, default, custom in jobs:
@@ -145,7 +174,10 @@ def test_readme_handoff_uses_custom_selection_and_preparation_paths(tmp_path, sc
         command = command.replace(f'STEP_NAME="{default}"', 'STEP_NAME=' + shlex.quote(custom))
         subprocess.run(['sh', '-ec', command], cwd=tmp_path, check=True)
         assert (study / custom).is_dir() and not (study / default).exists()
-    assert not (study / 'metadata/current.json').exists()
+    metadata = study / ('metadata' if earlier else 'shared-metadata')
+    assert (metadata / 'bids_session_mapping.tsv').is_file()
+    assert not (metadata / 'current.json').exists()
+    assert not (study / ('shared-metadata' if earlier else 'metadata')).exists()
     receipt = study / 'Ready pairs/binding/07.binding-receipt.json'
     assert receipt.is_file()
     mapping = study / 'BIDS copy/sub-999S9999/sub-999S9999_mapping.json'

@@ -111,7 +111,7 @@ def test_failure_and_excel_share_run_id(study, stream, monkeypatch, with_fd):
                             capture_output=True, text=True, timeout=15)
     assert result.returncode == 1 and 'Expected a JSON object' in result.stderr
     assert not (study / 'Step03_BIDS').exists()
-    workbook = load_workbook(study / 'metadata/pipeline_errors.xlsx')
+    workbook = load_workbook(study / 'shared-metadata/pipeline_errors.xlsx')
     run_id = workbook['Errors']['K2'].value
     if with_fd:
         assert records(stream)[-1]['kind'] == 'error'
@@ -134,7 +134,7 @@ def test_cancel_before_staging(study, stream, monkeypatch, request_stop):
         os.close(reader)
     assert result.returncode == 130
     assert records(stream)[-1]['kind'] == 'cancelled'
-    assert not (study / 'metadata').exists()
+    assert not (study / 'shared-metadata').exists()
     assert not (study / 'Step03_BIDS').exists()
 
 
@@ -158,7 +158,7 @@ def test_cancel_boundary(study, stream, cancel_pipe, monkeypatch, phase):
         assert 'publish' not in [e['kind'] for e in records(stream)]
         assert study_bids(study) is None
         assert not (study / 'Step03_BIDS').exists()
-        assert not (study / 'metadata/pipeline_errors.xlsx').exists()
+        assert not (study / 'shared-metadata/pipeline_errors.xlsx').exists()
     else:
         cli.main()
         assert records(stream)[-1]['kind'] == 'verified'

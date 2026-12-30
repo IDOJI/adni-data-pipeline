@@ -132,7 +132,7 @@ def test_nifti_step_from_downloaded_dicom(tmp_path, participant_root):
     stage_receipt = study / '01-selection/images/07.run-manifest.json'
     stage_receipt.parent.mkdir(parents=True)
     receipt.rename(stage_receipt)
-    dicom = study / 'LONI_download/sourcedata'
+    dicom = study / ('LONI_download/sourcedata' if participant_root else '02-sourcedata')
     for iid in ('100', '200', '201', '999'):
         source(dicom, iid)
     source_hashes = {path: sha(path) for path in dicom.rglob('*.dcm')}

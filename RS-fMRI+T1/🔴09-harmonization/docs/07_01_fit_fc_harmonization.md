@@ -4,11 +4,11 @@
 
 ## Prepare private inputs
 
-Save one reviewed row per EPI Image ID in `review/scanners.tsv`. Use the [final imaging decisions](../../🔴07-quality-control/docs/06_00_review_cohort.md), [clinical eligibility](../../🔴07-quality-control/docs/06_05_audit_eligibility.md) and [verified XCP-D results](../../🔴05-postprocessing-XCP-D/docs/04_01_denoise_and_check_results.md#verify) from the same cohort.
+Save one reviewed row per EPI Image ID in `shared-review/scanners.tsv`. Use the [final imaging decisions](../../🔴07-quality-control/docs/06_00_review_cohort.md), [clinical eligibility](../../🔴07-quality-control/docs/06_05_audit_eligibility.md) and [verified XCP-D results](../../🔴05-postprocessing-XCP-D/docs/04_01_denoise_and_check_results.md#verify) from the same cohort.
 
 ```tsv
 image_id	ptid	date	site	scanner	review_ref	preprocessing_profile	pair_dir	tie_choice_ref
-I901	999_S_9999	2020-01-01	999	scanner-A	review/log-001	surface-seed1123-omp1	/private/synthetic/pair-001	review/tie-001
+I901	999_S_9999	2020-01-01	999	scanner-A	shared-review/log-001	surface-seed1123-omp1	/private/synthetic/pair-001	shared-review/tie-001
 ```
 
 - Keep leading zeros in `site`. Identify the physical scanner or scanner epoch from logs or validated acquisition metadata. Record that evidence in `review_ref`.

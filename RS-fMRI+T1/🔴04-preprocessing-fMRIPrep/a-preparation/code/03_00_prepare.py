@@ -9,7 +9,7 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from support.start._events import run_imaging
-from support.start._step_paths import register_step, step_path
+from support.start._step_paths import register_step, step_path, study_folders
 from support.start._study import (bids_state_dir, existing, parser, read_handoff, selection_receipt,
                                   settings, stage_folder, study_bids)
 from support.pipeline._shared import new_output
@@ -84,7 +84,7 @@ def prepare(args):
     if args.binding_dir and args.step_dir:
         raise ValueError('Choose either --step-dir or a specific --binding-dir.')
     parent = state
-    if not args.binding_dir and (args.step_dir or state.name == 'metadata'):
+    if not args.binding_dir and (args.step_dir or state == study_folders(args.study).metadata):
         parent = register_step(args.study, 'Step04A', args.step_dir)
     with stage_folder(args.study, state.name):
         bids_root = args.bids or study_bids(args.study)
@@ -102,7 +102,7 @@ def prepare(args):
         events = args.events
         if events.console:
             destination = bind_dir or (step_path(args.study, 'Step04A', args.step_dir)
-                                       if args.step_dir or state.name == 'metadata' else state)
+                                       if args.step_dir or state == study_folders(args.study).metadata else state)
             events.emit('start', 'Prepare BIDS pairs', study=str(args.study), original=str(bids_root),
                         destination=str(destination), batch_id=args.study.name)
         if not bids_root.is_dir():
@@ -152,7 +152,7 @@ def prepare(args):
                     raise ValueError('Use the conversion evidence recorded with this BIDS dataset.')
             else:
                 captured = state / 'conversion-hashes.csv'  # Historical external conversion receipts.
-                fallback = captured if captured.exists() else args.study / 'review/conversion-hashes.csv'
+                fallback = captured if captured.exists() else study_folders(args.study).review / 'conversion-hashes.csv'
                 evidence = existing(args.evidence or fallback)
             paired = conversion.get('session_scheme') == 'image_ids' and selection.get('kind') == SELECTION_VERSION
             if (args.mayo_qc or args.philips_nfq) and not paired:

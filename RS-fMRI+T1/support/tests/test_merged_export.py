@@ -67,12 +67,12 @@ def review_cohort(dest, ids):
     assert {r['epi_image_id']: r['final_qc_status'] for r in read(master)} == {
         '200': 'include', '201': 'exclude', '202': 'include'}
     assert export(dest).returncode != 0 and not (step_path(dest, 'Step08') / 'analysis').exists()
-    tables = dest / 'LONI_download/clindata'
+    tables = dest / 'shared-clindata'
     tables.mkdir(parents=True)
     _, _, dx, pt = clinical_fixture(dest.parent)
     shutil.copyfile(dx, tables / 'DXSUM.csv')
     shutil.copyfile(pt, tables / 'PTDEMOG.csv')
-    evidence = dest / 'review/confirmed-st-absence.csv'
+    evidence = dest / 'shared-review/confirmed-st-absence.csv'
     evidence.parent.mkdir(exist_ok=True)
     csv_write(evidence, [dict(IMAGE_ID='202', PTID='999_S_9999', MRI_STUDY_DATE='2020-01-01',
                               ST_STATUS='confirmed_absent', EVIDENCE_REF='synthetic')])
@@ -146,7 +146,7 @@ def test_merged_export_is_limited_to_eligible_runs(tmp_path, workspace):
     assert {p.name for p in (out / 'analysis').glob('*/tsv/*/*') if p.is_dir()} == {'EPII200T1I100'}
     assert 'already_exported' in export(dest).stdout
     verify_bids_subset(dest, cohort / 'bids')
-    dx = dest / 'LONI_download/clindata/DXSUM.csv'
+    dx = dest / 'shared-clindata/DXSUM.csv'
     dx.write_text(dx.read_text() + '\n')
     assert export(dest).returncode != 0 and sha(fc) == hashes['200']
     assert export(dest, '--format', 'bids').returncode != 0

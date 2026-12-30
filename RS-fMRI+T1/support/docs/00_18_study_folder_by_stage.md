@@ -4,7 +4,7 @@
 
 Each **Run** block sets `ADNI_WORK_DIR` to the private study and `STEP_NAME` to a folder directly inside it. Set `REPO` and `ADNI_WORK_DIR` to their full paths. Choose a name before the first run. Keep it when resuming and leave the saved folders in place.
 
-The CLI uses the Run examples’ folder names for a new study. For an existing study, omit `--step-dir` to use the folders recorded in `metadata/step-folders.json`. Keep the original names when setting `STEP_NAME` explicitly.
+The CLI uses the Run examples’ folder names for a new study. For an existing study, omit `--step-dir` to use the folders recorded in `shared-metadata/step-folders.json`. Keep the original names when setting `STEP_NAME` explicitly. [Compare new and earlier study paths](../../🔴00-installation/docs/00_01_environment.md#existing-study).
 
 Pass the [Step 2](../../🔴02-dicom-to-nifti/README.md#run) output folder to [Step 3](../../🔴03-bids/README.md#run) using `PREVIOUS_STEP`. The CLI and [Step 3 interface](../gui/README.md) also recognize earlier `Step02` and `Step03` folders. If more than one input exists, specify the exact folder. Each Step 3 participant folder contains its own mapping.
 
@@ -20,13 +20,13 @@ Step 1 matches the EPI and T1 collection entries to ADNI acquisition and quality
 
 ```text
 $ADNI_WORK_DIR/
-├── collections/                         # IDA collection exports
+├── 01-collections/                         # IDA collection exports
 │   ├── EPI.csv
 │   └── T1.csv
-├── LONI_download/clindata/
+├── shared-clindata/
 │   ├── MRIQC.csv                        # ADNI acquisition records
 │   └── …                                # Applicable Mayo, NFQ and other QC tables
-├── metadata/
+├── shared-metadata/
 │   ├── step-folders.json
 │   ├── selected_subject_list.csv
 │   └── bids_session_mapping.tsv
@@ -44,10 +44,10 @@ $ADNI_WORK_DIR/
 
 ### 🟨 Download and extract DICOM series
 
-Use `09.download-candidates.txt` in ADNI IDA to download the selected images. Extract the downloads under `LONI_download/sourcedata/`. You can keep each batch in its own folder. The Step 2 command searches recursively for each selected Image ID and checks its participant and acquisition date against Step 1.
+Use `09.download-candidates.txt` in ADNI IDA to download the selected images. Extract the downloads under `02-sourcedata/`. You can keep each batch in its own folder. The Step 2 command searches recursively for each selected Image ID and checks its participant and acquisition date against Step 1.
 
 ```text
-$ADNI_WORK_DIR/LONI_download/sourcedata/
+$ADNI_WORK_DIR/02-sourcedata/
 ├── batch-a/ADNI/999_S_9999/Resting_State/2020-01-01/I901234/
 │   ├── <instance-1>.dcm
 │   └── …
@@ -165,7 +165,7 @@ $ADNI_WORK_DIR/
 
 [Pack and verify](../../🔴06-archive-merge/README.md) each completed batch, then merge all complete archive sets into a fresh cohort before pooled review. A single study may skip this step. Each participant ZIP includes its mapping, originals, BIDS files and batch metadata. Keep the ZIPs with the cohort metadata, index and workbook.
 
-For multiple batches, use `adni-work/Batch_001/` in Steps 0–5 for the first batch and `Batch_002/` for the next. In Step 3, set `ADNI_WORK_DIR="/path/to/adni-work/Batch_001"` for the first batch. In Steps 6–9, set `ADNI_WORK_DIR="$BASE_DIR/adni-work"`. Step 7 reads the merged cohort from the recorded Step 6 directory. Keep `review/` and `LONI_download/clindata/` at the parent level for cohort review.
+For multiple batches, use `adni-work/Batch_001/` in Steps 0–5 for the first batch and `Batch_002/` for the next. In Step 3, set `ADNI_WORK_DIR="/path/to/adni-work/Batch_001"` for the first batch. In Steps 6–9, set `ADNI_WORK_DIR="$BASE_DIR/adni-work"`. Step 7 reads the merged cohort from the recorded Step 6 directory. Keep `shared-review/` and `shared-clindata/` at the parent level for cohort review.
 
 ```text
 $ADNI_WORK_DIR/
@@ -177,7 +177,7 @@ $ADNI_WORK_DIR/
     │   └── Batch_002/
     └── cohort/
         ├── bids/sub-<id>/sub-<id>_mapping.json
-        ├── metadata/archive-merge.json
+        ├── shared-metadata/archive-merge.json
         ├── 03-imaging/images/I901234.json
         └── 03-imaging/merged-review.json
 ```
@@ -222,7 +222,7 @@ The audit uses the reviewed cohort and scanner labels. After the scanner groups 
 
 ```text
 $ADNI_WORK_DIR/
-├── review/scanners.tsv                  # Reviewed scanner labels
+├── shared-review/scanners.tsv                  # Reviewed scanner labels
 └── Step09_harmonization/
     ├── audit/
     │   ├── decisions.tsv
@@ -232,7 +232,7 @@ $ADNI_WORK_DIR/
 
 ## Error workbook
 
-The pipeline commands append errors to `$ADNI_WORK_DIR/metadata/pipeline_errors.xlsx` after resolving the study folder. The first error, hold or skip creates the file. The **Errors** sheet records the UTC time, stage, command, participant and Image IDs when available, reason, evidence path and run ID. Filter by run ID to review one invocation. A retry can add a new record for the same scan.
+The pipeline commands append errors to `$ADNI_WORK_DIR/shared-metadata/pipeline_errors.xlsx` after resolving the study folder. The first error, hold or skip creates the file. The **Errors** sheet records the UTC time, stage, command, participant and Image IDs when available, reason, evidence path and run ID. Filter by run ID to review one invocation. A retry can add a new record for the same scan.
 
 For a missing or invalid BOLD `PhaseEncodingDirection`, filter by the EPI Image ID and review the recorded reason. Step 7 records JSON–Mayo mismatches as `Held` or `Reviewed` during `preview` and `finalize`. Use `review-preview.tsv` for the current comparison and inclusion status of each run.
 

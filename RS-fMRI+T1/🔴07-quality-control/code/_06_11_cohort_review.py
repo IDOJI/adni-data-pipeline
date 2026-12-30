@@ -18,7 +18,7 @@ from support.pipeline import _xcpd_review as xcpd
 from support.pipeline._scan_contract import image_id, scan_date
 from support.pipeline._session_mapping import mapped_scan, session_index
 from support.pipeline._shared import read, sha, unchanged, verify_bundle
-from support.start._step_paths import imaging_path, merged_study, step_path
+from support.start._step_paths import imaging_path, merged_study, step_path, study_folders
 from support.start._imaging import qc_pairs, phase_checks
 from support.start._study import LAB, existing, finalized_master, fixed_text, settings
 
@@ -72,9 +72,9 @@ def clinical_qc(args, folder):
     included = existing(master.with_name('final_included_runs.tsv'))
     events.emit('check', '✓ Final imaging decisions verified')
     events.emit('work', 'Checking scan links, source QC and clinical tables')
-    tables = (args.tables or args.study / 'LONI_download/clindata').expanduser().resolve()
+    tables = (args.tables or study_folders(args.study).tables).expanduser().resolve()
     inputs = merged_study(args.study)
-    merged = (inputs / 'metadata/archive-merge.json').is_file()
+    merged = (study_folders(inputs).metadata / 'archive-merge.json').is_file()
     age_file, merged_source, mapping = None, None, None
     if merged:
         from support.workflow._archive_review import merged_mapping
@@ -100,7 +100,7 @@ def clinical_qc(args, folder):
     from support.pipeline._session_mapping import study_quality
     source = (args.source_qc or merged_source or study_quality(args.study)).expanduser().resolve()
     dxsum, demog = existing(tables / 'DXSUM.csv'), existing(tables / 'PTDEMOG.csv')
-    absence = existing(args.st_absence or args.study / 'review/confirmed-st-absence.csv')
+    absence = existing(args.st_absence or study_folders(args.study).review / 'confirmed-st-absence.csv')
     failures = existing(args.conversion_failures) if args.conversion_failures else None
     optional = {k: existing(tables / filename) for k, filename in [('dm', 'DM.csv'), ('adsl', 'ADSL.csv'),
                 ('apoe', 'APOERES.csv')] if (tables / filename).is_file()}
@@ -138,7 +138,7 @@ def clinical_qc(args, folder):
 
 def review_inputs(folder, xcpd):
     study = folder.parent
-    if (merged_study(study) / 'metadata/archive-merge.json').is_file():
+    if (study_folders(merged_study(study)).metadata / 'archive-merge.json').is_file():
         from support.workflow._archive_review import open_review
         return open_review(imaging_path(study), xcpd, review_dir=folder)
     post = step_path(study, 'Step05')

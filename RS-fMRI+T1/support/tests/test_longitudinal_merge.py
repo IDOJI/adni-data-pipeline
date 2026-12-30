@@ -154,9 +154,9 @@ def test_merge_repeated_participant_and_shared_t1(tmp_path):
     process(sources)
     dest = tmp_path / 'merged'
     process(sources, dest)
-    receipt = json.loads((dest / 'metadata/archive-merge.json').read_text())
+    receipt = json.loads((dest / 'shared-metadata/archive-merge.json').read_text())
     assert (receipt['participants'], receipt['bids_participants'], receipt['pairs']) == (1, 1, 2)
-    assert [r['epi_image_id'] for r in read(dest / 'metadata/bids_session_mapping.tsv')] == ['I200', 'I201']
+    assert [r['epi_image_id'] for r in read(dest / 'shared-metadata/bids_session_mapping.tsv')] == ['I200', 'I201']
     mapping_path = f'bids/{SUB}/{SUB}_mapping.json'
     raw = (dest / mapping_path).read_bytes()
     assert receipt['files'][mapping_path] == sha256(raw).hexdigest()

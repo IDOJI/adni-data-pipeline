@@ -77,7 +77,8 @@ def main():
                 if (not study.is_dir() or study.is_relative_to(ROOT) or ROOT.is_relative_to(study)
                         or any(study.is_relative_to(src) for src in inputs)
                         or any((study / marker).exists() for marker in (
-                            'metadata/archive-merge.json', 'metadata/current.json', '03-imaging',
+                            'metadata/archive-merge.json', 'metadata/current.json', 'shared-metadata/archive-merge.json',
+                            'shared-metadata/current.json', '03-imaging',
                             'Step01', STEP_DEFAULTS['Step01']))):
                     raise ValueError('Use a separate workspace for merged cohorts, outside each batch and the repository.')
                 with reserve_step(study, 'Step06', folder) as target:

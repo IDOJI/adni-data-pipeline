@@ -16,7 +16,7 @@
 
 ## 🟩 [07_00_harmonize.py](07_00_harmonize.py)
 
-Final inclusion and scanner map → Cohort audit or adjusted FC.
+Final inclusion and `shared-review/scanners.tsv` → Cohort audit or adjusted FC.
 
 <a id="script-07-01"></a>
 

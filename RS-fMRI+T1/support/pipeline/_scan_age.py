@@ -3,6 +3,7 @@ from collections import defaultdict
 from pathlib import Path
 import json
 
+from support.start._step_paths import study_folders
 from support.pipeline._participant_metadata import is_mapping, session_identity, validate_participant
 from support.pipeline._scan_contract import image_id, scan_date, selected_rows, pair_mapping
 from support.pipeline._session_mapping import study_selection, mapped_scan
@@ -56,13 +57,13 @@ def merged_inputs(study, folder, *, need_age=True, need_qc=True):
     """Rebuild evidence only from receipt-covered files belonging to each batch."""
     from support.workflow._archive_review import merged_mapping
     study, folder = Path(study).resolve(), Path(folder).resolve()
-    receipt_path = study / 'metadata/archive-merge.json'
+    receipt_path = study_folders(study).metadata / 'archive-merge.json'
     receipt = json.loads(receipt_path.read_text())
     if receipt.get('imaging_review') != 'pending_review':
         raise ValueError('Merged clinical review requires complete archive sets.')
     mapping = merged_mapping(study)
     files = receipt['files']
-    inputs = [receipt_path, study / 'metadata/bids_session_mapping.tsv', study / '03-imaging/merged-review.json']
+    inputs = [receipt_path, study_folders(study).metadata / 'bids_session_mapping.tsv', study / '03-imaging/merged-review.json']
     batches = defaultdict(dict)
     for name, expected in files.items():
         parts = Path(name).parts

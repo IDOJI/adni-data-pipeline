@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 
+from support.start._step_paths import study_folders
 from support.pipeline._shared import write
 from support.pipeline._participant_metadata import (MAPPING_IGNORE, VERIFICATION, mapping_path, session_identity,
                                                     validate_participant)
@@ -404,7 +405,7 @@ class Cohort:
             self.publish_bids(mappings)
         if self.reprocess:
             return
-        metadata = root / 'metadata'
+        metadata = study_folders(root).metadata
         metadata.mkdir()
         rows = [{k: row.get(k, '') for k in MAPPING_FIELDS} for data in subjects for row in data['pairs']]
         write(metadata / 'bids_session_mapping.tsv', rows, MAPPING_FIELDS)
@@ -457,7 +458,8 @@ def process(inputs, output=None, *, reprocess=False, events=None):
         record = None
         message = '✓ Archive integrity and participant identities verified'
         if output:
-            record = output.expanduser().resolve() / ('bids/' + VERIFICATION if reprocess else 'metadata/archive-merge.json')
+            root = output.expanduser().resolve()
+            record = root / 'bids' / VERIFICATION if reprocess else study_folders(root).metadata / 'archive-merge.json'
             message = '✓ Reprocessing study prepared' if reprocess else '✓ Merged cohort and records saved'
         events.emit('verified', message, participants=len(cohort.subjects), archives=count,
                     pairs=sum(len(data['pairs']) for data in cohort.subjects.values()),

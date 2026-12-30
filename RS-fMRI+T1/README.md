@@ -2,7 +2,7 @@
 
 ## 🟩 Study folders and paths
 
-Each step writes to `$ADNI_WORK_DIR/$STEP_NAME` and reads the recorded inputs. In Step 3, set `REPO` and `ADNI_WORK_DIR` directly. For multiple batches, use a separate study per batch through Step 5, then their common parent for Steps 6–9. [See the folder layout](support/docs/00_18_study_folder_by_stage.md).
+Each step writes to `$ADNI_WORK_DIR/$STEP_NAME` and reads the recorded inputs. In Step 3, set `REPO` and `ADNI_WORK_DIR` directly. For multiple batches, use a separate study per batch through Step 5, then their common parent for Steps 6–9. [Resume an existing study](🔴00-installation/docs/00_01_environment.md#existing-study) or [see the folder layout](support/docs/00_18_study_folder_by_stage.md).
 
 <a id="archive-commands"></a>
 <a id="steps-and-commands"></a>

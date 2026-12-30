@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 import json
 
-from support.start._step_paths import step_path
+from support.start._step_paths import step_path, study_folders
 from support.pipeline._shared import proof_files, read_json, sha
 from support.pipeline import _scan_contract as _selection_identity
 image_id = _selection_identity.image_id
@@ -35,7 +35,7 @@ def study_quality(study):
 
 
 def session_index(study, sessions):
-    if (not (study / 'metadata/bids_session_mapping.tsv').exists()
+    if (not (study_folders(study).metadata / 'bids_session_mapping.tsv').exists()
             and not any(s.removeprefix('ses-').startswith('EPII') for s in sessions)):
         return None  # Historical analysis archives can be read independently.
     cohort = step_path(study, 'Step04B') / 'cohort.json'
