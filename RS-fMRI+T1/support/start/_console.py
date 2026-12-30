@@ -1,4 +1,4 @@
-"""Render conversion events in an interactive terminal when Rich is available."""
+"""Render pipeline events in an interactive terminal when Rich is available."""
 import sys
 
 from support.pipeline._shared import REPO
@@ -38,7 +38,7 @@ def terminal(*, step=3):
         TextColumn('{task.fields[elapsed]}', style='stamp', markup=False),
         console=console,
     )
-    return {2: DicomTerminal, 3: BidsTerminal}[step](console, progress)
+    return {1: SelectionTerminal, 2: DicomTerminal, 3: BidsTerminal}[step](console, progress)
 
 
 class Terminal:
@@ -56,6 +56,8 @@ class Terminal:
         self.console.print(f' 🧠 ADNI Pipeline | Step {self.step}\n    {self.title}', style='heading')
         self.console.rule(characters='━')
         paths = [('Repository', REPO), ('Working', event['study']), ('Input', event['original'])]
+        if 'tables' in event:
+            paths.append(('QC tables', event['tables']))
         if 'selection' in event:
             paths.append(('Selection', event['selection']))
         for label, value in [*paths, ('Output', self.destination)]:
@@ -136,6 +138,28 @@ class Terminal:
 
     def finish(self, elapsed_seconds):
         self.summary(f'✅ Success · {self.operation} completed', elapsed_seconds, 'success')
+
+
+class SelectionTerminal(Terminal):
+    step = '01'
+    title = 'EPI and T1w Scan Selection'
+    operation = 'Scan selection'
+    phases = {'pair': ('Matching EPI scans to T1w references', 'EPIs')}
+
+    def phase_completed(self, event, clock):
+        self.log(clock, '✓ EPI–T1w matching completed', 'success')
+
+    def milestone(self, event, clock):
+        if event['kind'] == 'verified':
+            self.participants = event['participants']
+            self.log(clock, '✓ Selection records and download list verified', 'success')
+            self.console.print(f" 🗂️ Selected pairs  {event['pairs']:,}  ·  Held {event['held']:,}", style='body')
+            self.console.print(f" 🧲 Download IDs    {event['epi'] + event['t1']:,}  ·  "
+                               f"EPI {event['epi']:,}  ·  T1w {event['t1']:,}", style='body')
+            self.console.print(f" 📄 Download list   {event['download']}", style='body', soft_wrap=True)
+            self.console.print(f" 📄 Session mapping {event['mapping']}", style='body', soft_wrap=True)
+        else:
+            self.log(clock, event['message'], 'success')
 
 
 class BidsTerminal(Terminal):
