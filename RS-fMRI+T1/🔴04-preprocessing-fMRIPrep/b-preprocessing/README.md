@@ -71,6 +71,7 @@ PREVIOUS_STEP="Step03_BIDS"
 
 - Compare [published pairs](docs/03_00_preprocess.md#pair-archives) in `preprocessed-pairs.json` with the plan. Check alignment, masks and corrections in `derivatives/fmriprep/`.
 - **Step 3** · Check [image decisions](docs/03_00_preprocess.md#epi-correction) in `images/I901234.json`.
+  - Direct runs write [`<STEP_NAME>_❌fail/failed_scans.xlsx`](docs/03_00_preprocess.md#missing-metadata-report) beside the output folder only when an enabled correction lacks required metadata.
 - **Step 4A** · Check the receipt in `cohort.json` and its `05.execution-plans.json`.
 
 ## 🟩 Next
