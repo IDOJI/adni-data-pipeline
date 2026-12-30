@@ -92,7 +92,11 @@ def validate_participant(data):
             raise ValueError('Invalid BatchID. Use a single batch name.')
         for role in ROLES:
             fields = ('ImageID', 'StudyDate', 'OriginalStem', 'BIDSStem', *HASHES)
-            _fields(session[role], (*fields, 'SeriesInstanceUID', 'DICOMManifestSHA256') if has_source else fields)
+            if has_source:
+                fields += ('DICOMManifestSHA256',)
+                if 'SeriesInstanceUID' in session[role]:
+                    fields += ('SeriesInstanceUID',)  # Older mappings included the series UID.
+            _fields(session[role], fields)
         ses = session['SessionID']
         if ses != pair_session_id(session['FMRI']['ImageID'], session['T1']['ImageID']):
             raise ValueError('SessionID disagrees with the two Image IDs.')
@@ -110,10 +114,9 @@ def validate_participant(data):
                    for key in HASHES):
                 raise ValueError('Invalid participant scan SHA-256.')
             if has_source:
-                uid, digest = scan['SeriesInstanceUID'], scan['DICOMManifestSHA256']
-                if (not isinstance(uid, str) or not isinstance(digest, str)
-                        or (session['Source']['SelectionSHA256'] and not digest)
-                        or (digest and (not uid or not re.fullmatch(r'[0-9a-f]{64}', digest)))):
+                uid, digest = scan.get('SeriesInstanceUID'), scan['DICOMManifestSHA256']
+                if (uid is not None and not isinstance(uid, str) or not isinstance(digest, str)
+                        or (digest and (uid == '' or not re.fullmatch(r'[0-9a-f]{64}', digest)))):
                     raise ValueError('Invalid DICOM series evidence.')
             identity = (modality, day, scan['NiftiSHA256'], scan['OriginalJSONSHA256'])
             if iid in acquisitions and (role == 'FMRI' or acquisitions[iid] != identity):
@@ -147,7 +150,7 @@ def participant_records(evidence, batch_id, *, source=None):
                              NiftiSHA256=row['NIFTI_SHA256'], OriginalJSONSHA256=row['ORIGINAL_JSON_SHA256'],
                              BIDSJSONSHA256=row['CONVERTED_JSON_SHA256'])
         if source is not None:
-            session[role].update(SeriesInstanceUID=row['SERIES_UID'], DICOMManifestSHA256=row['DICOM_MANIFEST_SHA256'])
+            session[role]['DICOMManifestSHA256'] = row['DICOM_MANIFEST_SHA256']
     for data in participants.values():
         validate_participant(data)
     return participants
@@ -167,12 +170,17 @@ def read_participant(path):
 
 def participant_rows(path):
     """Read one participant's sessions into the acquisition fields used by Step 4A."""
+    path = Path(path)
     data = read_participant(path)
     for session in data['Sessions']:
         for role, modality in ROLES.items():
             scan = session[role]
+            uid = scan.get('SeriesInstanceUID')
+            if uid is None and 'Source' in session:
+                sidecar = path.parent.parent / (scan['BIDSStem'] + '.json')
+                uid = read_json(sidecar).get('SeriesInstanceUID')
             yield dict(SOURCE_PTID=data['SubjectID'], STUDY_DATE=scan['StudyDate'], MODALITY=modality,
-                       SOURCE_IMAGE_ID=scan['ImageID'], SERIES_UID=scan.get('SeriesInstanceUID', ''),
+                       SOURCE_IMAGE_ID=scan['ImageID'], SERIES_UID=uid or '',
                        NIFTI_SHA256=scan['NiftiSHA256'], ORIGINAL_NIFTI=scan['OriginalStem'] + '.nii.gz',
                        BIDS_NIFTI=scan['BIDSStem'] + '.nii.gz', ORIGINAL_JSON_SHA256=scan['OriginalJSONSHA256'],
                        CONVERTED_JSON_SHA256=scan['BIDSJSONSHA256'],

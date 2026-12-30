@@ -1,13 +1,15 @@
-"""Validate the conversion and prepare only evidence-backed sidecars outside the BIDS dataset."""
+"""Validate BIDS pairs and apply evidence-backed changes to their image sidecars."""
+from contextlib import ExitStack
 import hashlib
 from importlib import import_module
 import json
+import shutil
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 
 from support.pipeline import _scan_contract as conversion
-from support.pipeline._participant_metadata import (VERIFICATION, mapping_files, paired_metadata, participant_records, participant_rows,
-                                                    participant_source, verification_record)
+from support.pipeline._participant_metadata import (ROLES, VERIFICATION, mapping_files, paired_metadata, participant_records,
+                                                    participant_rows, participant_source, read_participant, verification_record)
 from support.pipeline._shared import proof_files, read, read_json, resident, sha, unchanged
 
 EVIDENCE = conversion.EVIDENCE
@@ -85,8 +87,32 @@ def _verify_enrichment(directory, run, row, source, meta, version):
         raise ValueError('Expected an original JSON object for I' + iid)
     expected = (paired_metadata(raw, source, source['matched_id']) if version == 2
                 else conversion.bids_metadata(raw, source))
-    if json.dumps(expected, sort_keys=True, allow_nan=False) != json.dumps(meta, sort_keys=True, allow_nan=False):
-        raise ValueError('BIDS sidecar differs from the verified Step 3 fields for I' + iid)
+    if row['DICOM_MANIFEST_SHA256'] and 'SeriesInstanceUID' in meta:
+        expected.setdefault('SeriesInstanceUID', source['SERIES_UID'])
+    return expected
+
+
+def _verify_repairs(dataset, proof, repairs):
+    """Recreate any additions from the original fields and Step 1 on a fresh binding."""
+    with TemporaryDirectory() as tmp:
+        stage = Path(tmp).resolve()
+        rows = []
+        for row, expected, sidecar in repairs:
+            path = stage / sidecar.relative_to(dataset)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            conversion.save(path, expected)
+            rows.append(dict(row, CONVERTED_JSON_SHA256=sha(path)))
+        phase = phase_repairs(stage, stage / EVIDENCE, proof, rows, images_root=dataset)
+        timing = philips_repairs(stage, proof, rows, None, images_root=dataset)
+        sidecars = {}
+        for row, expected, sidecar in repairs:
+            rel = sidecar.relative_to(dataset)
+            if sha(stage / rel) != sha(sidecar):
+                raise ValueError('BIDS sidecar differs from the verified Step 3 fields for I' + row['SOURCE_IMAGE_ID'])
+            original = (json.dumps(expected, indent=2, allow_nan=False) + '\n').encode()
+            sidecars[str(rel)] = dict(original_json_sha256=hashlib.sha256(original).hexdigest(),
+                                      repaired_json_sha256=sha(sidecar))
+        return dict(phase_encoding=phase, philips_nfq=timing, sidecars=sidecars)
 
 
 def _verify_dicom(directory, row):
@@ -174,7 +200,7 @@ def _series_directory(dataset, run):
     return (Path(run['original']) if 'participant_files' in run else dataset) / EVIDENCE
 
 
-def verify_conversion(dataset, receipt):
+def verify_conversion(dataset, receipt, *, replayed=None):
     directory = dataset / EVIDENCE
     run = conversion_record(dataset)
     if not run:
@@ -210,7 +236,8 @@ def verify_conversion(dataset, receipt):
             raise ValueError('Unexpected selection or repair records for Step 3 images.')
         evidence = (_evidence_rows(hashes) if 'participant_files' in run else
                     read(hashes, [*HASH_FIELDS, 'ORIGINAL_NIFTI', 'ORIGINAL_JSON_SHA256']))
-        selected = _selected_paths(dataset, proof_files(receipt), evidence)
+        proof = proof_files(receipt)
+        selected = _selected_paths(dataset, proof, evidence)
         if version == 2 and 'participant_files' not in run:
             _verify_participants(dataset, run, evidence)
         signatures = {}
@@ -224,6 +251,7 @@ def verify_conversion(dataset, receipt):
         audit = run['philips_nfq']
         # Re-read the Stage 1 NFQ row and reproduce the only allowed metadata change.
         philips_repairs(dataset, proof_files(receipt), [dict(r) for r in evidence], audit.get('path'), recorded=audit)
+    repairs = []
     for row in evidence:
         iid = image_id(row['SOURCE_IMAGE_ID'])
         output = dataset / row['BIDS_NIFTI']
@@ -248,9 +276,11 @@ def verify_conversion(dataset, receipt):
                 if paired_metadata(meta, source, source['matched_id']) != meta:
                     raise ValueError('Step 3 sidecar identity changed for I' + iid)
             elif version:
-                _verify_enrichment(directory, run, row, source, meta, version)
-            if 'participant_files' in run and not row['DICOM_MANIFEST_SHA256'] and provenance is not None:
-                raise ValueError('Missing Step 2 DICOM evidence for I' + iid)
+                expected = _verify_enrichment(directory, run, row, source, meta, version)
+                if json.dumps(expected, sort_keys=True, allow_nan=False) != json.dumps(meta, sort_keys=True, allow_nan=False):
+                    if 'participant_files' not in run or row['MODALITY'] != 'EPI':
+                        raise ValueError('BIDS sidecar differs from the verified Step 3 fields for I' + iid)
+                    repairs.append((row, expected, sidecar))
             # A reused T1w gets a distinct BIDS JSON for each matched BOLD.
             signature = (row['NIFTI_SHA256'], row['ORIGINAL_JSON_SHA256'], row['DICOM_MANIFEST_SHA256'])
             if version != 2:
@@ -268,9 +298,14 @@ def verify_conversion(dataset, receipt):
                 raise ValueError('Original-to-BIDS image changed for I' + iid)
             if not row['DICOM_MANIFEST_SHA256']:
                 continue  # An externally prepared Original pair has no DICOM instance manifest.
-        if portable or (participant_input and provenance is None and not row['DICOM_MANIFEST_SHA256']):
+        if portable or (participant_input and not row['DICOM_MANIFEST_SHA256'] and
+                        ('participant_files' in run or provenance is None)):
             continue
         _verify_dicom(_series_directory(dataset, run), row)
+    if repairs:
+        report = _verify_repairs(dataset, proof, repairs)
+        if replayed is not None:
+            replayed.update(report)
     return hashes
 
 
@@ -300,14 +335,53 @@ def _repair_sources(direction, timing, proof):
     return sources
 
 
-def prepare_metadata(dataset, proof, hashes, out, *, philips_nfq=None):
-    """Stage verified sidecar changes outside BIDS, including missing acquisition UIDs."""
+def _replace(path, content):
+    """Publish a complete JSON file on the same filesystem as its destination."""
+    with NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+        pending = Path(tmp.name)
+        try:
+            tmp.write(content)
+            tmp.close()
+            pending.replace(path)
+        finally:
+            pending.unlink(missing_ok=True)
+
+
+def _publish_sidecars(dataset, hashes, staged, changes, rollback):
+    """Keep the mapping's file fingerprints in sync with the image-level JSON."""
+    updates = {}
+    for name, digests in changes.items():
+        path = dataset / name
+        updates[path] = (digests['original_json_sha256'], (staged / name).read_bytes())
+    for path in hashes:
+        data = read_participant(path)
+        touched = False
+        for session in data['Sessions']:
+            for role in ROLES:
+                scan = session[role]
+                name = scan['BIDSStem'] + '.json'
+                if name in changes:
+                    scan['BIDSJSONSHA256'] = changes[name]['repaired_json_sha256']
+                    touched = True
+        if touched:
+            updates[path] = (sha(path), (json.dumps(data, indent=2, allow_nan=False) + '\n').encode())
+    for path, (digest, content) in updates.items():
+        original = path.read_bytes()
+        if path.resolve() != path or hashlib.sha256(original).hexdigest() != digest:
+            raise ValueError(f'Changed file during metadata publication: {path}')
+        _replace(path, content)
+        rollback.callback(_replace, path, original)
+
+
+def prepare_metadata(dataset, proof, hashes, out, *, philips_nfq=None, rollback=None, replayed=None):
+    """Stage repairs, then update the image sidecars for current Step 3 datasets."""
     dataset, out = Path(dataset).resolve(), Path(out).resolve()
     if out.is_relative_to(dataset) or dataset.is_relative_to(out):
         raise ValueError('Keep preparation outputs separate from the BIDS dataset.')
     evidence = _evidence_rows(hashes)
     records = [r for r in evidence if r['MODALITY'] == 'EPI']
     run = conversion_record(dataset)
+    inplace = 'participant_files' in run and not run.get('portable')
     participant_input = run.get('source_layout') in ('Copied', 'Renamed')
     enriched = participant_input and run.get('sidecar_fields_version') in (1, 2)
     staged = evidence if enriched else records
@@ -351,7 +425,6 @@ def prepare_metadata(dataset, proof, hashes, out, *, philips_nfq=None):
                     record['CONVERTED_JSON_SHA256'] = sha(copy)
         direction = phase_repairs(stage, stage / EVIDENCE, proof, records, images_root=dataset)
         timing = philips_repairs(stage, proof, records, philips_nfq, images_root=dataset)
-        tables = _repair_sources(direction, timing, proof)
         changed = {}
         for record in staged:
             rel = Path(record['BIDS_NIFTI']).with_suffix('').with_suffix('.json')
@@ -360,15 +433,29 @@ def prepare_metadata(dataset, proof, hashes, out, *, philips_nfq=None):
                 continue
             if sha(stage / rel) != after or sha(dataset / rel) != before:
                 raise ValueError('Sidecar changed during preparation.')
-            (publish / rel).parent.mkdir(parents=True, exist_ok=True)
-            (stage / rel).rename(publish / rel)
-            prepared[dataset / rel] = target / rel
+            if not inplace:
+                (publish / rel).parent.mkdir(parents=True, exist_ok=True)
+                (stage / rel).rename(publish / rel)
+                prepared[dataset / rel] = target / rel
             changed[str(rel)] = dict(original_json_sha256=before, repaired_json_sha256=after)
-        report = dict(bids_root=str(dataset), phase_encoding=direction, philips_nfq=timing, sidecars=changed)
+        report = dict(bids_root=str(dataset), phase_encoding=direction, philips_nfq=timing, sidecars=dict(changed))
+        if replayed:
+            # A fresh binding must retain the origin of previously repaired values.
+            report['sidecars'].update(replayed['sidecars'])
+            for key in ('phase_encoding', 'philips_nfq'):
+                previous = replayed[key]
+                if previous and previous['repairs']:
+                    if report[key]:
+                        report[key]['repairs'].update(previous['repairs'])
+                    else:
+                        report[key] = previous
+        tables = _repair_sources(report['phase_encoding'], report['philips_nfq'], proof)
         conversion.save(publish / 'preparation.json', report)
         expected = {p.relative_to(publish): sha(p) for p in publish.rglob('*') if p.is_file()}
         if not target.exists() and not target.is_symlink():
             publish.rename(target)
+            if rollback is not None:
+                rollback.callback(shutil.rmtree, target)
         _check_files(target, expected)
         sources = {'preparation_0': target / 'preparation.json'}
         if participant_input and not run.get('portable'):
@@ -384,4 +471,10 @@ def prepare_metadata(dataset, proof, hashes, out, *, philips_nfq=None):
         for n, (raw, updated) in enumerate(prepared.items()):
             sources[f'original_json_{n}'] = raw
             sources[f'prepared_json_{n}'] = updated
+        if inplace:
+            with ExitStack() as local:
+                _publish_sidecars(dataset, hashes, stage, changed, rollback or local)
+                local.pop_all()
+            for n, rel in enumerate(originals):
+                sources[f'original_json_{n}'] = dataset / rel
     return prepared, sources

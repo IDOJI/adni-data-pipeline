@@ -31,16 +31,11 @@ def make_batch(tmp, iid, *, separate=False):
     write(tables / 'MAYO_GO2.csv', [mayo_phase_row(iid, 'PA')])
     cli('🔴01-selection/code/01_00_select_scans.py', study)
     cli('🔴03-bids/code/02_00_prepare_bids.py', study)
-    if separate:
-        # The original study and all source paths are offline during preparation and review.
-        offline = study.rename(work / 'offline inputs')
-        study.mkdir()
-        (offline / STEP3_DIR).rename(study / STEP3_DIR)
     prepare = '🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py'
     cli(prepare, study)
     if separate:
         cli(prepare, study)
-        assert not (study / 'Step01_selection').exists() and not (study / STEP2_DIR).exists()
+        assert not (study / STEP3_DIR / 'adni_verification.json').exists()
     receipt = study / 'Step04A_preparation/binding/07.binding-receipt.json'
     plan, = json.loads((receipt.parent / '05.execution-plans.json').read_text())
     if separate:
@@ -97,10 +92,10 @@ def test_merged_export_is_limited_to_eligible_runs(tmp_path, workspace):
             # A stale conversion must not become the source for a relocated dataset.
             (study / 'nifti_from_dicom/999_S_9999/EPI').mkdir(parents=True)
             if iid == '200':
-                record = study / STEP3_DIR / 'adni_verification.json'
+                record = study / 'Step01_selection/images/07.run-manifest.json'
                 saved = record.read_bytes()
                 record.write_bytes(saved + b' ')
-                assert 'verification record changed' in archive('pack', study, '--output', target, fail=True)
+                assert 'changed' in archive('pack', study, '--output', target, fail=True)
                 record.write_bytes(saved)
         archive('pack', study, '--output', target)
         archive('verify', target)

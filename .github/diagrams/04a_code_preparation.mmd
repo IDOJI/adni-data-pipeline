@@ -17,7 +17,7 @@ config:
 ---
 flowchart TB
     Input("<b>BIDS dataset</b><br/>Step 3 BOLD, T1w and conversion evidence")
-    Repair("<b>Recover missing metadata</b><br/>Phase and timing from Step 3 records")
+    Repair("<b>Recover missing metadata</b><br/>Phase and timing from Step 1 QC")
     Bind("<b>Bind and verify</b><br/>Check identity, headers and hashes")
     Ready("<b>Ready pairs</b><br/>Report PREPROCESSING_READY")
     Hold("<b>Hold for review</b><br/>Missing or conflicting evidence")

@@ -214,7 +214,7 @@ class Cohort:
             validate_archive_participant(data, participant, info, hashes)
             validate_sidecars(participant, self.metadata)
             if 'step4a' in data:
-                validate_inputs(data['step4a'], participant, hashes[mapping_name])
+                validate_inputs(data['step4a'], participant, hashes[mapping_name], self.metadata)
                 self.inputs.append((data['step4a'], tuple(participant['Sessions'])))
         elif 'step4a' in data:
             raise ValueError(f'Missing participant mapping for Step 4A: {subject}.')
