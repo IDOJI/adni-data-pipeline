@@ -14,7 +14,7 @@
 
 ## 🟩 [01_00_select_scans.py](01_00_select_scans.py)
 
-Read both collections and the ADNI tables from the study folder. Run source QC before selecting pairs. On a rerun, verify the existing receipts.
+Read both collections and the ADNI tables from the study folder. Run source QC before selecting pairs. On a rerun, verify the existing receipts. Step 2 reads the run manifest and carries the verified pair decisions and QC evidence forward to Step 3.
 
 <a id="script-01-01"></a>
 

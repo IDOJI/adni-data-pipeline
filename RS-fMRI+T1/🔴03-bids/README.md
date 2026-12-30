@@ -81,6 +81,7 @@ $ADNI_WORK_DIR/
 └── Step03/
     ├── .bidsignore                     # Excludes pipeline records from BIDS validation
     ├── dataset_description.json        # Records the dataset name, BIDS version and generator
+    ├── adni_verification.json          # When verified selection and QC records are available
     ├── README                          # Summarizes the dataset and points to participant mappings
     ├── sub-999S0001/
     │   ├── sub-999S0001_mapping.json
@@ -105,6 +106,12 @@ $ADNI_WORK_DIR/
 ```
 
 Each `sub-<id>_mapping.json` lists that participant’s sessions, batch names, original and BIDS file paths, and hashes. `.bidsignore` excludes these mappings from BIDS validation.
+
+**Verification records**
+
+Keep the complete Step 3 folder together. `adni_verification.json` stores the participant mapping hashes, pair decisions, scan ages and QC evidence used from Step 4A onward. `dataset_description.json` records its SHA-256 hash. The original paths below document where the scans came from.
+
+Current Step 2 conversions carry the verified records. For earlier conversions and standalone NIfTI files, Step 3 can read the recorded selection or the study’s selection folder. Without verified records, Step 3 can organize images but Step 4A cannot approve them. Rebuild Step 3 in a fresh folder with the records available.
 
 ### 🟨 JSON
 

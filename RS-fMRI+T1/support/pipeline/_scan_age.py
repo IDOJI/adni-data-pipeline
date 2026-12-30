@@ -15,6 +15,17 @@ AGE_FIELDS = ('PTID', 'IMAGE_ID', 'MRI_STUDY_DATE', 'Age', 'Phase', 'SERIES_UID'
 def write_scan_ages(study, target):
     """Write original selected EPI age evidence, with source row provenance."""
     receipt_path, proof = selection_receipt(Path(study), study_selection(Path(study)))
+    if 'ages' in proof['outputs']:
+        rows = read(proof['outputs']['ages']['path'], AGE_FIELDS)
+    else:
+        rows = selected_ages(receipt_path, proof)
+    target = Path(target)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    _write_fixed(target, rows, AGE_FIELDS)
+    return target
+
+
+def selected_ages(receipt_path, proof):
     input_paths = [receipt_path, *[m['path'] for group in ('inputs', 'outputs') for m in proof[group].values()]]
     hashes = snapshot(input_paths)
     for group in ('inputs', 'outputs'):
@@ -37,12 +48,8 @@ def write_scan_ages(study, target):
                          row['SEARCH_PHASE'], series[key], row['SOURCE_FILE'], row['SOURCE_ROW']))))
     if {tuple(row[k] for k in AGE_FIELDS[:3]) for row in rows} != set(series):
         raise ValueError('Missing collection row for a selected EPI.')
-    target = Path(target)
-    target.parent.mkdir(parents=True, exist_ok=True)
     unchanged(hashes)
-    _write_fixed(target, rows, AGE_FIELDS)
-    unchanged(hashes)
-    return target
+    return rows
 
 
 def merged_inputs(study, folder, *, need_age=True, need_qc=True):

@@ -1,6 +1,6 @@
 # Choosing an fMRIPrep profile
 
-Use the **sessionwise profile** for the [Step 1 selection](../../../🔴01-selection/docs/01_03_pair_epi_t1w.md) and [Step 4A verified pairs](../../a-preparation/docs/02_08_verify_image_pairs.md). The volume-only pilot has a separate input layout, output space and denoising model.
+Use the **sessionwise profile** for [Step 4A verified pairs](../../a-preparation/docs/02_08_verify_image_pairs.md). The volume-only pilot has a separate input layout, output space and denoising model.
 
 | Need | Workflow | Where to look |
 |---|---|---|

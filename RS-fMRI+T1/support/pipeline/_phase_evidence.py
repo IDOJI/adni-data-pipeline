@@ -91,16 +91,27 @@ def resolve_direction(nifti, meta, record, mayo, mriqc, *, comparing=False):
                 direction=phase_axis(nifti, meta, direction, check_axis=not comparing))
 
 
-def compare_directions(plans, proof, repairs):
-    """Compare the bound BOLD JSON with an independently mapped Mayo direction, once per pair."""
+def direction_rows(proof, ids):
+    record = proof['inputs'].get('verification')
+    if record:
+        data = json.loads(Path(record['path']).read_text())
+        phase = data['phase']
+        return (data['phase_sources'] if phase else {}, {},
+                defaultdict(list, phase.get('GO2_QC', {})), defaultdict(list, phase.get('MRIQC', {})))
     tables = source_tables(proof)
     hashes = {table['path']: table['sha256'] for table in tables.values()}
-    if tables:
-        unchanged(hashes)
-        ids = {plan['epi_image_id'] for plan in plans}
-        mayo = selected_source_rows(tables['GO2_QC']['path'], 'loni_image', ids)
-        mriqc = selected_source_rows(tables['MRIQC']['path'], 'image_id', ids)
-        unchanged(hashes)
+    if not tables or any(not Path(path).is_file() for path in hashes):
+        return {}, {}, {}, {}
+    unchanged(hashes)
+    mayo = selected_source_rows(tables['GO2_QC']['path'], 'loni_image', ids)
+    mriqc = selected_source_rows(tables['MRIQC']['path'], 'image_id', ids)
+    unchanged(hashes)
+    return tables, hashes, mayo, mriqc
+
+
+def compare_directions(plans, proof, repairs):
+    """Compare the bound BOLD JSON with an independently mapped Mayo direction, once per pair."""
+    tables, _, mayo, mriqc = direction_rows(proof, {p['epi_image_id'] for p in plans})
     checks = {}
     for plan in plans:
         epi, iid = plan['epi'], plan['epi_image_id']

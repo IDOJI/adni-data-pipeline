@@ -7,7 +7,7 @@ import nibabel as nib
 
 from support.pipeline._shared import sha, unchanged
 from support.pipeline._phase_evidence import (
-    compare_directions, phase_axis, resolve_direction, selected_source_rows, source_tables,
+    compare_directions, phase_axis, resolve_direction, direction_rows, source_tables,
 )
 
 
@@ -38,17 +38,11 @@ def phase_repairs(dataset, evidence, proof, records, *, recorded=None, timing=No
             candidates[iid] = (record, nifti, sidecar, backup, raw, meta)
     if not candidates and recorded is None:
         return None
-    tables = source_tables(proof)
+    tables, hashes, mayo, mriqc = direction_rows(proof, candidates)
     if not tables:
         if recorded is not None:
-            raise ValueError('Recorded phase-encoding repair has no Step 1 Mayo QC source.')
+            raise ValueError('Recorded phase-encoding repair has no Mayo QC source.')
         return None
-    hashes = {table['path']: table['sha256'] for table in tables.values()}
-    if recorded is None and any(not Path(path).is_file() for path in hashes):
-        return dict(sources=tables, repairs={}, unresolved={iid: 'Step 1 QC table unavailable.' for iid in candidates})
-    unchanged(hashes)
-    mayo = selected_source_rows(tables['GO2_QC']['path'], 'loni_image', candidates)
-    mriqc = selected_source_rows(tables['MRIQC']['path'], 'image_id', candidates)
     repairs, unresolved = {}, {}
     for iid, (record, nifti, sidecar, backup, raw, meta) in candidates.items():
         try:

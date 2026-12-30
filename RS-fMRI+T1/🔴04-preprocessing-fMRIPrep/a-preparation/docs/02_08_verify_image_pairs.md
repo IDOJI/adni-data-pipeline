@@ -2,7 +2,11 @@
 
 ## Bind an existing dataset
 
-Use the [Step 1 selection receipt](../../../🔴01-selection/docs/01_00_select_scans.md#keep-the-selection-reproducible) and the original conversion records. For an external dataset without a pipeline conversion receipt, supply an independent CSV that links each original image to its converted NIfTI hash.
+For a current Step 3 dataset, pass `--bids` with the complete folder. Step 4A reads the participant mappings and `adni_verification.json` there. If the verification record is missing, [rebuild Step 3](../../../🔴03-bids/README.md#run) with the verified selection and QC evidence.
+
+### External datasets without participant mappings
+
+Provide the [selection receipt](../../../🔴01-selection/docs/01_00_select_scans.md#keep-the-selection-reproducible) and independent conversion hashes.
 
 ```sh
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
@@ -12,7 +16,7 @@ Use the [Step 1 selection receipt](../../../🔴01-selection/docs/01_00_select_s
 
 The CSV needs `SOURCE_PTID`, `STUDY_DATE`, `MODALITY`, `SOURCE_IMAGE_ID` and `NIFTI_SHA256`. Keep it outside BIDS. Use `--selection` for a receipt stored elsewhere.
 
-For a paired Step 3 conversion, pass `--bids` alone to use its conversion records and enable automatic recovery. External datasets need complete sidecars for verification.
+External datasets need complete sidecars for verification.
 
 ## Locate the binding
 

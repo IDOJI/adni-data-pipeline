@@ -6,7 +6,7 @@ Recover missing BOLD metadata from verified sources and decide which BOLD–T1w 
 
 ## 🟩 Input
 
-The [Step 3 BIDS dataset](../../🔴03-bids/README.md#output) with each participant’s mapping, the [Step 2 original JSON files](../../🔴02-dicom-to-nifti/README.md#output) and the [Step 1 selection and source QC](../../🔴01-selection/README.md#output).
+The complete [Step 3 BIDS dataset](../../🔴03-bids/README.md#output), including the BOLD and T1w files, participant mappings, `dataset_description.json` and `adni_verification.json`.
 
 <a id="run"></a>
 
@@ -35,7 +35,7 @@ STEP_NAME="Step04A"
 
 ## 🟩 Output
 
-Keep `07.binding-receipt.json` in the binding folder printed by Step 4A (`Step04A/binding/` by default).
+Keep the Step 3 dataset and the entire binding folder (`Step04A/binding/` by default) in place. Step 4B reads `07.binding-receipt.json` and rechecks the files it lists.
 
 ### 🟨 Check pair readiness
 

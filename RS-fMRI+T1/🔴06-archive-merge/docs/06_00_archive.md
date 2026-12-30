@@ -22,14 +22,14 @@ ARCHIVE="$REPO/RS-fMRI+T1/🔴06-archive-merge/code/06_00_archive.py"
 "$PYTHON" "$ARCHIVE" pack "$ADNI_WORK_DIR" --output "$ARCHIVE_DIR"
 ```
 
-Pass the study folder to pack the BIDS dataset and the Step 2 inputs listed in the participant mappings. For a custom Step 2 folder before BIDS conversion, pass its path with `--original`. You can also pass either step folder when both are present. Earlier studies can use `Step2_dcm to nifti/` and `Step3_bids/` or `nifti_from_dicom/` and `bids/`. For external inputs append `--original "/path/to/participant-folders"` or `--bids "/path/to/bound-bids"` to both commands. Temporary work directories are omitted by default. The optional `--include-work` requires local files and links that resolve inside the study. Keep licenses, the XCP-D TemplateFlow cache, DICOM collections and clinical source tables separately.
+Pass the study folder to pack the BIDS dataset and downstream results. A complete Step 3 dataset can be archived without Step 2. If the original folder is available locally, the archive also verifies and includes its files. For a custom Step 2 folder before BIDS conversion, pass its path with `--original`. You can also pass the verified Step 3 folder directly, or either step folder when both are present. Earlier studies can use `Step2_dcm to nifti/` and `Step3_bids/` or `nifti_from_dicom/` and `bids/`. For external inputs append `--original "/path/to/participant-folders"` or `--bids "/path/to/bound-bids"` to both commands. Temporary work directories are omitted by default. The optional `--include-work` requires local files and links that resolve inside the study. Keep licenses, the XCP-D TemplateFlow cache, DICOM collections and clinical source tables separately.
 
 <a id="batch-records"></a>
 
 ## 🟩 Keep one archive set per batch
 
 - **One ZIP per participant** contains the available Step 2 originals under `original/<PTID>/`, BIDS sessions under `bids/sub-…/`, its individual mapping at `bids/sub-<id>/sub-<id>_mapping.json`, `metadata/batch_metadata.json`, Step 4A corrections and results. Its `manifest.json` lists paths, sizes and SHA-256 hashes. Identical files share one ZIP member. The merge command restores independent copies.
-- **One `cohort_metadata.zip` per batch** keeps batch configuration and QC evidence. Each participant ZIP holds that participant’s original JSON files and BIDS mapping.
+- **One `cohort_metadata.zip` per batch** keeps batch configuration and QC evidence. Each participant ZIP holds the participant’s BIDS mapping and any available original JSON files.
 - **Keep `archive-index.json`, `batch_metadata.json` and `processing_master.xlsx`** with all ZIPs. The index verifies the set. The batch record stores software versions, processing settings, seeds, atlases and dates when available. The workbook includes held and failed participants.
 
 The participant mapping records sessions, IDs, relative original and BIDS stems, hashes and BatchID. Resume unfinished work in the original study.

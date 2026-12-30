@@ -1,8 +1,12 @@
 # 🟥 Step 3 · EPI–T1w pairing rules
 
+## Use the recorded pairs
+
+Step 3 verifies the hash of `sourcedata/conversion/pair-records.json` and checks the participant, modality, Image ID and acquisition date against the files. It keeps the selected EPI–T1w pairs, including pairs acquired on different days. The [Step 3 verification record](../README.md#output) preserves those decisions for Step 4A.
+
 ## Pair scans by filename
 
-Step 3 pairs each participant’s EPI and T1w scans using the acquisition dates in the Step 2 filenames.
+When no verified selection is available, Step 3 can still organize images using the acquisition dates in the filenames. These rules alone cannot approve scans for preprocessing.
 
 - **One T1w** pairs with every EPI for that participant, even across dates.
 - **Multiple T1w scans** must have distinct dates. Each EPI pairs with the T1w acquired on the same day. Several EPIs can share that T1w.
@@ -12,7 +16,7 @@ For example, if the EPIs are from January 1 and 3 and the T1w scans are from Jan
 
 ## When pairing stops
 
-Step 3 stops if either scan type is missing, two T1w scans share a date or any scans remain unmatched.
+Step 3 stops if the files disagree with the verified selection. When pairing by filename, it stops if either scan type is missing, two T1w scans share a date or any scans remain unmatched.
 
 Each NIfTI image needs a JSON file with the same filename stem. The filename must match the participant and scan folders. Step 3 also stops if the JSON conflicts with the scan identity, date, task or paired Image ID.
 

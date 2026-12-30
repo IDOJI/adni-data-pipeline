@@ -7,7 +7,8 @@ import os
 from pathlib import Path
 
 from support.pipeline._shared import write
-from support.pipeline._participant_metadata import MAPPING_IGNORE, mapping_path, session_identity, validate_participant
+from support.pipeline._participant_metadata import (MAPPING_IGNORE, VERIFICATION, mapping_path, session_identity,
+                                                    validate_participant)
 from support.pipeline._scan_contract import MAPPING_FIELDS, image_id
 from support.start._derivatives import report_index
 from support.workflow._archive_batch import check_preprocessing
@@ -18,6 +19,8 @@ from support.workflow._study_archive import OPTIONAL_BIDS_FILES, check_pair, mas
 
 PARTICIPANT_BATCH = 'metadata/batch_metadata.json'
 SHARED_BATCH = 'evidence/batch_metadata.json'
+VERIFICATION_RECORD = 'evidence/bids/' + VERIFICATION
+DESCRIPTION = 'bids/dataset_description.json'
 
 
 def target(batch, data, name):
@@ -115,7 +118,7 @@ class Cohort:
         if self.report_records is None:
             self.report_records = self.report_files(data)
         # Verify the same JSON identities in verify mode without extracting scan payloads.
-        json_names = [name for name in names if name in (PARTICIPANT_BATCH, SHARED_BATCH)
+        json_names = [name for name in names if name in (PARTICIPANT_BATCH, SHARED_BATCH, DESCRIPTION, VERIFICATION_RECORD)
                       or (name.startswith(('bids/sourcedata/', 'bids/sub-')) and name.endswith('.json'))]
         if json_names:
             require(data['files'][json_names[0]]['size'] <= 256 * 1024 * 1024, 'Archive metadata exceeds size limit.')
@@ -266,6 +269,8 @@ class Cohort:
             participants = []
             shared = None
             batch_info = {}
+            descriptions, mappings = {}, {}
+            verification = None
             self.report_copies = set()
             for path in archives(source):
                 self.metadata = {}
@@ -275,12 +280,30 @@ class Cohort:
                 if data['subject'] == SHARED:
                     shared = data
                     shared_info = data['files'].get(SHARED_BATCH, {}).get('sha256')
+                    verification = self.metadata.get(VERIFICATION_RECORD)
                 else:
                     participants.append(data['subject'])
                     batch_info[data['subject']] = data['files'].get(PARTICIPANT_BATCH, {}).get('sha256')
+                    sub = data['bids_subject']
+                    if sub:
+                        description = self.metadata[DESCRIPTION]
+                        require(isinstance(description, dict), 'Invalid BIDS description.')
+                        descriptions[sub] = description.get('ADNIVerificationSHA256')
+                        mapping = 'bids/' + mapping_path(sub).as_posix()
+                        if mapping in data['files']:
+                            mappings[sub] = data['files'][mapping]['sha256']
+                    if data.get('bids_only'):
+                        require(sub in mappings and descriptions[sub], 'Missing verification for BIDS-only archive.')
                 print(f'Verified {path.name} ({len(data["files"])} paths)', flush=True)
             if shared:
                 require(sorted(participants) == shared['subjects'], 'Shared and participant inventories disagree.')
+                if VERIFICATION_RECORD in shared['files'] or any(value is not None for value in descriptions.values()):
+                    digest_value = shared['files'].get(VERIFICATION_RECORD, {}).get('sha256')
+                    require(digest_value and descriptions and all(h == digest_value for h in descriptions.values()),
+                            'BIDS descriptions disagree with the shared verification record.')
+                    require(isinstance(verification, dict) and verification.get('version') == 1
+                            and mappings.keys() == descriptions.keys() and verification.get('mappings') == mappings,
+                            'Participant mappings disagree with the shared verification record.')
                 if source.is_dir():
                     index = json.loads((source / INDEX).read_text())
                     require(index.get('batch_sha256') == shared_info, 'Indexed and shared batch metadata disagree.')
@@ -315,6 +338,7 @@ class Cohort:
             path.parent.mkdir(parents=True, exist_ok=True)
             info = dict(info, Name='Merged ADNI study' if rel.startswith('bids/') else info['Name'])
             info.pop('DatasetLinks', None)
+            info.pop('ADNIVerificationSHA256', None)
             if rel.startswith('derivatives/'):
                 info['DatasetType'] = 'derivative'
                 if bids_count:

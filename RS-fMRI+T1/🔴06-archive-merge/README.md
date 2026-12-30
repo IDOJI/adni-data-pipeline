@@ -6,7 +6,7 @@ Save each batch as verified participant ZIPs and combine the batches before coho
 
 ## 🟩 Input
 
-Completed Step 5 studies. Use a different `ADNI_WORK_DIR` for each batch during Steps 1–5. A single study can go directly to [Step 7](../🔴07-quality-control/README.md).
+Completed Step 5 studies. Use a different `ADNI_WORK_DIR` for each batch during Steps 1–5. Each batch can be archived with its Step 3 dataset and downstream results even when the original acquisition folders are offline. A single study can go directly to [Step 7](../🔴07-quality-control/README.md).
 
 <a id="run"></a>
 

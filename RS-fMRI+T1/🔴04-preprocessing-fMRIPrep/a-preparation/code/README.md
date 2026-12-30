@@ -15,13 +15,13 @@
 
 ## 🟩 [03_00_prepare.py](03_00_prepare.py)
 
-Read the Step 1 selection and Step 3 BIDS evidence, recover supported metadata and record a decision for every pair.
+Read the Step 3 participant mappings and verification records. Recover supported metadata and write a readiness decision for every pair. Step 4B reads `07.binding-receipt.json`.
 
 <a id="script-02-29"></a>
 
 ## 🟩 [_02_29_prepare_metadata.py](_02_29_prepare_metadata.py)
 
-Check original and enriched JSON hashes. Write verified corrections under `metadata/` in the binding folder.
+Check the BIDS file hashes and reciprocal Image IDs. Write verified corrections under `metadata/` in the binding folder.
 
 <a id="script-02-28"></a>
 
@@ -57,4 +57,4 @@ Parse the NFQ timing values and normalize series identifiers for the recovery ch
 
 ## 🟩 [02_19_validate_handoff.py](02_19_validate_handoff.py)
 
-Check retained BOLD visits and export MRIQC lists. The optional source QC check matches each EPI to the Step 1 records.
+Check retained BOLD visits and export MRIQC lists. The optional source QC check matches each EPI to its recorded grade.

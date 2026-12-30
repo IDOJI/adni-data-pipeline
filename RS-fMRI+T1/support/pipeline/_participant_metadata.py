@@ -2,7 +2,7 @@
 import re
 from pathlib import Path
 
-from support.pipeline._shared import read_json
+from support.pipeline._shared import read_json, sha
 from support.pipeline._scan_contract import (PARTICIPANT, bids_metadata, image_id, original_stem,
                                              pair_session_id, pair_stem, scan_date)
 
@@ -199,3 +199,77 @@ def participant_source(dataset):
                 raise ValueError('Participant records refer to different Step 2 inputs.')
             selected = current
     return selected
+
+
+VERIFICATION = 'adni_verification.json'
+
+
+def selection_records(receipt):
+    """Keep the selected acquisitions and verified QC evidence needed after conversion."""
+    from support.pipeline._shared import proof_files, read, sha, unchanged, verify_bundle
+    from support.pipeline._scan_contract import VERSION, selected_rows, pair_mapping
+    from support.pipeline._phase_evidence import selected_source_rows, source_tables
+    from support.pipeline._qc_tables import timing_sources, timing_index
+    from support.pipeline._scan_age import selected_ages
+
+    digest = sha(receipt)
+    proof = proof_files(receipt)
+    if proof.get('kind') != VERSION or 'epi' not in proof['outputs']:
+        return None
+    images = selected_rows(proof)
+    pairs = pair_mapping(proof, images)
+    epis = read(proof['outputs']['epi']['path'])
+    ids = {r['IMAGE_ID'] for r in images if r['MODALITY'] == 'EPI'}
+    registry = proof['inputs'].get('source_qc_receipt')
+    if not registry:
+        return None
+    folder = Path(registry['path']).parent
+    artifact = verify_bundle(folder, 'source_qc_v1')
+    if 'image_qc.tsv' not in artifact['outputs_sha256']:
+        raise ValueError('Missing verified image QC table.')
+    quality = [r for r in read(folder / 'image_qc.tsv') if r['IMAGE_ID'] in ids]
+    ages = selected_ages(receipt, proof)
+    phase = {}
+    tables = source_tables(proof)
+    paths, mriqc, audit, hashes = timing_sources(proof, None)
+    hashes.update(paths)
+    phase_hashes = {t['path']: t['sha256'] for t in tables.values()}
+    if tables and all(Path(t['path']).is_file() for t in tables.values()):
+        for role, field in [('GO2_QC', 'loni_image'), ('MRIQC', 'image_id')]:
+            phase[role] = selected_source_rows(tables[role]['path'], field, ids)
+    timing = {}
+    if paths and all(Path(path).is_file() for path in hashes):
+        records = [dict(MODALITY='EPI', SERIES_UID=r['SERIES_UID'], SOURCE_IMAGE_ID=r['IMAGE_ID'])
+                   for r in images if r['MODALITY'] == 'EPI']
+        spine, candidates, holds, rows = timing_index(paths, mriqc, audit, records)
+        for iid in sorted(ids):
+            matches = [[path, number, method, rows[path, number]]
+                       for (path, number), method in candidates[iid].items()]
+            timing[iid] = dict(spine=spine.get(iid), held=bool(holds.get(iid)), matches=matches)
+    hashes.update(phase_hashes)
+    unchanged({path: value for path, value in hashes.items() if Path(path).is_file()})
+    proof_files(receipt)
+    unchanged({receipt: digest})
+    return dict(selection_sha256=digest, images=images, pairs=pairs, epi=epis, ages=ages, quality=quality,
+                phase=phase, phase_sources=tables, timing=timing, timing_sources=paths)
+
+
+def verification_record(dataset):
+    """Resolve only files inside the current dataset, even if the study has moved."""
+    description = dataset / 'dataset_description.json'
+    record = dataset / VERIFICATION
+    if description.resolve() != description or record.resolve() != record:
+        raise ValueError('Redirected Step 3 verification record.')
+    digest = read_json(description).get('ADNIVerificationSHA256')
+    if not record.is_file() or not digest:
+        raise ValueError('Missing Step 3 verification records. Rebuild BIDS with verified pair and QC records.')
+    data = read_json(record)
+    if sha(record) != digest or data.get('version') != 1:
+        raise ValueError('Step 3 verification record changed or unsupported.')
+    paths = mapping_files(dataset)
+    if any(p.resolve() != p for p in paths):
+        raise ValueError('Redirected Step 3 participant mapping.')
+    actual = {p.parent.name: sha(p) for p in paths}
+    if not actual or actual != data['mappings']:
+        raise ValueError('Step 3 participant mapping changed or missing.')
+    return data

@@ -12,7 +12,7 @@ Run MRIQC and fMRIPrep on BOLD–T1w pairs marked ready in Step 4A to produce qu
 
 ## 🟩 Run
 
-Use the same `BASE_DIR`. Set `STEP_NAME` before the first run and keep it for retries. Choose one command.
+Keep the Step 3 dataset and Step 4A binding folder in place. Use the same `BASE_DIR`. Set `STEP_NAME` before the first run and keep it for retries. Choose one command.
 
 ### 🟨 Keep temporary files (default)
 

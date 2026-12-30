@@ -17,6 +17,8 @@ def validate_archive_participant(data, participant, batch, hashes):
     pairs = {r['bids_session_id']: r for r in data['pairs']}
     require(len(pairs) == len(data['pairs']) and pairs.keys() == sessions.keys(),
             'Participant mapping and archived sessions disagree.')
+    if data.get('bids_only'):
+        require(not any(name.startswith('original/') for name in hashes), 'Unexpected original in BIDS-only archive.')
     expected_bids = set()
     for ses, session in sessions.items():
         row = pairs[ses]
@@ -29,6 +31,8 @@ def validate_archive_participant(data, participant, batch, hashes):
             original = 'original/' + scan['OriginalStem']
             bids = 'bids/' + scan['BIDSStem']
             for stem, sidecar in [(original, 'OriginalJSONSHA256'), (bids, 'BIDSJSONSHA256')]:
+                if stem == original and data.get('bids_only'):
+                    continue
                 for ext, field_name in [('.nii.gz', 'NiftiSHA256'), ('.json', sidecar)]:
                     name = stem + ext
                     require(hashes.get(name) == scan[field_name], f'Missing or conflicting image hash: {name}')
