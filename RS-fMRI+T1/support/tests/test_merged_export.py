@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import shutil
+from zipfile import ZipFile
 
 import pytest
 
@@ -118,6 +119,27 @@ def test_merged_export_is_limited_to_eligible_runs(tmp_path, workspace):
         cohort = dest
     mapping = json.loads((cohort / 'bids/sub-999S9999/sub-999S9999_mapping.json').read_text())
     assert {r['BatchID']: r['FMRI']['ImageID'] for r in mapping['Sessions']} == {'Batch_' + i: i for i in ids}
+    # Rebuild a fresh study from the selected ZIPs alone, without the shared archive or original paths.
+    selected = [folder / '999_S_9999.zip' for folder in sets[:2]]
+    for path, iid in zip(selected, ids):
+        with ZipFile(path) as bundle:
+            evidence = json.loads(bundle.read('manifest.json'))['step4a']
+        assert [row['EPI_IMAGE_ID'] for row in evidence['epi']] == [iid]
+        assert [row['IMAGE_ID'] for row in evidence['quality']] == [iid]
+    fresh = tmp_path / 'Reprocess visits'
+    archive('merge', *selected, '--reprocess', '--output', fresh)
+    assert not (fresh / '03-imaging').exists() and not (fresh / 'derivatives').exists()
+    bids = fresh / 'bids'
+    assert (bids / 'README').is_file() and (bids / '.bidsignore').is_file()
+    record = json.loads((bids / 'adni_verification.json').read_text())
+    assert set(record['sources']) == {'200', '201'}
+    assert record['sources']['200']['selection_sha256'] != record['sources']['201']['selection_sha256']
+    prepare = '🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py'
+    for _ in range(2):
+        cli(prepare, fresh, '--step-dir', fresh / 'Step04A')
+    plans = json.loads((fresh / 'Step04A/binding/05.execution-plans.json').read_text())
+    assert {(p['epi_image_id'], p['t1_image_id']) for p in plans} == {('200', '100'), ('201', '100')}
+    assert all(Path(p['epi']['BIDS_ROOT']) == bids for p in plans)
     out = dest / 'Approved exports'
     assert export(dest, '--step-dir', out).returncode != 0 and not (out / 'analysis').exists()
     assert export(dest, '--format', 'bids').returncode != 0

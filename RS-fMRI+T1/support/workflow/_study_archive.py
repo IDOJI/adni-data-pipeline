@@ -529,6 +529,11 @@ def pack_study(root, output, info, include_work, dry_run):
     with destination(output, [root, info[2] or root, *set(info[1].values())]) as stage:
         shared = populate(root, info, include_work)
         add_batch(stage, root, info[3], people, shared)
+        if info[1] and not info[4]:
+            from support.workflow._archive_inputs import add_inputs
+            add_inputs(next(iter(info[1].values())), people)
+            ready = sum('step4a' in bundle.meta for bundle in people.values())
+            print(f'Step 4A evidence included in {ready} of {len(people)} participant ZIPs.')
         if shared.meta.get('policy') and 'evidence/01-selection/source-qc/artifact.json' in shared.files:
             from support.pipeline._scan_age import write_scan_ages
             ages = stage / 'scan-age.tsv'

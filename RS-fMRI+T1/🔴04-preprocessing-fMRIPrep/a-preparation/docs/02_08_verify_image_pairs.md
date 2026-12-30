@@ -2,7 +2,7 @@
 
 ## Bind an existing dataset
 
-For a current Step 3 dataset, pass `--bids` with the complete folder. Step 4A reads the participant mappings and `adni_verification.json` there. If the verification record is missing, [rebuild Step 3](../../../🔴03-bids/README.md#run) with the verified selection and QC evidence.
+For a current Step 3 dataset or a [Step 6 reprocessing study](../../../🔴06-archive-merge/docs/06_00_archive.md#reprocess-from-participant-zips), pass `--bids` with the complete folder. Step 4A reads the participant mappings and `adni_verification.json` there. If the verification record is missing, rebuild the dataset from the verified source records.
 
 ### External datasets without participant mappings
 

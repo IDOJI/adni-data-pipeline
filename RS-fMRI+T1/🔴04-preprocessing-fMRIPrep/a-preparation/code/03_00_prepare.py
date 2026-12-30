@@ -111,8 +111,12 @@ def prepare(args):
             evidence = metadata.mapping_files(bids_root)
             paired = True
             receipt = bids_root / metadata.VERIFICATION
-            if args.mayo_qc and binding.sha(args.mayo_qc) != data['phase_sources'].get('GO2_QC', {}).get('sha256'):
-                raise ValueError('Expected the Mayo GO/2 QC table recorded by Step 1.')
+            if args.mayo_qc:
+                sources = ([item['phase_sources'] for item in data['sources'].values()]
+                           if data['version'] == 2 else [data['phase_sources']])
+                expected = {source.get('GO2_QC', {}).get('sha256') for source in sources}
+                if expected != {binding.sha(args.mayo_qc)}:
+                    raise ValueError('Expected the Mayo GO/2 QC table recorded by Step 1.')
             if args.philips_nfq and binding.sha(args.philips_nfq) not in data['timing_sources'].values():
                 raise ValueError('Philips timing table differs from the Step 1 QC input.')
         else:
