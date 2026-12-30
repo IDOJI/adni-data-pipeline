@@ -185,6 +185,29 @@ def compute_demand(plan, profile, free):
     return cpu, max(memory, min(mem_estimate, int(free['memory'])))
 
 
+def automatic_quota(stage, pending, limit, cpus, gib, free, max_memory_gib):
+    """Size the first wave from current resources, including a viable minimum for a waiting plan."""
+    if cpus < 1:
+        raise ValueError('Imaging needs an allocation of at least one full CPU.')
+    if gib < resources.MIN_MEMORY_GIB:
+        raise ValueError(f'Imaging needs at least {resources.MIN_MEMORY_GIB} GiB after headroom and allocation caps.')
+    sizing_cpu = min(cpus, int(free['cpu'])) if free['cpu'] >= 1 else cpus
+    sizing_gib = min(gib, int(free['memory'] // GIB))
+    if sizing_gib < resources.MIN_MEMORY_GIB:
+        # Step 4B can start at the minimum as soon as RAM becomes available.
+        sizing_gib = resources.MIN_MEMORY_GIB if stage == 'preprocess' else gib
+    auto_jobs = min(limit, max(1, pending), max(1, sizing_cpu // resources.TARGET_BATCH_CPUS),
+                    max(1, sizing_gib // BATCH_MEMORY_GIB[stage]))
+    auto_jobs = resources.balanced_jobs(sizing_cpu, auto_jobs)
+    job_cpu = sizing_cpu // auto_jobs
+    job_gib = sizing_gib // auto_jobs
+    if max_memory_gib is not None:
+        job_gib = min(resources.MAX_JOB_MEMORY_GIB, job_gib)
+        if auto_jobs > 1:
+            job_gib = min(job_gib, BATCH_MEMORY_GIB[stage])
+    return job_cpu, job_gib
+
+
 def allocate_stage(stage, folder, pending, *, max_cpus=None, max_memory_gib=None, max_jobs=None, jobs=None,
                    scratch=None, cache=None, fixed_resources=None, disk_floor_gib=20, scratch_gib_per_job=12):
     """Read-only plan. Frozen tool quotas survive re-planning on a different machine."""
@@ -220,25 +243,7 @@ def allocate_stage(stage, folder, pending, *, max_cpus=None, max_memory_gib=None
         if max_memory_gib is not None:
             job_gib = min(resources.MAX_JOB_MEMORY_GIB, job_gib)
     else:
-        if gib < resources.MIN_MEMORY_GIB:
-            raise ValueError(f'Imaging needs at least {resources.MIN_MEMORY_GIB} GiB after headroom and allocation caps.')
-        # Size a fresh job to current availability when one can run. Keep a
-        # feasible configuration for a blocked plan so it can report the cause.
-        sizing_cpu = max(1, min(cpus, int(free['cpu']))) if free['cpu'] >= 1 else cpus
-        sizing_gib = min(gib, int(free['memory'] // GIB))
-        if sizing_gib < resources.MIN_MEMORY_GIB:
-            sizing_gib = gib
-        auto_jobs = min(limit, max(1, pending), max(1, sizing_cpu // resources.TARGET_BATCH_CPUS),
-                        max(1, sizing_gib // BATCH_MEMORY_GIB[stage]))
-        auto_jobs = resources.balanced_jobs(sizing_cpu, auto_jobs)
-        job_cpu = sizing_cpu // auto_jobs
-        # For uncapped runs the target sizes determine concurrency.
-        # Divide the available budget across those workers, including any surplus.
-        job_gib = sizing_gib // auto_jobs
-        if max_memory_gib is not None:
-            job_gib = min(resources.MAX_JOB_MEMORY_GIB, job_gib)
-            if auto_jobs > 1:
-                job_gib = min(job_gib, BATCH_MEMORY_GIB[stage])
+        job_cpu, job_gib = automatic_quota(stage, pending, limit, cpus, gib, free, max_memory_gib)
     if type(job_cpu) is not int or type(job_gib) is not int or min(job_cpu, job_gib) < 1:
         raise ValueError('Invalid frozen imaging CPU or memory quota.')
     if job_cpu > cpus or job_gib > gib:
@@ -323,12 +328,14 @@ def release(lease):
 
 def run_jobs(stage, folder, items, plan, worker, *, max_cpus=None, max_memory_gib=None, max_jobs=None,
              scratch=None, cache=None, job_path=None, job_storage=None, profile_ok=lambda outcome: True,
-             progress=None):
-    """Remeasure before dispatch and leave running workers alone when pressure rises."""
+             progress=None, prepare_first=None):
+    """Remeasure before dispatch. For a new Step 4B run, save the quota at first admission."""
     started = time.monotonic()
     items = list(items)
     if not items:
         return []
+    if prepare_first is not None and (stage != 'preprocess' or plan.get('jobs') is not None):
+        raise ValueError('Only automatic preprocessing can defer its first allocation.')
     folder = Path(folder)
     target = folder / 'resources'
     target.mkdir(parents=True, exist_ok=True)
@@ -353,7 +360,10 @@ def run_jobs(stage, folder, items, plan, worker, *, max_cpus=None, max_memory_gi
     blocked = set()
     completed = validated = held = peak_active = 0
     previous = None
-    with ThreadPoolExecutor(max_workers=max(1, plan['concurrent_jobs'])) as pool:
+    # Automatic Step 4B can change the plan until its first reservation.
+    limit = min(len(items), max_jobs or len(items))
+    workers = limit if prepare_first is not None else plan['concurrent_jobs']
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
         try:
             while pending or active:
                 if progress:
@@ -369,7 +379,8 @@ def run_jobs(stage, folder, items, plan, worker, *, max_cpus=None, max_memory_gi
                 snap = resources.probe(folder, current_disks, cache)
                 capacity = min(snap['cpu_limits'].values()), min(snap['memory_limits'].values())
                 cpus, gib = resources.budget(capacity, max_cpus, max_memory_gib, reserve_headroom=not manual)
-                if capacity[0] < 1 or cpus < plan['cpus_per_job'] or gib < plan['memory_gib_per_job']:
+                if prepare_first is None and (capacity[0] < 1 or cpus < plan['cpus_per_job']
+                                              or gib < plan['memory_gib_per_job']):
                     raise ValueError('The frozen imaging allocation exceeds the current CPU or memory ceiling.')
                 # Only the first successful acquisition needs a private disk walk.
                 if warmup and active:
@@ -425,6 +436,11 @@ def run_jobs(stage, folder, items, plan, worker, *, max_cpus=None, max_memory_gi
                     if candidate and any(lease['path'] == candidate for lease in leases):
                         raise ValueError(f'An imaging job already owns {candidate}')
                     free = available(snap, leases, max_cpus, max_memory_gib, storage[pending[0]], manual=manual)
+                    if prepare_first is not None:
+                        job_cpu, job_gib = automatic_quota(stage, len(pending), limit, cpus, gib, free, max_memory_gib)
+                        plan.update(cpus_per_job=job_cpu, memory_gib_per_job=job_gib,
+                                    concurrent_jobs=min(limit, cpus // job_cpu, gib // job_gib),
+                                    available_cpus=free['cpu'], available_memory_bytes=free['memory'])
                     demand = compute_demand(plan, profile, free)
                     slots, reasons = slot_limits(free, snap, plan, disks, len(pending),
                                                  max_jobs or (len(items) + len(leases)), len(leases), demand)
@@ -451,6 +467,11 @@ def run_jobs(stage, folder, items, plan, worker, *, max_cpus=None, max_memory_gi
                         index = pending.popleft()
                         lease = lease_for(candidate, plan, disks, storage=storage[index], demand=demand)
                         try:
+                            if prepare_first is not None:
+                                plan.update(available_jobs=slots, limiting_factors=reasons,
+                                            reserved_cpus_per_job=demand[0], reserved_memory_bytes_per_job=demand[1])
+                                prepare_first(plan)
+                                prepare_first = None
                             future = pool.submit(worker, items[index])
                         except BaseException:
                             release(lease)

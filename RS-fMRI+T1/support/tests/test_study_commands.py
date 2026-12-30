@@ -290,6 +290,58 @@ def bound_session(tmp_path, imaging):
     return folder, receipt, plan
 
 
+@pytest.mark.parametrize('started, expected', [(False, 12), (True, 17)])
+def test_step4b_retry_after_memory_wait(bound_session, imaging, monkeypatch, started, expected):
+    from support.workflow import _imaging_scheduler as scheduler
+    from test_imaging_scheduler import snapshot
+
+    folder, receipt, plan = bound_session
+    study = folder.parent
+    license_file = study / 'license.txt'
+    license_file.touch()
+    batch = imaging.template('local_batch.seeded.example.json')
+    images = dict(zip(batch['preprocessing_template']['images'].values(), batch['pinned_images'].values()))
+    monkeypatch.setattr(imaging, 'ensure_docker_ready', lambda: None)
+    monkeypatch.setattr(imaging.gate, 'backend', lambda: SimpleNamespace(image_record=lambda tag: dict(resolved=images[tag])))
+    monkeypatch.setattr(scheduler, 'registry', lambda: study / 'leases')
+    snap = snapshot(folder, cpus=12, gib=23)
+    snap['host_available_memory'] = expected * scheduler.GIB
+    monkeypatch.setattr(scheduler.resources, 'probe', lambda *args: snap)
+    monkeypatch.setattr(imaging, 'verified_handoff', lambda root: {'pairs': []})
+    prep = batch['preprocessing_template']
+    prep.update(freesurfer_license=str(license_file), work_root=str(study / 'work'),
+                epi_correction='off', slice_timing_correction='on')
+    prep['resources'].update(cpus=12, docker_memory='17g', workflow_memory_mb=17 * 768)
+    config = folder / 'preprocessing.yaml'
+    config.write_text(yaml.safe_dump(prep))
+    imaging.settings(folder / 'cohort.json', dict(receipt=str(receipt), sha256=sha(receipt), epi_keys=[plan['epi_key']]))
+    schedule = folder / 'resources/preprocess-schedule.jsonl'
+    schedule.parent.mkdir()
+    scheduler.note(schedule, event='admission', available_slots=0, active_jobs=0, pending_jobs=1,
+                   limiting_factors=['memory'])
+    if started:
+        common.case_path(folder, plan).mkdir(parents=True)
+    args = SimpleNamespace(study=study, binding=receipt, bids=None, pairs=None, license=None,
+                           epi_correction='off', dry_run=True)
+    original = config.read_bytes()
+    imaging.preprocess(args, folder)
+    assert config.read_bytes() == original
+
+    def worker(*args, **kwargs):
+        saved = yaml.safe_load(config.read_text())
+        assert saved['resources']['docker_memory'] == f'{expected}g'
+        assert saved['resources']['workflow_memory_mb'] == expected * 768
+        assert saved['epi_correction'] == 'off' and saved['slice_timing_correction'] == 'on'
+        return None
+
+    monkeypatch.setattr(imaging, 'run_case', worker)
+    args.dry_run = False
+    imaging.preprocess(args, folder)
+    if started:
+        assert config.read_bytes() == original
+    assert not scheduler.inspect_leases()
+
+
 @pytest.mark.parametrize('outcome', ['published', 'held', 'failed', 'dry-run'])
 def test_step4b_terminal_reports_verified_outcomes(bound_session, imaging, monkeypatch, capsys, outcome):
     pytest.importorskip('rich')
@@ -351,7 +403,11 @@ def test_preprocess_cleanup_cli(bound_session, imaging, monkeypatch, flags, scop
     monkeypatch.setattr(imaging, 'allocate_stage', lambda *a, **kw: dict(memory_gib_per_job=8, cpus_per_job=2))
     commands = []
     monkeypatch.setattr(imaging, 'subprocess', SimpleNamespace(run=lambda command, **kw: commands.append(command)))
-    monkeypatch.setattr(imaging, 'run_jobs', lambda stage, root, items, allocation, worker, **kw: worker(items[0]))
+    def dispatch(stage, root, items, allocation, worker, *, prepare_first, **kw):
+        prepare_first(allocation)
+        worker(items[0])
+
+    monkeypatch.setattr(imaging, 'run_jobs', dispatch)
     monkeypatch.setattr(imaging, 'verified_handoff', lambda root: {'pairs': []})
     entry = LAB / '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/03_00_preprocess.py'
     monkeypatch.setattr(sys, 'argv', [str(entry), str(study), '--binding', str(receipt), *flags])
@@ -1239,7 +1295,8 @@ def test_preprocess_step3_only(tmp_path, imaging, monkeypatch, capsys, timing, e
     monkeypatch.setitem(backend.intake.__globals__, 'inspect_protocol', lambda root: {'upstream_commit': 'synthetic'})
     commands = []
 
-    def schedule(stage, root, plans, allocation, worker, **kwargs):
+    def schedule(stage, root, plans, allocation, worker, *, prepare_first, **kwargs):
+        prepare_first(allocation)
         for plan in plans:
             case = common.case_path(root, plan)
             config = imaging.gate.prepare(root / 'step3-inputs.json', plan['epi_key'], case / 'pair',

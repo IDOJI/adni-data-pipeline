@@ -47,6 +47,41 @@ def test_dry_run_mount_limit_and_compatibility(runtime):
         scheduler.allocate_stage('preprocess', root, 4, max_cpus=2, fixed_resources=plan)
 
 
+@pytest.mark.parametrize('initial, samples, expected', [
+    (7, [7, 12], 12),
+    (17, [10], 10),
+    (7, [8], 8),
+])
+def test_step4b_sizes_first_reservation_from_live_ram(runtime, monkeypatch, initial, samples, expected):
+    root, snap = runtime
+    snap['memory_limits']['docker'] = 23 * GIB
+    snap['host_available_memory'] = initial * GIB
+    plan = scheduler.allocate_stage('preprocess', root, 1)
+    if initial < probe.MIN_MEMORY_GIB:
+        assert plan['available_jobs'] == 0
+        assert plan['memory_gib_per_job'] == probe.MIN_MEMORY_GIB
+
+    saved = []
+    readings = iter(samples)
+
+    def live_probe(*args):
+        # After admission the scheduler may sample again while the worker finishes.
+        memory = expected if saved else next(readings)
+        return dict(snap, host_available_memory=memory * GIB)
+
+    monkeypatch.setattr(probe, 'probe', live_probe)
+
+    def worker(item):
+        assert saved == [expected]
+        lease, = scheduler.inspect_leases()
+        assert lease['memory'] == expected * GIB
+        return item
+
+    assert scheduler.run_jobs('preprocess', root, [1], plan, worker,
+                              prepare_first=lambda p: saved.append(p['memory_gib_per_job'])) == [1]
+    assert not scheduler.inspect_leases()
+
+
 def test_engine_stats_and_reserved_resources(monkeypatch):
     def docker(args, **kwargs):
         if args[1] == 'stats':
