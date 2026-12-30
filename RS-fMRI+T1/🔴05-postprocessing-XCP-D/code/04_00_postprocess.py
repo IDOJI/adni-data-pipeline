@@ -28,7 +28,7 @@ def main():
     cli.allow_abbrev = False
     cli.set_defaults(action='postprocess')
     cli.add_argument('--preprocessing-dir', type=Path, help='Step 4B folder (default: recorded study folder)')
-    cli.add_argument('--templateflow', type=Path, help='Writable TemplateFlow cache for XCP-D')
+    cli.add_argument('--templateflow', type=Path, help='Writable XCP-D cache (default for a new run: study/templateflow/)')
     cli.add_argument('--cleanup-xcpd-work', action='store_true',
                      help='Delete only new XCP-D work after verifying each session')
     resource_options(cli)

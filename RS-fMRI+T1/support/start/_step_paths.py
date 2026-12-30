@@ -1,5 +1,5 @@
 """Choose one local output directory per numbered study step."""
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 import json
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -176,11 +176,13 @@ def step_path(study, step, requested=None):
 
 
 @contextmanager
-def reserve_step(study, step, requested=None):
-    """Publish the chosen name atomically. An interrupted merge must not redirect QC."""
+def reserve_step(study, step, requested=None, *, metadata_locked=False):
+    """Publish the chosen name atomically under the study's metadata lock."""
     from support.start._study import stage_folder
 
-    with stage_folder(study, study_folders(study).metadata.name):
+    # Step 4A already holds this lock while validating its inputs and writing the handoff.
+    lock = nullcontext() if metadata_locked else stage_folder(study, study_folders(study).metadata.name)
+    with lock:
         target = step_path(study, step, requested)
         record, saved = _folders(study)
         if step not in saved and target.name not in RESERVED:
@@ -208,9 +210,9 @@ def reserve_step(study, step, requested=None):
                     pending.unlink(missing_ok=True)
 
 
-def register_step(study, step, requested=None):
+def register_step(study, step, requested=None, *, metadata_locked=False):
     # A resumable stage needs its location even if it stops after writing partial results.
-    with reserve_step(study, step, requested) as target:
+    with reserve_step(study, step, requested, metadata_locked=metadata_locked) as target:
         return target
 
 

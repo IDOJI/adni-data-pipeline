@@ -28,7 +28,8 @@ def main():
     cli.add_argument('nifti_dir', metavar='NIFTI_DIR', nargs='?', type=Path,
                      help=f'New NIfTI output folder (default: study/{STEP2_DIR})')
     cli.add_argument('--dicom', type=Path, help='Extracted DICOM root (default: study/02-sourcedata or the existing download folder)')
-    cli.add_argument('--selection', type=Path, help='Existing selection receipt')
+    cli.add_argument('--selection', type=Path,
+                     help='Step 1 manifest (default: images/07.run-manifest.json in the selection folder)')
     cli.set_defaults(action='nifti')
     args = cli.parse_intermixed_args()
     args.events = ExecutionEvents(console=terminal(step=2))
