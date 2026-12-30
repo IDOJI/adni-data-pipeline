@@ -87,7 +87,7 @@ def test_imaging_checks_docker_before_creating_processing_settings(imaging, monk
     monkeypatch.setattr(common, 'sys', SimpleNamespace(platform='darwin'))
     monkeypatch.setattr(imaging, 'cohort_plans', lambda receipt, pairs, bids: [])
     monkeypatch.setattr(imaging, 'template', lambda name: {})
-    (tmp_path / 'receipt.json').touch()
+    (tmp_path / 'receipt.json').write_text('{}')
     (tmp_path / 'license.txt').touch()
     args = SimpleNamespace(binding=tmp_path / 'receipt.json', study=tmp_path, pairs=None,
                            bids=None, templateflow=None, license=None)
