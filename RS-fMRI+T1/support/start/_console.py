@@ -41,7 +41,8 @@ def terminal(*, step=3):
     )
     return {1: SelectionTerminal, 2: DicomTerminal, 3: BidsTerminal,
             '4A': PreparationTerminal, '4B': PreprocessingTerminal, 5: PostprocessingTerminal,
-            6: ArchiveTerminal, 7: ReviewTerminal, 8: ExportTerminal}[step](console, progress)
+            6: ArchiveTerminal, 7: ReviewTerminal, 8: ExportTerminal,
+            9: HarmonizationTerminal}[step](console, progress)
 
 
 class Terminal:
@@ -331,6 +332,43 @@ class ExportTerminal(Terminal):
                 self.operation = f'{self.operation} verification'
         else:
             self.log(clock, event['message'], 'running' if event['kind'] == 'work' else 'success')
+
+
+class HarmonizationTerminal(Terminal):
+    step = '09'
+    title = 'Connectivity Harmonization with ComBat'
+    phases = {'scan': ('Checking EPI identities, scanner records and connectivity', 'EPIs'),
+              'fit': ('Fitting ComBat and checking results', 'steps')}
+
+    def banner(self, event):
+        self.operation = 'Scanner group audit' if event['action'] == 'audit' else 'ComBat fitting'
+        super().banner(event)
+
+    def phase_completed(self, event, clock):
+        if event['kind'] == 'scan':
+            self.log(clock, 'Selecting the earliest eligible acquisition per participant', 'running')
+        else:
+            self.log(clock, '✓ Model and connectivity files verified', 'success')
+
+    def milestone(self, event, clock):
+        if event['kind'] != 'result':
+            self.log(clock, event['message'], 'running' if event['kind'] == 'work' else 'success')
+            return
+        self.participants = event['selected']
+        self.status = event['status']
+        self.log(clock, event['message'], 'failure' if self.status == 'blocked' else 'success')
+        self.console.print(f" 📊 EPI records {event['audited']:,}  ·  Selected {self.participants:,}  ·  "
+                           f"Held {event['held']:,}", style='body')
+        self.console.print(f" 🧲 Scanner groups {event['groups']:,}  ·  Minimum per group {event['minimum']:,}",
+                           style='body')
+        for label, path in event['records']:
+            self.console.print(f' 📄 {label:<12} {path}', style='body', soft_wrap=True)
+
+    def finish(self, elapsed_seconds):
+        if self.status == 'audit_passed':
+            self.summary('✅ Success · Audit passed. Review scanner groups before fitting', elapsed_seconds, 'success')
+        else:
+            super().finish(elapsed_seconds)
 
 
 class SelectionTerminal(Terminal):

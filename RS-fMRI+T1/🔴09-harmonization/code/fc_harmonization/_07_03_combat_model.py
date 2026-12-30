@@ -1,6 +1,7 @@
 """Cross-sectional ComBat design, fitted estimates and descriptive diagnostics."""
 from collections import Counter
 from contextlib import redirect_stdout
+from io import StringIO
 import sys
 from importlib.metadata import version
 
@@ -41,14 +42,14 @@ def feature_check(z, matrix):
                        <= 1e-12 * np.maximum(1, np.max(np.abs(z), axis=0))))
 
 
-def fit(raw_z, frame, matrix, terms, output):
+def fit(raw_z, frame, matrix, terms, output, *, quiet=False):
     try:
         from neuroCombat import neuroCombat
     except ImportError as exc:
         raise ValueError('Install 🔴09-harmonization/code/fc_harmonization/requirements.txt before fitting') from exc
     if version('neuroCombat') != '0.2.12':
         raise ValueError('Install the Step 9 software lock')
-    with redirect_stdout(sys.stderr), np.errstate(over='raise', divide='raise', invalid='raise'):
+    with redirect_stdout(StringIO() if quiet else sys.stderr), np.errstate(over='raise', divide='raise', invalid='raise'):
         result = neuroCombat(dat=raw_z.T, covars=frame, batch_col='batch',
                              categorical_cols=['sex', 'diagnosis'], continuous_cols=['age'],
                              eb=True, parametric=True, mean_only=False)
