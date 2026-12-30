@@ -110,6 +110,8 @@ def test_documented_run_needs_only_bids_code_and_shared_helpers(tmp_path, input_
     assert not (study / 'metadata/current.json').exists()
     assert not (study / destination / 'sourcedata').exists()
     assert not (study / destination / STEP3_DIR).exists()
+    assert not (study / (destination + '_failed')).exists()
+    assert not (study / (destination + '_fail')).exists()
 
 
 def test_older_numbered_folders_are_used_without_creating_parallel_outputs(tmp_path):
@@ -463,3 +465,49 @@ def test_interrupted_publication_preserves_a_consistent_dataset(tmp_path, monkey
     assert not destination.exists()
     assert not (study / '02-bids/current.json').exists()
     assert snapshot(study) == originals
+
+
+@pytest.mark.parametrize('status', ['held', 'missing_dicom'])
+def test_incomplete_participant_is_excluded_from_bids(tmp_path, status):
+    from support.pipeline import _scan_contract as conversion
+    from support.pipeline._shared import sha
+
+    study = tmp_path / 'study with spaces'
+    source, destination = study / 'Step 2', study / 'Step 3'
+    make_inputs(source, False)
+    evidence = source / conversion.EVIDENCE
+    (evidence / 'series').mkdir(parents=True)
+    records, audits = [], []
+    for image in sorted(source.glob('*/*/*.nii.gz')):
+        ptid, modality, date, token = image.name.removesuffix('.nii.gz').rsplit('_', 3)
+        iid = token[1:]
+        manifest = evidence / 'series' / f'{token}.json'
+        conversion.save(manifest, dict(image_id=iid, series_uid='1.2.' + iid, instances=['synthetic.dcm']))
+        manifest_hash = sha(manifest)
+        record = dict(SOURCE_PTID=ptid, MODALITY=modality, STUDY_DATE=date, SOURCE_IMAGE_ID=iid,
+                      SERIES_UID='1.2.' + iid, ORIGINAL_NIFTI=str(image.relative_to(source)),
+                      NIFTI_SHA256=sha(image), CONVERTED_JSON_SHA256=sha(image.with_suffix('').with_suffix('.json')),
+                      DICOM_MANIFEST_SHA256=manifest_hash)
+        records.append(record)
+        audits.append(dict(IMAGE_ID=iid, PTID=ptid, MRI_STUDY_DATE=date, MODALITY=modality,
+                           status='converted'))
+    audits.append(dict(IMAGE_ID='999', PTID='999_S_0002', MRI_STUDY_DATE='2020-02-03',
+                       MODALITY='EPI', status=status, reason='synthetic failure'))
+    conversion.write_evidence(evidence, records, audits, conversion.ORIGINAL_HASH_FIELDS,
+                              conversion.AUDIT_FIELDS, None, None)
+    before = snapshot(source)
+    log = tmp_path / 'events.jsonl'
+    with log.open('wb') as stream:
+        env = dict(os.environ, PYTHONPATH='', ADNI_STEP3_EVENTS_FD=str(stream.fileno()))
+        result = subprocess.run([sys.executable, STEP / 'code/02_00_prepare_bids.py', study, source,
+                                 '--bids', destination], env=env, pass_fds=(stream.fileno(),),
+                                capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout + result.stderr
+    events = [json.loads(line) for line in log.read_text().splitlines()]
+    assert [event['kind'] for event in events[-2:]] == ['warning', 'verified']
+    assert events[-1]['participants'] == 1 and events[-1]['sessions'] == 1
+    assert snapshot(source) == before
+    assert (destination / 'sub-999S0001/sub-999S0001_mapping.json').is_file()
+    assert not (destination / 'sub-999S0002').exists()
+    assert not (study / 'Step 3_failed').exists()
+    assert not (study / 'Step 3_fail').exists()

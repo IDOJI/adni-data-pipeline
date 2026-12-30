@@ -12,9 +12,10 @@ import pydicom
 
 from support.pipeline._scan_contract import (
     AUDIT_FIELDS, EVIDENCE, ORIGINAL_HASH_FIELDS, PARTICIPANT, HeldSeries,
-    image_id, original_stem, save, scan_date, selected_rows, validate_image, write_evidence,
+    image_id, original_stem, pair_mapping, save, scan_date, selected_rows, validate_image, write_evidence,
 )
 from support.pipeline._shared import new_output, proof_files, read, read_json, sha
+from support.start._error_log import append_errors, new_error_sheet
 from support.start._events import ExecutionEvents
 from support.start._study import selection_receipt
 
@@ -114,7 +115,10 @@ def convert_one(exe, src, row, work, logs, dataset, stem):
     with (logs / ('I' + row['IMAGE_ID'] + '.log')).open('w') as log:
         result = subprocess.run([exe, *options, '-o', products, inputs], stdout=log, stderr=subprocess.STDOUT)
     if result.returncode:
-        raise HeldSeries(f'dcm2niix exited with code {result.returncode}')
+        lines = (logs / ('I' + row['IMAGE_ID'] + '.log')).read_text(errors='replace').splitlines()
+        detail = next((line for line in reversed(lines) if 'error' in line.lower()), '')
+        reason = f'dcm2niix exited with code {result.returncode}'
+        raise HeldSeries(f'{reason} — {detail[:300]}' if detail else reason)
     images = list(products.glob('*.nii*'))
     if len(images) != 1 or not images[0].name.endswith('.nii.gz') or list(products.glob('*.bv*')):
         raise HeldSeries('Expected one compressed MR image; review split, diffusion or missing outputs')
@@ -142,12 +146,39 @@ def convert_one(exe, src, row, work, logs, dataset, stem):
                 NIFTI_SHA256=sha(output), CONVERTED_JSON_SHA256=sha(json_output), DICOM_MANIFEST_SHA256=sha(source_record))
 
 
+def failed_pairs(audits, pairs):
+    """Report both IDs even when neither scan produced an image."""
+    errors = {}
+    for row in audits:
+        if row['status'] != 'converted':
+            errors['I' + row['IMAGE_ID']] = f"{row['MODALITY']} ({row['status']}) — {row['reason']}"
+    if pairs is not None:
+        for pair in pairs:
+            epi, t1 = pair['epi_image_id'], pair['t1_image_id']
+            messages = [errors[token] for token in (epi, t1) if token in errors]
+            if messages:
+                yield pair['subject_id'], epi, t1, '\n'.join(messages)
+        return
+
+    # Older selections can list individual scans without recording their partners.
+    for row in audits:
+        token = 'I' + row['IMAGE_ID']
+        if token in errors:
+            epi, t1 = (token, '') if row['MODALITY'] == 'EPI' else ('', token)
+            yield row['PTID'], epi, t1, errors[token]
+
+
+def failure_folder(destination):
+    return destination.with_name(destination.name + '_fail')
+
+
 def convert(receipt, dicom, destination, *, events=None):
     if events is None:
         events = ExecutionEvents()
     selection_hash = sha(receipt)
     proof = proof_files(receipt)
     rows = selected_rows(proof)
+    pairs = pair_mapping(proof, rows) if 'mapping' in proof['outputs'] else None
     new_output(destination, [dicom, receipt.parent])
     exe = shutil.which('dcm2niix')
     if not exe:
@@ -198,12 +229,31 @@ def convert(receipt, dicom, destination, *, events=None):
         write_evidence(dataset / EVIDENCE, evidence, audits, ORIGINAL_HASH_FIELDS, audit_fields,
                        receipt, selection_hash,
                        executable=exe, version=match.group(), session_scheme=None)
+        converted = len(evidence)
+        report = Path(tmp) / 'report'
+        if converted < len(rows):
+            target = failure_folder(destination)
+            if target.is_symlink():
+                raise ValueError(f'Redirected failure report folder: {target}')
+            new_output(target, [dicom, receipt.parent])
+            report.mkdir(mode=0o700)
+            sheet = new_error_sheet(('Subject ID', 'EPI Image ID', 'T1 Image ID', 'Error Message'),
+                                    (20, 18, 18, 85))
+            append_errors(sheet, failed_pairs(audits, pairs), 4)
+            sheet.parent.save(report / 'failed_scans.xlsx')
         proof_files(receipt)
         if sha(receipt) != selection_hash or destination.exists():
             raise ValueError('Selection changed or output already exists. Use a fresh conversion directory.')
         events.emit('publish', 'Publish NIfTI images and JSON sidecars')
-        dataset.rename(destination)
-    return len(evidence), len(rows)
+        if converted < len(rows):
+            report.rename(target)
+        try:
+            dataset.rename(destination)
+        except BaseException:
+            if converted < len(rows) and dataset.exists():
+                target.rename(report)
+            raise
+    return converted, len(rows)
 
 
 def convert_images(args, destination, selection):
@@ -231,5 +281,6 @@ def convert_images(args, destination, selection):
     if done != total:
         events.emit('warning', f"Held {counts['held']:,}  ·  Missing DICOM {counts['missing_dicom']:,}",
                     count=total - done)
-        raise ValueError('Some images are held or missing. Review the conversion audit.')
+        report = failure_folder(destination) / 'failed_scans.xlsx'
+        raise ValueError(f'Some images are held or missing. Review {report}')
     events.emit('verified', 'Conversion audit verified')

@@ -21,17 +21,34 @@ timing_source = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.
 philips_repairs = timing_source.philips_repairs
 
 
-def _selected_paths(dataset, proof, evidence):
+def _audit_records(run, rows):
+    """Allow omissions only when the Step 2 audit accounts for the full selection."""
+    if 'participant_files' not in run or run.get('portable'):
+        return set()
+    records, selection = conversion.conversion_inventory(Path(run['original']))
+    if selection is None:
+        return set()
+    digest = (run['step2'] or {}).get('selection_sha256')
+    if selection.get('selection_sha256') != digest or (selection['failures'] and not digest):
+        raise ValueError('Step 2 audit and participant selection disagree.')
+    return conversion.incomplete_participants(records, selection['failures'], rows)
+
+
+def _selected_paths(dataset, proof, evidence, run):
     """Rebuild every session from Step 1, including each copy of a shared T1w."""
     if proof.get('kind') != conversion.SELECTION_VERSION:
         raise ValueError('Step 3 images require a current Step 1 selection receipt.')
     rows = conversion.selected_rows(proof)
     by_id = {row['IMAGE_ID']: row for row in rows}
-    uids = {row['SERIES_UID'] for row in rows}
-    if not rows or len(uids) != len(rows) or '' in uids:
+    excluded = _audit_records(run, rows)
+    included = [row for row in rows if row['PTID'] not in excluded]
+    uids = {row['SERIES_UID'] for row in included}
+    if not included or len(uids) != len(included) or '' in uids:
         raise ValueError('Missing or ambiguous Step 1 series UID.')
     expected = {}
     for pair in conversion.pair_mapping(proof, rows):
+        if pair['subject_id'] in excluded:
+            continue
         for modality in ('EPI', 'T1'):
             iid = pair[modality.lower() + '_image_id'][1:]
             path = conversion.pair_stem(pair, modality).with_suffix('.nii.gz')
@@ -237,7 +254,7 @@ def verify_conversion(dataset, receipt, *, replayed=None):
         evidence = (_evidence_rows(hashes) if 'participant_files' in run else
                     read(hashes, [*HASH_FIELDS, 'ORIGINAL_NIFTI', 'ORIGINAL_JSON_SHA256']))
         proof = proof_files(receipt)
-        selected = _selected_paths(dataset, proof, evidence)
+        selected = _selected_paths(dataset, proof, evidence, run)
         if version == 2 and 'participant_files' not in run:
             _verify_participants(dataset, run, evidence)
         signatures = {}
@@ -386,7 +403,7 @@ def prepare_metadata(dataset, proof, hashes, out, *, philips_nfq=None, rollback=
     enriched = participant_input and run.get('sidecar_fields_version') in (1, 2)
     staged = evidence if enriched else records
     if enriched:
-        selected = _selected_paths(dataset, proof, evidence)
+        selected = _selected_paths(dataset, proof, evidence, run)
     out.mkdir(parents=True, exist_ok=True)
     target = out / 'metadata'
     prepared, originals = {}, {}

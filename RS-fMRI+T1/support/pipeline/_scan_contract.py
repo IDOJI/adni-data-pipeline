@@ -7,7 +7,7 @@ import zlib
 import math
 import re
 
-from support.pipeline._shared import read, sha, true, write
+from support.pipeline._shared import read, read_json, sha, true, write
 
 VERSION = 'image_pair_selection_v4'
 MAPPING_FIELDS = ('subject_id', 'bids_subject_id', 'bids_session_id', 'epi_image_id', 't1_image_id',
@@ -123,6 +123,80 @@ def pair_mapping(proof, rows):
     if used != set(sources):
         raise ValueError('Selected Image IDs differ from the mapped pairs.')
     return mapping
+
+
+def failed_scans(rows):
+    """Only an explicit conversion failure can exclude a participant."""
+    failures = []
+    seen = set()
+    for row in rows:
+        iid = row['IMAGE_ID']
+        if iid in seen or image_id(iid) != iid:
+            raise ValueError('Duplicate or invalid Image ID in Step 2 audit.')
+        seen.add(iid)
+        if row['status'] == 'converted':
+            continue
+        if row['status'] not in ('held', 'missing_dicom'):
+            raise ValueError('Unknown conversion status in Step 2 audit.')
+        if not PARTICIPANT.fullmatch(row.get('PTID', '')):
+            raise ValueError('Missing participant for held or missing scans in Step 2 audit.')
+        if row.get('MODALITY') not in ('EPI', 'T1'):
+            raise ValueError('Missing or invalid modality for held or missing scans in Step 2 audit.')
+        if scan_date(row.get('MRI_STUDY_DATE', '')) != row['MRI_STUDY_DATE']:
+            raise ValueError('Invalid acquisition date for a failed Step 2 scan.')
+        failures.append(row)
+    return failures
+
+
+def step2_records(root, *, allow_partial=False):
+    """Validate the conversion manifest, audit and per-image hashes together."""
+    root = Path(root)
+    directory = root / EVIDENCE
+    if not directory.exists() and not directory.is_symlink():
+        return None, None
+    manifest = directory / 'conversion.json'
+    hashes = directory / 'conversion-hashes.csv'
+    audit = directory / 'conversion-audit.tsv'
+    if any(p.resolve() != p or not p.is_file() for p in (manifest, hashes, audit)):
+        raise ValueError('Incomplete or redirected Original conversion evidence')
+    run = read_json(manifest)
+    if (not isinstance(run, dict) or sha(hashes) != run.get('evidence_sha256')
+            or sha(audit) != run.get('audit_sha256')):
+        raise ValueError('Step 2 conversion evidence changed')
+    records = read(hashes, ORIGINAL_HASH_FIELDS)
+    indexed = {r['SOURCE_IMAGE_ID']: r for r in records}
+    if len(records) != len(indexed):
+        raise ValueError('Duplicate Image ID in Original conversion evidence')
+    audits = read(audit, ('IMAGE_ID', 'status'))
+    failures = failed_scans(audits)
+    if failures and not allow_partial:
+        raise ValueError('Step 2 has held or missing scans. Review the conversion audit.')
+    converted = {r['IMAGE_ID']: r for r in audits if r['status'] == 'converted'}
+    if converted.keys() != indexed.keys():
+        raise ValueError('Step 2 conversion audit and image records disagree')
+    for iid, row in converted.items():
+        record = indexed[iid]
+        fields = [('PTID', 'SOURCE_PTID'), ('MODALITY', 'MODALITY'), ('MRI_STUDY_DATE', 'STUDY_DATE'),
+                  ('original_nifti', 'ORIGINAL_NIFTI')]
+        if any(row.get(key) and row[key] != record[field] for key, field in fields):
+            raise ValueError('Step 2 conversion audit and image records disagree')
+    return indexed, dict(run, audit_only=False, failures=failures)
+
+
+def conversion_inventory(root):
+    """Return the full inventory for participant-level filtering."""
+    return step2_records(root, allow_partial=True)
+
+
+def incomplete_participants(records, failures, selected=None):
+    """Check the full selection before removing any participant from the pairs."""
+    if selected is not None and failures:
+        actual = {iid: (r['SOURCE_PTID'], r['MODALITY'], r['STUDY_DATE']) for iid, r in records.items()}
+        actual.update({r['IMAGE_ID']: (r['PTID'], r['MODALITY'], r['MRI_STUDY_DATE']) for r in failures})
+        expected = {r['IMAGE_ID']: (r['PTID'], r['MODALITY'], r['MRI_STUDY_DATE']) for r in selected}
+        if actual != expected:
+            raise ValueError('Step 2 audit and verified selection disagree.')
+    return {r['PTID'] for r in failures}
 
 
 def write_evidence(out, rows_evidence, audits, hash_fields, audit_fields, receipt, selection_hash, **provenance):

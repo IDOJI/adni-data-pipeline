@@ -76,9 +76,9 @@ Open `sourcedata/conversion/conversion-audit.tsv` in the output folder. There's 
 - `missing_dicom` means the script couldn't find the scan. Check that you downloaded and extracted the files for that Image ID.
 - `held` means the script set the scan aside for review. Read the `reason` column to see what needs checking.
 
-If any scan needs attention, correct the problem and [run Step 2 again in a fresh folder](docs/02_00_convert_dicom.md#choose-the-input-and-output-folders).
+If any scan is `held` or `missing_dicom`, Step 2 returns a nonzero exit status, keeps successful outputs and creates `<STEP_NAME>_fail/failed_scans.xlsx` beside the output folder. Each row identifies an affected pair and its error. [Review the report and retry failed scans](docs/02_04_convert_dicom.md#review-failed-pairs-in-excel) in a fresh output folder.
 
-Once every scan shows `converted`, keep the entire `sourcedata/conversion/` folder alongside the participant folders. Step 3 uses these records to verify the files. Copy the folder name you used for `STEP_NAME` into `PREVIOUS_STEP` in Step 3.
+Step 3 can continue with participants whose selected scans all converted. Keep the entire `sourcedata/conversion/` folder alongside the participant folders so Step 3 can verify the files. Copy the folder name you used for `STEP_NAME` into `PREVIOUS_STEP` in Step 3.
 
 ## 🟩 Next
 

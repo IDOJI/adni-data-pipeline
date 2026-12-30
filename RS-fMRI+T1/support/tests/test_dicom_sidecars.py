@@ -116,6 +116,7 @@ def test_step2_preserves_sidecar_and_provenance(tmp_path, modality, payload):
     assert receipt['evidence_sha256'] == sha(evidence / 'conversion-hashes.csv')
     assert receipt['audit_sha256'] == sha(evidence / 'conversion-audit.tsv')
     assert result.stdout == f'Converted 1/1 Image IDs. See {evidence}/conversion-audit.tsv\n'
+    assert not (output.parent / (STEP2_DIR + '_fail')).exists()
 
 
 @pytest.mark.parametrize('scenario', ['converted', 'held', 'altered audit'])
@@ -165,6 +166,36 @@ def test_step2_terminal_distinguishes_checked_from_converted(tmp_path, monkeypat
         assert 'recorded checksum' in result.err
     else:
         assert str(audit) in text
+
+
+@pytest.mark.parametrize('failure', ['missing', 'converter'])
+def test_step2_reports_unpaired_failures_beside_the_audit_folder(tmp_path, failure):
+    from openpyxl import load_workbook
+    from support.pipeline._scan_contract import step2_records
+    study, dicom = prepare_conversion(tmp_path, 'EPI', b'{"RepetitionTime": 2}', '2020-01-01')
+    if failure == 'missing':
+        dicom.parent.rename(dicom.parent.with_name('not-downloaded'))
+    else:
+        converter = tmp_path / 'dcm2niix'
+        converter.write_text(converter.read_text().replace('    target =', "    sys.exit('Error: test failure')\n    target ="))
+    result = subprocess.run([sys.executable, '-I', '-B', step2_command(tmp_path), study], cwd=tmp_path,
+                            env={'PATH': str(tmp_path)}, capture_output=True, text=True)
+    assert result.returncode == 1
+    output = study / STEP2_DIR
+    evidence = output / 'sourcedata/conversion'
+    assert not read(evidence / 'conversion-hashes.csv')
+    row, = read(evidence / 'conversion-audit.tsv')
+    assert row['status'] == ('missing_dicom' if failure == 'missing' else 'held')
+    if failure == 'converter':
+        assert 'test failure' in row['reason']
+    report = study / (STEP2_DIR + '_fail') / 'failed_scans.xlsx'
+    assert str(report) in result.stderr
+    header, error = load_workbook(report).active.values
+    assert header == ('Subject ID', 'EPI Image ID', 'T1 Image ID', 'Error Message')
+    assert error[:3] == ('999_S_9999', 'I100', None)
+    assert row['reason'] in error[3]
+    with pytest.raises(ValueError, match='held or missing'):
+        step2_records(output)
 
 
 @pytest.mark.parametrize('payload,folder_date,reason', [

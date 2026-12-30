@@ -30,4 +30,6 @@ Step02_dicom-to-nifti/
 
 ## Check the conversion before continuing
 
+Step 3 can process participants whose selected scans all converted while you [review failed pairs](02_04_convert_dicom.md#review-failed-pairs-in-excel) for the others.
+
 Compare the converted count with the number of distinct selected Image IDs. Keep `sourcedata/conversion/` with the images so Step 3 can verify the conversion. JSON sidecars retain the original dcm2niix bytes. If the counts differ, [review the audit and retry](02_04_convert_dicom.md#review-source-and-conversion-evidence).

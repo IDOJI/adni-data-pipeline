@@ -16,7 +16,7 @@ def test_cli_appends_failures_from_two_stages_to_one_workbook(tmp_path):
     errors = [dict(zip(headers, row)) for row in rows]
     assert [(r['Stage'], r['Status']) for r in errors] == [('01-selection', 'Error'), ('04b-preprocessing', 'Error')]
     assert 'MRIQC.csv' in errors[0]['Reason']
-    assert '07.binding-receipt.json' in errors[1]['Reason']
+    assert 'Choose a Step 3 BIDS directory with --bids or an existing receipt with --binding.' in errors[1]['Reason']
     assert errors[0]['Run ID'] != errors[1]['Run ID']
     assert sheet.freeze_panes == 'A2' and sheet.auto_filter.ref == 'A1:K3'
 
