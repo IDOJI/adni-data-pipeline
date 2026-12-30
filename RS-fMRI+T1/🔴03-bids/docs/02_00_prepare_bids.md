@@ -32,7 +32,7 @@ Keep the [Step 2 originals, participant mappings and conversion records](../../ð
 
 ## Participant records
 
-Open `Step03/sourcedata/sub-999S0001.json` for the participant `999_S_0001`. The file records `SubjectID`, `BIDSSubjectID` and a `Sessions` array. Each session has a `SessionID`, a `BatchID` and two scan records named `FMRI` and `T1`. The batch name defaults to the study folder name. Use `--batch-id Batch_001` to set it explicitly.
+Open `Step03/sourcedata/sub-999S0001.json` for the participant `999_S_0001`. The file records `SubjectID`, `BIDSSubjectID` and a `Sessions` array. Each session has a `SessionID`, a `BatchID` and two scan records named `FMRI` and `T1`. The batch name is the study folder name.
 
 | Scan field | Example for the first BOLD scan |
 |---|---|

@@ -1,5 +1,6 @@
 """Exercise the optional local UI with the real Step 3 command and synthetic files."""
 from io import BytesIO
+import html
 import json
 from pathlib import Path
 import shlex
@@ -64,7 +65,6 @@ def test_run_open_history_filter_and_download(app, tmp_path):
     (study / 'Step02').rename(study / 'Previous scans')
     app.text_input(key='study').set_value(str(study)).run()
     app.text_input(key='previous_step').set_value('Previous scans').run()
-    app.text_input(key='batch').set_value('Batch <b>one').run()
     runs = []
     for output in ('Step03', 'BIDS second'):
         app.text_input(key='output').set_value(output).run()
@@ -76,7 +76,7 @@ def test_run_open_history_filter_and_download(app, tmp_path):
         app.run()
         assert app.selectbox(key='history_id').value == run_id
         assert f'{output}</span>' in console(app)
-        assert 'Batch &lt;b&gt;one' in console(app)
+        assert f'Batch  {html.escape(study.name)}' in console(app)
         runs.append(run_id)
     assert len(set(runs)) == 2
     app.selectbox(key='history_id').select(runs[0]).run()

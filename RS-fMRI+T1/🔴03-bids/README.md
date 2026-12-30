@@ -71,8 +71,6 @@ PREVIOUS_STEP="Step02"
 
 Step 3 checks the [input files](docs/02_00_prepare_bids.md#choose-the-input) and records the path to the Step 2 folder in `sourcedata/conversion/conversion.json`.
 
-Each session records the study folder name as `BatchID`. To use a specific batch name, append `--batch-id Batch_001` to the command.
-
 <a id="output"></a>
 
 ## 🟩 Output

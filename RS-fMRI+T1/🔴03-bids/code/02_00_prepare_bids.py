@@ -44,7 +44,7 @@ def bids(args):
         raise ValueError(f'Redirected study path: {study / "metadata"}')
     with stage_folder(study, state.name):
         check_conversion_output(study, 'Step03', destination)
-        count, folder = source.copy_to_bids(study, original, destination, batch_id=args.batch_id, events=args.events)
+        count, folder = source.copy_to_bids(study, original, destination, events=args.events)
         if args.events.console is None:
             print(f'Copied {count} acquisitions into {destination}. See {folder}/sub-<id>.json')
 
@@ -56,7 +56,6 @@ def main():
                      help=f'Step 2 output path containing participant folders (default: study/{STEP2_DIR} '
                           'or a recognized earlier layout)')
     cli.add_argument('--bids', type=Path, help=f'BIDS destination (default: study/{STEP3_DIR} for Step 2 inputs)')
-    cli.add_argument('--batch-id', help='Batch name recorded per session (defaults to the study folder name)')
     args = cli.parse_intermixed_args()
     if str(args.nifti_dir) in ('original', 'nifti', 'convert', 'bind') and not args.nifti_dir.is_dir():
         cli.error('Step 3 takes the study folder and optionally a NIfTI directory.')

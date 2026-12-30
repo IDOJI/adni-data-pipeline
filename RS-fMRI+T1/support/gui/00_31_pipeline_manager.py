@@ -90,14 +90,13 @@ def controls():
                     st.error(str(exc))
         previous_step = st.text_input('Previous step', key='previous_step', placeholder='Step02',
                                       help='Folder containing the Step 2 results inside the study folder.')
-        batch = st.text_input('Batch ID', key='batch', placeholder=Path(value).name or 'Study folder name')
         output = st.text_input('Output folder', key='output', placeholder='Step03')
         project = study = None
         problem = ''
         if value.strip():
             try:
                 study = _project.study_path(value)
-                project = _project.Project.parse(value, output, batch, previous_step)
+                project = _project.Project.parse(value, output, '', previous_step)
             except (OSError, ValueError, RuntimeError) as exc:
                 problem = str(exc)
         if save:
