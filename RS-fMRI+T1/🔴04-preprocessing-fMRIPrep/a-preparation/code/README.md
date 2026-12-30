@@ -15,13 +15,13 @@
 
 ## 🟩 [03_00_prepare.py](03_00_prepare.py)
 
-Read the Step 3 participant mappings and Step 1 selection and QC records. Recover supported metadata in the BOLD sidecars and write a readiness decision for every pair. Step 4B reads `07.binding-receipt.json`.
+Read the Step 3 participant mappings and Step 1 selection and QC records. Prepare copies of repaired sidecars and write a readiness decision for every pair. Step 4B reads `07.binding-receipt.json`.
 
 <a id="script-02-29"></a>
 
 ## 🟩 [_02_29_prepare_metadata.py](_02_29_prepare_metadata.py)
 
-Check the BIDS file hashes and reciprocal Image IDs. Write verified corrections to the image JSON and record the changes in `metadata/preparation.json` in the binding folder.
+Check the BIDS file hashes and reciprocal Image IDs. Save repaired JSON copies under `metadata/` and record the original and repaired hashes in `metadata/preparation.json`.
 
 <a id="script-02-28"></a>
 

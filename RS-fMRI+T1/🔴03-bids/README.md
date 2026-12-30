@@ -128,7 +128,7 @@ Step 3 reads three fields from each Step 2 filename and stores them as strings i
 - `MatchedT1ImageID` in the BOLD JSON identifies the paired T1w scan (`"902451"`).
 - `MatchedFMRIImageID` in the T1w JSON identifies the paired BOLD scan (`"801449"`).
 
-The image JSON holds acquisition metadata, including the series UID when available. Step 4A reads the Step 1 selection and QC records, fills verified missing values in the BOLD JSON and updates the corresponding file hash in the participant mapping. Without verified selection records, Step 3 can organize scans, but Step 4A cannot approve them.
+The image JSON holds acquisition metadata, including the series UID when available. Step 4A uses the Step 1 selection and QC records to prepare separate JSON copies for scans with verified repairs. The Step 3 participant mapping retains the original BIDS hashes. Without verified selection records, Step 3 can organize scans, but Step 4A cannot approve them.
 
 **`sub-999S0001_mapping.json`**
 

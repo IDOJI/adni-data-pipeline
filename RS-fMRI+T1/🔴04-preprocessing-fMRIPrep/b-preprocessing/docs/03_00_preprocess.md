@@ -4,11 +4,13 @@
 
 ## Select the dataset
 
-[Run Step 4B](../README.md#run) with a study folder containing one [Step 3 dataset](../../../🔴03-bids/README.md#output). You can also pass the `Step03_BIDS/` path directly. Step 4B uses the session paths, Image IDs and file hashes in each participant mapping. It reads the BOLD and T1w JSON files byte for byte. The Step 1 and Step 2 paths in the mappings are provenance.
+[Run Step 4B](../README.md#run) with a study folder containing one [Step 3 dataset](../../../🔴03-bids/README.md#output). You can also pass the `Step03_BIDS/` path directly. Step 4B checks the session paths, Image IDs and file hashes before preprocessing.
 
-- Use `--bids "/path/to/Step03_BIDS"` to select a specific dataset. The default run uses Step 3 even if a Step 4A receipt exists.
+- Use `--bids "/path/to/Step03_BIDS"` to select a specific dataset. With no Step 4A records, Step 4B reads the participant mappings and image files directly from Step 3.
+- For a new run, Step 4B looks for a matching receipt in the recorded Step 4A folder, including numbered bindings and earlier study layouts. With a single match, it uses the [approved pairs](../../a-preparation/docs/02_08_verify_image_pairs.md) and checks the source and prepared hashes. A missing match, incomplete preparation or changed file stops the run.
+- Use `--binding "/path/to/07.binding-receipt.json"` to choose among several matching receipts or to use a separate binding directory outside the study. A supplied `--bids` must match the receipt.
 - For a subset, supply `--pairs "/path/to/keys.txt"` on the first run. Write one key per line, such as `999_S_9999:2020-01-01:I901234`, using the participant ID, BOLD acquisition date and BOLD Image ID.
-- To use the [Step 4A readiness decisions](../../a-preparation/docs/02_08_verify_image_pairs.md), explicitly supply `--binding "/path/to/07.binding-receipt.json"`. This selects only the pairs approved in that receipt. A supplied `--bids` must match the receipt.
+- A retry uses the original input list or receipt. To apply a later Step 4A preparation, start a new preprocessing run in a separate study.
 - For a license outside the study folder, supply `--license "/path/to/license.txt"`. Check [installation and images](../../../🔴00-installation/docs/step4b_mriqc_fmriprep.md) first.
 
 ## Check the BIDS session
@@ -22,7 +24,7 @@ Step03_BIDS/
     └── func/sub-999S9999_ses-EPII901T1I902_task-rest_bold.{nii.gz,json}
 ```
 
-The participant mapping must agree with the image files, sidecars and reciprocal Image IDs. A changed hash stops the run. Step 4B checks slice timing against the NIfTI slice axis and BOLD repetition time. Missing, empty or invalid timing skips that pair before MRIQC. The other pairs continue.
+The participant mapping must agree with the original image files, sidecars and reciprocal Image IDs. With Step 4A, each execution plan identifies the Step 3 NIfTI and the JSON to use for that scan. A changed hash stops the run. Step 4B checks slice timing against the NIfTI slice axis and BOLD repetition time. Missing, empty or invalid timing skips that pair before MRIQC. The other pairs continue.
 
 <a id="epi-correction"></a>
 

@@ -103,7 +103,7 @@ $ADNI_WORK_DIR/
 
 ## 🟩 Step 4A · Prepare and verify each pair
 
-Step 4A checks the selected participant and each scan’s date, Image ID and series UID against the BIDS files, conversion hashes and image headers. It reads QC evidence from the Step 1 selection receipt to recover missing BOLD phase encoding and Philips slice timing when the evidence is unambiguous, writing verified repairs to the BOLD JSON in BIDS. The execution manifest gives the readiness decision and any reason for holding the pair. The example below shows a paired Step 3 conversion. Binding a standalone BIDS import also requires the reviewed selection and independent conversion evidence. [Pair verification guide](../../🔴04-preprocessing-fMRIPrep/a-preparation/docs/02_08_verify_image_pairs.md)
+Step 4A checks the selected participant and each scan’s date, Image ID and series UID against the BIDS files, conversion hashes and image headers. It reads QC evidence from the Step 1 selection receipt to recover missing BOLD phase encoding and Philips slice timing when the evidence is unambiguous, saving repaired JSON copies under the binding folder with their original BIDS paths. The execution manifest gives the readiness decision and any reason for holding the pair. The example below shows a paired Step 3 conversion. Binding a standalone BIDS import also requires the reviewed selection and independent conversion evidence. [Pair verification guide](../../🔴04-preprocessing-fMRIPrep/a-preparation/docs/02_08_verify_image_pairs.md)
 
 Step 4A writes its receipt to `Step04A_preparation/binding/07.binding-receipt.json`. Legacy studies may retain `02-bids/binding/`.
 
@@ -113,16 +113,18 @@ $ADNI_WORK_DIR/Step04A_preparation/binding/
 ├── 03.file-audit.csv
 ├── 04.epi-execution-manifest.csv
 ├── 05.execution-plans.json
-├── 07.binding-receipt.json              # Optional input with --binding
+├── 07.binding-receipt.json              # Step 4B selects the matching receipt
 └── metadata/
-    └── preparation.json                 # Evidence for prepared sidecars
+    ├── preparation.json                 # Original and repaired JSON hashes
+    └── sub-999S9999/ses-EPII901234T1I902345/func/
+        └── sub-999S9999_ses-EPII901234T1I902345_task-rest_bold.json
 ```
 
 <a id="stage-04b"></a>
 
 ## 🟩 Step 4B · Preprocess Step 3 pairs
 
-Step 4B reads the Step 3 participant mappings and BOLD sidecars directly. The [preprocessing guide](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_00_preprocess.md#epi-correction) explains the slice timing checks and EPI correction setting.
+Step 4B uses matching Step 4A plans when available. Each plan points to the Step 3 images and the appropriate JSON files. Without Step 4A, Step 4B reads the Step 3 participant mappings and sidecars directly. The [preprocessing guide](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_00_preprocess.md#epi-correction) explains the slice timing checks and EPI correction setting.
 
 The participant report in `Step04B_preprocessing-fMRIPrep/derivatives/fmriprep/` links to the individual session reports. Step 4B retains the per-pair MRIQC results and validation records under `Step04B_preprocessing-fMRIPrep/cases/`.
 
@@ -130,8 +132,9 @@ The participant report in `Step04B_preprocessing-fMRIPrep/derivatives/fmriprep/`
 $ADNI_WORK_DIR/
 ├── work/fmriprep/
 └── Step04B_preprocessing-fMRIPrep/
-    ├── images/I901234.json              # One decision per selected BOLD image
-    ├── step3-inputs.json                # Scheduled pairs, skips and image record hashes
+    ├── cohort.json                       # Selected receipt and pair keys for scheduled runs
+    ├── images/I901234.json              # Direct Step 3 run only
+    ├── step3-inputs.json                # Direct Step 3 run only
     ├── preprocessed-pairs.json
     └── derivatives/fmriprep/
         ├── dataset_description.json

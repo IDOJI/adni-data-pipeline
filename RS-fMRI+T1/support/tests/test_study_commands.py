@@ -1367,25 +1367,26 @@ def test_bind_reports_unsigned_epi_and_restores_matched_mayo_direction(tmp_path,
         bound = cli(prepare, study)
         assert 'Verified pairs: 1' in bound.stdout
         assert 'EPI I201: missing or invalid PhaseEncodingDirection' in bound.stderr
-    changed = {p for p, digest in before.items() if sha(p) != digest}
-    assert changed == ({bold, study / 'bids/sub-999S9999/sub-999S9999_mapping.json'} if recover else set())
+    assert {p: sha(p) for p in (study / 'bids').rglob('*') if p.is_file()} == before
     metadata = study / '02-bids/binding/metadata'
     phase = json.loads((metadata / 'preparation.json').read_text())['phase_encoding']
     assert '201' in phase['unresolved']
     if recover:
         assert phase['repairs']['200']['mayo_direction'] == 'PA'
-        assert json.loads(bold.read_text())['PhaseEncodingDirection'] == 'j'
+        assert 'PhaseEncodingDirection' not in json.loads(bold.read_text())
     else:
         assert phase['repairs'] == {}
     assert not list(metadata.rglob('*.nii*'))
     plans = json.loads((study / '02-bids/binding/05.execution-plans.json').read_text())
     assert [plan['epi_image_id'] for plan in plans] == ['200']
     effective = Path(plans[0]['epi']['BIDS_JSON_PATH'])
-    assert effective == bold
+    assert effective == (metadata / bold.relative_to(study / 'bids') if recover else bold)
+    assert Path(plans[0]['epi']['BIDS_NIFTI_PATH']) == bold.with_suffix('.nii.gz')
+    assert Path(plans[0]['t1']['BIDS_JSON_PATH']).is_relative_to(study / 'bids')
     expected = dict(meta, ADNISubjectID='999_S_9999', ImageID='200', StudyDate='2020-01-01', TaskName='rest',
                     MatchedT1ImageID='100')
     published = json.loads(bold.read_text())
-    assert published == {**expected, 'PhaseEncodingDirection': 'j'}
+    assert published == (expected if recover else {**expected, 'PhaseEncodingDirection': 'j'})
     assert json.loads(effective.read_text()) == {**expected, 'PhaseEncodingDirection': 'j'}
     assert imaging.inputs.verify_plan(study / '02-bids/binding/07.binding-receipt.json', plans[0]['epi_key']) == plans[0]
     from openpyxl import load_workbook
@@ -1402,6 +1403,9 @@ def test_bind_reports_unsigned_epi_and_restores_matched_mayo_direction(tmp_path,
     folder = study / '03-imaging'
     folder.mkdir()
     receipt = study / '02-bids/binding/07.binding-receipt.json'
+    args = SimpleNamespace(study=study, bids=study / 'bids', binding=None, pairs=None)
+    chosen, ready, record, _ = imaging.preprocessing_inputs(args, folder, {}, 'on')
+    assert chosen == receipt and ready == plans and record is None
     imaging.settings(folder / 'cohort.json', dict(receipt=receipt, sha256=sha(receipt), epi_keys=[plans[0]['epi_key']]))
     key = 'sub-999S9999', 'ses-EPII200T1I100'
     epi, t1, comparison = common.phase_checks(folder, {folder: key})[key]
@@ -1414,12 +1418,12 @@ def test_bind_reports_unsigned_epi_and_restores_matched_mayo_direction(tmp_path,
         with pytest.raises(ValueError, match='changed'):
             common.phase_checks(folder, {folder: key})
     if unresolved == '':
-        for path in (bold, metadata / 'preparation.json', study / 'Step01_selection/images/07.run-manifest.json',
+        for path in (bold, effective, metadata / 'preparation.json', study / 'Step01_selection/images/07.run-manifest.json',
                      study / 'bids/sub-999S9999/sub-999S9999_mapping.json'):
             saved = path.read_bytes()
             path.write_bytes(saved + b'\n')
             with pytest.raises(ValueError, match='changed'):
-                imaging.cohort_plans(receipt, None)
+                imaging.preprocessing_inputs(args, folder, {}, 'on')
             assert 'changed' in cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study, success=False).stderr.lower()
             path.write_bytes(saved)
         assert 'Verified pairs: 1' in cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study).stdout
@@ -1546,11 +1550,12 @@ def test_revised_bids_and_binding_follow_the_study(tmp_path, imaging, monkeypatc
     assert not (study / '02-bids/current.json').exists()
     local = study / '02-bids/revised-binding'
     cli(prepare, study, '--bids', dataset, '--binding-dir', local)
-    # A new Step 4B run uses Step 3 even when there are multiple previous bindings.
     preview()
+    preview('--bids', dataset)
     default.rename(default.with_suffix('.saved'))
+    assert 'Incomplete Step 4A' in preview(success=False)
     preview('--binding', local / receipt.name)
-    assert seen == [1, 1, 1, 1, 1]
+    assert seen == [1, 1, 1, 1, 1, 1]
     assert not (study / '03-imaging').exists()
     plan, = imaging.cohort_plans(receipt, None)
     folder = study / '03-imaging'
@@ -1559,8 +1564,8 @@ def test_revised_bids_and_binding_follow_the_study(tmp_path, imaging, monkeypatc
     preview()
     assert 'differs' in preview('--binding', local / receipt.name, success=False)
     Path(plan['epi']['BIDS_JSON_PATH']).write_text('{}')
-    assert 'inputs evidence fingerprint changed' in preview(success=False)
-    assert seen == [1, 1, 1, 1, 1, 1]
+    assert 'changed after binding' in preview(success=False)
+    assert seen == [1, 1, 1, 1, 1, 1, 1]
     assert not (folder / 'preprocessing.yaml').exists()
 
 
@@ -1684,7 +1689,28 @@ def test_existing_original_to_bids(tmp_path, identity):
     assert all(sha(path) == digest for path, digest in source_hashes.items())
 
 
-def test_named_dataset_only_uses_per_scan_metadata(tmp_path, imaging):
+def test_incomplete_preparation_never_falls_back_to_step3(tmp_path):
+    study = tmp_path.resolve()
+    bids = study / 'bids'
+    assert common.preparation_receipt(study, bids) is None
+    binding = study / '02-bids/binding'
+    binding.mkdir(parents=True)
+    with pytest.raises(ValueError, match='Incomplete Step 4A'):
+        common.preparation_receipt(study, bids)
+    binding.rmdir()
+    custom = study / 'custom preparation'
+    custom.mkdir()
+    config = custom / 'settings.json'
+    config.write_text(json.dumps(dict(step4a=True, bids_roots=[str(bids)])))
+    with pytest.raises(ValueError, match='Incomplete Step 4A'):
+        common.preparation_receipt(study, bids)
+    (custom / '07.binding-receipt.json').write_text('{}')
+    config.write_text('{}')
+    with pytest.raises(ValueError, match='Invalid Step 4A'):
+        common.preparation_receipt(study, bids)
+
+
+def test_named_dataset_only_uses_per_scan_metadata(tmp_path, imaging, monkeypatch, capsys):
     study = tmp_path / 'study'
     study_inputs(study)
     make_existing_original(tmp_path, study / STEP2_DIR)
@@ -1710,6 +1736,24 @@ def test_named_dataset_only_uses_per_scan_metadata(tmp_path, imaging):
     participants.unlink()
     cli(prepare, study)
     assert plans == imaging.cohort_plans(receipt, None) == imaging.cohort_plans(older, None)
+    args = SimpleNamespace(study=study, bids=dataset, binding=None, pairs=None)
+    folder = study / 'Step04B_preprocessing-fMRIPrep'
+    assert imaging.preprocessing_inputs(args, folder, {}, 'on')[:2] == (receipt, plans)
+    with pytest.raises(ValueError, match='No Step 4A receipt matches'):
+        common.preparation_receipt(study, tmp_path / 'different dataset')
+    (study / 'license.txt').touch()
+    entry = LAB / '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/03_00_preprocess.py'
+    monkeypatch.setattr(imaging, 'allocate_stage', lambda *a, **kw: {'jobs': 1})
+    monkeypatch.setattr(sys, 'argv', [str(entry), str(dataset), '--dry-run'])
+    runpy.run_path(str(entry), run_name='__main__')
+    assert str(receipt) in capsys.readouterr().out and not folder.exists()
+    cli(prepare, study, '--binding-dir', study / 'Second preparation')
+    with pytest.raises(ValueError, match='Multiple Step 4A receipts.*--binding'):
+        imaging.preprocessing_inputs(args, folder, {}, 'on')
+    prior = dict(receipt=str(receipt), sha256=sha(receipt), epi_keys=[plans[0]['epi_key']])
+    assert imaging.preprocessing_inputs(args, folder, prior, 'on')[:2] == (receipt, plans)
+    args.binding = receipt
+    assert imaging.preprocessing_inputs(args, folder, {}, 'on')[:2] == (receipt, plans)
     sidecar, = dataset.glob('sub-*/ses-*/func/*_task-rest_bold.json')
     sidecar.write_text('{}')
     with pytest.raises(ValueError, match='changed'):

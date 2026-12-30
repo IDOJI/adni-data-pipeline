@@ -1,4 +1,4 @@
-"""Run intake, MRIQC and fMRIPrep on the BOLD–T1w pairs in Step 3."""
+"""Run MRIQC and fMRIPrep using a matching Step 4A receipt or the Step 3 dataset."""
 from importlib import import_module
 from pathlib import Path
 import sys
@@ -21,7 +21,7 @@ def main():
     cli = parser(__doc__, step='Step04B')
     cli.set_defaults(action='preprocess')
     cli.add_argument('--bids', type=Path, help='Step 3 BIDS directory (default: the only dataset in the study)')
-    cli.add_argument('--binding', type=Path, help='Use an existing Step 4A receipt explicitly')
+    cli.add_argument('--binding', type=Path, help='Select a specific Step 4A receipt instead of automatic discovery')
     cli.add_argument('--pairs', type=Path, help='One EPI key per line')
     cli.add_argument('--epi-correction', choices=('on', 'off'),
                      help='SyN distortion correction when PhaseEncodingDirection is present (default: on for new runs)')

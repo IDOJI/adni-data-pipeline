@@ -6,7 +6,9 @@ Run MRIQC and fMRIPrep on Step 3 BOLD–T1w pairs with usable slice timing to pr
 
 ## 🟩 Input
 
-Use the [Step 3 BIDS dataset](../../🔴03-bids/README.md#output) with its participant mappings, NIfTI images and JSON sidecars. Step 4B reads the recorded values as they are. Step 4A is optional and runs separately if you choose to recover missing metadata.
+Use the [Step 3 BIDS dataset](../../🔴03-bids/README.md#output) with its participant mappings, NIfTI images and JSON sidecars. Step 4B automatically uses the matching Step 4A receipt when available. It processes only approved pairs, reading repaired JSON copies from Step 4A and all other inputs from Step 3.
+
+If several receipts match, use `--binding "/path/to/07.binding-receipt.json"` to select one. If preparation records exist but none matches the dataset, or a verified file has changed, Step 4B stops. [Input selection and retries](docs/03_00_preprocess.md#input-paths)
 
 Keep the [FreeSurfer license](../../🔴00-installation/docs/step4b_freesurfer.md) at `$ADNI_WORK_DIR/license.txt` and install the [MRIQC and fMRIPrep images](../../🔴00-installation/docs/step4b_mriqc_fmriprep.md).
 
@@ -71,7 +73,9 @@ STEP_NAME="Step04B_preprocessing-fMRIPrep"
 
 ## 🟩 Output
 
-Open `Step04B_preprocessing-fMRIPrep/images/I901234.json` for BOLD image I901234. Each [image record](docs/03_00_preprocess.md#epi-correction) lists its batch, paired T1w, timing, phase-encoding direction and correction decision. Skipped images have their own records even when every session is skipped.
+For a direct Step 3 run, open `Step04B_preprocessing-fMRIPrep/images/I901234.json` for BOLD image I901234. Each [image record](docs/03_00_preprocess.md#epi-correction) lists its batch, paired T1w, timing, phase-encoding direction and correction decision. Skipped images have their own records even when every session is skipped.
+
+For a run using Step 4A, check `cohort.json` for the selected receipt and `05.execution-plans.json` in its folder for each image and JSON path.
 
 Compare the published `pairs` in [`preprocessed-pairs.json`](docs/03_00_preprocess.md#pair-archives) with the planned sessions. Check the correction method, alignment and masks in the reports under `Step04B_preprocessing-fMRIPrep/derivatives/fmriprep/`.
 
