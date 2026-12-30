@@ -14,7 +14,7 @@ Completed Step 5 studies under `adni-work/Batch_001/` and `adni-work/Batch_002/`
 
 ### 🟨 Pack each batch
 
-Set `ADNI_WORK_DIR` to the common parent of the batches. Run once per batch, replacing `Batch_001` in both paths with the existing batch folder name each time. Store archives outside the batch folders. **The ZIPs contain identifiable data and are unencrypted.**
+Set `ADNI_WORK_DIR` to the common parent of the batches. Store archives outside the batch folders. **The ZIPs contain identifiable data and are unencrypted.**
 
 ```sh
 # 1. Set the common parent directory
