@@ -13,22 +13,17 @@ Review imaging quality across the pooled cohort and assess clinical eligibility 
 
 ## 🟩 Run
 
-Use the same `BASE_DIR`. Set `STEP_NAME` before the first run and keep it for retries. Run the blocks in the same shell, pausing for review between them.
+Use the same repository and study paths. Set `STEP_NAME` before the first run and keep it for retries. Run the blocks in the same shell, pausing for review between them.
 
 ### 🟨 Compute cohort MRIQC flags
 
 Use the batch parent from Step 6 or the single study folder. Run `iqms` once for the complete cohort.
 
 ```sh
-# 1. Set the common parent directory
-BASE_DIR="/path/to/parent"
-
-# 2. Set the repository, study and output folder name
-REPO="$BASE_DIR/adni-data-pipeline"
-ADNI_WORK_DIR="$BASE_DIR/adni-work"
+REPO="/path/to/adni-data-pipeline"
+ADNI_WORK_DIR="/path/to/adni-work"
 STEP_NAME="Step07"
 
-# 3. Compute cohort flags and preview decisions
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
   "$REPO/RS-fMRI+T1/🔴07-quality-control/code/06_00_review_cohort.py" \
   "$ADNI_WORK_DIR" --step-dir "$ADNI_WORK_DIR/$STEP_NAME" iqms &&

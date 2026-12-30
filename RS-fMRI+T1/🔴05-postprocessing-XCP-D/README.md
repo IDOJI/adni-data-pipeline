@@ -12,20 +12,15 @@ Use XCP-D to denoise eligible BOLD runs and compute regional measures and functi
 
 ## 🟩 Run
 
-Use the same `BASE_DIR`. Set `STEP_NAME` before the first run and keep it for retries. Choose one command.
+Use the same repository and study paths. Set `STEP_NAME` before the first run and keep it for retries. Choose one command.
 
 ### 🟨 Keep temporary files (default)
 
 ```sh
-# 1. Set the common parent directory
-BASE_DIR="/path/to/parent"
-
-# 2. Set the repository, study and output folder name
-REPO="$BASE_DIR/adni-data-pipeline"
-ADNI_WORK_DIR="$BASE_DIR/adni-work"
+REPO="/path/to/adni-data-pipeline"
+ADNI_WORK_DIR="/path/to/adni-work"
 STEP_NAME="Step05"
 
-# 3. Run XCP-D
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
   "$REPO/RS-fMRI+T1/🔴05-postprocessing-XCP-D/code/04_00_postprocess.py" \
   "$ADNI_WORK_DIR" --step-dir "$ADNI_WORK_DIR/$STEP_NAME"
@@ -38,15 +33,10 @@ STEP_NAME="Step05"
 **[`--cleanup-xcpd-work`](docs/04_00_postprocess.md#cleanup-work) permanently deletes new XCP-D work directories after the session’s outputs pass verification.** Step 5 keeps existing work, derivatives, QC reports and execution records. Repeat the option when resuming to clean up new attempts.
 
 ```sh
-# 1. Set the common parent directory
-BASE_DIR="/path/to/parent"
-
-# 2. Set the repository, study and output folder name
-REPO="$BASE_DIR/adni-data-pipeline"
-ADNI_WORK_DIR="$BASE_DIR/adni-work"
+REPO="/path/to/adni-data-pipeline"
+ADNI_WORK_DIR="/path/to/adni-work"
 STEP_NAME="Step05"
 
-# 3. Run XCP-D
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
   "$REPO/RS-fMRI+T1/🔴05-postprocessing-XCP-D/code/04_00_postprocess.py" \
   "$ADNI_WORK_DIR" --step-dir "$ADNI_WORK_DIR/$STEP_NAME" --cleanup-xcpd-work

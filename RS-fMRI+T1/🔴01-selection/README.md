@@ -17,18 +17,13 @@ Under `$ADNI_WORK_DIR`, save the [IDA exports](docs/01_01_request_adni_access.md
 
 ## 🟩 Run
 
-Set `BASE_DIR` as in Step 0. Change `STEP_NAME` before selection to choose the output folder.
+Use the repository and study paths from Step 0. Change `STEP_NAME` before selection to choose the output folder.
 
 ```sh
-# 1. Set the common parent directory
-BASE_DIR="/path/to/parent"
-
-# 2. Set the repository, study and output folder name
-REPO="$BASE_DIR/adni-data-pipeline"
-ADNI_WORK_DIR="$BASE_DIR/adni-work"
+REPO="/path/to/adni-data-pipeline"
+ADNI_WORK_DIR="/path/to/adni-work"
 STEP_NAME="Step01"
 
-# 3. Select images and prepare the download list
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
   "$REPO/RS-fMRI+T1/🔴01-selection/code/01_00_select_scans.py" \
   "$ADNI_WORK_DIR" --step-dir "$ADNI_WORK_DIR/$STEP_NAME"

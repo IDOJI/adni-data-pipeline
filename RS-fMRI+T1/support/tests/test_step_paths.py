@@ -120,20 +120,15 @@ def test_readme_handoff_uses_custom_selection_and_preparation_paths(tmp_path):
     import runpy
 
     example = runpy.run_path(str(LAB / 'support/reproducibility/00_24_run_pairing_example.py'))
-    base = tmp_path / 'parent with spaces'
-    study = base / 'adni-work'
+    study = tmp_path / 'private study with spaces'
     example['make_inputs'](study)
     jobs = [('🔴01-selection', 'Step01', 'Chosen scans'), ('🔴03-bids', 'Step03', 'BIDS copy'),
             ('🔴04-preprocessing-fMRIPrep/a-preparation', 'Step04A', 'Ready pairs')]
     for directory, default, custom in jobs:
         contents = (LAB / directory / 'README.md').read_text()
         block = re.search(r'`{3}sh\n(.*?)\n`{3}', contents, re.S)[1]
-        if default == 'Step03':
-            command = block.replace('REPO="/path/to/adni-data-pipeline"', 'REPO=' + shlex.quote(str(LAB.parent)))
-            command = command.replace('ADNI_WORK_DIR="/path/to/adni-work"', 'ADNI_WORK_DIR=' + shlex.quote(str(study)))
-        else:
-            command = block.replace('BASE_DIR="/path/to/parent"', 'BASE_DIR=' + shlex.quote(str(base)))
-            command = command.replace('REPO="$BASE_DIR/adni-data-pipeline"', 'REPO=' + shlex.quote(str(LAB.parent)))
+        command = block.replace('REPO="/path/to/adni-data-pipeline"', 'REPO=' + shlex.quote(str(LAB.parent)))
+        command = command.replace('ADNI_WORK_DIR="/path/to/adni-work"', 'ADNI_WORK_DIR=' + shlex.quote(str(study)))
         command = command.replace('"$REPO/RS-fMRI+T1/.venv/bin/python"', shlex.quote(sys.executable))
         command = command.replace(f'STEP_NAME="{default}"', 'STEP_NAME=' + shlex.quote(custom))
         subprocess.run(['sh', '-ec', command], cwd=tmp_path, check=True)

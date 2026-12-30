@@ -14,20 +14,15 @@ For a merged cohort, use the joint Step 7 finalization and the original XCP-D re
 
 ## 🟩 Run
 
-Use the same `BASE_DIR`. Set `STEP_NAME` before the first run and keep it for retries. Run the blocks in the same shell, pausing for review between them.
+Use the same repository and study paths. Set `STEP_NAME` before the first run and keep it for retries. Run the blocks in the same shell, pausing for review between them.
 
 ### 🟨 Audit scanner groups
 
 ```sh
-# 1. Set the common parent directory
-BASE_DIR="/path/to/parent"
-
-# 2. Set the repository, study and output folder name
-REPO="$BASE_DIR/adni-data-pipeline"
-ADNI_WORK_DIR="$BASE_DIR/adni-work"
+REPO="/path/to/adni-data-pipeline"
+ADNI_WORK_DIR="/path/to/adni-work"
 STEP_NAME="Step09"
 
-# 3. Audit scanner groups
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
   "$REPO/RS-fMRI+T1/🔴09-harmonization/code/07_00_harmonize.py" \
   "$ADNI_WORK_DIR" --step-dir "$ADNI_WORK_DIR/$STEP_NAME" audit

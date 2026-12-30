@@ -146,16 +146,13 @@ def test_stage_readme_is_a_complete_default_route(stage):
     assert len(blocks) == expected_blocks
     assert page.count('```sh') == len(blocks)
     initialized = blocks if stage in cleanup or step == '6' else blocks[:1]
+    assert 'BASE_DIR' not in run
     for command in initialized:
-        if step in ('0', '3'):
-            assert 'BASE_DIR' not in command
-            assert 'REPO="/path/to/adni-data-pipeline"' in command
-            assert 'ADNI_WORK_DIR="/path/to/adni-work"' in command
-        else:
-            assert command.count('BASE_DIR="/path/to/parent"') == 1
-            assert 'REPO="$BASE_DIR/adni-data-pipeline"' in command
-            assert 'ADNI_WORK_DIR="$BASE_DIR/adni-work"' in command
-        assert f'STEP_NAME="Step0{step}"' in command
+        assert command.splitlines()[:3] == [
+            'REPO="/path/to/adni-data-pipeline"',
+            'ADNI_WORK_DIR="/path/to/adni-work"',
+            f'STEP_NAME="Step0{step}"',
+        ]
     if step in ('2', '3'):
         assert blocks[0].count('/.venv/bin/python') == 1
         assert f'/{stage}/code/{STAGES[stage]}"' in blocks[0]
