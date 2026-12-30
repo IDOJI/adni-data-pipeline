@@ -35,10 +35,12 @@ def terminal(*, step=3):
         BarColumn(bar_width=None, style='stamp', complete_style='running', finished_style='success'),
         TextColumn('{task.completed:,.0f}/{task.total:,.0f} {task.description} ({task.fields[percent]}%)',
                    style='body', markup=False),
+        *([TextColumn('{task.fields[details]}', style='body', markup=False)] if step == '4B' else []),
         TextColumn('{task.fields[elapsed]}', style='stamp', markup=False),
         console=console,
     )
-    return {1: SelectionTerminal, 2: DicomTerminal, 3: BidsTerminal}[step](console, progress)
+    return {1: SelectionTerminal, 2: DicomTerminal, 3: BidsTerminal,
+            '4A': PreparationTerminal, '4B': PreprocessingTerminal}[step](console, progress)
 
 
 class Terminal:
@@ -60,6 +62,8 @@ class Terminal:
             paths.append(('QC tables', event['tables']))
         if 'selection' in event:
             paths.append(('Selection', event['selection']))
+        if 'binding' in event:
+            paths.append(('Binding', event['binding']))
         for label, value in [*paths, ('Output', self.destination)]:
             self.console.print(f' 📂 {label:<12} {value}', style='body', soft_wrap=True)
         self.console.print(f" 📦 Batch        {event['batch_id']}", style='body', soft_wrap=True)
@@ -78,6 +82,7 @@ class Terminal:
     def show_progress(self, event, clock):
         completed, total = event['completed'], event['total']
         status = dict(completed=completed, clock=clock, percent=100 * completed // total,
+                      details=event.get('details', ''),
                       elapsed=duration(event['elapsed_seconds']))
         if self.task is None:
             title, unit = self.phases[event['kind']]
@@ -138,6 +143,60 @@ class Terminal:
 
     def finish(self, elapsed_seconds):
         self.summary(f'✅ Success · {self.operation} completed', elapsed_seconds, 'success')
+
+
+class ImagingTerminal(Terminal):
+    def milestone(self, event, clock):
+        if event['kind'] == 'verified':
+            self.participants = event['participants']
+            self.log(clock, event['message'], 'success')
+            self.console.print(f" 🗂️ {self.result_label:<12} {event['accepted']:,}  ·  Held {event['held']:,}",
+                               style='body')
+            self.console.print(f" 📄 Receipt      {event['receipt']}", style='body', soft_wrap=True)
+        else:
+            self.log(clock, event['message'], 'running' if event['kind'] == 'work' else 'success')
+
+
+class PreparationTerminal(ImagingTerminal):
+    step = '4A'
+    title = 'BIDS Pair Preparation'
+    operation = 'Pair preparation'
+    result_label = 'Ready pairs'
+    phases = {'verify': ('Checking BOLD–T1w pairs', 'EPIs')}
+
+    def phase_completed(self, event, clock):
+        self.log(clock, '✓ EPI readiness checks completed', 'success')
+
+
+class PreprocessingTerminal(ImagingTerminal):
+    step = '4B'
+    title = 'MRIQC and fMRIPrep'
+    operation = 'Preprocessing'
+    result_label = 'Published'
+    published = None
+    phases = {'process': ('Running intake, MRIQC and fMRIPrep', 'sessions')}
+
+    def show_progress(self, event, clock):
+        event['details'] = f"Active {event['active']} · Published {event['published']} · Held {event['held']}"
+        super().show_progress(event, clock)
+
+    def phase_completed(self, event, clock):
+        self.log(clock, 'Checking published results and intake decisions', 'running')
+
+    def milestone(self, event, clock):
+        if event['kind'] == 'plan':
+            self.log(clock, event['message'], 'running')
+            self.summary('Dry run · Resource plan only', event['elapsed_seconds'], 'running')
+        else:
+            super().milestone(event, clock)
+            if event['kind'] == 'verified':
+                self.published = event['accepted']
+
+    def finish(self, elapsed_seconds):
+        if self.published == 0:
+            self.summary('⚠️ All sessions held by intake', elapsed_seconds, 'running')
+        elif self.published:
+            super().finish(elapsed_seconds)
 
 
 class SelectionTerminal(Terminal):

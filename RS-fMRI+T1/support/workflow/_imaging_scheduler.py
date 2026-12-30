@@ -314,7 +314,8 @@ def release(lease):
 
 
 def run_jobs(stage, folder, items, plan, worker, *, max_cpus=None, max_memory_gib=None, max_jobs=None,
-             scratch=None, cache=None, job_path=None, job_storage=None, profile_ok=lambda outcome: True):
+             scratch=None, cache=None, job_path=None, job_storage=None, profile_ok=lambda outcome: True,
+             progress=None):
     """Remeasure before dispatch and leave running workers alone when pressure rises."""
     started = time.monotonic()
     items = list(items)
@@ -347,6 +348,8 @@ def run_jobs(stage, folder, items, plan, worker, *, max_cpus=None, max_memory_gi
     with ThreadPoolExecutor(max_workers=max(1, plan['concurrent_jobs'])) as pool:
         try:
             while pending or active:
+                if progress:
+                    progress(completed, len(items), validated, held, len(active))
                 current_disks = [*resources.path_list(scratch)]
                 if pending:
                     current_disks.extend(storage[pending[0]])
@@ -431,8 +434,9 @@ def run_jobs(stage, folder, items, plan, worker, *, max_cpus=None, max_memory_gi
                              available_memory_bytes=free['memory'], available_disk_bytes=free['disk'],
                              reserved_cpus_per_job=demand[0], reserved_memory_bytes_per_job=demand[1],
                              disk_bytes_per_job=disks, external_containers=free['external_containers'])
-                        print(f"{stage}: {slots} slot(s) available, {len(active)} running ({', '.join(reasons)}).",
-                              flush=True)
+                        if progress is None:
+                            print(f"{stage}: {slots} slot(s) available, {len(active)} running ({', '.join(reasons)}).",
+                                  flush=True)
                     # Reserve one job atomically, then resample before admitting the next.
                     if slots:
                         blocked.clear()
@@ -482,6 +486,8 @@ def run_jobs(stage, folder, items, plan, worker, *, max_cpus=None, max_memory_gi
                 wait(active)
                 for job in active.values():
                     release(job['lease'])
+    if progress:
+        progress(completed, len(items), validated, held, 0)
     wall = time.monotonic() - started
     note(events, event='batch_completed', submitted_acquisitions=len(items), completed_acquisitions=completed,
          validated_acquisitions=validated, held_acquisitions=held, other_outcomes=completed - validated - held,

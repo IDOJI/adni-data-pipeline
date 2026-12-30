@@ -6,7 +6,8 @@ import sys
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from support.start._study import parser, run, step_folder
+from support.start._events import run_imaging
+from support.start._study import parser, step_folder
 from support.start._imaging import resource_options
 
 
@@ -31,7 +32,7 @@ def main():
     args = cli.parse_args()
     if args.jobs is not None and args.jobs < 1:
         cli.error('--jobs must be a positive integer.')
-    run(cli, process, args=args, stage='04b-preprocessing')
+    run_imaging(cli, process, args=args, step='4B', stage='04b-preprocessing')
 
 
 if __name__ == '__main__':

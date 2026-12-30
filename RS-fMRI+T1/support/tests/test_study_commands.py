@@ -289,6 +289,52 @@ def bound_session(tmp_path, imaging):
     return folder, receipt, plan
 
 
+@pytest.mark.parametrize('outcome', ['published', 'held', 'failed', 'dry-run'])
+def test_step4b_terminal_reports_verified_outcomes(bound_session, imaging, monkeypatch, capsys, outcome):
+    pytest.importorskip('rich')
+    folder, receipt, _ = bound_session
+    study = folder.parent
+    (study / 'license.txt').touch()
+    batch = imaging.template('local_batch.seeded.example.json')
+    images = dict(zip(batch['preprocessing_template']['images'].values(), batch['pinned_images'].values()))
+    monkeypatch.setattr(imaging, 'ensure_docker_ready', lambda: None)
+    monkeypatch.setattr(imaging.gate, 'backend', lambda: SimpleNamespace(image_record=lambda tag: dict(resolved=images[tag])))
+    monkeypatch.setattr(imaging, 'allocate_stage', lambda *a, **kw: dict(
+        memory_gib_per_job=8, cpus_per_job=2, concurrent_jobs=1))
+
+    def dispatch(stage, root, items, allocation, worker, *, progress, **kw):
+        assert outcome != 'dry-run'
+        progress(0, 1, 0, 0, 1)
+        progress(1, 1, int(outcome != 'held'), int(outcome == 'held'), 0)
+
+    def verify(root):
+        if outcome == 'failed':
+            raise ValueError('Invalid published evidence')
+        return {'pairs': [] if outcome == 'held' else [str(root / 'results')]}
+
+    monkeypatch.setattr(imaging, 'run_jobs', dispatch)
+    monkeypatch.setattr(imaging, 'verified_handoff', verify)
+    entry = LAB / '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/03_00_preprocess.py'
+    flags = ['--dry-run'] if outcome == 'dry-run' else []
+    monkeypatch.setattr(sys, 'argv', [str(entry), str(study), '--binding', str(receipt), *flags])
+    monkeypatch.setattr(sys.stdout, 'isatty', lambda: True)
+    monkeypatch.setenv('TERM', 'xterm-256color')
+    if outcome == 'failed':
+        with pytest.raises(SystemExit) as exc:
+            runpy.run_path(str(entry), run_name='__main__')
+        assert exc.value.code == 1
+    else:
+        runpy.run_path(str(entry), run_name='__main__')
+    text = capsys.readouterr().out
+    assert 'ADNI Pipeline | Step 4B' in text and str(receipt) in text
+    if outcome == 'published':
+        assert text.index('1/1 sessions (100%)') < text.index('case evidence verified') < text.index('Success')
+        assert 'Saved to' in text
+    else:
+        assert 'Success' not in text and 'Saved to' not in text
+        assert {'held': 'All sessions held', 'failed': 'Failed', 'dry-run': 'Resource plan only'}[outcome] in text
+
+
 @pytest.mark.parametrize('flags,scope', [
     ([], None), (['--cleanup-work'], 'all'), (['--cleanup-fmriprep-work'], 'fmriprep'),
     (['--cleanup-work', '--dry-run'], None), (['--cleanup-fmriprep-work', '--dry-run'], None),
@@ -1396,6 +1442,31 @@ def test_unusable_nifti_path_is_rejected(tmp_path, arguments, message):
     assert message in result.stderr
     assert not (tmp_path / 'chosen').exists()
     assert not (study / 'bids').exists()
+
+
+def test_step4a_terminal_verifies_binding_before_success(tmp_path, monkeypatch, capsys):
+    pytest.importorskip('rich')
+    study = tmp_path / 'Study [A]'
+    study_inputs(study)
+    cli('🔴01-selection/code/01_00_select_scans.py', study)
+    original = study / 'Original'
+    make_existing_original(tmp_path, original)
+    cli('🔴03-bids/code/02_00_prepare_bids.py', study, original)
+    entry = LAB / '🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py'
+    output = study / 'Custom preparation'
+    monkeypatch.setattr(sys, 'argv', [str(entry), str(study), '--step-dir', str(output)])
+    monkeypatch.setattr(sys.stdout, 'isatty', lambda: True)
+    monkeypatch.setenv('TERM', 'xterm-256color')
+    runpy.run_path(str(entry), run_name='__main__')
+    text = capsys.readouterr().out
+    assert 'ADNI Pipeline | Step 4A' in text and str(output) in text
+    assert text.index('1/1 EPIs (100%)') < text.index('ready pairs verified') < text.index('Success')
+    (output / 'binding/05.execution-plans.json').write_text('[]')
+    with pytest.raises(SystemExit) as exc:
+        runpy.run_path(str(entry), run_name='__main__')
+    assert exc.value.code == 1
+    text = capsys.readouterr().out
+    assert 'Failed' in text and 'Success' not in text and 'Saved to' not in text
 
 
 @pytest.mark.parametrize('identity', ['complete', 'missing_uid', 'wrong_uid'])
