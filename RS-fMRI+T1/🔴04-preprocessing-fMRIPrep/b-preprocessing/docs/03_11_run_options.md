@@ -17,8 +17,6 @@ set -- "$@" --max-jobs 2
 |---|---|
 | `--bids` | The Run block reads `Step03_BIDS`. Set `PREVIOUS_STEP` to the actual [Step 3 folder name](03_00_preprocess.md#input-paths). |
 | `--step-dir` | The Run block writes to `Step04B_preprocessing-fMRIPrep`. Set `STEP_NAME` for a custom output folder. |
-| `--binding` | Pick a matching Step 4A `07.binding-receipt.json`. |
-| `--pairs` | Select a subset on the first run. Put one EPI key per line in `keys.txt`, e.g. `999_S_9999:2020-01-01:I901234`. |
 | `--license` | Override `$ADNI_WORK_DIR/license.txt`. |
 | `--slice-timing-correction off` | Skip slice timing correction. Default · `on`. |
 | `--epi-correction off` | Skip SyN distortion correction. Default · `on`. [Correction table](03_00_preprocess.md#correction-table) |
