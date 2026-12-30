@@ -41,7 +41,7 @@ def terminal(*, step=3):
     )
     return {1: SelectionTerminal, 2: DicomTerminal, 3: BidsTerminal,
             '4A': PreparationTerminal, '4B': PreprocessingTerminal, 5: PostprocessingTerminal,
-            6: ArchiveTerminal}[step](console, progress)
+            6: ArchiveTerminal, 7: ReviewTerminal}[step](console, progress)
 
 
 class Terminal:
@@ -262,6 +262,43 @@ class ArchiveTerminal(Terminal):
                 self.console.print(f" 📄 Record       {event['receipt']}", style='body', soft_wrap=True)
         else:
             self.log(clock, event['message'], 'running' if event['kind'] == 'work' else 'success')
+
+
+class ReviewTerminal(Terminal):
+    step = '07'
+    title = 'Cohort Quality Control and Clinical Eligibility'
+    phases = {'iqms': ('Reading BOLD and T1w MRIQC measures', 'IQM files'),
+              'review': ('Applying imaging QC and review decisions', 'runs'),
+              'clinical': ('Matching clinical records to included scans', 'runs'),
+              'inclusion': ('Checking eligibility by EPI Image ID', 'runs')}
+    operations = {'iqms': 'Cohort MRIQC flags', 'preview': 'Imaging review preview',
+                  'finalize': 'Imaging QC finalization', 'clinical': 'Clinical eligibility audit'}
+
+    def banner(self, event):
+        self.action = event['action']
+        self.operation = self.operations[self.action]
+        super().banner(event)
+
+    def phase_completed(self, event, clock):
+        self.log(clock, 'Checking cohort records and output files', 'running')
+
+    def milestone(self, event, clock):
+        if event['kind'] != 'verified':
+            self.log(clock, event['message'], 'running' if event['kind'] == 'work' else 'success')
+            return
+        self.participants = event['participants']
+        self.pending = event.get('pending', 0)
+        self.log(clock, event['message'], 'success')
+        self.console.print(f" 📊 {event['counts']}", style='body')
+        for label, path in event['records']:
+            self.console.print(f' 📄 {label:<12} {path}', style='body', soft_wrap=True)
+
+    def finish(self, elapsed_seconds):
+        if self.action == 'preview':
+            status = 'Review required' if self.pending else 'Preview ready · No pending reviews'
+            self.summary(status, elapsed_seconds, 'running' if self.pending else 'success')
+        else:
+            super().finish(elapsed_seconds)
 
 
 class SelectionTerminal(Terminal):

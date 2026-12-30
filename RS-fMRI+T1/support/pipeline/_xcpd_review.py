@@ -245,12 +245,12 @@ class XcpdReview:
         unique(merged, 'integrated QC')
         return merged
 
-    def aggregate(self, cohort_ready=False, mriqc_flags=None, *, phase_checks=None):
+    def aggregate(self, cohort_ready=False, mriqc_flags=None, *, phase_checks=None, progress=None):
         with (self.hub / 'aggregation.lock').open('a') as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
-            return self._aggregate(cohort_ready, mriqc_flags, phase_checks)
+            return self._aggregate(cohort_ready, mriqc_flags, phase_checks, progress=progress)
 
-    def _aggregate(self, cohort_ready=False, mriqc_flags=None, phase_checks=None):
+    def _aggregate(self, cohort_ready=False, mriqc_flags=None, phase_checks=None, *, progress=None):
         rows = []
         for pair in self.pairs():
             p = self.stage_dir(pair) / 'pre_qc.json'
@@ -297,6 +297,8 @@ class XcpdReview:
             ranked = sorted(group, key=lambda r: digest([self.cfg['random_seed'], key(r)]))
             audit.update(key(r) for r in ranked[:math.ceil(len(group) * self.cfg['review']['random_fraction'])])
         visualrows = []
+        if progress:
+            progress(0, len(rows))
         for r in rows:
             reasons = []
             high = r.get('xcpd_status') in ('failed', 'partial') or r.get('xcpd_qc_status') in ('review_required', 'fail') or r.get('validation_errors') or r.get('mriqc_exclude_flag') == 1 or r.get('euler_qc_flag') == 1
@@ -331,6 +333,8 @@ class XcpdReview:
             visualrows.append({k: r.get(k, '') for k in (*KEYS, 'config_id', 'review_priority', 'review_reason',
                                'fmriprep_report', 'xcpd_report', 'executive_summary', 'visual_review_required',
                                *PHASE_FIELDS, *MANUAL)})
+            if progress:
+                progress(len(visualrows), len(rows))
         # Human-entered fields are never filled with AI judgments; preserve every edit revision.
         if visual.exists():
             if sha(visual) != old_visual_hash:

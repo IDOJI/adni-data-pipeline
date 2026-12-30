@@ -1,5 +1,5 @@
 """Build cohort flags and record the imaging and clinical decisions."""
-from collections import defaultdict
+from collections import Counter, defaultdict
 from copy import copy
 import csv
 import fcntl
@@ -8,6 +8,7 @@ from io import StringIO
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -55,9 +56,22 @@ def add_scan_age(study, links, folder, *, age_file=None, mapping=None):
     return fixed_text(folder / 'scan-links-with-age.tsv', stream.getvalue().replace('\r\n', '\n'))
 
 
+def progress_for(events, phase):
+    if events is None or events.console is None:
+        return None
+
+    def progress(completed, total):
+        events.emit(phase, 'Reviewing cohort', completed=completed, total=total)
+
+    return progress
+
+
 def clinical_qc(args, folder):
+    events = args.events
     master = finalized_master(args.study, args.final_qc)
     included = existing(master.with_name('final_included_runs.tsv'))
+    events.emit('check', '✓ Final imaging decisions verified')
+    events.emit('work', 'Checking scan links, source QC and clinical tables')
     tables = (args.tables or args.study / 'LONI_download/clindata').expanduser().resolve()
     inputs = merged_study(args.study)
     merged = (inputs / 'metadata/archive-merge.json').is_file()
@@ -94,15 +108,32 @@ def clinical_qc(args, folder):
              dxsum=dxsum, ptdemog=demog, confirmed_st_absence=absence, conversion_failures=failures, **optional))
     for dest, kind, compute in [
         ('clinical', 'clinical_validation_v2',
-         lambda out: clinical.process(included, links, dxsum, demog, out, **optional)),
+         lambda out: clinical.process(included, links, dxsum, demog, out,
+                                      progress=progress_for(events, 'clinical'), **optional)),
         ('inclusion', 'final_inclusion_validation_v1',
-         lambda out: inclusion.process(source, folder / 'clinical', absence, out, failures))]:
+         lambda out: inclusion.process(source, folder / 'clinical', absence, out, failures,
+                                       progress=progress_for(events, 'inclusion')))]:
         out = folder / dest
         if out.exists():
-            unchanged(verify_bundle(out, kind)['inputs_sha256'])
+            record = verify_bundle(out, kind)
+            unchanged(record['inputs_sha256'])
+            events.emit('check', f'✓ Existing {dest} records verified')
         else:
             compute(out)
-    print(f'Eligibility by image: {folder / "inclusion/inclusion_audit.tsv"}')
+            record = verify_bundle(out, kind)
+    audit = folder / 'inclusion/inclusion_audit.tsv'
+    if events.console is None:
+        print(f'Eligibility by image: {audit}')
+        return
+    counts = Counter(record['summary']['status'])
+    participants = {row['sub'] for row in read(audit, ('sub',))}
+    unresolved = counts['hold'] + counts['pending']
+    if unresolved:
+        events.emit('warning', f'{unresolved:,} runs need further eligibility review', count=unresolved)
+    events.emit('verified', '✓ Clinical and inclusion records verified · ANALYSIS_READY=False',
+                participants=len(participants), records=[('Audit', str(audit))],
+                counts=f"Eligible {counts['eligible']:,}  ·  Excluded {counts['excluded']:,}  ·  "
+                       f"Held {counts['hold']:,}  ·  Pending {counts['pending']:,}")
 
 
 def review_inputs(folder, xcpd):
@@ -123,6 +154,12 @@ def cohort_iqms(args, folder):
     """Build the two wide metric tables used by the native seeded R fitter."""
     xcpd.inspect_protocol(LAB)
     app, identities, _ = review_inputs(folder, xcpd)
+    events = args.events
+    events.emit('check', f'✓ Imaging records verified · {len(identities):,} pairs')
+    total = 2 * len(identities)
+    completed = 0
+    if total:
+        events.emit('iqms', 'Reading MRIQC measures', completed=0, total=total)
     cfg = {}
     for modality, modality_dir, metrics in [
             ('bold', 'func', 'aor aqi efc fd_mean dvars_std fwhm_avg snr tsnr'),
@@ -140,15 +177,45 @@ def cohort_iqms(args, folder):
                 raise ValueError(f'Expected one {modality} IQM file in {base}.')
             iqms = json.loads(files[0].read_text())
             writer.writerow(dict(participant_id=sub, ses_id=ses, **{name: iqms.get(m) for m, name in fields.items()}))
+            completed += 1
+            events.emit('iqms', 'Reading MRIQC measures', completed=completed, total=total)
         cfg['group_' + modality.lower() + '_tsv'] = str(fixed_text(folder / f'iqms-{modality}.tsv', stream.getvalue()))
     config = settings(folder / 'iqms.json', dict(mriqc=cfg))
     target = folder / 'cohort-iqms'
-    subprocess.run([sys.executable, LAB / 'support/workflow/_00_19_iqm_seeded.py', '--config', config,
-                    '--out-dir', target, '--execute'], check=True)
-    print(f'Review the cohort flags in {existing(target / "all_IQMs_with_QC_flags_clean.tsv")}')
+    events.emit('work', 'Computing cohort MRIQC flags with R')
+    command = [sys.executable, LAB / 'support/workflow/_00_19_iqm_seeded.py', '--config', config,
+               '--out-dir', target, '--execute']
+    try:
+        result = subprocess.run(command, check=True, text=True,
+                                stdout=subprocess.DEVNULL if events.console else None,
+                                stderr=subprocess.PIPE if events.console else None)
+    except subprocess.CalledProcessError as exc:
+        if exc.stderr:
+            print(exc.stderr, file=sys.stderr, end='')
+        raise
+    flags = existing(target / 'all_IQMs_with_QC_flags_clean.tsv')
+    if events.console is None:
+        print(f'Review the cohort flags in {flags}')
+        return
+    # R sends package startup notices and its warning summary to the same stream.
+    for line in result.stderr.splitlines():
+        match = re.search(r'There (?:was|were) (\d+) warnings?', line)
+        if match:
+            events.emit('warning', line, count=int(match.group(1)))
+        elif line.startswith('Warning'):
+            events.emit('warning', line)
+    rows = read(flags, ('sub', 'ses', 'qc_status_any'))
+    if len(rows) != len(identities) or {(row['sub'], row['ses']) for row in rows} != set(identities.values()):
+        raise ValueError('MRIQC flag identities differ from the verified cohort.')
+    counts = Counter(row['qc_status_any'] for row in rows)
+    if counts['missing']:
+        events.emit('warning', f"{counts['missing']:,} sessions lack complete MRIQC flags", count=counts['missing'])
+    events.emit('verified', '✓ Cohort MRIQC flags saved', participants=len({row['sub'] for row in rows}),
+                records=[('MRIQC flags', str(flags))],
+                counts=f"Sessions {len(rows):,}  ·  Flagged {counts['excluded']:,}  ·  Missing {counts['missing']:,}")
 
 
-def review_cohort(app, flags, pointer, *, preview, allow_pending, checks, errors):
+def review_cohort(app, flags, pointer, *, preview, allow_pending, checks, errors, events=None):
     """Use the final QC rules in a private staging area before publishing a decision."""
 
     with (app.hub / 'aggregation.lock').open('a') as lock, TemporaryDirectory(dir=app.hub, prefix='.review-') as temp:
@@ -165,7 +232,8 @@ def review_cohort(app, flags, pointer, *, preview, allow_pending, checks, errors
             shutil.copyfile(visual, edited)
         original = sha(edited) if edited.exists() else None
         flags_hash = sha(flags)
-        rows = staged.aggregate(cohort_ready=True, mriqc_flags=str(flags), phase_checks=checks)
+        rows = staged.aggregate(cohort_ready=True, mriqc_flags=str(flags), phase_checks=checks,
+                                progress=progress_for(events, 'review'))
         if not rows:
             raise ValueError('No completed runs available for cohort review.')
         if sha(flags) != flags_hash or (sha(visual) if visual.exists() else None) != original:
@@ -194,13 +262,30 @@ def review_cohort(app, flags, pointer, *, preview, allow_pending, checks, errors
                            status='Held' if row['phase_review_status'] == 'pending' else 'Reviewed',
                            subject=row['ptid'], epi=row['epi_image_id'], t1=row['mt1_image_id'],
                            session=row['ses'], evidence=report)
-        pending = sum(r['final_qc_status'] == 'pending_review' for r in rows)
-        print(f'Pending reviews: {pending}/{len(rows)}. Review {report}.')
-        if preview or (pending and not allow_pending):
-            print(f'Record any required visual and phase decisions in {visual}.')
+        counts = Counter(r['final_qc_status'] for r in rows)
+        pending = counts['pending_review']
+        rich = events is not None and events.console is not None
+        if rich:
+            if pending:
+                events.emit('warning', f'{pending:,} runs still require review', count=pending)
+            if counts['processing_failed']:
+                events.emit('warning', f"{counts['processing_failed']:,} runs failed processing checks",
+                            count=counts['processing_failed'])
+            summary = dict(participants=len({r['sub'] for r in rows}), pending=pending,
+                           counts=f"Included {counts['include']:,}  ·  Excluded {counts['exclude']:,}  ·  "
+                                  f"Pending {pending:,}  ·  Processing failed {counts['processing_failed']:,}")
+        else:
+            print(f'Pending reviews: {pending}/{len(rows)}. Review {report}.')
+            if preview or (pending and not allow_pending):
+                print(f'Record any required visual and phase decisions in {visual}.')
         if preview:
+            if rich:
+                events.emit('verified', '✓ Provisional decisions saved',
+                            records=[('Preview', str(report)), ('Edit review', str(visual))], **summary)
             return
         if pending and not allow_pending:
+            if rich:
+                events.emit('work', f'Review {report} and update {visual}')
             raise ValueError('Complete pending reviews and repeat preview, or use --allow-pending '
                              'to keep pending runs out of clinical eligibility.')
         result, = (staged.hub / 'finalizations').iterdir()
@@ -214,7 +299,13 @@ def review_cohort(app, flags, pointer, *, preview, allow_pending, checks, errors
         master = destination / 'final_qc_master.tsv'
         settings(pointer, dict(final_qc=str(master), sha256=sha(master), pending_reviews=pending,
                                allow_pending=allow_pending, mriqc_flags_sha256=flags_hash, review_sha256=review_hash))
-        print(f'Final imaging decisions: {master}')
+        if rich:
+            if pending:
+                events.emit('work', 'Pending runs remain outside clinical eligibility')
+            events.emit('verified', '✓ Final imaging decisions recorded',
+                        records=[('QC master', str(master)), ('Receipt', str(pointer))], **summary)
+        else:
+            print(f'Final imaging decisions: {master}')
 
 
 def finalize(args, folder):
@@ -224,5 +315,8 @@ def finalize(args, folder):
     flags = existing(args.mriqc_flags or folder / 'cohort-iqms/all_IQMs_with_QC_flags_clean.tsv')
     xcpd.inspect_protocol(LAB)
     app, identities, checks = review_inputs(folder, xcpd)
+    args.events.emit('check', '✓ Cohort records and MRIQC flags located')
+    args.events.emit('work', 'Checking phase encoding, Euler metrics and visual review')
     review_cohort(app, flags, folder / 'finalization.json', preview=preview, allow_pending=args.allow_pending,
-                  checks=checks if checks is not None else phase_checks(imaging_path(args.study), identities), errors=args.errors)
+                  checks=checks if checks is not None else phase_checks(imaging_path(args.study), identities),
+                  errors=args.errors, events=args.events)

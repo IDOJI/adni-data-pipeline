@@ -74,7 +74,7 @@ def exclusions(path, kind):
     return result, audit
 
 
-def process(source_qc, clinical, confirmed_st_absence, output_dir, conversion_failures=None):
+def process(source_qc, clinical, confirmed_st_absence, output_dir, conversion_failures=None, *, progress=None):
     source_qc, clinical = Path(source_qc).resolve(), Path(clinical).resolve()
     _, quality_files = bundle(source_qc, 'source_qc_v1', ['image_qc.tsv'])
     clinical_record, clinical_files = bundle(clinical, 'clinical_validation_v2', ['clinical_validation.tsv', 'sex_derivation.tsv'])
@@ -105,6 +105,8 @@ def process(source_qc, clinical, confirmed_st_absence, output_dir, conversion_fa
         except ValueError:
             continue  # The per-row identity check below records the hold.
     result, seen = [], set()
+    if progress:
+        progress(0, len(rows))
     for original in rows:
         key = tuple(original.get(k, '') for k in ENTITIES)
         if key in seen:
@@ -195,6 +197,8 @@ def process(source_qc, clinical, confirmed_st_absence, output_dir, conversion_fa
                    IMAGING_QC_EVIDENCE='s10_final_qc_status' if imaging else 'reviewed_input_required_not_verified_here',
                    ANALYSIS_READY=False, INCLUSION_SCOPE='source_qc_clinical_confirmed_exclusions_only')
         result.append(row)
+        if progress:
+            progress(len(result), len(rows))
     unchanged(hashes)
     output.mkdir(parents=True)
     fields = list(dict.fromkeys(k for r in result for k in r))
