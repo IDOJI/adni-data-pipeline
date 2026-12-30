@@ -333,8 +333,9 @@ def cohort_sources(folder, review_dir=None):
     return config_id, {Path(name): config_id for name in pairs}, mapping, None
 
 
-def export_study(folder, file_format, *, review_dir=None, export_dir=None):
-    qc, selected, evidence = eligible_runs(review_dir or folder)
+def export_study(folder, file_format, *, review_dir=None, export_dir=None, events=None):
+    rich = events is not None and events.console is not None
+    qc, selected, evidence = eligible_runs(review_dir or folder, events=events if rich else None)
     review_id, sources, mapping, archived = cohort_sources(folder, review_dir)
     out = (export_dir or folder) / "analysis" / review_id / file_format
     require(out.resolve() == out, f"Unexpected export directory symlink: {out}")
@@ -347,7 +348,9 @@ def export_study(folder, file_format, *, review_dir=None, export_dir=None):
         raise ValueError("Install R and make Rscript available for RDS export")
 
     jobs, seen = {}, set()
-    for link, config_id in sources.items():
+    if rich and sources:
+        events.emit('inventory', 'Checking published pairs', completed=0, total=len(sources))
+    for number, (link, config_id) in enumerate(sources.items(), 1):
         meta = s10.load(link / "pair_metadata.json")
         mapped_pair(mapping, meta)
         key = link.parent.name, link.name
@@ -374,6 +377,8 @@ def export_study(folder, file_format, *, review_dir=None, export_dir=None):
             seen.add(run)
         if key in selected:
             jobs[Path(*key)] = pair, config_id, selected[key]
+        if rich:
+            events.emit('inventory', 'Checking published pairs', completed=number, total=len(sources))
     require(seen == qc.keys() and len(jobs) == len(selected), "QC and published run inventories disagree.")
 
     # Never mix earlier, unfiltered exports with the reviewed cohort.
@@ -383,9 +388,16 @@ def export_study(folder, file_format, *, review_dir=None, export_dir=None):
                 and all(p.is_dir() and not p.is_symlink() for p in out.iterdir()),
                 "Existing export contains a different cohort. Preserve it separately before rerunning.")
     out.parent.mkdir(parents=True, exist_ok=True)
+    phase = 'verify' if existing else 'bids' if file_format == 'bids' else 'tables'
+
+    def progress(completed):
+        events.emit(phase, 'Processing eligible pairs', completed=completed, total=len(jobs))
+
     with TemporaryDirectory(dir=out.parent, prefix=".export-") as temp:
         destination = out if existing else Path(temp) / file_format
         if file_format == "bids":
+            if rich:
+                events.emit('work', 'Checking approved XCP-D attempts and Step 3 mappings')
             for pair, config_id, allowed in jobs.values():
                 proofs = {}
                 attempts = approved_attempts(pair, config_id, allowed, review_id, proofs)
@@ -396,18 +408,29 @@ def export_study(folder, file_format, *, review_dir=None, export_dir=None):
                         require(archived.get(str(path.relative_to(folder.parent))) == digest,
                                 f"Archived BIDS export evidence changed: {name}")
                     evidence[str(path)] = digest
-            export_bids(folder, selected, archived, destination, evidence)
+            if rich:
+                progress(0)
+            export_bids(folder, selected, archived, destination, evidence, progress=progress if rich else None)
         else:
-            export_tables(jobs, review_id, file_format, destination, archived, folder, evidence)
+            if rich:
+                progress(0)
+            export_tables(jobs, review_id, file_format, destination, archived, folder, evidence,
+                          progress=progress if rich else None)
         unchanged(evidence)
         if not existing:
             destination.rename(out)
-    status = "already_exported" if existing else "exported"
-    print(f"{status}: {sum(map(len, selected.values()))} eligible runs of {len(qc)} reviewed. See {out}")
+    eligible = sum(map(len, selected.values()))
+    if rich:
+        message = '✓ Existing export verified' if existing else '✓ Export verified and saved'
+        events.emit('verified', message, participants=len({ptid for ptid, _ in selected}),
+                    pairs=len(jobs), reviewed=len(qc), eligible=eligible, output=str(out), existing=existing)
+    else:
+        status = "already_exported" if existing else "exported"
+        print(f"{status}: {eligible} eligible runs of {len(qc)} reviewed. See {out}")
 
 
-def export_tables(jobs, review_id, file_format, destination, archived, folder, evidence):
-    for rel, (pair, config_id, allowed) in jobs.items():
+def export_tables(jobs, review_id, file_format, destination, archived, folder, evidence, *, progress=None):
+    for number, (rel, (pair, config_id, allowed)) in enumerate(jobs.items(), 1):
         target = destination / rel
         require(target.resolve() == target, f"Unexpected export symlink: {target}")
         approval = dict(review=review_id, evidence_sha256=s10.digest(evidence),
@@ -418,3 +441,5 @@ def export_tables(jobs, review_id, file_format, destination, archived, folder, e
             prefix = pair.relative_to(folder.parent)
             for name, digest in artifact["sources_sha256"].items():
                 require(archived.get(str(prefix / name)) == digest, f"Archived export input changed: {name}")
+        if progress:
+            progress(number)

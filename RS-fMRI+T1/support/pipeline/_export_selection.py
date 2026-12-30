@@ -27,7 +27,7 @@ def indexed(path, columns):
     return result
 
 
-def eligible_runs(folder):
+def eligible_runs(folder, *, events=None):
     """Require a continuous evidence chain from finalization through clinical review."""
     pointer = folder / 'finalization.json'
     check(pointer.is_file(), 'Run Step 7 and finalize imaging QC before exporting.')
@@ -84,10 +84,19 @@ def eligible_runs(folder):
         seen.add(iid)
         selected[q['ptid'], q['pair_id']][key] = q
     check(selected, 'No runs passed both final imaging QC and clinical eligibility. Nothing exported.')
+    if events is not None:
+        events.emit('check', '✓ Final imaging QC and clinical eligibility records verified')
+        clinical_counts = Counter(row['INCLUSION_STATUS'] for row in rows.values())
+        pending = counts['pending_review'] + clinical_counts['pending'] + clinical_counts['hold']
+        if pending:
+            events.emit('warning', f'{pending:,} runs pending review or held out of export', count=pending)
+        if counts['processing_failed']:
+            events.emit('warning', f"{counts['processing_failed']:,} runs failed processing checks",
+                        count=counts['processing_failed'])
     return qc, selected, evidence
 
 
-def export_bids(folder, selected, archived, target, evidence):
+def export_bids(folder, selected, archived, target, evidence, *, progress=None):
     """Copy exactly the approved Step 3 pairs. Never copy an entire subject directory."""
     if archived is None:
         from support.start._imaging import cohort_inputs
@@ -140,6 +149,7 @@ def export_bids(folder, selected, archived, target, evidence):
     emit('dataset_description.json', content=encoded(dict(Name='ADNI eligible sessions', DatasetType='raw',
                                                          BIDSVersion='1.10.0')))
     emit('.bidsignore', content=MAPPING_IGNORE.encode())
+    completed = 0
     for sub, approved in visits.items():
         relative = mapping_path(sub).as_posix()
         source = root / relative
@@ -167,5 +177,8 @@ def export_bids(folder, selected, archived, target, evidence):
                 emit(stem + '.json', digest=scan['BIDSJSONSHA256'])
                 names.append(str(Path(stem + '.nii.gz').relative_to(Path(sub) / ses)))
             emit(f'{sub}/{ses}/{sub}_{ses}_scans.tsv', content=('filename\n' + '\n'.join(names) + '\n').encode())
+            completed += 1
+            if progress:
+                progress(completed)
     check(all(not p.is_symlink() and (p.is_dir() or p in files) for p in target.rglob('*')),
           'Unexpected files in the BIDS export. Preserve it separately before rerunning.')

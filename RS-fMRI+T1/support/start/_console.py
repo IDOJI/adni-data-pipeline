@@ -41,7 +41,7 @@ def terminal(*, step=3):
     )
     return {1: SelectionTerminal, 2: DicomTerminal, 3: BidsTerminal,
             '4A': PreparationTerminal, '4B': PreprocessingTerminal, 5: PostprocessingTerminal,
-            6: ArchiveTerminal, 7: ReviewTerminal}[step](console, progress)
+            6: ArchiveTerminal, 7: ReviewTerminal, 8: ExportTerminal}[step](console, progress)
 
 
 class Terminal:
@@ -299,6 +299,38 @@ class ReviewTerminal(Terminal):
             self.summary(status, elapsed_seconds, 'running' if self.pending else 'success')
         else:
             super().finish(elapsed_seconds)
+
+
+class ExportTerminal(Terminal):
+    step = '08'
+    title = 'Eligible Scans and Analysis Results'
+    phases = {'inventory': ('Checking scan identities and QC decisions', 'pairs'),
+              'tables': ('Exporting analysis tables and FC matrices', 'pairs'),
+              'bids': ('Copying BIDS images and sidecars', 'sessions'),
+              'verify': ('Rechecking existing exports', 'pairs')}
+
+    def banner(self, event):
+        self.operation = f"{event['format'].upper()} export"
+        super().banner(event)
+
+    def phase_completed(self, event, clock):
+        if event['kind'] == 'inventory':
+            self.log(clock, 'Checking the complete run inventory', 'running')
+        else:
+            self.log(clock, 'Verifying source evidence and output records', 'running')
+
+    def milestone(self, event, clock):
+        if event['kind'] == 'verified':
+            self.participants = event['participants']
+            self.destination = event['output']
+            self.log(clock, event['message'], 'success')
+            self.console.print(f" 🗂️ Reviewed {event['reviewed']:,}  ·  Eligible {event['eligible']:,}  ·  "
+                               f"Not exported {event['reviewed'] - event['eligible']:,} runs", style='body')
+            self.console.print(f" 📦 Pairs        {event['pairs']:,}", style='body')
+            if event['existing']:
+                self.operation = f'{self.operation} verification'
+        else:
+            self.log(clock, event['message'], 'running' if event['kind'] == 'work' else 'success')
 
 
 class SelectionTerminal(Terminal):
