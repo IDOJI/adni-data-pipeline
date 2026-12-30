@@ -164,8 +164,9 @@ def test_stage_readme_is_a_complete_default_route(stage):
         else:
             assert blocks[0].endswith('"$ADNI_WORK_DIR" "$ADNI_WORK_DIR/$STEP_NAME"')
     elif step == '6':
-        assert 'pack "$ADNI_WORK_DIR/$BATCH_NAME"' in blocks[0] and 'verify "$ARCHIVE_DIR"' in blocks[0]
-        assert '"$ADNI_WORK_DIR/$STEP_NAME/archives/$BATCH_NAME"' in blocks[0]
+        assert 'BATCH_NAME' not in run
+        assert 'pack "$ADNI_WORK_DIR/Batch_001"' in blocks[0] and 'verify "$ARCHIVE_DIR"' in blocks[0]
+        assert 'ARCHIVE_DIR="$ADNI_WORK_DIR/$STEP_NAME/archives/Batch_001"' in blocks[0]
         assert 'merge "$ARCHIVE_ROOT/Batch_001" "$ARCHIVE_ROOT/Batch_002"' in blocks[1]
         assert '--step-dir "$ADNI_WORK_DIR/$STEP_NAME"' in blocks[1]
     else:
@@ -734,7 +735,7 @@ def test_numbered_markdown_and_github_stage_indexes():
         if stage == '🔴06-archive-merge':
             assert [line.split()[:3] for line in invocations] == [expected[:2] + [action]
                                                                 for action in ('pack', 'verify', 'merge')]
-            assert invocations[0].split()[3] == '"$ADNI_WORK_DIR/$BATCH_NAME"'
+            assert invocations[0].split()[3] == '"$ADNI_WORK_DIR/Batch_001"'
         else:
             assert invocations and all(line.split()[:3] == expected for line in invocations), landing
 
