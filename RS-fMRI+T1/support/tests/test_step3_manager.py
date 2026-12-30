@@ -52,9 +52,8 @@ def wait_run(study, run_id):
 
 def test_worker_runs_documented_argv_and_preserves_step2(tmp_path):
     study, originals = make_study(tmp_path)
-    project = _project.Project.parse(str(study), 'Step03 output ; [safe]', "Batch '$(touch PWNED);*")
-    expected = [sys.executable, str(_project.SCRIPT), str(study), str(study / 'Step02'), '--bids', str(project.destination),
-                "--batch-id=Batch '$(touch PWNED);*"]
+    project = _project.Project.parse(str(study), 'Step03 output ; [safe]', '')
+    expected = [sys.executable, str(_project.SCRIPT), str(study), str(study / 'Step02'), '--bids', str(project.destination)]
     assert project.command() == expected
     assert shlex.split(project.preview()) == expected
     with pytest.raises(ValueError, match='Previous step'):

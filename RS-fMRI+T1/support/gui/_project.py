@@ -40,7 +40,7 @@ class Project:
     @classmethod
     def parse(cls, study, output, batch, previous_step=STEP2_DIR):
         root = study_path(study)
-        for label, field in (('Previous step', previous_step), ('Output folder', output), ('Batch ID', batch or root.name)):
+        for label, field in (('Previous step', previous_step), ('Output folder', output)):
             if (not field.strip() or field in ('.', '..') or '/' in field or '\\' in field
                     or any(ord(c) < 32 for c in field)):
                 raise ValueError(f'{label} must be a single name.')
@@ -49,7 +49,7 @@ class Project:
         if output.startswith('.'):
             raise ValueError('Use a visible output folder in the study.')
         check_conversion_output(root, 'Step03', root / output)
-        return cls(root, output, batch, previous_step)
+        return cls(root, output, '', previous_step)
 
     @property
     def destination(self):
@@ -58,8 +58,6 @@ class Project:
     def command(self):
         argv = [sys.executable, str(SCRIPT), str(self.study), str(self.study / self.previous_step),
                 '--bids', str(self.destination)]
-        if self.batch:
-            argv.append(f'--batch-id={self.batch}')
         return argv
 
     def preview(self):
@@ -93,6 +91,7 @@ def load_settings():
         if not isinstance(data, dict) or any(not isinstance(data.get(k), str) for k in values):
             raise ValueError('Saved settings could not be read. Save the current form to replace them.')
         values.update({key: data[key] for key in values})
+        values['batch'] = ''
     return values
 
 

@@ -238,22 +238,19 @@ def test_shared_t1_has_independent_copies_without_step1(tmp_path):
         assert not first.samefile(study / original) and not second.samefile(study / original)
 
 
-@pytest.mark.parametrize('batch_id', ['Batch_001', '../bad', '', '/tmp/study'])
-def test_batch_id_and_legacy_mapping(tmp_path, batch_id):
+def test_batch_id_and_legacy_mapping(tmp_path):
     study = tmp_path / 'study'
     make_inputs(study, False)
     legacy = study / 'metadata/bids_path_mapping.json'
     legacy.parent.mkdir()
     legacy.write_bytes(b'existing mapping')
-    result = run_step(study, batch_id=batch_id)
+    result = run_step(study)
     assert legacy.read_bytes() == b'existing mapping'
     assert not (study / 'metadata/bids_path_mapping-2.json').exists()
-    if batch_id == 'Batch_001':
-        assert result.returncode == 0, result.stderr
-        mapping = json.loads((study / 'bids/sourcedata/sub-999S0001.json').read_text())
-        assert mapping['Sessions'][0]['BatchID'] == batch_id
-    else:
-        assert result.returncode != 0 and not (study / 'bids').exists()
+    assert result.returncode == 0, result.stderr
+    mapping = json.loads((study / 'bids/sourcedata/sub-999S0001.json').read_text())
+    assert mapping['Sessions'][0]['BatchID'] == study.name
+    assert run_step(study, batch_id='Batch_001').returncode != 0
 
 
 @pytest.mark.parametrize('problem', ['two-roots', 'link', 'wrong-participant', 'wrong-modality'])

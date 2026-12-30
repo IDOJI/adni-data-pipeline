@@ -66,7 +66,7 @@ def records(stream):
 
 
 def test_private_stream_preserves_cli_and_counts_reused_t1(study, stream, cancel_pipe):
-    result = subprocess.run([sys.executable, '-B', CLI, study, '--batch-id', 'Batch_001'],
+    result = subprocess.run([sys.executable, '-B', CLI, study],
                             pass_fds=(stream[0], cancel_pipe[0]), capture_output=True, text=True, timeout=15)
     assert result.returncode == 0, result.stderr
     target = study / 'Step03'
@@ -74,7 +74,7 @@ def test_private_stream_preserves_cli_and_counts_reused_t1(study, stream, cancel
     events = records(stream)
     assert [e['kind'] for e in events] == [
         'start', 'discovery', 'check', 'check', 'check', 'copy', 'copy', 'publish', 'verified']
-    assert events[0]['batch_id'] == 'Batch_001'
+    assert events[0]['batch_id'] == study.name
     assert events[0]['original'] == str(study / 'Step02')
     assert events[0]['destination'] == str(target)
     assert [e['completed'] for e in events if e['kind'] == 'check'] == [1, 2, 3]

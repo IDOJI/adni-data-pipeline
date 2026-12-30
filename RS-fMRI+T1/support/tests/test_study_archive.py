@@ -412,12 +412,12 @@ def test_pack_follows_current_bids_conversion_and_its_own_source(tmp_path):
     epi, = second.glob('*/EPI/*.json')
     epi.write_bytes(epi.read_bytes() + b'\n')
     revised = study / 'new BIDS'
-    cli(cmd, study, second, '--bids', revised, '--batch-id', 'revised')
+    cli(cmd, study, second, '--bids', revised)
     packed = tmp_path / 'archives'
     archive('pack', study, '--output', packed)
     with zipfile.ZipFile(packed / '999_S_9999.zip') as z:
         manifest = json.loads(z.read('manifest.json'))
         assert manifest['files']['original/' + epi.relative_to(second).as_posix()]['sha256'] == sha(epi)
-    assert json.loads((packed / 'batch_metadata.json').read_text())['BatchID'] == 'revised'
+    assert json.loads((packed / 'batch_metadata.json').read_text())['BatchID'] == study.name
     assert 'active input' in archive('pack', study / STEP3_DIR, '--dry-run', fail=True)
     assert '1 participants' in archive('pack', study, '--bids', study / STEP3_DIR, '--dry-run')

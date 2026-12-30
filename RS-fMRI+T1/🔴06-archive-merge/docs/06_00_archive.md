@@ -8,7 +8,7 @@ The [default Run commands](../README.md#run) keep `archives/` and `cohort/` toge
 
 ## 🟩 Pack one study per batch
 
-Run these commands from the repository root. Use distinct batch names, even when processing on different computers. If the study folders have the same name, assign distinct `--batch-id` values in Step 3 and separate archive directories. A legacy batch with `inputs/raw/`, `sources/`, `runs/` and `results/` can also be the input. The dry run lists participants and recorded statuses without scanning the image payloads.
+Run these commands from the repository root. Use a distinct study folder name and archive directory for each batch, including batches processed on different computers. A legacy batch with `inputs/raw/`, `sources/`, `runs/` and `results/` can also be the input. The dry run lists participants and recorded statuses without scanning the image payloads.
 
 ```sh
 REPO="${REPO:-$PWD}"
