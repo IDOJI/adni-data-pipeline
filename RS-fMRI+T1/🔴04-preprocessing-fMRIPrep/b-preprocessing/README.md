@@ -94,22 +94,205 @@ PREVIOUS_STEP="Step03_BIDS"
 
 ### 🟨 Folder Tree
 
+This example follows one participant and one successful visit from Step 3. The image decision file appears only with direct Step 3 input. The example uses SyN distortion correction, FreeSurfer surfaces and 91k CIFTI output. Correction settings and software versions can change the files. Each participant’s `subject.json` lists the exact relative paths and SHA-256 hashes in `files_sha256`.
+
 ```text
 $ADNI_WORK_DIR/
 └── Step04B_preprocessing-fMRIPrep/
-    ├── 999_S_0001/
-    │   ├── subject.json
-    │   ├── images/I801449.json              # Direct Step 3 input only
-    │   └── sessions/EPII801449T1I902451/
-    │       ├── pair_metadata.json
-    │       ├── mriqc/
-    │       └── fmriprep/
-    │           └── sub-999S0001.html
-    └── 999_S_0002/
-        └── …
+    └── 999_S_0001/
+        ├── subject.json
+        ├── images/
+        │   └── I801449.json
+        └── sessions/
+            └── EPII801449T1I902451/
+                ├── pair_metadata.json
+                ├── fmriprep/
+                │   ├── .bidsignore
+                │   ├── dataset_description.json
+                │   ├── desc-aparcaseg_dseg.tsv
+                │   ├── desc-aseg_dseg.tsv
+                │   ├── sub-999S0001.html
+                │   ├── logs/
+                │   │   ├── CITATION.bib
+                │   │   ├── CITATION.html
+                │   │   ├── CITATION.md
+                │   │   └── CITATION.tex
+                │   ├── sourcedata/
+                │   │   └── freesurfer/
+                │   │       ├── fsaverage/
+                │   │       ├── fsaverage5/
+                │   │       └── sub-999S0001_ses-EPII801449T1I902451/
+                │   └── sub-999S0001/
+                │       ├── figures/
+                │       │   ├── sub-999S0001_ses-EPII801449T1I902451_desc-about_T1w.html
+                │       │   ├── sub-999S0001_ses-EPII801449T1I902451_desc-conform_T1w.html
+                │       │   ├── sub-999S0001_ses-EPII801449T1I902451_desc-reconall_T1w.svg
+                │       │   ├── sub-999S0001_ses-EPII801449T1I902451_desc-summary_T1w.html
+                │       │   ├── sub-999S0001_ses-EPII801449T1I902451_dseg.svg
+                │       │   ├── sub-999S0001_ses-EPII801449T1I902451_fmapid-auto00000_desc-anat_fieldmap.svg
+                │       │   ├── sub-999S0001_ses-EPII801449T1I902451_space-MNI152NLin2009cAsym_T1w.svg
+                │       │   ├── sub-999S0001_ses-EPII801449T1I902451_space-MNI152NLin6Asym_T1w.svg
+                │       │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_desc-carpetplot_bold.svg
+                │       │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_desc-compcorvar_bold.svg
+                │       │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_desc-confoundcorr_bold.svg
+                │       │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_desc-coreg_bold.svg
+                │       │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_desc-fmapCoreg_bold.svg
+                │       │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_desc-rois_bold.svg
+                │       │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_desc-sdc_bold.svg
+                │       │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_desc-summary_bold.html
+                │       │   └── sub-999S0001_ses-EPII801449T1I902451_task-rest_desc-validation_bold.html
+                │       └── ses-EPII801449T1I902451/
+                │           ├── anat/
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_desc-aparcaseg_dseg.nii.gz
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_desc-aseg_dseg.nii.gz
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_desc-brain_mask.json
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_desc-brain_mask.nii.gz
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_desc-preproc_T1w.json
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_desc-preproc_T1w.nii.gz
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_desc-ribbon_mask.json
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_desc-ribbon_mask.nii.gz
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_dseg.nii.gz
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_from-MNI152NLin2009cAsym_to-T1w_mode-image_xfm.h5
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_from-MNI152NLin6Asym_to-T1w_mode-image_xfm.h5
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_from-T1w_to-MNI152NLin2009cAsym_mode-image_xfm.h5
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_from-T1w_to-MNI152NLin6Asym_mode-image_xfm.h5
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_from-T1w_to-fsnative_mode-image_xfm.txt
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_from-fsnative_to-T1w_mode-image_xfm.txt
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_hemi-L_curv.shape.gii
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_hemi-L_desc-cortex_mask.json
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_hemi-L_desc-cortex_mask.label.gii
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_hemi-L_inflated.surf.gii
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_hemi-L_midthickness.surf.gii
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_hemi-L_pial.surf.gii
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_hemi-L_space-fsLR_den-32k_midthickness.surf.gii
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_hemi-L_space-fsLR_den-32k_pial.surf.gii
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_hemi-L_space-fsLR_den-32k_white.surf.gii
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_hemi-L_space-fsLR_desc-msmsulc_sphere.surf.gii
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_hemi-L_space-fsLR_desc-reg_sphere.surf.gii
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_hemi-L_space-fsaverage_desc-reg_sphere.surf.gii
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_hemi-L_sphere.surf.gii
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_hemi-L_sulc.shape.gii
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_hemi-L_thickness.shape.gii
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_hemi-L_white.surf.gii
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_hemi-R_curv.shape.gii
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_hemi-R_desc-cortex_mask.json
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_hemi-R_desc-cortex_mask.label.gii
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_hemi-R_inflated.surf.gii
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_hemi-R_midthickness.surf.gii
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_hemi-R_pial.surf.gii
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_hemi-R_space-fsLR_den-32k_midthickness.surf.gii
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_hemi-R_space-fsLR_den-32k_pial.surf.gii
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_hemi-R_space-fsLR_den-32k_white.surf.gii
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_hemi-R_space-fsLR_desc-msmsulc_sphere.surf.gii
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_hemi-R_space-fsLR_desc-reg_sphere.surf.gii
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_hemi-R_space-fsaverage_desc-reg_sphere.surf.gii
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_hemi-R_sphere.surf.gii
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_hemi-R_sulc.shape.gii
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_hemi-R_thickness.shape.gii
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_hemi-R_white.surf.gii
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_label-CSF_probseg.nii.gz
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_label-GM_probseg.nii.gz
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_label-WM_probseg.nii.gz
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_space-MNI152NLin2009cAsym_desc-brain_mask.json
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_space-MNI152NLin2009cAsym_desc-brain_mask.nii.gz
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_space-MNI152NLin2009cAsym_desc-preproc_T1w.json
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_space-MNI152NLin2009cAsym_desc-preproc_T1w.nii.gz
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_space-MNI152NLin2009cAsym_dseg.nii.gz
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_space-MNI152NLin2009cAsym_label-CSF_probseg.nii.gz
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_space-MNI152NLin2009cAsym_label-GM_probseg.nii.gz
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_space-MNI152NLin2009cAsym_label-WM_probseg.nii.gz
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_space-MNI152NLin6Asym_res-2_desc-brain_mask.json
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_space-MNI152NLin6Asym_res-2_desc-brain_mask.nii.gz
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_space-MNI152NLin6Asym_res-2_desc-preproc_T1w.json
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_space-MNI152NLin6Asym_res-2_desc-preproc_T1w.nii.gz
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_space-MNI152NLin6Asym_res-2_dseg.json
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_space-MNI152NLin6Asym_res-2_dseg.nii.gz
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_space-MNI152NLin6Asym_res-2_label-CSF_probseg.nii.gz
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_space-MNI152NLin6Asym_res-2_label-GM_probseg.nii.gz
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_space-MNI152NLin6Asym_res-2_label-WM_probseg.nii.gz
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_space-fsLR_den-91k_curv.dscalar.nii
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_space-fsLR_den-91k_curv.json
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_space-fsLR_den-91k_sulc.dscalar.nii
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_space-fsLR_den-91k_sulc.json
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_space-fsLR_den-91k_thickness.dscalar.nii
+                │           │   └── sub-999S0001_ses-EPII801449T1I902451_space-fsLR_den-91k_thickness.json
+                │           ├── fmap/
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_fmapid-auto00000_desc-brain_mask.nii.gz
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_fmapid-auto00000_desc-coeff_fieldmap.nii.gz
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_fmapid-auto00000_desc-magnitude_fieldmap.nii.gz
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_fmapid-auto00000_desc-preproc_fieldmap.json
+                │           │   └── sub-999S0001_ses-EPII801449T1I902451_fmapid-auto00000_desc-preproc_fieldmap.nii.gz
+                │           ├── func/
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_desc-brain_mask.json
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_desc-brain_mask.nii.gz
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_desc-confounds_timeseries.json
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_desc-confounds_timeseries.tsv
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_desc-coreg_boldref.json
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_desc-coreg_boldref.nii.gz
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_desc-hmc_boldref.json
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_desc-hmc_boldref.nii.gz
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_desc-preproc_bold.json
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_desc-preproc_bold.nii.gz
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_from-boldref_to-T1w_mode-image_desc-coreg_xfm.json
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_from-boldref_to-T1w_mode-image_desc-coreg_xfm.txt
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_from-boldref_to-auto00000_mode-image_desc-fmap_xfm.json
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_from-boldref_to-auto00000_mode-image_desc-fmap_xfm.txt
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_from-orig_to-boldref_mode-image_desc-hmc_xfm.json
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_from-orig_to-boldref_mode-image_desc-hmc_xfm.txt
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_hemi-L_space-fsaverage5_bold.func.gii
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_hemi-L_space-fsaverage5_bold.json
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_hemi-L_space-fsnative_bold.func.gii
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_hemi-L_space-fsnative_bold.json
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_hemi-R_space-fsaverage5_bold.func.gii
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_hemi-R_space-fsaverage5_bold.json
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_hemi-R_space-fsnative_bold.func.gii
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_hemi-R_space-fsnative_bold.json
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_space-MNI152NLin2009cAsym_boldref.json
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_space-MNI152NLin2009cAsym_boldref.nii.gz
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_space-MNI152NLin2009cAsym_desc-brain_mask.json
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_space-MNI152NLin2009cAsym_desc-brain_mask.nii.gz
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_space-MNI152NLin2009cAsym_desc-preproc_bold.json
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_space-MNI152NLin2009cAsym_desc-preproc_bold.nii.gz
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_space-MNI152NLin6Asym_res-2_boldref.json
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_space-MNI152NLin6Asym_res-2_boldref.nii.gz
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_space-MNI152NLin6Asym_res-2_desc-brain_mask.json
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_space-MNI152NLin6Asym_res-2_desc-brain_mask.nii.gz
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_space-MNI152NLin6Asym_res-2_desc-preproc_bold.json
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_space-MNI152NLin6Asym_res-2_desc-preproc_bold.nii.gz
+                │           │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_space-fsLR_den-91k_bold.dtseries.nii
+                │           │   └── sub-999S0001_ses-EPII801449T1I902451_task-rest_space-fsLR_den-91k_bold.json
+                │           └── log/
+                │               └── <run-id>/
+                │                   └── fmriprep.toml
+                └── mriqc/
+                    ├── .bidsignore
+                    ├── dataset_description.json
+                    ├── sub-999S0001_ses-EPII801449T1I902451_T1w.html
+                    ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_bold.html
+                    ├── logs/
+                    │   ├── config-<run-id>.toml
+                    │   └── mriqc-<run-id>.log
+                    └── sub-999S0001/
+                        ├── figures/
+                        │   ├── sub-999S0001_ses-EPII801449T1I902451_desc-background_T1w.svg
+                        │   ├── sub-999S0001_ses-EPII801449T1I902451_desc-zoomed_T1w.svg
+                        │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_desc-background_bold.svg
+                        │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_desc-carpet_bold.svg
+                        │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_desc-mean_bold.svg
+                        │   ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_desc-stdev_bold.svg
+                        │   └── sub-999S0001_ses-EPII801449T1I902451_task-rest_desc-zoomed_bold.svg
+                        └── ses-EPII801449T1I902451/
+                            ├── anat/
+                            │   └── sub-999S0001_ses-EPII801449T1I902451_T1w.json
+                            └── func/
+                                ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_bold.json
+                                ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_timeseries.json
+                                └── sub-999S0001_ses-EPII801449T1I902451_task-rest_timeseries.tsv
 ```
 
-- New runs create one `<PTID>/` folder per participant under `Step04B_preprocessing-fMRIPrep/`. Check `<PTID>/subject.json` against the plan. For a successful pair, review `sessions/<pair>/pair_metadata.json`, `mriqc/` and `fmriprep/` under that participant folder. The session HTML report is `fmriprep/sub-<id>.html`.
+[Open the full FreeSurfer trees](docs/03_13_participant_output_tree.md#freesurfer) for the participant, `fsaverage` and `fsaverage5` under `fmriprep/sourcedata/freesurfer/`. In the log paths, `<run-id>` identifies the execution. [Print the complete tree for your participant](docs/03_13_participant_output_tree.md#local-tree) to see the names used in your study.
+
+- New runs create one `<PTID>/` folder per participant under `Step04B_preprocessing-fMRIPrep/`. Check `<PTID>/subject.json` against the plan. Open `fmriprep/sub-<id>.html` to check alignment. Step 5 uses the preprocessed BOLD image and confounds table under `fmriprep/sub-<id>/ses-<pair>/func/`.
 - **Step 3** · Check [image decisions](docs/03_00_preprocess.md#epi-correction) in `<PTID>/images/I801449.json`.
   - Direct runs write [`<STEP_NAME>_❌fail/failed_scans.xlsx`](docs/03_00_preprocess.md#missing-metadata-report) beside the output folder only when an enabled correction lacks required metadata.
 - **Step 4A** · Follow the receipt in `shared-metadata/imaging/Step04B/cohort.json` to `05.execution-plans.json`. Earlier studies may use `metadata/`.
