@@ -49,22 +49,26 @@ STEP_NAME="Step02_dicom-to-nifti"
 
 ### 🟨 Folder Tree
 
+This example uses `STEP_NAME="Step02"`. Step 2 creates a failure folder beside `Step02/` only when a scan is `held` or `missing_dicom`.
+
 ```text
 $ADNI_WORK_DIR/
-└── Step02_dicom-to-nifti/
-    ├── 999_S_0001/
-    │   ├── EPI/
-    │   │   ├── 999_S_0001_EPI_2020-01-01_I801449.nii.gz
-    │   │   └── 999_S_0001_EPI_2020-01-01_I801449.json
-    │   └── T1/
-    │       ├── 999_S_0001_T1_2020-01-01_I902451.nii.gz
-    │       └── 999_S_0001_T1_2020-01-01_I902451.json
-    └── sourcedata/
-        └── conversion/
-            └── conversion-audit.tsv
+├── Step02/
+│   ├── 999_S_0001/
+│   │   ├── EPI/
+│   │   │   ├── 999_S_0001_EPI_2020-01-01_I801449.nii.gz
+│   │   │   └── 999_S_0001_EPI_2020-01-01_I801449.json
+│   │   └── T1/
+│   │       ├── 999_S_0001_T1_2020-01-01_I902451.nii.gz
+│   │       └── 999_S_0001_T1_2020-01-01_I902451.json
+│   └── sourcedata/
+│       └── conversion/
+│           └── conversion-audit.tsv
+└── Step02_fail/
+    └── failed_scans.xlsx
 ```
 
-Each participant gets a folder named after their Subject ID (`PTID`) in [`Step02_dicom-to-nifti/<PTID>/`](docs/02_00_convert_dicom.md#participant-folders). Look in `EPI/` for resting-state fMRI scans and in `T1/` for structural scans (T1w).
+With the default name in the Run block, each [participant folder](docs/02_00_convert_dicom.md#participant-folders) is under `Step02_dicom-to-nifti/<PTID>/`. Replace `<PTID>` with the Subject ID. Look in `EPI/` for resting-state fMRI scans and in `T1/` for structural scans (T1w).
 
 Look for `I801449` in `EPI/`. From the four DICOM files in the screenshot, you get one NIfTI image and a matching JSON file. Both filenames start with `999_S_0001_EPI_2020-01-01_I801449`. Step 2 keeps the JSON unchanged, exactly as dcm2niix wrote it.
 
@@ -76,9 +80,24 @@ Open `sourcedata/conversion/conversion-audit.tsv` in the output folder. There's 
 - `missing_dicom` means the script couldn't find the scan. Check that you downloaded and extracted the files for that Image ID.
 - `held` means the script set the scan aside for review. Read the `reason` column to see what needs checking.
 
-If any scan is `held` or `missing_dicom`, Step 2 returns a nonzero exit status, keeps successful outputs and creates `<STEP_NAME>_fail/failed_scans.xlsx` beside the output folder. Each row identifies an affected pair and its error. [Review the report and retry failed scans](docs/02_04_convert_dicom.md#review-failed-pairs-in-excel) in a fresh output folder.
+### 🟨 Example of `failed_scans.xlsx`
 
-Step 3 can continue with participants whose selected scans all converted. Keep the entire `sourcedata/conversion/` folder alongside the participant folders so Step 3 can verify the files. Copy the folder name you used for `STEP_NAME` into `PREVIOUS_STEP` in Step 3.
+If a scan fails, Step 2 keeps successful conversions, prints the report path and exits with a nonzero status. The report folder is named `<STEP_NAME>_fail`. With the default settings, open `Step02_dicom-to-nifti_fail/failed_scans.xlsx`.
+
+Open the **Errors** sheet. Each row shows an affected EPI–T1 pair. The first word in **Error Message** tells you which scan to check. These examples use fictional IDs.
+
+| Subject ID | EPI Image ID | T1 Image ID | Error Message |
+|---|---|---|---|
+| 999_S_0003 | I801450 | I902452 | T1 (missing_dicom) — Selected Image ID was not found in the download |
+| 999_S_0004 | I801451 | I902453 | EPI (held) — Multiple source folders for the same Image ID |
+
+For the first row, check whether you downloaded and extracted `I902452`. For the second, look for duplicate folders containing `I801451`.
+
+### 🟨 Continue to Step 3
+
+You can continue to Step 3 with **participants whose selected scans all show `converted`**. For example, if one participant is missing a T1w scan, Step 3 sets aside all scans for that participant and continues with the others.
+
+Keep the entire `sourcedata/conversion/` folder alongside the participant folders. In Step 3, set `PREVIOUS_STEP` to the folder name you used for `STEP_NAME` here. You can [retry failed scans](docs/02_04_convert_dicom.md#review-failed-pairs-in-excel) in a fresh output folder.
 
 ## 🟩 Next
 
