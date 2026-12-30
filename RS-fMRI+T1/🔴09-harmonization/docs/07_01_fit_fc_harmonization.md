@@ -4,6 +4,8 @@
 
 ## Prepare private inputs
 
+Set `PREVIOUS_STEP` to the folder name used for `STEP_NAME` in Step 8. The [Run block](../README.md#run) passes `$ADNI_WORK_DIR/$PREVIOUS_STEP` to `--export-dir`. Step 9 checks the recorded folder and looks for a table manifest or BIDS dataset description under `analysis/<config-id>/` for the final QC configuration. It reads the FC matrices and coverage from the verified XCP-D archives. The study command also supports omitting `--export-dir` when working directly from those archives.
+
 Save one reviewed row per EPI Image ID in `shared-review/scanners.tsv`. Use the [final imaging decisions](../../🔴07-quality-control/docs/06_00_review_cohort.md), [clinical eligibility](../../🔴07-quality-control/docs/06_05_audit_eligibility.md) and [verified XCP-D results](../../🔴05-postprocessing-XCP-D/docs/04_01_denoise_and_check_results.md#verify) from the same cohort.
 
 ```tsv
