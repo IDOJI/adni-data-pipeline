@@ -364,10 +364,29 @@ def correction_option(args, previous, recorded, name, label):
     return value
 
 
+def waiting_for_memory(folder):
+    """Recognize an older allocation saved before any worker was admitted."""
+    resources = folder / 'resources'
+    schedule = resources / 'preprocess-schedule.jsonl'
+    if not schedule.is_file() or schedule.is_symlink() or resources.is_symlink():
+        return False
+    for path in (folder / 'cases', folder / 'derivatives', folder / 'resources.json',
+                 resources / 'preprocess-profile.json'):
+        if path.exists() or path.is_symlink():
+            return False
+    with schedule.open() as stream:
+        return schedule.stat().st_size > 0 and all(
+            row['event'] == 'admission' and row['active_jobs'] == row['available_slots'] == 0
+            and row['pending_jobs'] > 0 and 'memory' in row['limiting_factors']
+            for row in map(json.loads, stream))
+
+
 def preprocess(args, folder):
     dry_run = getattr(args, 'dry_run', False)
     prior = json.loads((folder / 'cohort.json').read_text()) if (folder / 'cohort.json').is_file() else {}
     config = folder / 'preprocessing.yaml'
+    if config.is_symlink():
+        raise ValueError(f'Redirected Step 4B configuration: {config}')
     previous = yaml.safe_load(config.read_text()) if config.exists() else {}
     saved = folder / inputs.MANIFEST
     if saved.is_symlink():
@@ -434,16 +453,22 @@ def preprocess(args, folder):
     fixed = previous.get('resources')
     if fixed is None and (folder / 'resources.json').exists():
         fixed = json.loads((folder / 'resources.json').read_text())
+    jobs = getattr(args, 'jobs', None)
+    unstarted = bool(prior and fixed and jobs is None and waiting_for_memory(folder))
     revision = previous.get('work_revision') or batch['preprocessing_template'].get('work_revision', 'v1')
     def storage(plan):
         return preprocess_storage(folder, plan, revision)
     mounts = [path for plan in pending for path in storage(plan)]
-    allocation = allocate_stage('preprocess', folder, len(pending), fixed_resources=fixed, scratch=mounts,
-                                jobs=getattr(args, 'jobs', None), **limits(args))
+    allocation = allocate_stage('preprocess', folder, len(pending), fixed_resources=None if unstarted else fixed,
+                                scratch=mounts, jobs=jobs, **limits(args))
     if dry_run:
         if rich:
-            events.emit('plan', f"Pending {len(pending):,} · Jobs {allocation['concurrent_jobs']} · "
-                        f"{allocation['cpus_per_job']} CPUs and {allocation['memory_gib_per_job']} GiB per job")
+            message = (f"Pending {len(pending):,} · Jobs {allocation['concurrent_jobs']} · "
+                       f"{allocation['cpus_per_job']} CPUs and {allocation['memory_gib_per_job']} GiB per job")
+            if allocation.get('available_jobs') == 0 and 'memory' in allocation['limiting_factors']:
+                available = allocation['available_memory_bytes'] / imaging_resources.GIB
+                message += f" · Waiting for RAM ({available:.1f} GiB available)"
+            events.emit('plan', message)
         else:
             preview('preprocess', allocation)
         return
@@ -456,13 +481,31 @@ def preprocess(args, folder):
     if plans[0].get('session_scheme') == 'image_ids':
         prep['work_root'] = str(args.study / 'work')
     if config.exists():
-        prep['resources'] = fixed
-    else:
-        prep['resources'].update(imaging_resources.tool_resources(allocation, 'workflow_memory_mb'))
+        prep['resources'] = fixed.copy()
     for stage, expected in batch['pinned_images'].items():
         if gate.backend().image_record(prep['images'][stage])['resolved'] != expected:
             raise ValueError(f'Load the pinned {stage} image from the installation guide.')
-    fixed_text(config, yaml.safe_dump(prep))
+
+    def save_allocation(plan):
+        prep['resources'].update(imaging_resources.tool_resources(plan, 'workflow_memory_mb'))
+        content = yaml.safe_dump(prep)
+        if unstarted:
+            # Replace only the provisional quota, after validating every saved setting.
+            if previous != yaml.safe_load(config.read_text()):
+                raise ValueError('Preprocessing settings changed while waiting for memory.')
+            with NamedTemporaryFile(mode='w', dir=folder, delete=False) as stream:
+                stream.write(content)
+            Path(stream.name).replace(config)
+        else:
+            fixed_text(config, content)
+
+    prepare_first = None
+    if config.exists():
+        fixed_text(config, yaml.safe_dump(prep))
+    if unstarted or (fixed is None and jobs is None):
+        prepare_first = save_allocation
+    elif not config.exists():
+        save_allocation(allocation)
     settings(folder / 'cohort.json', dict(receipt=str(receipt), sha256=sha(receipt), epi_keys=keys))
     errors = getattr(args, 'errors', None)
 
@@ -479,7 +522,7 @@ def preprocess(args, folder):
     run_jobs('preprocess', folder, pending, allocation, worker,
              job_path=lambda plan: case_path(folder, plan), job_storage=storage,
              profile_ok=lambda result: result is not None,
-             progress=progress if rich else None,
+             progress=progress if rich else None, prepare_first=prepare_first,
              **limits(args))
     handoff = verified_handoff(folder)
     report_handoff(events, folder, plans, handoff)

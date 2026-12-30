@@ -86,7 +86,7 @@ Each container reads one isolated pair at `/data` and uses its own TemplateFlow 
 
 ## Resume an interrupted run
 
-Retry the original command with the same corrections. Use `--dry-run` to [preview resources](03_12_script_reference.md#resource-limits). Step 4B checks `cohort.json` and reuses the recorded inputs and allocation. Use a fresh study for new pairs, preparation or corrections.
+Retry the original command with the same corrections. Use `--dry-run` to [preview resources](03_12_script_reference.md#resource-limits). Step 4B checks `cohort.json` and reuses the recorded inputs. If a previous automatic run stopped while waiting for memory before any pair started, Step 4B can recalculate the allocation in the same folder. Once the first pair starts, retries reuse its allocation. Use a fresh study for new pairs, preparation or corrections.
 
 - **Held** · Check `cases/I901234/pair/processing/results/step5/intake_decisions.tsv` for `phase_supported_upstream` and `failed_checks`. Held pairs stay unpublished.
 - **Failed** · Check the latest `run.json` and `console.log` in `pair/processing/logs/`. Fix the cause before retrying. Preserve mismatched caches and verify inputs and settings.

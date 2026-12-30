@@ -21,7 +21,7 @@ Automatic scheduling reserves 25% of the memory limit for overhead. With 32 CPUs
 
 On a first run, the scheduler starts one pair to measure memory and disk demand. The preview can therefore show one available slot even when the plan allows more. After that pair finishes successfully, Step 4B can start more pairs up to the planned count.
 
-Set either option to lower that resource's total budget. Retries reuse the saved per-job allocation.
+Set either option to lower that resource's total budget. Before the first automatic job, the [session runner](../code/sessionwise_preprocessing/) checks available RAM every 20 seconds and waits until at least 8 GiB is available. If 12 GiB becomes available within the budget, it can start one pair with 12 GiB. The preview is a snapshot. Step 4B saves the allocation when it admits the first pair.
 
 Fixed seeds use `--nprocs` and one OpenMP thread per process. Check `validated_acquisitions_per_hour` in `Step04B_preprocessing-fMRIPrep/resources/*-schedule.jsonl`.
 
