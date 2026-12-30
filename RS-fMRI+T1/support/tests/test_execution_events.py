@@ -4,6 +4,7 @@ from importlib import import_module
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -165,9 +166,14 @@ def test_cancel_boundary(study, stream, cancel_pipe, monkeypatch, phase):
     assert not list(study.glob('.adni-bids-*'))
 
 
-def test_reject_unverified_participant_mapping(study, stream, monkeypatch):
+@pytest.mark.parametrize('tty', [False, True])
+def test_reject_unverified_participant_mapping(study, stream, monkeypatch, capsys, tty):
     cli = import_module('🔴03-bids.code.02_00_prepare_bids')
     monkeypatch.setattr(sys, 'argv', [str(CLI), str(study)])
+    if tty:
+        pytest.importorskip('rich')
+        monkeypatch.setattr(sys.stdout, 'isatty', lambda: True)
+        monkeypatch.setenv('TERM', 'xterm-256color')
     monkeypatch.setattr(cli.source, 'read_participant', lambda path: {})
     with pytest.raises(SystemExit) as exc:
         cli.main()
@@ -175,6 +181,12 @@ def test_reject_unverified_participant_mapping(study, stream, monkeypatch):
     assert [e['kind'] for e in records(stream)[-2:]] == ['publish', 'error']
     assert study_bids(study) is None
     assert not (study / 'Step03').exists()
+    if tty:
+        output = capsys.readouterr()
+        assert '2/2 sessions (100%)' in output.out
+        assert 'Failed' in output.out and re.search(r'Errors +1\b', output.out)
+        assert 'Success' not in output.out and 'Saved to' not in output.out
+        assert 'Published dataset does not match' in output.err
 
 
 @pytest.mark.parametrize('rich_available', [True, False])
@@ -190,10 +202,17 @@ def test_tty_with_optional_rich(study, monkeypatch, capsys, rich_available):
     cli.main()
     output = capsys.readouterr().out
     if rich_available:
-        assert 'Step 03' in output and 'EPI 2' in output and 'T1 1' in output
-        assert 'BIDS NIfTI 4' in output and '2/2 sessions (100%)' in output
-        assert 'Study [A]' in output and 'BIDS root and participant mappings' in output
-        assert 'Success · 00:00:' in output
+        assert 'ADNI Pipeline | Step 03' in output and 'BIDS Dataset Preparation' in output
+        assert 'Study [A]' in output and str(study / 'Step02') in output
+        assert re.search(r'Participants +1\b', output)
+        assert re.search(r'Sessions +2\b', output)
+        assert re.search(r'Acquisitions +3\b', output)
+        assert 'EPI 2' in output and 'T1w 1' in output and 'BIDS NIfTI 4' in output
+        assert output.index('2/2 sessions (100%)') < output.index('Dataset published')
+        assert output.index('Dataset published') < output.index('Participant mappings verified') < output.index('Success')
+        assert re.search(r'Warnings +0\b', output) and re.search(r'Errors +0\b', output)
+        assert re.search(r'Elapsed +\d+:\d{2}:\d{2}', output)
+        assert 'Saved to' in output and str(study / 'Step03') in output
         assert 'Copied 3 acquisitions' not in output
     else:
         assert output.startswith('Copied 3 acquisitions')
