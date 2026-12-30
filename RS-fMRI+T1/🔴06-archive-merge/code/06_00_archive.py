@@ -8,6 +8,8 @@ from zipfile import BadZipFile
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from support.start._console import terminal
+from support.start._events import ExecutionEvents
 from support.start._step_paths import STEP_DEFAULTS, reserve_step
 from support.workflow._archive_files import ROOT
 from support.workflow._study_archive import pack
@@ -36,23 +38,42 @@ def main():
                               help=f"Step folder under the batch parent, e.g. {STEP_DEFAULTS['Step06']}. "
                                    "Register its cohort/ for Step 7.")
     args = cli.parse_args()
+    events = ExecutionEvents(console=terminal(step=6))
     try:
         if args.action == 'pack':
             if not args.output and not args.dry_run:
                 cli.error('pack requires --output unless using --dry-run')
-            pack(args.study.expanduser().resolve(strict=True), args.output,
-                 include_work=args.include_work, dry_run=args.dry_run,
-                 original=args.original and args.original.expanduser().resolve(),
-                 dataset=args.bids and args.bids.expanduser().resolve())
+            root = args.study.expanduser().resolve(strict=True)
+            original = args.original and args.original.expanduser().resolve()
+            dataset = args.bids and args.bids.expanduser().resolve()
+            sources = [str(path) for path in (original, dataset) if path]
+            events.emit('start', 'Pack study', operation='Archive packing', study=str(root),
+                        original=sources[0] if sources else str(root), additional_inputs=sources[1:],
+                        destination=None if args.dry_run else str(args.output.expanduser().resolve()),
+                        batch_id=root.name)
+            pack(root, args.output, events=events,
+                 include_work=args.include_work, dry_run=args.dry_run, original=original, dataset=dataset)
         else:
             from support.workflow._archive_merge import process
             inputs = [p.expanduser().resolve(strict=True) for p in args.archives]
+            reprocess = getattr(args, 'reprocess', False)
             output = getattr(args, 'output', None)
-            if args.action == 'merge' and args.reprocess and not output:
+            if reprocess and not output:
                 cli.error('--reprocess requires --output for a new study.')
-            if args.action == 'merge' and args.step_dir:
-                folder = args.step_dir.expanduser().absolute()
+            step_dir = getattr(args, 'step_dir', None)
+            if step_dir:
+                folder = step_dir.expanduser().absolute()
                 study = folder.parent.resolve()
+                output = folder / 'cohort'
+            else:
+                study = output.expanduser().resolve().parent if output else inputs[0].parent
+            operation = 'Reprocessing study preparation' if reprocess else (
+                'Cohort merge' if output else 'Archive verification')
+            events.emit('start', 'Read archives', operation=operation, study=str(study),
+                        original=str(inputs[0]), additional_inputs=[str(p) for p in inputs[1:]],
+                        destination=str(output.expanduser().resolve()) if output else None,
+                        batch_id=inputs[0].name if len(inputs) == 1 and inputs[0].is_dir() else None)
+            if step_dir:
                 if (not study.is_dir() or study.is_relative_to(ROOT) or ROOT.is_relative_to(study)
                         or any(study.is_relative_to(src) for src in inputs)
                         or any((study / marker).exists() for marker in (
@@ -60,11 +81,17 @@ def main():
                             'Step01', STEP_DEFAULTS['Step01']))):
                     raise ValueError('Use a separate workspace for merged cohorts, outside each batch and the repository.')
                 with reserve_step(study, 'Step06', folder) as target:
-                    process(inputs, target / 'cohort')
+                    process(inputs, target / 'cohort', events=events)
             else:
-                process(inputs, output, reprocess=getattr(args, 'reprocess', False))
+                process(inputs, output, reprocess=reprocess, events=events)
+    except KeyboardInterrupt:
+        events.emit('cancelled', 'Archive operation interrupted')
+        raise
     except (ValueError, OSError, BadZipFile, KeyError, TypeError, RuntimeError, EOFError) as exc:
+        events.emit('error', 'Archive operation failed')
         cli.exit(1, f'Stopped: {exc}\n')
+    if not getattr(args, 'dry_run', False):
+        events.finish()
 
 
 if __name__ == '__main__':

@@ -40,7 +40,8 @@ def terminal(*, step=3):
         console=console,
     )
     return {1: SelectionTerminal, 2: DicomTerminal, 3: BidsTerminal,
-            '4A': PreparationTerminal, '4B': PreprocessingTerminal, 5: PostprocessingTerminal}[step](console, progress)
+            '4A': PreparationTerminal, '4B': PreprocessingTerminal, 5: PostprocessingTerminal,
+            6: ArchiveTerminal}[step](console, progress)
 
 
 class Terminal:
@@ -58,15 +59,19 @@ class Terminal:
         self.console.print(f' 🧠 ADNI Pipeline | Step {self.step}\n    {self.title}', style='heading')
         self.console.rule(characters='━')
         paths = [('Repository', REPO), ('Working', event['study']), ('Input', event['original'])]
+        paths.extend(('Input', path) for path in event.get('additional_inputs', ()))
         if 'tables' in event:
             paths.append(('QC tables', event['tables']))
         if 'selection' in event:
             paths.append(('Selection', event['selection']))
         if 'binding' in event:
             paths.append(('Binding', event['binding']))
-        for label, value in [*paths, ('Output', self.destination)]:
+        if self.destination is not None:
+            paths.append(('Output', self.destination))
+        for label, value in paths:
             self.console.print(f' 📂 {label:<12} {value}', style='body', soft_wrap=True)
-        self.console.print(f" 📦 Batch        {event['batch_id']}", style='body', soft_wrap=True)
+        if event.get('batch_id'):
+            self.console.print(f" 📦 Batch        {event['batch_id']}", style='body', soft_wrap=True)
         self.console.rule()
 
     def log(self, clock, message, style='body'):
@@ -137,7 +142,7 @@ class Terminal:
         self.console.print(f' ⚠️ Warnings      {self.warnings:>8,}', style='running' if self.warnings else 'body')
         self.console.print(f' ❌ Errors        {errors:>8,}', style='failure' if errors else 'body')
         self.console.print(f' ⏱️ Elapsed       {duration(elapsed_seconds)}', style='body')
-        if style == 'success':
+        if style == 'success' and self.destination is not None:
             self.console.print(f' 📦 Saved to      {self.destination}', style='body', soft_wrap=True)
         self.console.rule(characters='━')
 
@@ -226,6 +231,37 @@ class PostprocessingTerminal(ProcessingTerminal):
         self.console.print(f" 📄 Review       {event['review']}", style='body', soft_wrap=True)
         if event['derivatives']:
             self.console.print(f" 📂 Derivatives  {event['derivatives']}", style='body', soft_wrap=True)
+
+
+class ArchiveTerminal(Terminal):
+    step = '06'
+    title = 'Archive and Batch Merge'
+    phases = {'pack': ('Writing participant and shared archives', 'ZIPs'),
+              'verify': ('Checking ZIP contents and scan identities', 'ZIPs'),
+              'merge': ('Verifying and restoring archive contents', 'ZIPs')}
+
+    def banner(self, event):
+        self.operation = event['operation']
+        super().banner(event)
+
+    def phase_completed(self, event, clock):
+        self.log(clock, 'Checking archive records and participant inventories', 'running')
+
+    def milestone(self, event, clock):
+        if event['kind'] == 'plan':
+            self.participants = event['participants']
+            for subject, status, pairs in event['inventory']:
+                self.console.print(f' {subject}  ·  {status}  ·  {pairs:,} mapped pairs', style='body')
+            self.summary('Dry run · Participant inventory only', event['elapsed_seconds'], 'running')
+        elif event['kind'] == 'verified':
+            self.participants = event['participants']
+            self.log(clock, event['message'], 'success')
+            self.console.print(f" 🗂️ ZIPs {event['archives']:,}  ·  Mapped pairs {event['pairs']:,}",
+                               style='body')
+            if event.get('receipt'):
+                self.console.print(f" 📄 Record       {event['receipt']}", style='body', soft_wrap=True)
+        else:
+            self.log(clock, event['message'], 'running' if event['kind'] == 'work' else 'success')
 
 
 class SelectionTerminal(Terminal):

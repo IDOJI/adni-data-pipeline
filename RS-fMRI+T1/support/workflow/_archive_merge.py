@@ -287,8 +287,21 @@ class Cohort:
                 mapping['Sessions'].append(session)
         validate_participant(mapping)
 
-    def consume(self, inputs):
-        for number, source in enumerate(inputs, 1):
+    def consume(self, inputs, *, events=None):
+        rich = events is not None and events.console is not None
+        if rich:
+            events.emit('work', 'Checking archive inventories and checksums')
+        batches = []
+        for source in inputs:
+            if self.reprocess:
+                require(source.is_file(), 'Use individual participant ZIP files with --reprocess.')
+            batches.append((source, archives(source)))
+        total = sum(len(paths) for _, paths in batches)
+        completed = 0
+        phase = 'merge' if self.output else 'verify'
+        if rich and total:
+            events.emit(phase, 'Checking ZIPs', completed=0, total=total)
+        for number, (source, paths) in enumerate(batches, 1):
             batch = f'batch-{number:04d}'
             participants = []
             shared = None
@@ -296,9 +309,7 @@ class Cohort:
             descriptions, mappings = {}, {}
             verification = None
             self.report_copies = set()
-            if self.reprocess:
-                require(source.is_file(), 'Use individual participant ZIP files with --reprocess.')
-            for path in archives(source):
+            for path in paths:
                 self.metadata = {}
                 self.report_records = None
                 data = unpack(path, lambda m, names, h, src: self.install(batch, m, names, h, src))
@@ -323,7 +334,11 @@ class Cohort:
                     if 'step4a' in data and descriptions.get(sub):
                         require(data['step4a'].get('verification_sha256') == descriptions[sub],
                                 f'Step 4A evidence differs from the dataset description: {sub}.')
-                print(f'Verified {path.name} ({len(data["files"])} paths)', flush=True)
+                completed += 1
+                if rich:
+                    events.emit(phase, 'Checking ZIPs', completed=completed, total=total)
+                else:
+                    print(f'Verified {path.name} ({len(data["files"])} paths)', flush=True)
             if shared:
                 require(sorted(participants) == shared['subjects'], 'Shared and participant inventories disagree.')
                 if VERIFICATION_RECORD in shared['files'] or any(value is not None for value in descriptions.values()):
@@ -347,8 +362,9 @@ class Cohort:
         if not self.output:
             from support.workflow._archive_review import check_policies
             check_policies(self.groups)
+        return completed
 
-    def publish(self):
+    def publish(self, *, events=None):
         root = self.output
         for name, sessions in self.report_indexes.items():
             path = root / name
@@ -400,7 +416,13 @@ class Cohort:
         if review == 'pending_review':
             receipt['review_sha256'] = digest(root / '03-imaging/merged-review.json')
         (metadata / 'archive-merge.json').write_bytes(encoded(receipt))
-        print(f'{bids_count} BIDS participants, {len(rows)} mapped pairs. Imaging review: {review}')
+        if events is not None and events.console is not None:
+            if review == 'storage_only':
+                events.emit('warning', 'Storage only · No complete imaging review evidence')
+            else:
+                events.emit('check', '✓ Imaging records prepared for cohort review')
+        else:
+            print(f'{bids_count} BIDS participants, {len(rows)} mapped pairs. Imaging review: {review}')
 
     def publish_bids(self, mappings):
         dataset = self.output / 'bids'
@@ -425,11 +447,21 @@ class Cohort:
             self.paths[key('bids/README')] = Path('bids/README'), digest(readme)
 
 
-def process(inputs, output=None, *, reprocess=False):
+def process(inputs, output=None, *, reprocess=False, events=None):
     with destination(output, inputs) if output else nullcontext() as stage:
         cohort = Cohort(stage, reprocess=reprocess)
-        cohort.consume(inputs)
+        count = cohort.consume(inputs, events=events)
         if stage:
-            cohort.publish()
+            cohort.publish(events=events)
+    if events is not None and events.console is not None:
+        record = None
+        message = '✓ Archive integrity and participant identities verified'
+        if output:
+            record = output.expanduser().resolve() / ('bids/' + VERIFICATION if reprocess else 'metadata/archive-merge.json')
+            message = '✓ Reprocessing study prepared' if reprocess else '✓ Merged cohort and records saved'
+        events.emit('verified', message, participants=len(cohort.subjects), archives=count,
+                    pairs=sum(len(data['pairs']) for data in cohort.subjects.values()),
+                    receipt=str(record) if record else None)
+        return
     print(f'{"Merged" if output else "Verified"} {len(cohort.subjects)} participants' +
           (f' into {output}' if output else ''))
