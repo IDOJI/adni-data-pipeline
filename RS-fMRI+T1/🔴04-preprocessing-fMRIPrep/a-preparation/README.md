@@ -2,7 +2,7 @@
 
 ## 🟩 Purpose
 
-Recover missing BOLD metadata from verified sources and decide which BOLD–T1w pairs are ready for preprocessing.
+Before preprocessing, recover missing BOLD metadata from verified sources and hold any BOLD–T1w pair if the scans differ in scanner manufacturer or magnetic field strength, or if the number of BOLD slice timing values differs from the number of slices in the image.
 
 ## 🟩 Input
 
