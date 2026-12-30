@@ -8,11 +8,11 @@
 
 ## Choose the input
 
-The [Run command](../README.md#run) passes the study folder first. Step 3 uses the verified Step 2 path in `metadata/nifti.json`. For standalone inputs it looks for `Step02/` and earlier layouts. If several locations contain participants and there is no active Step 2 record, pass the chosen `NIFTI_DIR` after the study path and before `--bids`.
+The [Run command](../README.md#run) passes the study folder first and the Step 2 results folder second. Set `INPUT_STEP_NAME` to the folder name under `ADNI_WORK_DIR`. For `/path/to/adni-work/Step2/`, use `INPUT_STEP_NAME="Step2"`. The second path (`NIFTI_DIR`) takes precedence over automatic selection. The `--bids` option sets the output path.
 
-The Python command also accepts `Step02/` itself as the first argument. Earlier studies can use `Step2_dcm to nifti/`, `nifti_from_dicom/` or participant folders directly under the study root. For the latter two layouts the command defaults to `bids/` when you omit `--bids`.
+After a successful conversion in the study, Step 2 writes `metadata/nifti.json`. It records the study path, the conversion action, the output folder (`root`), the path to `sourcedata/conversion/conversion.json` (`receipt`) and that file’s SHA-256 hash. Step 3 checks the recorded hash when using that output. For standalone NIfTI and JSON pairs, pass the input folder directly. Step 3 can read these files without a Step 2 record.
 
-Step 3 needs no Step 1 files. If Step 2 recorded the chosen folder, its conversion record must still be present and unchanged.
+If you omit `NIFTI_DIR`, Step 3 uses the verified local Step 2 record when available. Otherwise it looks for participant folders in `Step02/`, `Step2_dcm to nifti/`, `nifti_from_dicom/` or the study root. It falls back to `Step02/` when it finds no input. If several locations match, specify the input path. The Python command also accepts `Step02/` itself as the first argument. With participants in `nifti_from_dicom/` or the study root, the output defaults to `bids/` when you omit `--bids`.
 
 ## Pair scans by filename
 
@@ -72,16 +72,18 @@ Step03/
 
 ## Choose a revised BIDS destination
 
-Keep the same `REPO` and `ADNI_WORK_DIR` as in the first conversion. Choose a new `STEP_NAME` to reuse the Step 2 inputs.
+Keep the same `REPO`, `ADNI_WORK_DIR` and `INPUT_STEP_NAME` as in the first conversion. Choose a new `STEP_NAME` to reuse the Step 2 inputs.
 
 ```sh
 REPO="/path/to/adni-data-pipeline"
 ADNI_WORK_DIR="/path/to/adni-work"
 STEP_NAME="revised-rawdata"
+INPUT_STEP_NAME="Step02"
 
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
   "$REPO/RS-fMRI+T1/🔴03-bids/code/02_00_prepare_bids.py" \
-  "$ADNI_WORK_DIR" --bids "$ADNI_WORK_DIR/$STEP_NAME"
+  "$ADNI_WORK_DIR" "$ADNI_WORK_DIR/$INPUT_STEP_NAME" \
+  --bids "$ADNI_WORK_DIR/$STEP_NAME"
 ```
 
 Each destination contains its own participant files under `sourcedata/`. Earlier mappings remain in their original locations.

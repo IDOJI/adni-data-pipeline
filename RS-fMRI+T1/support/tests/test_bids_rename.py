@@ -72,8 +72,10 @@ def expected_destinations(dataset='bids'):
     return result
 
 
-@pytest.mark.parametrize('destination', [STEP3_DIR, 'BIDS with spaces'])
-def test_documented_run_needs_only_bids_code_and_shared_helpers(tmp_path, destination):
+@pytest.mark.parametrize('input_name, destination', [
+    (STEP2_DIR, STEP3_DIR), ('Step2', STEP3_DIR), ('Input with spaces', 'BIDS with spaces'),
+])
+def test_documented_run_needs_only_bids_code_and_shared_helpers(tmp_path, input_name, destination):
     repo = tmp_path / 'checkout with spaces'
     module = repo / MODULE.name
     for path in (STEP / 'code', MODULE / 'support/start', MODULE / 'support/pipeline'):
@@ -85,16 +87,22 @@ def test_documented_run_needs_only_bids_code_and_shared_helpers(tmp_path, destin
     python.parent.mkdir(parents=True)
     python.symlink_to(sys.executable)
     study = tmp_path / 'separate data' / 'study with spaces'
-    make_inputs(study / STEP2_DIR, nested=False)
+    make_inputs(study / input_name, nested=False)
+    if input_name != STEP2_DIR:
+        # Automatic discovery would select this other folder.
+        make_inputs(study / STEP2_DIR, nested=False)
     (study / destination).mkdir()
     command = documented_command().replace('REPO="/path/to/adni-data-pipeline"', 'REPO=' + shlex.quote(str(repo)))
     command = command.replace('ADNI_WORK_DIR="/path/to/adni-work"', 'ADNI_WORK_DIR=' + shlex.quote(str(study)))
+    command = command.replace('INPUT_STEP_NAME="Step02"', 'INPUT_STEP_NAME=' + shlex.quote(input_name))
     if destination != STEP3_DIR:
         command = command.replace('STEP_NAME="Step03"', 'STEP_NAME=' + shlex.quote(destination))
     result = subprocess.run(['bash', '-eu', '-c', command], cwd=tmp_path, env=dict(os.environ, PYTHONPATH=''),
                             capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     assert (study / destination / 'sourcedata/sub-999S0001.json').is_file()
+    receipt = json.loads((study / destination / 'sourcedata/conversion/conversion.json').read_text())
+    assert receipt['original'] == str(study / input_name)
     assert not (study / 'metadata/bids_path_mapping.json').exists()
     assert all((study / path).is_file() for path in expected_destinations(destination))
     assert json.loads((study / 'metadata/current.json').read_text())['root'] == str(study / destination)
