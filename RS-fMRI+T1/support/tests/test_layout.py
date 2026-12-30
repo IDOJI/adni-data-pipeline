@@ -330,19 +330,23 @@ def test_stage_readme_is_a_complete_default_route(stage):
     elif step == '8':
         command = blocks[0]
         assert f'PREVIOUS_STEP="{STEP_DEFAULTS["Step07"]}"' in command.splitlines()
-        assert '  set -- "$@" --review-dir "$ADNI_WORK_DIR/$PREVIOUS_STEP"' in command.splitlines()
-        assert '  set -- "$@" --step-dir "$ADNI_WORK_DIR/$STEP_NAME"' in command.splitlines()
+        assert '  # set -- "$@" --review-dir "$ADNI_WORK_DIR/$PREVIOUS_STEP"' in command.splitlines()
+        assert '  # set -- "$@" --step-dir "$ADNI_WORK_DIR/$STEP_NAME"' in command.splitlines()
         assert '"$ADNI_WORK_DIR" "$@"' in command.splitlines()[-2]
-        active = [line for line in command.splitlines() if not line.lstrip().startswith('#')]
-        assert [line for line in active if '--format' in line] == ['  set -- "$@" --format tsv']
+        assert 'docs/05_01_load_analysis_outputs.md#run-options' in run
+        active = '\n'.join(line for line in command.splitlines() if not line.lstrip().startswith('#'))
+        assert not re.search(r'--[a-z]', active)
+        assert not re.search(r'^- .*?`--', run, re.M)
         help_text = subprocess.check_output([sys.executable, '-B', ROOT / stage / 'code' / STAGES[stage],
                                              '--help'], text=True)
         options = set(re.findall(r'--[a-z][a-z-]*', help_text))
         assert options == set(re.findall(r'--[a-z][a-z-]*', command))
-        assert options == set(re.findall(r'^- .*?`(--[a-z][a-z-]*)[^\n]*?` — .+', run, re.M))
+        guide = (ROOT / stage / 'docs/05_01_load_analysis_outputs.md').read_text()
+        run_options = guide.split('### Run options')[1].split('## Find a successful run')[0]
+        assert options == set(re.findall(r'--[a-z][a-z-]*', run_options))
         formats = set(re.search(r'--format \{([^}]+)\}', help_text)[1].split(','))
-        assert formats == set(re.findall(r'--format (\w+)', command))
-        assert formats == set(re.findall(r'^- `--format (\w+)` — .+', run, re.M))
+        assert formats == set(re.findall(r'^  # set -- "\$@" --format (\w+)$', command, re.M))
+        assert formats == set(re.findall(r'--format (\w+)', run_options))
     elif stage == '🔴09-harmonization':
         command = blocks[0]
         assert f'PREVIOUS_STEP="{STEP_DEFAULTS["Step08"]}"' in command.splitlines()
