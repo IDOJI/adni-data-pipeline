@@ -1,4 +1,4 @@
-# Step 8 · Scripts
+# 🟥 Step 8 · Scripts
 
 | Origin<br>🟡 Project | Script | Use | Role |
 |:---:|---|---|---|
@@ -9,24 +9,24 @@
 
 <a id="script-05-00"></a>
 
-## [05_00_export.py](05_00_export.py)
+## 🟩 [05_00_export.py](05_00_export.py)
 
 Final QC and clinical eligibility → Selected BIDS sessions or analysis tables and FC.
 
 <a id="script-05-01"></a>
 
-## [_05_01_analysis_tables.py](_05_01_analysis_tables.py)
+## 🟩 [_05_01_analysis_tables.py](_05_01_analysis_tables.py)
 
 Verified runs and derivatives → Labelled tables and matrices.
 
 <a id="script-05-03"></a>
 
-## [_05_03_summarize_scans.py](_05_03_summarize_scans.py)
+## 🟩 [_05_03_summarize_scans.py](_05_03_summarize_scans.py)
 
 Completed archives → Metrics and report index.
 
 <a id="script-05-02"></a>
 
-## [05_02_analysis_rds.R](05_02_analysis_rds.R)
+## 🟩 [05_02_analysis_rds.R](05_02_analysis_rds.R)
 
 Extracted tables and FC → R data frames and matrix.

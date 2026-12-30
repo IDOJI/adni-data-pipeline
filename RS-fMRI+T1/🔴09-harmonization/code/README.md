@@ -1,4 +1,4 @@
-# Step 9 · Scripts
+# 🟥 Step 9 · Scripts
 
 | Origin<br>🟡 Project | Script | Use | Role |
 |:---:|---|---|---|
@@ -14,24 +14,24 @@
 
 <a id="script-07-00"></a>
 
-## [07_00_harmonize.py](07_00_harmonize.py)
+## 🟩 [07_00_harmonize.py](07_00_harmonize.py)
 
 Final inclusion and scanner map → Cohort audit or adjusted FC.
 
 <a id="script-07-01"></a>
 
-## [_07_01_harmonize_cohort.py](fc_harmonization/_07_01_harmonize_cohort.py)
+## 🟩 [_07_01_harmonize_cohort.py](fc_harmonization/_07_01_harmonize_cohort.py)
 
 Verified FC and covariates → Fit outputs and audit.
 
 <a id="script-07-02"></a>
 
-## [_07_02_connectome.py](fc_harmonization/_07_02_connectome.py)
+## 🟩 [_07_02_connectome.py](fc_harmonization/_07_02_connectome.py)
 
 Verify the joint review and original run records for merged cohorts. Read each archived FC matrix and coverage table to extract aligned edges.
 
 <a id="script-07-03"></a>
 
-## [_07_03_combat_model.py](fc_harmonization/_07_03_combat_model.py)
+## 🟩 [_07_03_combat_model.py](fc_harmonization/_07_03_combat_model.py)
 
 Edges, scanner and covariates → Adjusted edges and diagnostics.

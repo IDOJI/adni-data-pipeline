@@ -1,4 +1,4 @@
-# Step 3 · Scripts
+# 🟥 Step 3 · Scripts
 
 | Origin<br>🟢 statMIND<br>🟡 Project | Script | Use | Role |
 |:---:|---|---|---|
@@ -8,18 +8,18 @@
 
 <a id="script-02-00"></a>
 
-## [02_00_prepare_bids.py](02_00_prepare_bids.py)
+## 🟩 [02_00_prepare_bids.py](02_00_prepare_bids.py)
 
 Pass the study folder followed by the Step 2 folder containing the NIfTI and JSON pairs. Use `--bids` to select a new or empty output folder.
 
 <a id="script-02-25"></a>
 
-## [_02_25_original_to_bids.py](_02_25_original_to_bids.py)
+## 🟩 [_02_25_original_to_bids.py](_02_25_original_to_bids.py)
 
 Pair scans by filename, copy the images and preserve the original JSON. Use the [participant record rules](../../support/pipeline/_participant_metadata.py) to add reciprocal Image IDs to BIDS sidecars and record each session under `sourcedata/`.
 
 <a id="script-02-01"></a>
 
-## [02_01_create_dicom_dir_csv.sh](02_01_create_dicom_dir_csv.sh)
+## 🟩 [02_01_create_dicom_dir_csv.sh](02_01_create_dicom_dir_csv.sh)
 
 Inventory the subject, series, date and Image ID folders under one extracted ADNI directory.

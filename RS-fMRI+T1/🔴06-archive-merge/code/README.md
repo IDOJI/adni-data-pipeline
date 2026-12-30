@@ -1,4 +1,4 @@
-# Step 6 · Scripts
+# 🟥 Step 6 · Scripts
 
 | Origin<br>🟡 Project | Script | Use | Role |
 |:---:|---|---|---|
@@ -6,6 +6,6 @@
 
 <a id="script-06-00"></a>
 
-## [06_00_archive.py](06_00_archive.py)
+## 🟩 [06_00_archive.py](06_00_archive.py)
 
 Completed study → Verified participant archives and merged cohort.

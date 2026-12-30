@@ -1,4 +1,4 @@
-# Step 5 · Scripts
+# 🟥 Step 5 · Scripts
 
 | Origin<br>🟡 Project | Script | Use | Role |
 |:---:|---|---|---|
@@ -25,84 +25,84 @@
 
 <a id="script-04-00"></a>
 
-## [04_00_postprocess.py](04_00_postprocess.py)
+## 🟩 [04_00_postprocess.py](04_00_postprocess.py)
 
 Verified Step 4B derivatives → XCP-D results and QC.
 
 <a id="script-04-17"></a>
 
-## [_04_17_postprocessing.py](xcpd_integrated_qc/_04_17_postprocessing.py)
+## 🟩 [_04_17_postprocessing.py](xcpd_integrated_qc/_04_17_postprocessing.py)
 
 Preprocessing receipt and derivatives → Verified XCP-D cohort and completion receipt.
 
 <a id="script-04-01"></a>
 
-## [_04_01_seeded_xcpd.py](xcpd_integrated_qc/_04_01_seeded_xcpd.py)
+## 🟩 [_04_01_seeded_xcpd.py](xcpd_integrated_qc/_04_01_seeded_xcpd.py)
 
 Run profile and handoff → Seeded XCP-D execution.
 
 <a id="script-04-02"></a>
 
-## [_04_02_run_xcpd.py](xcpd_integrated_qc/_04_02_run_xcpd.py)
+## 🟩 [_04_02_run_xcpd.py](xcpd_integrated_qc/_04_02_run_xcpd.py)
 
 Published pairs and profile → Validated runs and QC.
 
 <a id="script-04-03"></a>
 
-## [_04_03_container_entry.py](xcpd_integrated_qc/_04_03_container_entry.py)
+## 🟩 [_04_03_container_entry.py](xcpd_integrated_qc/_04_03_container_entry.py)
 
 Filtered run and input contract → XCP-D execution or hold.
 
 <a id="script-04-05"></a>
 
-## [_04_05_qc_report.py](xcpd_integrated_qc/_04_05_qc_report.py)
+## 🟩 [_04_05_qc_report.py](xcpd_integrated_qc/_04_05_qc_report.py)
 
 Validated run metrics → Quality report.
 
 <a id="script-04-06"></a>
 
-## [_04_06_offload_completed.py](xcpd_integrated_qc/_04_06_offload_completed.py)
+## 🟩 [_04_06_offload_completed.py](xcpd_integrated_qc/_04_06_offload_completed.py)
 
 Completed pair and destination → Verified archive.
 
 <a id="script-04-04"></a>
 
-## [04_04_slurm_task.py](xcpd_integrated_qc/04_04_slurm_task.py)
+## 🟩 [04_04_slurm_task.py](xcpd_integrated_qc/04_04_slurm_task.py)
 
 Array record and profile → One run attempt.
 
 <a id="script-04-07"></a>
 
-## [_04_07_atlas_sources.py](atlas_bold/_04_07_atlas_sources.py)
+## 🟩 [_04_07_atlas_sources.py](atlas_bold/_04_07_atlas_sources.py)
 
 Atlas source pins → Installed atlas references.
 
 <a id="script-04-08"></a>
 
-## [04_08_atlas_catalog.py](atlas_bold/04_08_atlas_catalog.py)
+## 🟩 [04_08_atlas_catalog.py](atlas_bold/04_08_atlas_catalog.py)
 
 Atlas source files → Atlas catalog.
 
 <a id="script-04-09"></a>
 
-## [_04_09_atlas_inputs.py](atlas_bold/_04_09_atlas_inputs.py)
+## 🟩 [_04_09_atlas_inputs.py](atlas_bold/_04_09_atlas_inputs.py)
 
 BIDS entities and frame masks → Run and frame mapping.
 
 <a id="script-04-10"></a>
 
-## [_04_10_atlas_contracts.py](atlas_bold/_04_10_atlas_contracts.py)
+## 🟩 [_04_10_atlas_contracts.py](atlas_bold/_04_10_atlas_contracts.py)
 
 Atlas and BOLD headers → Geometry and timing checks.
 
 <a id="script-04-11"></a>
 
-## [_04_11_extract_atlas_signals.py](atlas_bold/_04_11_extract_atlas_signals.py)
+## 🟩 [_04_11_extract_atlas_signals.py](atlas_bold/_04_11_extract_atlas_signals.py)
 
 Aligned BOLD and atlas → ROI time series and coverage.
 
 <a id="script-04-12"></a>
 
-## [04_12_diagnose_coverage.py](atlas_bold/04_12_diagnose_coverage.py)
+## 🟩 [04_12_diagnose_coverage.py](atlas_bold/04_12_diagnose_coverage.py)
 
 Masks, atlas and BOLD → Coverage diagnostics.

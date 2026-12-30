@@ -1,4 +1,4 @@
-# Step 4A · Scripts
+# 🟥 Step 4A · Scripts
 
 | Origin<br>🟢 statMIND<br>🟡 Project | Script | Use | Role |
 |:---:|---|---|---|
@@ -13,48 +13,48 @@
 
 <a id="script-03-00"></a>
 
-## [03_00_prepare.py](03_00_prepare.py)
+## 🟩 [03_00_prepare.py](03_00_prepare.py)
 
 Read the Step 1 selection and Step 3 BIDS evidence, recover supported metadata and record a decision for every pair.
 
 <a id="script-02-29"></a>
 
-## [_02_29_prepare_metadata.py](_02_29_prepare_metadata.py)
+## 🟩 [_02_29_prepare_metadata.py](_02_29_prepare_metadata.py)
 
 Check original and enriched JSON hashes. Write verified corrections under `metadata/` in the binding folder.
 
 <a id="script-02-28"></a>
 
-## [_02_28_recover_timing.py](_02_28_recover_timing.py)
+## 🟩 [_02_28_recover_timing.py](_02_28_recover_timing.py)
 
 Use the recorded NFQ source to check the acquisition and recover missing Philips slice timing.
 
 <a id="script-02-26"></a>
 
-## [_02_26_bind_pairs.py](bids_identity/_02_26_bind_pairs.py)
+## 🟩 [_02_26_bind_pairs.py](bids_identity/_02_26_bind_pairs.py)
 
 Check the selection receipt, conversion records and physical files. Write the execution manifest and binding receipt.
 
 <a id="script-02-20"></a>
 
-## [_02_20_bind_images.py](bids_identity/_02_20_bind_images.py)
+## 🟩 [_02_20_bind_images.py](bids_identity/_02_20_bind_images.py)
 
 Check BIDS identity and file hashes through the [shared validation rules](../../../support/pipeline/_bound_plans.py). Write binding records for earlier selection formats.
 
 <a id="script-02-27"></a>
 
-## [_02_27_restore_phase_encoding.py](_02_27_restore_phase_encoding.py)
+## 🟩 [_02_27_restore_phase_encoding.py](_02_27_restore_phase_encoding.py)
 
 Use the recorded Mayo GO/2 and MRIQC rows to recover a missing BOLD direction.
 
 <a id="script-02-04"></a>
 
-## [_02_04_insert_philips_slicetiming.py](_02_04_insert_philips_slicetiming.py)
+## 🟩 [_02_04_insert_philips_slicetiming.py](_02_04_insert_philips_slicetiming.py)
 
 Parse the NFQ timing values and normalize series identifiers for the recovery checks.
 
 <a id="script-02-19"></a>
 
-## [02_19_validate_handoff.py](02_19_validate_handoff.py)
+## 🟩 [02_19_validate_handoff.py](02_19_validate_handoff.py)
 
 Check retained BOLD visits and export MRIQC lists. The optional source QC check matches each EPI to the Step 1 records.
