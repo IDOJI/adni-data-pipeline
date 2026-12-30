@@ -2,7 +2,7 @@
 
 [Set up your study](../../🔴00-installation/README.md#run) · [Stage commands](../../README.md#steps-and-commands)
 
-Each **Run** block sets `ADNI_WORK_DIR` to the private study and `STEP_NAME` to a folder directly inside it. For Step 3, run from the repository root and enter the full study path. Where a command uses `BASE_DIR`, set it to the parent of `adni-data-pipeline/` and `adni-work/`. Choose a name before the first run. Keep it when resuming and leave the saved folders in place.
+Each **Run** block sets `ADNI_WORK_DIR` to the private study and `STEP_NAME` to a folder directly inside it. For Step 3, enter the full paths to the repository in `REPO` and the study in `ADNI_WORK_DIR`. Where a command uses `BASE_DIR`, set it to the parent of `adni-data-pipeline/` and `adni-work/`. Choose a name before the first run. Keep it when resuming and leave the saved folders in place.
 
 `metadata/step-folders.json` records the chosen folder names. [Step 2](../../🔴02-dicom-to-nifti/README.md#run) and [Step 3](../../🔴03-bids/README.md#run) record verified outputs in `metadata/nifti.json` and `metadata/current.json`. Later commands read these records. For an earlier study with existing outputs, omit `--step-dir` to resume its recorded layout.
 

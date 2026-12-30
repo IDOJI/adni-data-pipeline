@@ -141,7 +141,8 @@ def test_stage_readme_is_a_complete_default_route(stage):
     initialized = blocks if stage in cleanup or step == '6' else blocks[:1]
     for command in initialized:
         if step == '3':
-            assert 'BASE_DIR' not in command and 'REPO' not in command
+            assert 'BASE_DIR' not in command
+            assert 'REPO="/path/to/adni-data-pipeline"' in command
             assert 'ADNI_WORK_DIR="/path/to/adni-work"' in command
         else:
             assert command.count('BASE_DIR="/path/to/parent"') == 1
@@ -701,8 +702,6 @@ def test_numbered_markdown_and_github_stage_indexes():
         stage_script = f'{stage}/code/{entry}'
         invocations = [line for line in commands.replace('\\\n', '').splitlines() if stage_script in line]
         expected = ['"$REPO/RS-fMRI+T1/.venv/bin/python"', f'"$REPO/RS-fMRI+T1/{stage_script}"', '"$ADNI_WORK_DIR"']
-        if stage == '🔴03-bids':
-            expected = ['./RS-fMRI+T1/.venv/bin/python', f'"RS-fMRI+T1/{stage_script}"', '"$ADNI_WORK_DIR"']
         if stage == '🔴06-archive-merge':
             assert [line.split()[:3] for line in invocations] == [expected[:2] + [action]
                                                                 for action in ('pack', 'verify', 'merge')]
