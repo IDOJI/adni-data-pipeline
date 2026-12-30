@@ -1,8 +1,6 @@
-# 🟥 Step 0 · Install the pipeline
+# 🟥 Installation
 
 <a id="installation"></a>
-
-# 🟥 Installation
 
 First set up the shared Python environment and your study folder. New studies use `01-collections/` for scan lists, `02-sourcedata/` for DICOMs and `shared-*` folders for tables, records and reviews. Existing studies keep their original paths.
 

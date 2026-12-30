@@ -106,7 +106,6 @@ def test_stage_readme_is_a_complete_default_route(stage):
     number = ALL_STAGES.index(stage)
     step = STEP_LABELS[stage]
     page = (ROOT / stage / 'README.md').read_text()
-    assert page.startswith(f'# 🟥 Step {step} · ')
     body, heading, references = page.partition('\n\n# 🟥 References\n\n')
     guide_target = '#installation' if step == '0' else 'docs/'
     links = [f'[Guides]({guide_target})', '[Code](code/)']
@@ -115,15 +114,16 @@ def test_stage_readme_is_a_complete_default_route(stage):
     assert heading and references.strip() == ' · '.join(links)
     assert all(link not in body for link in links)
     if step == '0':
-        before, heading, rest = body.partition('\n# 🟥 Installation\n')
-        installation, next_heading, after = rest.partition('\n## 🟩 Next\n')
-        assert heading and next_heading and '<a id="installation"></a>' in before
+        installation, next_heading, after = body.partition('\n## 🟩 Next\n')
+        assert installation.startswith('# 🟥 Installation\n')
+        assert next_heading and '<a id="installation"></a>' in installation
         assert '```' not in body
         assert '<a id="stage-guides"></a>' in installation
         setup = ROOT / stage / 'docs/00_01_environment.md'
         assert next(local_links(ROOT / stage / 'README.md')) == setup
         assert '- [🟩 Step 0 · Set up the environment](docs/00_01_environment.md)' in installation
         page = body = setup.read_text()
+    assert page.startswith(f'# 🟥 Step {step} · ')
     intro, *sections = body.split('\n## ')
     assert intro.strip() == page.splitlines()[0]
     labels = ['Purpose', 'Input', 'Run 💝', 'Output', 'Next']
@@ -384,9 +384,6 @@ def test_reader_guides_have_visible_github_outlines():
         if guide == ROOT / 'README.md' or guide in stage_readmes:
             assert last_heading == '# 🟥 References', guide
             headings.pop()
-        if guide == ROOT / '🔴00-installation/README.md':
-            assert headings.count(1) == 2 and '# 🟥 Installation' in guide.read_text().splitlines()
-            headings.pop(headings.index(1, 1))
         if (len(headings) < 2 or headings[0] != 1 or headings.count(1) != 1
                 or any(b > a + 1 for a, b in zip(headings, headings[1:]))):
             problems.append(f'{guide.relative_to(REPO)}: heading levels {headings}')

@@ -16,7 +16,7 @@ For Steps 1–9, start with the stage title followed by these five level-two hea
 4. **Output** — Identify the result, its location and a concrete success check.
 5. **Next** — Link only the next step number. Return to the overview after Step 9.
 
-In Step 0, put `# 🟥 Installation` directly after the page title and before Next. Start the list with `🟩 Step 0 · Set up the environment` linked to `docs/00_01_environment.md`. Keep the shared setup command, its inputs and outputs in that guide and link back to the stage guides before Step 1.
+Use `# 🟥 Installation` as the Step 0 README title. Start the list with `🟩 Step 0 · Set up the environment` linked to `docs/00_01_environment.md`. Keep the shared setup command, its inputs and outputs in that guide and link back to the stage guides before Step 1.
 
 For Steps 1–9, link each step number and task name together to its stage README, as in `🟩 Step 1 · Selection`. Nest each installation guide in a separate bullet under its step. Nest `🟨 Step 4A · Preparation` and `🟨 Step 4B · MRIQC and fMRIPrep` under `🟩 Step 4 · fMRIPrep preprocessing`, each with its own README link and guides. Use `stepN_tool.md` for these guides.
 
