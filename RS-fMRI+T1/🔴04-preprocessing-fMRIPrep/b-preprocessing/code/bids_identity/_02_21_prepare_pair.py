@@ -15,6 +15,7 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 
 from support.pipeline import _bound_plans as binding
+from support.pipeline import _preprocessing_inputs as inputs
 
 
 from support.pipeline._session_mapping import (
@@ -35,6 +36,8 @@ def check_runtime(cfg, plan):
     if (case.get('subject'), case.get('ptid'), str(case.get('bold_image_id')), str(case.get('t1_image_id'))) != (
             plan['subject'], plan['ptid'], plan['epi_image_id'], plan['t1_image_id']):
         raise ValueError('Configuration does not match the verified EPI/T1 pairing')
+    if 'sdc' in plan and (case.get('sdc') != plan['sdc'] or cfg.get('epi_correction') != plan['epi_correction']):
+        raise ValueError('Runtime EPI correction differs from the Step 3 input list.')
     manifest = binding.read_json(Path(cfg['source_bids']).parent / 'isolated-inputs.json')
     if cfg.get('execution_session_scheme') != manifest.get('execution_session_scheme'):
         raise ValueError('Execution session scheme differs from the isolated inputs')
@@ -60,7 +63,7 @@ def check_runtime(cfg, plan):
 
 
 def prepare(receipt, epi_key, base, template):
-    plan = binding.verify_plan(receipt, epi_key)  # Before mkdir, copy or Docker.
+    plan = inputs.verify_plan(receipt, epi_key)  # Before mkdir, copy or Docker.
     base = Path(base).resolve()
     # Reusing an existing controller/runtime is deliberately not supported.
     if base.exists():
@@ -73,6 +76,10 @@ def prepare(receipt, epi_key, base, template):
         if base.is_relative_to(root) or root.is_relative_to(base):
             raise ValueError('Runtime must not overlap the original BIDS tree')
     cfg = yaml.safe_load(Path(template).read_text())
+    if 'sdc' in plan:
+        if cfg.get('epi_correction', 'on') != plan['epi_correction']:
+            raise ValueError('EPI correction differs from the Step 3 input list.')
+        cfg['epi_correction'] = plan['epi_correction']
     mod = backend()
     sub, ses = plan['subject'], execution_session(plan)
     scheme = plan.get('session_scheme', PAIRED_SESSION_SCHEME)
@@ -97,11 +104,18 @@ def prepare(receipt, epi_key, base, template):
             copies.append({'path': str(target), 'source': str(original), 'sha256': plan[role][digest]})
     (source / 'dataset_description.json').write_text(json.dumps({'Name': 'Verified isolated ADNI EPI-T1 pair', 'BIDSVersion': '1.10.0', 'DatasetType': 'raw'}))
     proof = binding.read_json(receipt)
-    registry = proof['inputs']['images']
-    row = next(r for r in binding.read_csv(registry['path']) if r['IMAGE_ID'] == plan['epi_image_id'])
+    if proof.get('version') == inputs.VERSION:
+        registry = proof['inputs'][plan['mapping']]
+        row = dict(IMAGE_ID=plan['epi_image_id'], PTID=plan['ptid'], MRI_STUDY_DATE=plan['date'])
+        basis = 'Step 3 participant mapping and BOLD JSON hash'
+        cfg['step3_input'] = True
+    else:
+        registry = proof['inputs']['images']
+        row = next(r for r in binding.read_csv(registry['path']) if r['IMAGE_ID'] == plan['epi_image_id'])
+        basis = 'Exact source Image ID, PTID, actual date, UID and independent NIfTI hash'
     evidence = [{'subject': sub, 'session': ses, 'phase': plan['phase'],
                  'evidence_file': registry['path'], 'evidence_file_sha256': registry['sha256'],
-                 'matched_row': row, 'phase_match_basis': 'Exact source Image ID, PTID, actual date, UID and independent NIfTI hash',
+                 'matched_row': row, 'phase_match_basis': basis,
                  'bids_metadata_sha256': plan['epi']['JSON_SHA256']}]
     evidence_path = base / 'phase-evidence.json'
     evidence_path.write_text(json.dumps(evidence, indent=2))
@@ -110,6 +124,10 @@ def prepare(receipt, epi_key, base, template):
                binding_receipt=str(Path(receipt).resolve()), binding_receipt_sha256=binding.sha(receipt), epi_key=epi_key,
                runs=[{'subject': sub, 'session': ses, 'ptid': plan['ptid'], 'bold_image_id': plan['epi_image_id'],
                       't1_image_id': plan['t1_image_id'], 'phase': plan['phase']}])
+    if cfg.get('step3_input'):
+        cfg['runs'][0]['sdc'] = plan['sdc']
+    elif 'epi_correction' in cfg:
+        cfg['runs'][0]['sdc'] = 'syn' if cfg['epi_correction'] == 'on' else 'none'
     manifest = {'epi_key': epi_key, 'files': copies, 'execution_session_scheme': scheme,
                 'analysis_ready': False}
     (base / 'isolated-inputs.json').write_text(json.dumps(manifest, indent=2))
@@ -129,7 +147,7 @@ def dispatch(config, action, stage=None):
     cfg = yaml.safe_load(Path(config).read_text())
     if binding.sha(cfg['binding_receipt']) != cfg['binding_receipt_sha256']:
         raise ValueError('Binding receipt changed')
-    plan = binding.verify_plan(cfg['binding_receipt'], cfg['epi_key'])
+    plan = inputs.verify_plan(cfg['binding_receipt'], cfg['epi_key'])
     mod, case = check_runtime(cfg, plan)
     if action == 'check':
         return {'verified_pair': plan['epi_key'], 'analysis_ready': False}
@@ -154,7 +172,7 @@ def main():
     p.add_argument('--runtime', type=Path); p.add_argument('--template', type=Path)
     p.add_argument('--config', type=Path); p.add_argument('--stage', choices=('mriqc', 'fmriprep'))
     a = p.parse_args()
-    if a.action == 'verify-pair': result = binding.verify_plan(a.receipt, a.epi_key)
+    if a.action == 'verify-pair': result = inputs.verify_plan(a.receipt, a.epi_key)
     elif a.action == 'prepare': result = str(prepare(a.receipt, a.epi_key, a.runtime, a.template))
     else: result = dispatch(a.config, a.action, a.stage)
     print(json.dumps(result, ensure_ascii=False, indent=2))

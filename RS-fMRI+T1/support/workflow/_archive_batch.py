@@ -68,6 +68,9 @@ def bind_files(bundle, participant, batch):
                             f'Missing or changed participant input: {name}')
             name = 'bids/' + scan['BIDSStem'] + '.json'
             sidecars[name] = json.loads(bundle.files[name][0].read_text())
+    for name, (path, _) in bundle.files.items():
+        if name.startswith('03-imaging/images/'):
+            sidecars[name] = json.loads(path.read_text())
     validate_sidecars(participant, sidecars)
     validate_archive_participant(bundle.meta, participant, batch, {k: bundle.expected.get(k) for k in bundle.files})
 

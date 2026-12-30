@@ -2,8 +2,8 @@
 
 ## 🟩 [4A · Prepare inputs and check pair readiness](a-preparation/README.md)
 
-Recover missing BOLD metadata from verified sources and identify BOLD–T1w pairs ready for preprocessing.
+Optionally recover missing BOLD metadata from verified sources and check pair readiness.
 
 ## 🟩 [4B · Run MRIQC and fMRIPrep](b-preprocessing/README.md)
 
-Run MRIQC and fMRIPrep on ready pairs to produce quality measures, preprocessed images and confounds.
+Run MRIQC and fMRIPrep directly on Step 3 pairs with usable slice timing. Choose whether to request EPI distortion correction when the phase-encoding direction is available.

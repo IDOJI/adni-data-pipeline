@@ -59,7 +59,9 @@ def target(batch, data, name):
     elif first == 'original':
         require(subject != SHARED and path.parts[1:2] == (subject,), 'Mismatched original subject path.')
     elif first == '03-imaging':
-        require(subject != SHARED and (path.parts[1:3] == ('results', subject) or
+        image_record = path.parts[1:2] == ('images',) and any(
+            name == f"03-imaging/images/{row['epi_image_id']}.json" for row in data.get('pairs', []))
+        require(subject != SHARED and (image_record or path.parts[1:3] == ('results', subject) or
                 (path.parts[1:2] == ('analysis',) and subject in path.parts[2:])), 'Unexpected imaging entry.')
     else:
         raise ValueError(f'Unsupported participant payload: {name}')
@@ -123,7 +125,8 @@ class Cohort:
             self.report_records = self.report_files(data)
         # Verify the same JSON identities in verify mode without extracting scan payloads.
         json_names = [name for name in names if name in (PARTICIPANT_BATCH, SHARED_BATCH, DESCRIPTION, VERIFICATION_RECORD)
-                      or (name.startswith(('bids/sourcedata/', 'bids/sub-')) and name.endswith('.json'))]
+                      or (name.startswith(('bids/sourcedata/', 'bids/sub-', '03-imaging/images/'))
+                          and name.endswith('.json'))]
         if json_names:
             require(data['files'][json_names[0]]['size'] <= 256 * 1024 * 1024, 'Archive metadata exceeds size limit.')
             raw = src.read()
@@ -218,6 +221,8 @@ class Cohort:
                 self.inputs.append((data['step4a'], tuple(participant['Sessions'])))
         elif 'step4a' in data:
             raise ValueError(f'Missing participant mapping for Step 4A: {subject}.')
+        elif any(name.startswith('03-imaging/images/') for name in data['files']):
+            raise ValueError(f'Missing participant mapping for Step 4B image records: {subject}.')
         if 'step4a' not in data:
             self.complete_inputs = False
         previous = self.subjects.get(subject)

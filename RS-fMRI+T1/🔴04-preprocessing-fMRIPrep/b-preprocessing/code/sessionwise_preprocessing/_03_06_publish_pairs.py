@@ -92,7 +92,7 @@ def publish_verified_pair(root):
     config = root / 'pair/verified-config.yaml'
     cfg = yaml.safe_load(config.read_text())
     gate.dispatch(config, 'check')
-    plan = gate.binding.verify_plan(cfg['binding_receipt'], cfg['epi_key'])
+    plan = gate.inputs.verify_plan(cfg['binding_receipt'], cfg['epi_key'])
     subject = plan['subject']
     session = gate.execution_session(plan, cfg)
     epi_date, mt1_date = gate.verified_pair_dates(plan)

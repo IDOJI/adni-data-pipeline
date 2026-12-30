@@ -30,7 +30,7 @@ Green nodes identify scripts from the [statMIND ADNI fMRI protocol](https://gith
 
 [Sessionwise preprocessing](../code/sessionwise_preprocessing/) is the default. The [Step 4B runner](../code/README.md#script-03-01) schedules verified pairs, checks each worker’s outputs and publishes the cohort handoff.
 
-[Pair preparation](../code/bids_identity/) checks the binding and isolates each pair. The [session QC tools](../code/session_qc/) check acquisition settings at intake. These tools include code from the [statMIND ADNI fMRI protocol](https://github.com/statMINDlab/ADNI_fMRI_protocol/tree/e8ed72ce1bd4e471a422ec4886ea536f5bb6f5c3).
+[Pair preparation](../code/bids_identity/) copies the selected BOLD and T1w pairs into isolated runtimes. The [session QC tools](../code/session_qc/) check acquisition settings at intake. These tools include code from the [statMIND ADNI fMRI protocol](https://github.com/statMINDlab/ADNI_fMRI_protocol/tree/e8ed72ce1bd4e471a422ec4886ea536f5bb6f5c3).
 
 [![Step 4B checks and isolates each pair, runs MRIQC and fMRIPrep, then publishes verified outputs.](../../../../.github/diagrams/03_00_code_session.png)](../../../../.github/diagrams/03_00_code_session.png)
 

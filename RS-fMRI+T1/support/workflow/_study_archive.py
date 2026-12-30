@@ -254,8 +254,27 @@ def tool_versions(root):
 def archive_binding(root, people, shared, datasets):
     """Keep the pinned revision only. External binding directories may contain unrelated files."""
     from support.pipeline._bound_plans import NAMES
+    from support.pipeline import _preprocessing_inputs as inputs
 
-    cohort = load(step_path(root, 'Step04B') / 'cohort.json')
+    imaging = step_path(root, 'Step04B')
+    cohort = load(imaging / 'cohort.json')
+    manifest = imaging / inputs.MANIFEST
+    if manifest.is_file() and (cohort is None or Path(cohort['receipt']) == manifest):
+        require(manifest.resolve() == manifest and (cohort is None or digest(manifest) == cohort['sha256']),
+                'Step 3 input list changed.')
+        record = load(manifest)
+        require(record.get('version') == inputs.VERSION and {str(p.resolve()) for p in datasets.values()}
+                == {record['bids_root']}, 'Use the Step 3 dataset recorded by preprocessing.')
+        shared.add(Path('evidence/03-imaging') / inputs.MANIFEST, manifest)
+        records = inputs.image_records(imaging, record)
+        for item in [*record['plans'], *record['skipped']]:
+            name = f"I{item['epi_image_id']}.json"
+            if name in records:
+                bundle = people[item['ptid']]
+                relative = '03-imaging/images/' + name
+                bundle.add(relative, records[name])
+                bundle.expected[relative] = record['image_records'][name]
+        return {}
     if cohort is not None:
         receipt = Path(cohort['receipt'])
         expected = cohort['sha256']

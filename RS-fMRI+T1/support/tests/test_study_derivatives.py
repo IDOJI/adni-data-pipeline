@@ -98,7 +98,7 @@ def test_different_pairs_with_same_dates_have_distinct_archives(tmp_path, monkey
                   subject='999S9999', ptid='999_S_9999', session=f'EPII{epi}T1I101',
                   date='2001-01-01', epi={'MRI_STUDY_DATE':'2001-01-01'},
                   t1={'MRI_STUDY_DATE':'2001-01-03'}) for epi in (201, 202)]
-    monkeypatch.setattr(imaging.binding, 'verified_plans', lambda receipt, keys: ({}, plans))
+    monkeypatch.setattr(imaging.inputs, 'verified_plans', lambda receipt, keys: ({}, plans))
     assert imaging.cohort_plans('receipt', None) == plans
     assert [imaging.pair_link(tmp_path, plan).name for plan in plans] == [p['session'] for p in plans]
     plans[0]['session'] = plans[1]['session']

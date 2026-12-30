@@ -106,6 +106,8 @@ def test_stage_readme_is_a_complete_default_route(stage):
     step = STEP_LABELS[stage]
     page = (ROOT / stage / 'README.md').read_text()
     assert page.startswith(f'# 🟥 Step {step} · ')
+    if step == '3':
+        page = page.replace('\n## 🟩 Run 💝\n', '\n## 🟩 Run\n')
     body, heading, references = page.partition('\n\n# 🟥 References\n\n')
     guide_target = '#installation' if step == '0' else 'docs/'
     links = [f'[Guides]({guide_target})', '[Code](code/)']
@@ -139,6 +141,8 @@ def test_stage_readme_is_a_complete_default_route(stage):
         target = ROOT / next_stage / 'README.md'
         relative = Path(os.path.relpath(target, ROOT / stage)).as_posix()
         expected_next = f'[Step {STEP_LABELS[next_stage]}]({relative})'
+    if step == '3':
+        expected_next += ' (optional metadata recovery) · [Step 4B](../🔴04-preprocessing-fMRIPrep/b-preprocessing/README.md) (direct preprocessing)'
     if step == '6':
         expected_next += ' · [Step 4A](../🔴04-preprocessing-fMRIPrep/a-preparation/README.md)'
     assert next_step == expected_next
@@ -243,7 +247,8 @@ def test_stage_readme_is_a_complete_default_route(stage):
             assert '### 🟨 ' in output
         else:
             if stage == '🔴04-preprocessing-fMRIPrep/b-preprocessing':
-                assert 'MRIQC' in purpose and 'fMRIPrep' in purpose and 'Step 4A' in inputs
+                assert 'MRIQC' in purpose and 'fMRIPrep' in purpose and 'Step 3' in inputs
+                assert all(flag in run for flag in ('--epi-correction on', '--epi-correction off', 'SliceTiming'))
             option, guide = cleanup[stage]
             assert run.count('### 🟨 ') == 2
             assert '--cleanup' not in blocks[0] and blocks[1] == f'{blocks[0]} {option}'

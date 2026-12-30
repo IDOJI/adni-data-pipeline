@@ -190,6 +190,10 @@ def intake(cfg):
             result[name] = bool(getattr(heuristic, name)(row, columns).iloc[0])
         result["all_heuristics_pass"] = all(result[name] for name in checks)
         result["strict_upstream_eligible"] = result["phase_supported_upstream"] and result["all_heuristics_pass"]
+        if cfg.get("step3_input"):
+            # Step 3 may omit the ADNI study phase. Keep the original QC decision distinct.
+            result["preprocessing_eligible"] = result["all_heuristics_pass"] and (
+                result["phase_supported_upstream"] or case["phase"] == "unknown")
         result["failed_checks"] = ";".join(name for name in checks if not result[name])
         decisions.append(result)
     pd.DataFrame(decisions).to_csv(target / "intake_decisions.tsv", sep="\t", index=False)
@@ -251,8 +255,12 @@ def command(cfg, stage, case, image):
         args += ["--modalities", "T1w", "bold", "--session-id", case["session"],
                  "--no-sub", "--mem-gb", str((r["workflow_memory_mb"] + 999) // 1000)]
     else:
+        sdc = case.get("sdc", "none" if cfg.get("epi_correction") == "off" else "syn")
+        if sdc not in ("syn", "none"):
+            raise ValueError("Invalid EPI distortion correction method")
+        correction = ["--force", "syn-sdc", "--use-syn-sdc", "error"] if sdc == "syn" else []
         args += ["--task-id", "rest", "--subject-anatomical-reference", "sessionwise",
-                 "--force", "syn-sdc", "--ignore", "fieldmaps", "--use-syn-sdc", "error",
+                 "--ignore", "fieldmaps", *correction,
                  "--output-spaces", *cfg["output_spaces"], "--cifti-output", "91k",
                  "--fs-license-file", "/license.txt", "--fs-subjects-dir", "/fsdir",
                  "--mem-mb", str(r["workflow_memory_mb"]), "--random-seed", str(cfg["random_seed"]),
@@ -263,8 +271,9 @@ def command(cfg, stage, case, image):
 def run_stage(cfg, stage, case, profile):
     root = runtime(cfg)
     decisions = pd.read_csv(root / "results/step5/intake_decisions.tsv", sep="\t")
+    eligibility = "preprocessing_eligible" if cfg.get("step3_input") else "strict_upstream_eligible"
     eligible = decisions.loc[(decisions["sub"] == "sub-" + case["subject"]) &
-                             (decisions["ses"] == "ses-" + case["session"]), "strict_upstream_eligible"]
+                             (decisions["ses"] == "ses-" + case["session"]), eligibility]
     if len(eligible) != 1:
         raise ValueError("Missing or ambiguous recorded intake decision")
     if not bool(eligible.iloc[0]) and profile != "technical-extension":
@@ -294,7 +303,8 @@ def run_stage(cfg, stage, case, profile):
         folder.mkdir(parents=True)
         shutil.copy2(__file__, folder / "runner_source.py")
         record = {"started_at": now(), "stage": stage, "case": case, "profile": profile,
-                  "strict_upstream_eligible": bool(eligible.iloc[0]), "status": "running", "runner_version": VERSION,
+                  "strict_upstream_eligible": bool(decisions["strict_upstream_eligible"].iloc[0]),
+                  "status": "running", "runner_version": VERSION,
                   "runner_sha256": sha(__file__), "config": cfg, "image": im, "command": argv,
                   "input_before": inputs, "protocol_source": inspect_protocol(REPO.parents[1]), "upstream_commit": inspect_protocol(REPO.parents[1])["upstream_commit"]}
         dump(folder / "run.json", record)

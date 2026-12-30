@@ -73,7 +73,7 @@ ARCHIVE_ROOT="$ADNI_WORK_DIR/$STEP_NAME/archives"
 ## 🟩 Output
 
 - Each [archive set](docs/06_00_archive.md#batch-records) in `Step06_archive-merge/archives/<batch>/` contains participant ZIPs, `cohort_metadata.zip`, `batch_metadata.json`, `archive-index.json` and `processing_master.xlsx`.
-- The merged cohort in `Step06_archive-merge/cohort/` has one `bids/sub-<id>/sub-<id>_mapping.json` per participant, the combined results and `metadata/archive-merge.json`.
+- The merged cohort in `Step06_archive-merge/cohort/` has one `bids/sub-<id>/sub-<id>_mapping.json` per participant, the combined results and `metadata/archive-merge.json`. Find Step 4B image records by BOLD Image ID in `03-imaging/images/`.
 - `Reprocess/bids/` contains the selected sessions, participant mappings and verification records for a new run.
 
 ## 🟩 Next

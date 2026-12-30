@@ -86,7 +86,7 @@ The project assigns separate Image ID sessions to distinct selected EPI acquisit
 
 **Evidence and location:** A10 describes Image ID correspondence; A02 addresses the anatomical reference; P02 supplies metadata organization. [A10](#a10), [A02](#a02), [P02](#p02).
 
-**Implementation and limits:** Date/UID/hash/header verification, receipt binding and isolated one-EPI/one-T1 staging are project integrity controls. Cross-check scanner evidence against both physical sidecars; [P18 §2.8](#p18) supports recording variability, not mandatory manufacturer/strength holds. No cited source mandates this receipt format or certifies registration quality from hashes.
+**Implementation and limits:** Step 4B isolates one EPI and one T1w from each Step 3 session and checks the recorded file hashes. Step 4A adds source and scanner checks when run separately. [P18 §2.8](#p18) supports recording variability, not mandatory manufacturer/strength holds. No cited source mandates this receipt format or certifies registration quality from hashes.
 
 <a id="stage-6"></a>
 
@@ -101,6 +101,8 @@ The project assigns separate Image ID sessions to distinct selected EPI acquisit
 ### Stage 7 — s7_fmriprep
 
 **Evidence and location:** P06 Methods describes fMRIPrep and image/report validation. [P06](#p06).
+
+The sessionwise runner skips BOLD images with unusable slice timing. It requests SyN only when EPI correction is enabled and the BOLD JSON supplies a valid phase-encoding direction. These are project scheduling choices. [Step 4B options](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_00_preprocess.md#epi-correction)
 
 **Implementation and limits:** The pinned 25.2.7 image, seed 1123, OMP1 and fresh-runtime rules are implementation choices, not claims established by the 2019 paper. Successful completion does not replace anatomical/functional registration review.
 

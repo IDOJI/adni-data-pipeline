@@ -1,13 +1,14 @@
-# Verified pairs and study recovery
+# Step 3 inputs and study recovery
 
 <a id="input"></a><a id="input-paths"></a>
 
-## Select the binding
+## Select the dataset
 
-[Run Step 4B](../README.md#run) with the study folder. The Step 4A Run command writes `Step04A_preparation/binding/07.binding-receipt.json`. For multiple bindings, use `--binding` with the intended receipt. Legacy studies may use `02-bids/binding/`.
+[Run Step 4B](../README.md#run) with a study folder containing one [Step 3 dataset](../../../🔴03-bids/README.md#output). You can also pass the `Step03_BIDS/` path directly. Step 4B uses the session paths, Image IDs and file hashes in each participant mapping. It reads the BOLD and T1w JSON files byte for byte. The Step 1 and Step 2 paths in the mappings are provenance.
 
-- If several receipts exist without an active record, add `--binding "/path/to/07.binding-receipt.json"`. An explicit `--bids` must match the verified dataset.
-- To process a subset, add `--pairs "/path/to/keys.txt"` on the first run. Use one verified `EPI_KEY` per line from the [Step 4A execution manifest](../../a-preparation/docs/02_08_verify_image_pairs.md).
+- Use `--bids "/path/to/Step03_BIDS"` to select a specific dataset. The default run uses Step 3 even if a Step 4A receipt exists.
+- For a subset, supply `--pairs "/path/to/keys.txt"` on the first run. Write one key per line, such as `999_S_9999:2020-01-01:I901234`, using the participant ID, BOLD acquisition date and BOLD Image ID.
+- To use the [Step 4A readiness decisions](../../a-preparation/docs/02_08_verify_image_pairs.md), explicitly supply `--binding "/path/to/07.binding-receipt.json"`. This selects only the pairs approved in that receipt. A supplied `--bids` must match the receipt.
 - For a license outside the study folder, supply `--license "/path/to/license.txt"`. Check [installation and images](../../../🔴00-installation/docs/step4b_mriqc_fmriprep.md) first.
 
 ## Check the BIDS session
@@ -21,13 +22,27 @@ Step03_BIDS/
     └── func/sub-999S9999_ses-EPII901T1I902_task-rest_bold.{nii.gz,json}
 ```
 
-Step 4B schedules only pairs marked `PREPROCESSING_READY`. For a held pair, [review the Step 4A decision](../../a-preparation/docs/02_08_verify_image_pairs.md#read-the-decision). Editing a bound sidecar invalidates its recorded hash.
+The participant mapping must agree with the image files, sidecars and reciprocal Image IDs. A changed hash stops the run. Step 4B checks slice timing against the NIfTI slice axis and BOLD repetition time. Missing, empty or invalid timing skips that pair before MRIQC. The other pairs continue.
+
+<a id="epi-correction"></a>
+
+## Choose EPI distortion correction
+
+With `--epi-correction on` (default), Step 4B requests fieldmap-less SyN only for a valid BOLD `PhaseEncodingDirection` (`i`, `i-`, `j`, `j-`, `k` or `k-`). An absent direction skips SyN for that session. A malformed direction or contradictory axis skips the pair. With `--epi-correction off`, all eligible sessions run without SyN. Both settings use `--ignore fieldmaps`. [fMRIPrep 25.2.7 options](https://fmriprep.org/en/25.2.7/usage.html)
+
+For a direct Step 3 run, open `Step04B_preprocessing-fMRIPrep/images/I901234.json` for BOLD image I901234. The file includes the batch, participant, session, paired T1w Image ID, dates, BOLD JSON hash, slice timing and phase-encoding direction.
+
+- `decision` records whether the pair enters preprocessing (`preprocess`) or is skipped (`skipped`).
+- `epi_correction` records the requested setting. `sdc` is `syn` for a SyN request, `none` for preprocessing without correction or `null` for a skipped pair. `reason` explains a skip or omitted correction.
+- `step3-inputs.json` records the file hashes for retries. To confirm what fMRIPrep applied, read the susceptibility distortion correction entry in the session HTML report.
+
+The [Step 6 cohort merge](../../../🔴06-archive-merge/docs/06_00_archive.md#merge-into-a-fresh-cohort) restores these files under `cohort/03-imaging/images/`.
 
 <a id="processing-order"></a>
 
 ## Follow one pair
 
-The worker mounts an isolated copy of the verified files read-only at `/data`. When Step 4A recovered missing metadata, the worker uses the verified BOLD JSON from the BIDS dataset. MRIQC and fMRIPrep use only this pair’s T1w, even if the same participant has other anatomical scans. Older studies retain their recorded session scheme.
+The worker mounts an isolated copy of the selected files read-only at `/data`. MRIQC and fMRIPrep use only this pair’s T1w, even if the same participant has other anatomical scans. The session intake checks acquisition settings. When Step 3 lacks the ADNI study phase, the worker records `unknown` and uses the acquisition checks for preprocessing. The strict upstream decision remains separate.
 
 Each container uses its own TemplateFlow defaults. Step 4B runs without a host cache mount or a `TEMPLATEFLOW_HOME` override.
 
@@ -39,7 +54,7 @@ Each container uses its own TemplateFlow defaults. Step 4B runs without a host c
 
 ## Resume an interrupted run
 
-Run the same command against the original study. Add `--dry-run` first to [preview resource limits](03_12_script_reference.md#resource-limits). The runner rechecks the receipt and EPI keys saved in `Step04B_preprocessing-fMRIPrep/cohort.json` and reuses the per-pair allocation. Use a fresh study for a different cohort.
+Run the same command against the original study. Add `--dry-run` first to [preview resource limits](03_12_script_reference.md#resource-limits). The runner rechecks the input record and EPI keys saved in `Step04B_preprocessing-fMRIPrep/cohort.json` and reuses the per-pair allocation. Keep the original EPI correction setting. Use a fresh study for a different cohort or correction setting.
 
 - **Held at intake.** Check `Step04B_preprocessing-fMRIPrep/cases/I901/pair/processing/results/step5/intake_decisions.tsv` for `phase_supported_upstream` and `failed_checks`. A held pair stays outside the published set.
 - **Failed attempt.** Inspect the latest `run.json` and `console.log` under the case’s `pair/processing/logs/`. Correct the failure before retrying. If the cache signature differs, preserve the cache and check the recorded inputs and settings before starting a fresh study. The worker checks completed stages and retries a failed stage.
@@ -53,7 +68,7 @@ In `Step04B_preprocessing-fMRIPrep/preprocessed-pairs.json`, `acquisitions` reco
 
 In `Step04B_preprocessing-fMRIPrep/derivatives/fmriprep/`, open the participant HTML index for each session’s original report and figures. Find functional data and T1w reconstructions under `sub-999S9999/ses-EPII901T1I902/{func,anat}/` and [FreeSurfer outputs](https://github.com/nipreps/fmriprep/blob/25.2.7/fmriprep/workflows/base.py) under `sourcedata/freesurfer/sub-999S9999_ses-EPII901T1I902/`.
 
-The intake code uses the execution label in its internal `VISCODE` column. Its `identity_map.tsv` calls this a “BIDS date session”. For clinical joins, use the EPI Image ID and date in the verified Step 4A `records/mapping.tsv` file. Clinical codes such as `bl` or `m24` come from study records.
+The intake code uses the execution label in its internal `VISCODE` column. For clinical joins, use the EPI Image ID and date in the Step 3 participant mapping. Clinical codes such as `bl` or `m24` come from study records.
 
 <a id="cleanup-work"></a>
 
