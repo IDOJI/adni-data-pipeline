@@ -113,7 +113,8 @@ def cleanup_xcpd_work(app, pair, completed, verified):
                     raise ValueError(f'XCP-D derivative depends on work: {link}')
     for work in targets:
         shutil.rmtree(work)
-        print(f'Removed XCP-D work: {work}', flush=True)
+        if not getattr(app, 'quiet', False):
+            print(f'Removed XCP-D work: {work}', flush=True)
 
 
 def xcpd_cleanup_worker(app, prepared, pending, worker):
@@ -153,11 +154,21 @@ def postprocess(args, folder):
     xcpd = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_01_seeded_xcpd')
 
     dry_run = getattr(args, 'dry_run', False)
+    events = getattr(args, 'events', None)
+    rich = events is not None and events.console is not None
     inputs = step_path(args.study, 'Step04B')
+    if rich:
+        events.emit('start', 'Postprocess fMRIPrep outputs', study=str(args.study),
+                    original=str(inputs / 'preprocessed-pairs.json'), destination=str(folder),
+                    batch_id=args.study.name)
     handoff = verified_handoff(inputs)
     expected = list(map(Path, handoff['pairs']))
     if not expected:
         raise ValueError('All bound acquisitions were held by intake. No published fMRIPrep inputs for XCP-D.')
+    if rich:
+        events.emit('check', f'✓ Step 4B receipt verified · {len(expected):,} pairs')
+        if handoff.get('fmriprep_root'):
+            events.emit('check', f"✓ fMRIPrep dataset · {handoff['fmriprep_root']}")
     prep = yaml.safe_load((inputs / 'preprocessing.yaml').read_text())
     config = folder / 'xcpd.json'
     stored = json.loads(config.read_text()) if config.exists() else None
@@ -180,8 +191,15 @@ def postprocess(args, folder):
         if not stored:
             raise ValueError('Completed XCP-D receipt lacks its configuration.')
         app = xcpd.Pipeline.completed_study(config)
-        verify_processed(completed, expected, app)
-        print('Postprocessing complete. No acquisitions are pending.')
+        app.quiet = rich
+        if dry_run:
+            verify_processed(completed, expected, app, persist=False)
+            if rich:
+                events.emit('plan', 'Existing cohort verified · No runs pending')
+            else:
+                print('Dry run: existing cohort verified. No runs pending.')
+        else:
+            report_processed(completed, expected, app, events)
         return
     existing(license_file)
     if tf.exists() and not tf.is_dir():
@@ -209,30 +227,43 @@ def postprocess(args, folder):
                     mounts.extend([attempt, attempt / 'work', attempt / 'derivatives'])
     if not remaining:
         if dry_run:
-            print('No XCP-D acquisitions are pending. The cohort receipt can be collected.')
+            if rich:
+                events.emit('plan', 'No runs pending · Cohort receipt ready for collection')
+            else:
+                print('No XCP-D acquisitions are pending. The cohort receipt can be collected.')
             return
         app = xcpd.Pipeline(config)
+        app.quiet = rich
         with (app.hub / 'worker.lock').open('a') as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            subprocess.run([*cli, 'collect'], check=True)
-            verify_processed(completed, expected, app)
+            subprocess.run([*cli, 'collect'], check=True, stdout=subprocess.DEVNULL if rich else None)
+            report_processed(completed, expected, app, events)
         return
     if not dry_run:
+        if rich:
+            events.emit('work', 'Checking Docker and XCP-D resources')
         ensure_docker_ready()
     allocation = allocate_stage('postprocess', folder, len(remaining), fixed_resources=stored and stored['resources'],
                                 scratch=writable_paths(mounts), cache=cache_mounts, **limits(args))
     if dry_run:
-        preview('postprocess', allocation)
+        if rich:
+            events.emit('plan', f"Pending pairs {len(remaining):,} · Jobs {allocation['concurrent_jobs']} · "
+                        f"{allocation['cpus_per_job']} CPUs and {allocation['memory_gib_per_job']} GiB per job")
+        else:
+            preview('postprocess', allocation)
         return
     tf.mkdir(mode=0o700, parents=True, exist_ok=True)
     if not stored:
         cfg['resources'].update(imaging_resources.tool_resources(allocation, 'mem_mb'))
     settings(config, cfg)
     app = xcpd.Pipeline(config)
+    app.quiet = rich
     if app.pairs() != expected:
         raise ValueError('XCP-D inputs differ from the completed preprocessing cohort.')
     with (app.hub / 'worker.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if rich:
+            events.emit('work', 'Checking runs against pre-XCP-D quality criteria')
         prepared = [(pair, app.prepare(pair)) for pair in expected]
         app.aggregate()
         app.scheduled_batch = True
@@ -256,17 +287,30 @@ def postprocess(args, folder):
                 elif status != 'skipped_insufficient_time':
                     pending.append(row)
         if pending:
-            subprocess.run([*cli, 'preflight'], check=True)
+            subprocess.run([*cli, 'preflight'], check=True, stdout=subprocess.DEVNULL if rich else None)
+            if rich:
+                events.emit('check', f"✓ XCP-D {cfg['xcpd_version']} verified · {len(pending):,} runs pending")
 
         worker = app.run_one if errors is None else lambda row: run_xcpd_case(app, row, errors)
         if getattr(args, 'cleanup_xcpd_work', False):
             worker = xcpd_cleanup_worker(app, prepared, pending, worker)
 
+        total = len(pending)
+        previous = Counter()
+
+        # The pilot and the remaining jobs are scheduled separately but share one progress bar.
+        def progress(done, _, validated, skipped, active):
+            events.emit('process', 'Processing runs', completed=sum(previous.values()) + done, total=total,
+                        validated=previous['success'] + validated,
+                        skipped=previous['skipped_insufficient_time'] + skipped, active=active)
+
         def execute(rows):
-            return run_jobs('postprocess', folder, rows, allocation, worker,
-                            job_path=app.attempt_root, job_storage=lambda row: postprocess_storage(app, row),
-                            cache=cache_mounts,
-                            profile_ok=lambda row: row == 'success', **limits(args))
+            results = run_jobs('postprocess', folder, rows, allocation, worker,
+                               job_path=app.attempt_root, job_storage=lambda row: postprocess_storage(app, row),
+                               cache=cache_mounts, progress=progress if rich else None,
+                               profile_ok=lambda row: row == 'success', **limits(args))
+            if rich:
+                previous.update(results)
         pilot = app.hub / 'pilot_success.json'
         while pending and not pilot.exists():
             row = pending.pop(0)
@@ -280,9 +324,8 @@ def postprocess(args, folder):
         for pair, rows in prepared:
             if not (app.stage_dir(pair) / 'archive_ready.json').exists() and not app.mark_ready(pair, rows):
                 raise ValueError(f'XCP-D or QC is incomplete: {pair}. See {app.hub / "events.jsonl"}')
-        subprocess.run([*cli, 'collect'], check=True)
-        verify_processed(completed, expected, app)
-    print(f'Open the reports listed in {app.hub / "visual_review.tsv"}')
+        subprocess.run([*cli, 'collect'], check=True, stdout=subprocess.DEVNULL if rich else None)
+        report_processed(completed, expected, app, events)
 
 
 def verified_xcpd_rows(app, pair):
@@ -311,25 +354,52 @@ def verified_xcpd_rows(app, pair):
     return rows
 
 
-def verify_processed(output, pairs, app):
+def report_processed(output, pairs, app, events):
+    participants, counts = verify_processed(output, pairs, app)
+    review = app.hub / 'visual_review.tsv'
+    held = counts['skipped_pre_qc_fail']
+    skipped = counts['skipped_insufficient_time']
+    if events is None or events.console is None:
+        print(f"XCP-D completed: {counts['success']} · Pre-QC held: {held} · Insufficient time: {skipped} · "
+              f"Receipt: {output} · Review: {review}")
+        return
+    if held:
+        events.emit('warning', f'{held:,} runs held by pre-XCP-D QC', count=held)
+    if skipped:
+        events.emit('warning', f'{skipped:,} runs skipped due to insufficient time', count=skipped)
+    derivatives = None
+    if counts['success'] and app.cfg.get('fmriprep_root'):
+        derivatives = str(derivative_root(output.parent) / 'xcp_d')
+    events.emit('verified', '✓ XCP-D receipt and QC records verified', participants=participants,
+                accepted=counts['success'], held=held, skipped=skipped, receipt=str(output),
+                review=str(review), derivatives=derivatives)
+
+
+def verify_processed(output, pairs, app, *, persist=True):
+    counts = Counter()
+    participants = set()
     sources = []
     for pair in pairs:
         for row in verified_xcpd_rows(app, pair):
+            counts[row['xcpd_status']] += 1
+            participants.add(row['sub'])
             if row.get('xcpd_status') == 'success' and app.cfg.get('fmriprep_root'):
                 attempt = Path(row['xcpd_attempt'])
                 sources.append((row['sub'], row['ses'], attempt / 'derivatives',
                                 json.loads((attempt / 'output_manifest.json').read_text())))
     receipt = dict(config_id=app.config_id, pairs=list(map(str, pairs)))
     if sources:
-        publish_derivatives(output.parent.parent, 'xcp_d', sources, folder=output.parent, dataset_links={
+        publish_derivatives(output.parent.parent, 'xcp_d', sources, folder=output.parent, persist=persist, dataset_links={
             'preprocessed': app.cfg['fmriprep_root'], 'templateflow': app.cfg['templateflow']})
     elif app.cfg.get('fmriprep_root'):
         target = derivative_root(output.parent) / 'xcp_d'
         if target.exists() or target.is_symlink() or (output.parent / 'xcp_d-publication.json').exists():
             raise ValueError('An XCP-D derivative dataset exists without successful runs.')
-        print('All XCP-D runs were skipped by QC. No derivative dataset was published.')
+        if not getattr(app, 'quiet', False):
+            print('All XCP-D runs were skipped by QC. No derivative dataset was published.')
     if output.is_file():
         if json.loads(output.read_text()) != receipt:
             raise ValueError('Published inputs differ from the completed XCP-D cohort.')
-    else:
+    elif persist:
         settings(output, receipt)
+    return len(participants), counts

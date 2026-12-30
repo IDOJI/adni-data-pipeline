@@ -6,7 +6,8 @@ import sys
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from support.start._study import parser, run, step_folder
+from support.start._events import run_imaging
+from support.start._study import parser, step_folder
 from support.start._imaging import resource_options
 
 
@@ -24,7 +25,7 @@ def main():
     cli.add_argument('--cleanup-xcpd-work', action='store_true',
                      help='Delete only new XCP-D work after verifying each session')
     resource_options(cli)
-    run(cli, process, stage='05-postprocessing')
+    run_imaging(cli, process, step=5, stage='05-postprocessing')
 
 
 if __name__ == '__main__':

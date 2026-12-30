@@ -787,7 +787,8 @@ class Pipeline(XcpdReview):
         item = {'at': now(), 'kind': kind, **fields}
         with (self.hub / 'events.jsonl').open('a') as f:
             f.write(json.dumps(item, ensure_ascii=False) + '\n')
-        print(json.dumps(item, ensure_ascii=False), flush=True)
+        if not getattr(self, 'quiet', False):
+            print(json.dumps(item, ensure_ascii=False), flush=True)
 
 
 def load_json_command(cmd):
