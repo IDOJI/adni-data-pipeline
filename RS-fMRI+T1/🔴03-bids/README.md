@@ -14,13 +14,13 @@ The [Run command](#run) requires the input folder `$ADNI_WORK_DIR/$PREVIOUS_STEP
 
 The screenshot shows the folders for two synthetic participants in `$ADNI_WORK_DIR/Step02_dicom-to-nifti/`. The first filename is `999_S_0001_EPI_2020-01-01_I801449.json`.
 
-- **Subject ID** · `999_S_0001` is the participant’s ADNI ID and the name of their folder.
-- **Scan type** · `EPI` denotes resting-state fMRI. The `EPI/` folder holds these scans and `T1/` holds T1-weighted anatomical scans.
-- **Acquisition date** · The scan took place on `2020-01-01` (`YYYY-MM-DD`).
-- **Image ID** · `I801449` identifies the EPI scan and `I902451` identifies its paired T1w scan.
-- **File pair** · The NIfTI image (`.nii.gz`) and its metadata file (`.json`), called a sidecar, share the same filename stem.
+- The **subject ID** `999_S_0001` also names the participant’s folder.
+- The **scan type** is `EPI` for resting-state fMRI and `T1` for a T1-weighted anatomical scan.
+- The **acquisition date** is `2020-01-01` in `YYYY-MM-DD` format.
+- The **Image ID** `I801449` identifies the EPI scan. Its paired T1w scan has ID `I902451`.
+- Each **file pair** shares a filename stem. The `.nii.gz` file contains the image and the `.json` sidecar contains its metadata.
 
-![Step02 folders for synthetic participants 999_S_0001 and 999_S_0002. Each EPI and T1 folder contains a NIfTI image and a JSON file with the same base name.](../../.github/images/step-3-bids-input.png)
+![Step 2 folders for synthetic participants 999_S_0001 and 999_S_0002. Each EPI and T1 folder contains a NIfTI image and a JSON file with the same base name.](../../.github/images/step-3-bids-input.png)
 
 <a id="input-json"></a>
 
@@ -38,13 +38,11 @@ The example below shows five fields from the Step 2 JSON file for EPI scan `I801
 }
 ```
 
-Each key names a scan parameter. Its value can be a string, a number or an array.
-
-- **Scanner** · `Manufacturer` gives the scanner brand. `MagneticFieldStrength` gives the field strength in tesla.
-- **Image type** · `ImageType` lists the image labels. Here, `M` means the scan is a magnitude image.
-- **Timing** · `RepetitionTime` is the time between successive fMRI volumes. `EchoTime` is the time from excitation to the echo. Both values are in seconds.
-
-The fields that `dcm2niix` writes vary by scanner and imaging sequence.
+- `Manufacturer` is the scanner brand.
+- `MagneticFieldStrength` is the field strength in tesla.
+- `ImageType` is an array of image labels. Here, `M` means magnitude.
+- `RepetitionTime` is the interval between successive fMRI volumes in seconds.
+- `EchoTime` is the time from excitation to the echo in seconds.
 
 <a id="run"></a>
 
@@ -103,14 +101,6 @@ $ADNI_WORK_DIR/
                 └── sub-999S0002_ses-EPII803672T1I904673_T1w.nii.gz
 ```
 
-Each `sub-<id>_mapping.json` lists that participant’s sessions, batch names, original and BIDS file paths, and hashes. `.bidsignore` excludes these mappings from BIDS validation.
-
-**Verification records**
-
-Keep the complete Step 3 folder together. `adni_verification.json` stores the participant mapping hashes, pair decisions, scan ages and QC evidence used from Step 4A onward. `dataset_description.json` records its SHA-256 hash. The original paths below document where the scans came from.
-
-Current Step 2 conversions carry the verified records. For earlier conversions and standalone NIfTI files, Step 3 can read the recorded selection or the study’s selection folder. Without verified records, Step 3 can organize images but Step 4A cannot approve them. Rebuild Step 3 in a fresh folder with the records available.
-
 ### 🟨 JSON
 
 In `func/sub-999S0001_ses-EPII801449T1I902451_task-rest_bold.json`, the first five fields come from the [Step 2 JSON file](#input-json). Step 3 adds the last five.
@@ -130,9 +120,36 @@ In `func/sub-999S0001_ses-EPII801449T1I902451_task-rest_bold.json`, the first fi
 }
 ```
 
-- **Both scans** · Step 3 reads `ADNISubjectID`, `ImageID` and `StudyDate` from each Step 2 filename and stores them as strings.
-- **BOLD** · `TaskName` is `"rest"` for resting-state fMRI. `MatchedT1ImageID` gives the ID of the paired T1w scan.
-- **T1w** · In `anat/…_T1w.json`, `ImageID` is `"902451"` and `MatchedFMRIImageID` points back to the BOLD scan `"801449"`.
+Step 3 reads three fields from each Step 2 filename and stores them as strings in both the BOLD and T1w JSON files.
+
+- `ADNISubjectID` identifies the participant in ADNI.
+- `ImageID` identifies the scan without the leading `I`.
+- `StudyDate` gives the acquisition date of that scan.
+
+- `TaskName` is `"rest"` for resting-state BOLD.
+- `MatchedT1ImageID` in the BOLD JSON identifies the paired T1w scan (`"902451"`).
+- `MatchedFMRIImageID` in the T1w JSON identifies the paired BOLD scan (`"801449"`).
+
+**Verification records**
+
+Keep the complete Step 3 folder together. `adni_verification.json` stores the participant mapping hashes, pair decisions, scan ages and QC evidence used from Step 4A onward. `dataset_description.json` records its SHA-256 hash. The original paths below document where the scans came from.
+
+Current Step 2 conversions carry the verified records. For earlier conversions and standalone NIfTI files, Step 3 can read the recorded selection or the study’s selection folder. Without verified records, Step 3 can organize images but Step 4A cannot approve them. Rebuild Step 3 in a fresh folder with the records available.
+
+**`sub-999S0001_mapping.json`**
+
+| Field | Meaning |
+|---|---|
+| `SubjectID` and `BIDSSubjectID` | The participant’s ADNI ID (`999_S_0001`) and BIDS folder name (`sub-999S0001`). |
+| `Sessions` | An array with one entry per BOLD–T1w pair. |
+| `SessionID` and `BatchID` | The BIDS session folder and the name of the study folder for that batch. |
+| `Source.Step2Root` | The path to the Step 2 folder. |
+| `Source.SelectionReceipt` and `Source.SelectionSHA256` | The path and hash of the Step 1 selection record, when available. |
+| `FMRI` and `T1` | The two scans in the session, each with its own `ImageID` and `StudyDate`. |
+| `OriginalStem` and `BIDSStem` | Paths without extensions. The first is relative to the Step 2 folder and the second to the BIDS folder. |
+| `NiftiSHA256` | The hash shared by the original and copied NIfTI image. |
+| `OriginalJSONSHA256` and `BIDSJSONSHA256` | The hashes of the Step 2 and Step 3 JSON files for that scan. |
+| `SeriesInstanceUID` and `DICOMManifestSHA256` | The DICOM series identifier and the hash of its file list, when available. |
 
 ### 🟨 Naming rules
 
