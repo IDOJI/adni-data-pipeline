@@ -1,10 +1,15 @@
 """Synthetic ZIPs exercise repeat participants independently of the imaging software."""
 from hashlib import sha256
+from importlib import import_module
 import json
 
 import pytest
 
 from support.pipeline._shared import read, sha
+from support.pipeline._participant_metadata import verification_record
+from support.pipeline._phase_evidence import direction_rows
+from support.pipeline._scan_contract import pair_mapping, selected_rows
+from support.workflow._archive_inputs import add_inputs
 from support.start._derivatives import publish
 from support.workflow._archive_files import Bundle, FORMAT, SHARED, encoded
 from support.workflow._archive_merge import process
@@ -15,7 +20,7 @@ SUBJECT = '999_S_9999'
 SUB = 'sub-999S9999'
 
 
-def package(root, epi='200', t1='100', *, subject=SUBJECT, fault='', settings=None):
+def package(root, epi='200', t1='100', *, subject=SUBJECT, fault='', settings=None, portable=False):
     root.mkdir()
     sub = 'sub-' + subject.replace('_', '')
     session = f'ses-EPII{epi}T1I{t1}'
@@ -32,7 +37,8 @@ def package(root, epi='200', t1='100', *, subject=SUBJECT, fault='', settings=No
         bundle.add(name, source)
         return sha256(raw).hexdigest()
 
-    add('bids/dataset_description.json', dict(Name='Synthetic', BIDSVersion='1.10.0'))
+    if not portable:
+        add('bids/dataset_description.json', dict(Name='Synthetic', BIDSVersion='1.10.0'))
     if fault not in ('legacy', 'no_batch'):
         profile = {'ProcessingSettings': {'Preprocessing': settings}} if settings else {}
         add('metadata/batch_metadata.json', dict(BatchID=root.name, **profile))
@@ -63,7 +69,35 @@ def package(root, epi='200', t1='100', *, subject=SUBJECT, fault='', settings=No
         visit['BatchID'] = 'wrong'
     if fault == 'pair':
         row['epi_date'] = '2021-01-01'
-    if fault not in ('missing', 'legacy'):
+    if portable:
+        visit['Source'] = dict(Step2Root=str(root / 'Step02'), SelectionReceipt=None, SelectionSHA256=None)
+        scans = []
+        for role, modality in [('FMRI', 'EPI'), ('T1', 'T1')]:
+            scan = visit[role]
+            iid = scan['ImageID']
+            scan.update(SeriesInstanceUID='1.2.' + iid, DICOMManifestSHA256='')
+            scans.append(dict(PTID=subject, IMAGE_ID=iid, MRI_STUDY_DATE=day, MODALITY=modality,
+                              SERIES_UID=scan['SeriesInstanceUID'], PAIR_SELECTED='True',
+                              DOWNLOAD_TIER='source_qc_pass', QC_STATUS='pass'))
+        name = f'bids/{sub}/{sub}_mapping.json'
+        mapping = add(name, dict(SubjectID=subject, BIDSSubjectID=sub, Sessions=[visit]))
+        bundle.expected[name] = mapping
+        age = dict(PTID=subject, IMAGE_ID=epi, MRI_STUDY_DATE=day, SERIES_UID='1.2.' + epi,
+                   Age='70', Phase='ADNI3', collection_file='EPI.csv', collection_row='1')
+        row.update(epi_visit='', t1_visit='')
+        table = dict(path=str(root / 'MAYO_GO2.csv'), sha256=sha256(root.name.encode()).hexdigest())
+        data = dict(version=1, mappings={sub: mapping}, selection_sha256=sha256(root.name.encode()).hexdigest(),
+                    images=scans, pairs=[row], epi=[dict(PTID=subject, EPI_IMAGE_ID=epi)],
+                    ages=[age], quality=[scans[0]], phase={}, phase_sources={'GO2_QC': table},
+                    timing={}, timing_sources={})
+        if fault == 'blocked_qc':
+            data['quality'] = [dict(scans[0], SOURCE_QC_STATUS='blocked')]
+        dataset = root / 'bids'
+        (dataset / 'adni_verification.json').write_bytes(encoded(data))
+        add('bids/dataset_description.json', dict(Name='Portable', BIDSVersion='1.10.0',
+                                                  ADNIVerificationSHA256=sha(dataset / 'adni_verification.json')))
+        add_inputs(dataset, {subject: bundle})
+    elif fault not in ('missing', 'legacy'):
         add(f'bids/sourcedata/{sub}.json', dict(SubjectID=subject, BIDSSubjectID=sub, Sessions=[visit]))
     add(f'03-imaging/results/{subject}/{session[4:]}/output.tsv', b'output')
     if fault != 'reports':
@@ -74,6 +108,42 @@ def package(root, epi='200', t1='100', *, subject=SUBJECT, fault='', settings=No
     add('evidence/notes.json', dict(source=root.name))
     name, _ = bundle.write(root)
     return root / name
+
+
+def test_inconsistent_source_qc_prevents_packing(tmp_path):
+    with pytest.raises(ValueError, match='Failed or duplicate source QC'):
+        package(tmp_path / 'Batch', portable=True, fault='blocked_qc')
+
+
+def test_reprocess_uses_only_selected_zip_inputs(tmp_path):
+    first = package(tmp_path / 'Batch A', portable=True)
+    second = package(tmp_path / 'Batch B', epi='201', portable=True, settings={'random_seed': 2})
+    third = package(tmp_path / 'Batch C', subject='999_S_9998', epi='202', t1='101', portable=True)
+    dest = tmp_path / 'new study'
+    process([first, second, third], dest, reprocess=True)
+    data = verification_record(dest / 'bids')
+    assert set(data['sources']) == {'200', '201', '202'}
+    assert len(data['images']) == 5 and len(data['pairs']) == 3
+    assert len(data['mappings']) == 2 and not (dest / 'derivatives').exists()
+    assert (dest / 'bids/README').is_file()
+    assert (dest / 'bids/.bidsignore').read_text().endswith('adni_verification.json\n')
+    assert not (dest / '03-imaging').exists()
+    prepare = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code._02_29_prepare_metadata')
+    binding = dest / 'Step04A/binding'
+    binding.mkdir(parents=True)
+    receipt, proof = prepare.local_receipt(dest / 'bids', binding, data)
+    assert len(pair_mapping(proof, selected_rows(proof))) == 3
+    assert prepare.local_receipt(dest / 'bids', binding, data)[0] == receipt
+    sources, _, _, _ = direction_rows(proof, {'200', '201', '202'})
+    assert sources['200']['GO2_QC'] != sources['201']['GO2_QC']
+    record = dest / 'bids/adni_verification.json'
+    record.write_bytes(record.read_bytes() + b' ')
+    with pytest.raises(ValueError, match='verification record changed'):
+        verification_record(dest / 'bids')
+    old = package(tmp_path / 'Old', epi='203')
+    with pytest.raises(ValueError, match='Missing Step 4A evidence'):
+        process([first, old], tmp_path / 'missing', reprocess=True)
+    assert not (tmp_path / 'missing').exists()
 
 
 def test_merge_repeated_participant_and_shared_t1(tmp_path):

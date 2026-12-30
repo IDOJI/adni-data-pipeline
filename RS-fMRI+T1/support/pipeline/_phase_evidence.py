@@ -96,7 +96,12 @@ def direction_rows(proof, ids):
     if record:
         data = json.loads(Path(record['path']).read_text())
         phase = data['phase']
-        return (data['phase_sources'] if phase else {}, {},
+        if data.get('version') == 2:
+            tables = {iid: data['sources'][iid]['phase_sources'] for iid in ids
+                      if data['sources'][iid]['phase_sources']}
+        else:
+            tables = data['phase_sources'] if phase else {}
+        return (tables, {},
                 defaultdict(list, phase.get('GO2_QC', {})), defaultdict(list, phase.get('MRIQC', {})))
     tables = source_tables(proof)
     hashes = {table['path']: table['sha256'] for table in tables.values()}

@@ -28,6 +28,8 @@ def main():
         command = commands.add_parser(name, help=help_text)
         command.add_argument('archives', nargs='+', type=Path, help='Archive directory or participant ZIP')
         if name == 'merge':
+            command.add_argument('--reprocess', action='store_true',
+                                 help='Build a fresh Step 4A study from participant ZIPs with --output.')
             dest = command.add_mutually_exclusive_group(required=True)
             dest.add_argument('--output', type=Path, help='New standalone cohort directory')
             dest.add_argument('--step-dir', type=Path, help='Study output folder for archives/ and cohort/')
@@ -44,6 +46,8 @@ def main():
             from support.workflow._archive_merge import process
             inputs = [p.expanduser().resolve(strict=True) for p in args.archives]
             output = getattr(args, 'output', None)
+            if args.action == 'merge' and args.reprocess and not output:
+                cli.error('--reprocess requires --output for a new study.')
             if args.action == 'merge' and args.step_dir:
                 folder = args.step_dir.expanduser().absolute()
                 study = folder.parent.resolve()
@@ -55,7 +59,7 @@ def main():
                 with reserve_step(study, 'Step06', folder) as target:
                     process(inputs, target / 'cohort')
             else:
-                process(inputs, output)
+                process(inputs, output, reprocess=getattr(args, 'reprocess', False))
     except (ValueError, OSError, BadZipFile, KeyError, TypeError, RuntimeError, EOFError) as exc:
         cli.exit(1, f'Stopped: {exc}\n')
 

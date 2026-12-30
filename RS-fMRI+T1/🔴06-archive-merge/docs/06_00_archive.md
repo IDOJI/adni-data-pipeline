@@ -42,6 +42,16 @@ The participant mapping records sessions, IDs, relative original and BIDS stems,
 
 To inspect a single package use `verify "$ARCHIVE_DIR/999_S_9999.zip"` with its actual filename. Whole-directory verification additionally checks the inventory, workbook and archive hashes. Keep a trusted copy of the index for integrity checks.
 
+<a id="reprocess-from-participant-zips"></a>
+
+## 🟩 Reprocess from participant ZIPs
+
+Use the [Step 6 command](../README.md#run) with `--reprocess` and a new `--output` folder. Pass each ZIP directly. The command checks the stored hashes and restores the BIDS images and JSON files. It combines visits by participant and EPI–T1w Image IDs, including visits from different batches.
+
+The `step4a` entry in each `manifest.json` holds that participant’s selected scans, pairing decisions, scan ages and source QC rows. It includes the available phase encoding and slice timing evidence. The archive also preserves the original Step 2 files when available. If an older ZIP lacks the entry, pack the original study again with its verified selection records.
+
+The new study contains `bids/` and the source records under `archive-records/`. Step 6 writes one dataset description, README and ignore list and rebuilds `adni_verification.json` from the selected participants. Set `ADNI_WORK_DIR` to the output folder and run [Step 4A](../../🔴04-preprocessing-fMRIPrep/a-preparation/README.md#run). The earlier processing results stay in their ZIPs.
+
 ## 🟩 Merge into a fresh cohort
 
 Choose one command. For a single archive set use

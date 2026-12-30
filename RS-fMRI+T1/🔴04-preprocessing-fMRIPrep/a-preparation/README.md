@@ -6,7 +6,7 @@ Recover missing BOLD metadata from verified sources and decide which BOLD–T1w 
 
 ## 🟩 Input
 
-The complete [Step 3 BIDS dataset](../../🔴03-bids/README.md#output), including the BOLD and T1w files, participant mappings, `dataset_description.json` and `adni_verification.json`.
+Use the [Step 3 dataset](../../🔴03-bids/README.md#output) or the [BIDS dataset rebuilt from participant ZIPs](../../🔴06-archive-merge/docs/06_00_archive.md#reprocess-from-participant-zips). Both include the images, participant mappings, `dataset_description.json` and `adni_verification.json`.
 
 <a id="run"></a>
 
@@ -14,7 +14,7 @@ The complete [Step 3 BIDS dataset](../../🔴03-bids/README.md#output), includin
 
 Use the same `BASE_DIR`. Set `STEP_NAME` before the first run and keep it for retries.
 
-Step 4A uses the single BIDS dataset in `ADNI_WORK_DIR`. If you have several, append `--bids "$ADNI_WORK_DIR/Step03"` with the folder you want to use.
+After a ZIP merge, replace the `ADNI_WORK_DIR` line below with `ADNI_WORK_DIR="/path/to/adni-work/Reprocess"`, using the output folder from Step 6. Step 4A finds `bids/` and checks each session against its own batch records. If the study has several BIDS folders, append `--bids "$ADNI_WORK_DIR/Step03"` with the folder you want to use.
 
 ```sh
 # 1. Set the common parent directory
@@ -35,7 +35,7 @@ STEP_NAME="Step04A"
 
 ## 🟩 Output
 
-Keep the Step 3 dataset and the entire binding folder (`Step04A/binding/` by default) in place. Step 4B reads `07.binding-receipt.json` and rechecks the files it lists.
+Keep the BIDS dataset and the entire binding folder (`Step04A/binding/` by default) in place. Step 4B reads `07.binding-receipt.json` and rechecks the files it lists.
 
 ### 🟨 Check pair readiness
 

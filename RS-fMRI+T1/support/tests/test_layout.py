@@ -132,6 +132,8 @@ def test_stage_readme_is_a_complete_default_route(stage):
         target = ROOT / next_stage / 'README.md'
         relative = Path(os.path.relpath(target, ROOT / stage)).as_posix()
         expected_next = f'[Step {STEP_LABELS[next_stage]}]({relative})'
+    if step == '6':
+        expected_next += ' · [Step 4A](../🔴04-preprocessing-fMRIPrep/a-preparation/README.md)'
     assert next_step == expected_next
 
     # Copying the sequence must retain both paths even in the next stage.
@@ -140,7 +142,7 @@ def test_stage_readme_is_a_complete_default_route(stage):
         '🔴04-preprocessing-fMRIPrep/b-preprocessing': ('--cleanup-fmriprep-work', '03_00_preprocess.md'),
         '🔴05-postprocessing-XCP-D': ('--cleanup-xcpd-work', '04_00_postprocess.md'),
     }
-    expected_blocks = 2 if stage in cleanup else {'🔴06-archive-merge': 2, '🔴07-quality-control': 3, '🔴09-harmonization': 2}.get(stage, 1)
+    expected_blocks = 2 if stage in cleanup else {'🔴06-archive-merge': 3, '🔴07-quality-control': 3, '🔴09-harmonization': 2}.get(stage, 1)
     assert len(blocks) == expected_blocks
     assert page.count('```sh') == len(blocks)
     initialized = blocks if stage in cleanup or step == '6' else blocks[:1]
@@ -169,6 +171,8 @@ def test_stage_readme_is_a_complete_default_route(stage):
         assert 'ARCHIVE_DIR="$ADNI_WORK_DIR/$STEP_NAME/archives/study"' in blocks[0]
         assert 'merge "$ARCHIVE_ROOT/study" "$ARCHIVE_ROOT/another-study"' in blocks[1]
         assert '--step-dir "$ADNI_WORK_DIR/$STEP_NAME"' in blocks[1]
+        assert blocks[2].count('.zip"') == 2
+        assert '--reprocess --output "$ADNI_WORK_DIR/Reprocess"' in blocks[2]
     else:
         for command in blocks:
             assert command.count('--step-dir "$ADNI_WORK_DIR/$STEP_NAME"') == (2 if ' iqms ' in command else 1)
@@ -745,7 +749,7 @@ def test_numbered_markdown_and_github_stage_indexes():
         expected = ['"$REPO/RS-fMRI+T1/.venv/bin/python"', f'"$REPO/RS-fMRI+T1/{stage_script}"', '"$ADNI_WORK_DIR"']
         if stage == '🔴06-archive-merge':
             assert [line.split()[:3] for line in invocations] == [expected[:2] + [action]
-                                                                for action in ('pack', 'verify', 'merge')]
+                                                                for action in ('pack', 'verify', 'merge', 'merge')]
             assert invocations[0].split()[3] == '"/path/to/study"'
         else:
             assert invocations and all(line.split()[:3] == expected for line in invocations), landing

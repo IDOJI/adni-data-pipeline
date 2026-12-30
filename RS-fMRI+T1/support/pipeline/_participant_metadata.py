@@ -1,4 +1,6 @@
 """Participant-level acquisition records shared by BIDS, preparation and batch merging."""
+from hashlib import sha256
+import json
 import re
 from pathlib import Path
 
@@ -254,6 +256,11 @@ def selection_records(receipt):
                 phase=phase, phase_sources=tables, timing=timing, timing_sources=paths)
 
 
+def selection_digest(sources):
+    """Identify the combined selection without assigning one batch's receipt to another."""
+    return sha256(json.dumps(sources, sort_keys=True, allow_nan=False).encode()).hexdigest()
+
+
 def verification_record(dataset):
     """Resolve only files inside the current dataset, even if the study has moved."""
     description = dataset / 'dataset_description.json'
@@ -264,7 +271,7 @@ def verification_record(dataset):
     if not record.is_file() or not digest:
         raise ValueError('Missing Step 3 verification records. Rebuild BIDS with verified pair and QC records.')
     data = read_json(record)
-    if sha(record) != digest or data.get('version') != 1:
+    if sha(record) != digest or data.get('version') not in (1, 2):
         raise ValueError('Step 3 verification record changed or unsupported.')
     paths = mapping_files(dataset)
     if any(p.resolve() != p for p in paths):
@@ -272,4 +279,18 @@ def verification_record(dataset):
     actual = {p.parent.name: sha(p) for p in paths}
     if not actual or actual != data['mappings']:
         raise ValueError('Step 3 participant mapping changed or missing.')
+    if data['version'] == 2:
+        sources = data['sources']
+        expected = {}
+        for path in paths:
+            for session in read_participant(path)['Sessions']:
+                iid = session['FMRI']['ImageID']
+                source = sources[iid]
+                selection = session.get('Source', {}).get('SelectionSHA256')
+                if (iid in expected or source['batch'] != session['BatchID']
+                        or (selection and source['selection_sha256'] != selection)):
+                    raise ValueError(f'Archived selection differs from the mapping for I{iid}.')
+                expected[iid] = source
+        if expected != sources or data['selection_sha256'] != selection_digest(sources):
+            raise ValueError('Archived selection sources changed or are incomplete.')
     return data

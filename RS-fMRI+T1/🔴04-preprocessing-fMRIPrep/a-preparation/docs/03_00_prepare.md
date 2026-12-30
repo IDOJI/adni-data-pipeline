@@ -8,7 +8,7 @@
 
 ## Prepare the study
 
-Use the complete [Step 3 dataset](../../../🔴03-bids/README.md#output). For [external BIDS imports](02_08_verify_image_pairs.md#bind-an-existing-dataset), follow the separate evidence requirements.
+Use the complete [Step 3 dataset](../../../🔴03-bids/README.md#output) or a [Step 6 reprocessing study](../../../🔴06-archive-merge/docs/06_00_archive.md#reprocess-from-participant-zips). For [external BIDS imports](02_08_verify_image_pairs.md#bind-an-existing-dataset), follow the separate evidence requirements.
 
 1. Check `adni_verification.json` against the hash in `dataset_description.json` and verify each participant mapping. Step 4A restores a missing series UID in a working copy only when the verified selection and the DICOM series identity recorded in the mapping agree.
 2. Verify each BOLD–T1w pair against the selected Image IDs, acquisition dates, series UIDs and file hashes. Record the verified inputs in a binding receipt.
@@ -18,7 +18,7 @@ Use the complete [Step 3 dataset](../../../🔴03-bids/README.md#output). For [e
 
 Step 4A recovers a missing BOLD phase-encoding direction or [Philips slice timing](02_05_restore_philips_slice_timing.md) only when the evidence supports a unique result. Check `metadata/preparation.json` in the binding folder. Step 4B uses the prepared BOLD or T1w sidecar copies from `metadata/` when available. The BIDS files stay intact.
 
-Step 4A reads the Mayo and Philips evidence saved in Step 3. Missing or ambiguous evidence cannot authorize a repair. The optional `--mayo-qc PATH` and `--philips-nfq PATH` flags compare a supplied file with its saved digest. For revised settings, use `--binding-dir "$ADNI_WORK_DIR/revised-binding"` with an unused folder in place of `--step-dir`.
+Step 4A reads the Mayo and Philips evidence for each scan from the verified dataset. Missing or ambiguous evidence cannot authorize a repair. The optional `--mayo-qc PATH` and `--philips-nfq PATH` flags compare a supplied file with its saved digest. For revised settings, use `--binding-dir "$ADNI_WORK_DIR/revised-binding"` with an unused folder in place of `--step-dir`.
 
 ## Restore a missing phase-encoding direction
 
