@@ -44,14 +44,15 @@ Fields vary by scanner and sequence. Step 3 reads the subject ID, date and Image
 
 ## 🟩 Run
 
-Run from the repository root. Set `ADNI_WORK_DIR` to the study folder you used in Step 2. Step 3 reads `metadata/nifti.json` there and writes to `$ADNI_WORK_DIR/$STEP_NAME`. Choose a new or empty folder for the output.
+Set `REPO` to the full path of the repository and `ADNI_WORK_DIR` to the study folder you used in Step 2. Step 3 reads `metadata/nifti.json` in the study folder and writes to `$ADNI_WORK_DIR/$STEP_NAME`. Choose a new or empty output folder.
 
 ```sh
+REPO="/path/to/adni-data-pipeline"
 ADNI_WORK_DIR="/path/to/adni-work"
 STEP_NAME="Step03"
 
-./RS-fMRI+T1/.venv/bin/python \
-  "RS-fMRI+T1/🔴03-bids/code/02_00_prepare_bids.py" \
+"$REPO/RS-fMRI+T1/.venv/bin/python" \
+  "$REPO/RS-fMRI+T1/🔴03-bids/code/02_00_prepare_bids.py" \
   "$ADNI_WORK_DIR" --bids "$ADNI_WORK_DIR/$STEP_NAME"
 ```
 

@@ -72,14 +72,15 @@ Step03/
 
 ## Choose a revised BIDS destination
 
-Run from the repository root. Use the same `ADNI_WORK_DIR` as in the first conversion and choose a new `STEP_NAME` to reuse the Step 2 inputs.
+Keep the same `REPO` and `ADNI_WORK_DIR` as in the first conversion. Choose a new `STEP_NAME` to reuse the Step 2 inputs.
 
 ```sh
+REPO="/path/to/adni-data-pipeline"
 ADNI_WORK_DIR="/path/to/adni-work"
 STEP_NAME="revised-rawdata"
 
-./RS-fMRI+T1/.venv/bin/python \
-  "RS-fMRI+T1/🔴03-bids/code/02_00_prepare_bids.py" \
+"$REPO/RS-fMRI+T1/.venv/bin/python" \
+  "$REPO/RS-fMRI+T1/🔴03-bids/code/02_00_prepare_bids.py" \
   "$ADNI_WORK_DIR" --bids "$ADNI_WORK_DIR/$STEP_NAME"
 ```
 

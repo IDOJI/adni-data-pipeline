@@ -24,7 +24,7 @@ Keep the CSV selection diagram and an example DICOM tree in Step 1. Update both 
 
 - Group the links in `docs/README.md` by task. Give each option, recovery procedure or method one home. Keep attribution with the material it covers.
 - List each script once in `code/README.md` and link the role to a local heading. Use numbered entry points and import underscore-prefixed helpers directly.
-- Set `ADNI_WORK_DIR` and `STEP_NAME` in the first Run block. Step 3 uses paths relative to the repository root. Other steps also set `BASE_DIR` and `REPO`. Pass the study and its chosen output directory to the command. Read prior outputs from verified records. Keep each review or cleanup decision separate. Move retired tools and guides to `legacy/`. Keep private data and settings outside the checkout.
+- Set `REPO`, `ADNI_WORK_DIR` and `STEP_NAME` in the first Run block. Step 3 takes the two full paths directly. Other steps use `BASE_DIR` to construct them. Pass the study and its chosen output directory to the command. Read prior outputs from verified records. Keep each review or cleanup decision separate. Move retired tools and guides to `legacy/`. Keep private data and settings outside the checkout.
 
 ## Validation
 
