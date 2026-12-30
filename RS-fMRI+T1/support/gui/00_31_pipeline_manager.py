@@ -88,6 +88,8 @@ def controls():
                     browse()
                 except OSError as exc:
                     st.error(str(exc))
+        previous_step = st.text_input('Previous step', key='previous_step', placeholder='Step02',
+                                      help='Folder containing the Step 2 results inside the study folder.')
         batch = st.text_input('Batch ID', key='batch', placeholder=Path(value).name or 'Study folder name')
         output = st.text_input('Output folder', key='output', placeholder='Step03')
         project = study = None
@@ -95,7 +97,7 @@ def controls():
         if value.strip():
             try:
                 study = _project.study_path(value)
-                project = _project.Project.parse(value, output, batch)
+                project = _project.Project.parse(value, output, batch, previous_step)
             except (OSError, ValueError, RuntimeError) as exc:
                 problem = str(exc)
         if save:
@@ -155,7 +157,7 @@ def main():
         try:
             session.update(_project.initial_settings())
         except (OSError, ValueError) as exc:
-            session.update(study='', output='Step03', batch='', problem=str(exc))
+            session.update(study='', output='Step03', batch='', previous_step='Step02', problem=str(exc))
     if 'chosen' in session:
         session.study = session.pop('chosen')
         session.pop('history_id', None)

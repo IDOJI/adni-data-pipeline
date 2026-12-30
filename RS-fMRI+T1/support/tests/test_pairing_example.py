@@ -29,6 +29,7 @@ def test_pairing_guide_checks_a_tie_and_two_distinct_sessions(tmp_path):
                   if r['EPI_IMAGE_ID'] == '200' and r['REFERENCE_ELIGIBLE'] == 'True') == [('100', '0'), ('101', '10')]
     source_root = root / STEP2_DIR
     bids_root = root / STEP3_DIR
+    assert not (bids_root / 'sourcedata/conversion/original-json').exists()
     data = json.loads((bids_root / 'sourcedata/sub-999S9999.json').read_text())
     assert not (root / 'metadata/bids_path_mapping.json').exists()
     assert len(data['Sessions']) == 2
@@ -40,8 +41,7 @@ def test_pairing_guide_checks_a_tie_and_two_distinct_sessions(tmp_path):
             for ext in ('.nii.gz', '.json'):
                 assert source.with_suffix(ext).is_file() and target.with_suffix(ext).is_file()
                 assert not source.with_suffix(ext).samefile(target.with_suffix(ext))
-            backup = bids_root / f"sourcedata/conversion/original-json/I{scan['ImageID']}.json"
-            assert backup.read_bytes() == source.with_suffix('.json').read_bytes()
+            assert json.loads(target.with_suffix('.json').read_text())['ImageID'] == scan['ImageID']
     assert len(list(bids_root.glob('sub-*/ses-*/func/*.nii.gz'))) == 2
     assert len(list(bids_root.glob('sub-*/ses-*/anat/*_T1w.nii.gz'))) == 2
     assert (root / 'Step04A/binding/07.binding-receipt.json').is_file()

@@ -43,7 +43,7 @@ STEP_NAME="Step02"
 
 ## 🟩 Output
 
-Each scan in [`Step02/<PTID>/`](docs/02_00_convert_dicom.md#participant-folders) has a NIfTI image and a matching JSON file in `EPI/` or `T1/`. The JSON bytes remain unchanged from dcm2niix. Step 2 records the chosen folder in `metadata/nifti.json`.
+Each scan in [`Step02/<PTID>/`](docs/02_00_convert_dicom.md#participant-folders) has a NIfTI image and a matching JSON file in `EPI/` or `T1/`. The JSON bytes remain unchanged from dcm2niix. Check that every selected image is marked `converted` in `sourcedata/conversion/conversion-audit.tsv` inside the output folder. Use this folder’s name for `PREVIOUS_STEP` in Step 3.
 
 ## 🟩 Next
 

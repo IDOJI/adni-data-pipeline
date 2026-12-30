@@ -15,7 +15,7 @@ Relative paths start in the current working directory. Use `--selection PATH` if
 
 ## Participant folders
 
-The default output is `$ADNI_WORK_DIR/Step02/`. After a successful conversion, Step 2 records the output path in `metadata/nifti.json`. In the [Step 3 command](../../🔴03-bids/README.md#run), set `PREVIOUS_STEP` to the folder name you used for `STEP_NAME` here. Step 3 uses the recorded path when you omit the input path. Filenames retain the acquisition date and Image ID, including for repeat scans on the same day.
+The default output is `$ADNI_WORK_DIR/Step02/`. In the [Step 3 command](../../🔴03-bids/README.md#run), set `PREVIOUS_STEP` to the folder name you used for `STEP_NAME` here. Filenames retain the acquisition date and Image ID, including for repeat scans on the same day.
 
 ```text
 Step02/
@@ -30,4 +30,4 @@ Step02/
 
 ## Check the conversion before continuing
 
-Compare the converted count with the number of distinct selected Image IDs. Keep `sourcedata/conversion/` with the images and `metadata/nifti.json` in the study folder. JSON sidecars retain the original dcm2niix bytes. If the counts differ, [review the audit and retry](02_04_convert_dicom.md#review-source-and-conversion-evidence).
+Compare the converted count with the number of distinct selected Image IDs. Keep `sourcedata/conversion/` with the images so Step 3 can verify the conversion. JSON sidecars retain the original dcm2niix bytes. If the counts differ, [review the audit and retry](02_04_convert_dicom.md#review-source-and-conversion-evidence).

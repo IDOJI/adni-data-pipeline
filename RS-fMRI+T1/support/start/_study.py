@@ -51,7 +51,7 @@ def bids_state_dir(study, *, output=None):
     metadata = study / 'metadata'
     if (any((study / name).is_dir() for name in STEP2_DIRS)
             or any((study / name / 'dataset_description.json').is_file() for name in STEP3_DIRS)
-            or (metadata / 'current.json').is_file() or (metadata / 'nifti.json').is_file()):
+            or (metadata / 'current.json').is_file()):
         return metadata
     if output is not None and output.parent == study and output.name not in ('nifti_from_dicom', 'bids'):
         return metadata
@@ -64,25 +64,27 @@ class Handoff(NamedTuple):
     receipt: Path
 
 
-def handoff_path(study, nifti, *, output=None):
-    path = bids_state_dir(study, output=output) / ('nifti.json' if nifti else 'current.json')
+def handoff_path(study, *, output=None):
+    path = bids_state_dir(study, output=output) / 'current.json'
     if path.resolve() != path:
         raise ValueError(f'Redirected study record: {path}')
     return path
 
 
 def save_handoff(study, action, root, receipt):
-    """Update the study's active input only after the producing step succeeds."""
+    """Record the active BIDS dataset after conversion or binding succeeds."""
     from support.pipeline._shared import sha
+    if action not in ('convert', 'bind'):
+        raise ValueError('Expected a BIDS conversion or binding.')
     # Binding records a receipt for an existing dataset in the study's current state directory.
-    path = handoff_path(study, action == 'nifti', output=None if action == 'bind' else root)
+    path = handoff_path(study, output=None if action == 'bind' else root)
     if path.exists():
         previous = json.loads(path.read_text())
         if not isinstance(previous, dict) or previous.get('study') != str(study):
             raise ValueError(f'Refusing to replace an unrelated study record: {path}')
     record = dict(study=study, action=action, root=root, receipt=receipt, sha256=sha(receipt))
     managed = study_bids(study)
-    if action != 'nifti' and managed and managed.resolve() == root:
+    if managed and managed.resolve() == root:
         record['managed'] = managed
     with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, delete=False) as stream:
         temporary = Path(stream.name)
@@ -95,15 +97,14 @@ def save_handoff(study, action, root, receipt):
             temporary.unlink(missing_ok=True)
 
 
-def read_handoff(study, *, nifti=False, pinned=None):
+def read_handoff(study, *, pinned=None):
     from support.pipeline._shared import sha
-    path = handoff_path(study, nifti)
+    path = handoff_path(study)
     if not path.exists():
         return None
     record = json.loads(path.read_text())
-    actions = ('nifti',) if nifti else ('convert', 'bind')
     if (not isinstance(record, dict) or record.get('study') != str(study)
-            or record.get('action') not in actions
+            or record.get('action') not in ('convert', 'bind')
             or not all(isinstance(record.get(k), str) for k in ('root', 'receipt', 'sha256'))):
         raise ValueError(f'Invalid record for this study: {path}')
     if pinned and record['receipt'] != pinned:

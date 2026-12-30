@@ -53,10 +53,12 @@ def wait_run(study, run_id):
 def test_worker_runs_documented_argv_and_preserves_step2(tmp_path):
     study, originals = make_study(tmp_path)
     project = _project.Project.parse(str(study), 'Step03 output ; [safe]', "Batch '$(touch PWNED);*")
-    expected = [sys.executable, str(_project.SCRIPT), str(study), '--bids', str(project.destination),
+    expected = [sys.executable, str(_project.SCRIPT), str(study), str(study / 'Step02'), '--bids', str(project.destination),
                 "--batch-id=Batch '$(touch PWNED);*"]
     assert project.command() == expected
     assert shlex.split(project.preview()) == expected
+    with pytest.raises(ValueError, match='Previous step'):
+        _project.Project.parse(str(study), 'Step03', '', '../outside')
 
     # Hold the study lock at a synchronization point to prove duplicate starts fail.
     runs = _runs.runs_folder(study)
@@ -112,6 +114,8 @@ def test_settings_roundtrip_and_symlink_rejection(tmp_path, monkeypatch):
     settings = tmp_path / 'config' / 'step3.json'
     monkeypatch.setattr(_project, 'SETTINGS', settings)
     _project.save_settings(project)
+    assert _project.load_settings() == project.fields()
+    settings.write_text(json.dumps(dict(study=str(study), output='Step03', batch='Batch_001')))
     assert _project.load_settings() == project.fields()
     target = tmp_path / 'real-settings.json'
     target.write_text(json.dumps(project.fields()))

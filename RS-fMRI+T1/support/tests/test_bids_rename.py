@@ -118,6 +118,7 @@ def test_standalone_run_retains_inputs_and_makes_independent_copies(tmp_path, ne
     root = study / 'nifti_from_dicom' if nested else study
     bids = study / 'bids'
     manifest = json.loads((bids / 'sourcedata/conversion/conversion.json').read_text())
+    assert not (bids / 'sourcedata/conversion/original-json').exists()
     mapped, targets, copies = set(), set(), []
     for participant, date, epi, t1 in PAIRS:
         subject = 'sub-' + participant.replace('_', '')
@@ -132,7 +133,6 @@ def test_standalone_run_retains_inputs_and_makes_independent_copies(tmp_path, ne
             assert (scan['ImageID'], scan['StudyDate']) == (image, date)
             stem = root / safe_relative(scan['OriginalStem'])
             dest = bids / safe_relative(scan['BIDSStem'])
-            backup = bids / f'sourcedata/conversion/original-json/I{image}.json'
             for ext in ('.nii.gz', '.json'):
                 original, target = stem.with_suffix(ext), dest.with_suffix(ext)
                 name = original.relative_to(study).as_posix()
@@ -145,9 +145,7 @@ def test_standalone_run_retains_inputs_and_makes_independent_copies(tmp_path, ne
                     assert scan['NiftiSHA256'] == hashlib.sha256(target.read_bytes()).hexdigest()
                     copies.append(target)
                     continue
-                assert not original.samefile(backup)
-                assert backup.read_bytes() == original.read_bytes()
-                assert scan['OriginalJSONSHA256'] == hashlib.sha256(backup.read_bytes()).hexdigest()
+                assert scan['OriginalJSONSHA256'] == hashlib.sha256(original.read_bytes()).hexdigest()
                 assert scan['BIDSJSONSHA256'] == hashlib.sha256(target.read_bytes()).hexdigest()
                 expected = dict(Manufacturer='Example', ADNISubjectID=participant, ImageID=image, StudyDate=date)
                 if role == 'FMRI':
@@ -155,7 +153,7 @@ def test_standalone_run_retains_inputs_and_makes_independent_copies(tmp_path, ne
                 else:
                     expected.update(MatchedFMRIImageID=counterpart)
                 assert json.loads(target.read_text()) == expected
-                copies.append(backup)
+                copies.append(target)
     assert mapped == set(originals) and targets == expected_destinations()
     assert not (study / 'metadata/bids_path_mapping.json').exists()
     assert not (study / 'bids/task-rest_bold.json').exists()
@@ -207,7 +205,7 @@ def test_ambiguous_or_conflicting_input_is_unchanged(tmp_path, problem):
     assert not any(name.startswith('bids/sub-') and name not in before for name in after)
 
 
-def test_shared_t1_has_independent_copies_and_one_backup_without_step1(tmp_path):
+def test_shared_t1_has_independent_copies_without_step1(tmp_path):
     study = tmp_path / 'study'
     files = make_inputs(study, False)
     extra = study / '999_S_0001/EPI/999_S_0001_EPI_2020-01-02_I805'
@@ -226,9 +224,10 @@ def test_shared_t1_has_independent_copies_and_one_backup_without_step1(tmp_path)
     assert one['OriginalJSONSHA256'] == two['OriginalJSONSHA256']
     assert one['NiftiSHA256'] == two['NiftiSHA256']
     assert one['BIDSJSONSHA256'] != two['BIDSJSONSHA256']
-    backup = bids / 'sourcedata/conversion/original-json/I902.json'
+    assert not (bids / 'sourcedata/conversion/original-json').exists()
     original = one['OriginalStem'] + '.json'
-    assert backup.read_bytes() == files[original][1] and not backup.samefile(study / original)
+    assert (study / original).read_bytes() == files[original][1]
+    assert one['OriginalJSONSHA256'] == hashlib.sha256(files[original][1]).hexdigest()
     for ext in ('.json', '.nii.gz'):
         first, second = [(bids / item['BIDSStem']).with_suffix(ext) for item in (one, two)]
         if ext == '.json':
@@ -277,10 +276,10 @@ def test_ambiguous_source_paths_never_move(tmp_path, problem):
     assert not (study / 'metadata/bids_path_mapping.json').exists()
 
 
-def test_latest_numbered_handoff_wins_over_earlier_step2_folders(tmp_path):
+@pytest.mark.parametrize('problem', ['none', 'held', 'missing', 'incomplete', 'changed-audit'])
+def test_explicit_input_checks_local_step2_evidence(tmp_path, problem):
     from support.pipeline import _scan_contract as conversion
     from support.pipeline._shared import sha
-    from support.start._study import save_handoff
 
     study = tmp_path / 'study'
     earlier, latest = study / STEP2_DIR, study / 'revised input'
@@ -299,60 +298,58 @@ def test_latest_numbered_handoff_wins_over_earlier_step2_folders(tmp_path):
                             SERIES_UID=uid, ORIGINAL_NIFTI=str(image.relative_to(latest)), NIFTI_SHA256=sha(image),
                             CONVERTED_JSON_SHA256=sha(image.with_suffix('').with_suffix('.json')),
                             DICOM_MANIFEST_SHA256=sha(manifest)))
-    conversion.write_evidence(evidence, records, [], conversion.ORIGINAL_HASH_FIELDS, conversion.AUDIT_FIELDS,
+    audits = [dict(IMAGE_ID=row['SOURCE_IMAGE_ID'], status='converted') for row in records]
+    if problem in ('held', 'missing'):
+        audits.append(dict(IMAGE_ID='999', status='held' if problem == 'held' else 'missing_dicom'))
+    conversion.write_evidence(evidence, records, audits, conversion.ORIGINAL_HASH_FIELDS, conversion.AUDIT_FIELDS,
                               None, None)
-    (study / 'metadata').mkdir()
-    save_handoff(study, 'nifti', latest, evidence / 'conversion.json')
-    result = run_step(study)
-    assert result.returncode == 0, result.stderr
+    if problem == 'incomplete':
+        (evidence / 'conversion.json').unlink()
+    if problem == 'changed-audit':
+        (evidence / 'conversion-audit.tsv').write_text('changed')
+    before = snapshot(latest)
+    result = run_step(study, latest)
     output = study / STEP3_DIR
+    assert snapshot(earlier) == originals and snapshot(latest) == before
+    if problem != 'none':
+        assert result.returncode == 1
+        assert ('held or missing' if problem in ('held', 'missing') else 'evidence') in result.stderr
+        assert not output.exists() and not (study / 'metadata/current.json').exists()
+        return
+    assert result.returncode == 0, result.stderr
     receipt = json.loads((output / conversion.EVIDENCE / 'conversion.json').read_text())
     assert receipt['original'] == str(latest)
-    assert snapshot(earlier) == originals
     assert (output / 'sourcedata/sub-999S0001.json').is_file()
 
 
-def test_recorded_custom_input_conflicts_with_default(tmp_path):
-    from support.start._study import save_handoff
-
+@pytest.mark.parametrize('explicit', [False, True])
+def test_old_step2_record_is_ignored(tmp_path, explicit):
     study = tmp_path / 'study'
-    custom = tmp_path / 'recorded input'
-    files = make_inputs(study, True)
+    default, custom = study / STEP2_DIR, study / 'Step2'
+    make_inputs(default, False)
     make_inputs(custom, False)
-    manifest = custom / 'sourcedata/conversion/conversion.json'
-    manifest.parent.mkdir(parents=True)
-    manifest.write_text('{}')
-    (study / '02-bids').mkdir()
-    save_handoff(study, 'nifti', custom, manifest)
-    recorded = snapshot(custom)
+    stale = study / 'metadata/nifti.json'
+    stale.parent.mkdir()
+    stale.write_bytes(b'unreadable legacy record')
+    selected = custom if explicit else default
+    result = run_step(study, custom if explicit else None)
+    assert result.returncode == 0, result.stderr
+    receipt = json.loads((study / STEP3_DIR / 'sourcedata/conversion/conversion.json').read_text())
+    assert receipt['original'] == str(selected)
+    assert stale.read_bytes() == b'unreadable legacy record'
+
+
+def test_ambiguous_folders_require_an_explicit_input(tmp_path):
+    study = tmp_path / 'study'
+    make_inputs(study / STEP2_DIR, False)
+    make_inputs(study, True)
     result = run_step(study)
     assert result.returncode != 0 and 'NIFTI_DIR' in result.stderr
-    assert not (study / 'bids').exists() and not (study / 'metadata/bids_path_mapping.json').exists()
-    assert snapshot(study).items() >= files.items() and snapshot(custom) == recorded
-
+    assert not (study / 'bids').exists() and not (study / STEP3_DIR).exists()
     result = run_step(study, study / 'nifti_from_dicom')
     assert result.returncode == 0, result.stderr
-    assert snapshot(study).items() >= files.items()
-    assert snapshot(custom) == recorded
-
-
-@pytest.mark.parametrize('explicit', [False, True])
-def test_missing_recorded_evidence_never_turns_into_unmanaged_input(tmp_path, explicit):
-    from support.start._study import save_handoff
-
-    study = tmp_path / 'study'
-    files = make_inputs(study, True)
-    root = study / 'nifti_from_dicom'
-    manifest = root / 'sourcedata/conversion/conversion.json'
-    manifest.parent.mkdir(parents=True)
-    manifest.write_text('{}')
-    (study / '02-bids').mkdir()
-    save_handoff(study, 'nifti', root, manifest)
-    manifest.parent.rename(tmp_path / 'detached evidence')
-    result = run_step(study, root if explicit else None)
-    assert result.returncode != 0 and 'conversion.json' in result.stderr
-    assert snapshot(study).items() >= files.items()
-    assert not (study / 'bids').exists() and not (study / 'metadata/bids_path_mapping.json').exists()
+    receipt = json.loads((study / 'bids/sourcedata/conversion/conversion.json').read_text())
+    assert receipt['original'] == str(study / 'nifti_from_dicom')
 
 
 @pytest.mark.parametrize('problem', ['interrupted', 'corrupted'])
@@ -402,6 +399,7 @@ def test_sibling_dataset_from_study_or_input_directory(tmp_path, input_directory
     assert (target / 'dataset_description.json').is_file()
     assert not (target / 'participants.tsv').exists() and not (target / 'task-rest_bold.json').exists()
     assert not (target / 'bids').exists()
+    assert not (target / 'sourcedata/conversion/original-json').exists()
     assert json.loads((study / 'metadata/current.json').read_text())['root'] == str(target)
     assert not (study / 'metadata/bids_path_mapping.json').exists()
     for path in (target / 'sourcedata').glob('sub-*.json'):
@@ -411,9 +409,13 @@ def test_sibling_dataset_from_study_or_input_directory(tmp_path, input_directory
             scan = session[role]
             for ext in ('.nii.gz', '.json'):
                 src = (source / safe_relative(scan['OriginalStem'])).with_suffix(ext)
-                dst = ((target / safe_relative(scan['BIDSStem'])).with_suffix(ext) if ext == '.nii.gz'
-                       else target / f"sourcedata/conversion/original-json/I{scan['ImageID']}.json")
-                assert src.read_bytes() == dst.read_bytes() and not src.samefile(dst)
+                dst = (target / safe_relative(scan['BIDSStem'])).with_suffix(ext)
+                assert not src.samefile(dst)
+                if ext == '.nii.gz':
+                    assert src.read_bytes() == dst.read_bytes()
+                else:
+                    assert hashlib.sha256(src.read_bytes()).hexdigest() == scan['OriginalJSONSHA256']
+                    assert hashlib.sha256(dst.read_bytes()).hexdigest() == scan['BIDSJSONSHA256']
 
 
 @pytest.mark.parametrize('after_replace', [False, True])
@@ -451,7 +453,7 @@ def test_interrupted_current_record_preserves_a_consistent_dataset(tmp_path, mon
             scan = session[role]
             stem = study / 'bids' / scan['BIDSStem']
             assert stem.with_suffix('.nii.gz').is_file() and stem.with_suffix('.json').is_file()
-            backup = study / 'bids' / f"sourcedata/conversion/original-json/I{scan['ImageID']}.json"
             source = scan['OriginalStem'] + '.json'
-            assert backup.read_bytes() == originals[source][1]
-            assert not (study / source).samefile(backup)
+            assert (study / source).read_bytes() == originals[source][1]
+            assert not (study / source).samefile(stem.with_suffix('.json'))
+            assert hashlib.sha256(originals[source][1]).hexdigest() == scan['OriginalJSONSHA256']

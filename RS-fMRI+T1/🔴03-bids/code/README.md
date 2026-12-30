@@ -10,7 +10,7 @@
 
 ## [02_00_prepare_bids.py](02_00_prepare_bids.py)
 
-Find the participant folders and choose an absent or empty BIDS destination. Step 3 copies inputs and keeps the originals.
+Pass the study folder followed by the Step 2 folder containing the NIfTI and JSON pairs. Use `--bids` to select a new or empty output folder.
 
 <a id="script-02-25"></a>
 

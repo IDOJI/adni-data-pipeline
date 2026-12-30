@@ -15,7 +15,7 @@ from support.pipeline._scan_contract import (
     image_id, original_stem, save, scan_date, selected_rows, validate_image, write_evidence,
 )
 from support.pipeline._shared import new_output, proof_files, read, sha
-from support.start._study import save_handoff, selection_receipt
+from support.start._study import selection_receipt
 
 HEADER_TAGS = ['SeriesInstanceUID', 'SOPInstanceUID', 'Modality', 'PatientID', 'StudyDate',
                'AcquisitionDate', 'AcquisitionDateTime']
@@ -207,4 +207,3 @@ def convert_images(args, destination, selection):
     print(f'Converted {done}/{total} Image IDs. See {audit}')
     if done != total:
         raise ValueError('Some images are held or missing. Review the conversion audit.')
-    save_handoff(args.study, args.action, destination, destination / EVIDENCE / 'conversion.json')

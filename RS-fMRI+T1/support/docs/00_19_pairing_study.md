@@ -29,7 +29,7 @@ python "$CLI" plan-paired-pilot "$TOY_ROOT" --history "$EXP/history.tsv" --out "
 python support/reproducibility/00_24_run_pairing_example.py --root "$TOY_ROOT" --pilot-inputs "$EXP/pilot"
 for arm in reference alternative
 do
-  python 🔴03-bids/code/02_00_prepare_bids.py "$EXP/pilot/$arm" &&
+  python 🔴03-bids/code/02_00_prepare_bids.py "$EXP/pilot/$arm" "$EXP/pilot/$arm/Step02" &&
   python 🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py "$EXP/pilot/$arm"
 done
 python "$CLI" verify-paired-inputs "$EXP/pilot" --out "$EXP/inputs"
@@ -107,7 +107,7 @@ Choose one route. Keep anatomy-dependent derivatives separate. Use the same sour
 for arm in reference alternative
 do
   study="$EXP/pilot/$arm"
-  python 🔴03-bids/code/02_00_prepare_bids.py "$study"
+  python 🔴03-bids/code/02_00_prepare_bids.py "$study" "$study/Step02"
 done
 ```
 
@@ -120,7 +120,7 @@ do
   study="$EXP/pilot/$arm"
   NIFTI_DIR="$study/Step02"
   python 🔴02-dicom-to-nifti/code/02_00_convert_dicom.py "$study" "$NIFTI_DIR" --dicom "$DICOM" &&
-  python 🔴03-bids/code/02_00_prepare_bids.py "$study"
+  python 🔴03-bids/code/02_00_prepare_bids.py "$study" "$NIFTI_DIR"
 done
 ```
 

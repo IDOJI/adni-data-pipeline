@@ -289,7 +289,7 @@ def verified_plans(receipt, keys=None):
         raise ValueError('Unsupported binding artifact version')
     paired = proof['version'] == VERSION
     for name, entry in proof['inputs'].items():
-        if name.startswith(('preparation_', 'original_json_', 'prepared_json_', 'archived_json_')):
+        if name.startswith(('preparation_', 'original_json_', 'prepared_json_', 'step2_json_', 'archived_json_')):
             path = Path(entry['path'])
             if path.resolve() != path:
                 raise ValueError('Redirected Step 4A metadata.')

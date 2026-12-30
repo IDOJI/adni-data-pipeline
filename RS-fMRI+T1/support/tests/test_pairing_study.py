@@ -127,6 +127,7 @@ def test_two_real_bindings_and_incomplete_report(study, tmp_path):
                   if p.is_file()}
         assert len(copied) == 4
         subprocess.run([sys.executable, bids, root, input_root, '--bids', bids_root], check=True)
+        assert not (bids_root / 'sourcedata/conversion/original-json').exists()
         data = json.loads((bids_root / 'sourcedata/sub-999S9999.json').read_text())
         session, = data['Sessions']
         assert session['BatchID'] == arm
@@ -142,19 +143,18 @@ def test_two_real_bindings_and_incomplete_report(study, tmp_path):
                 assert source.is_file() and sha(source) == copied[name]
                 assert target.is_file() and not source.samefile(target)
                 if ext == '.json':
-                    backup = bids_root / f"sourcedata/conversion/original-json/I{scan['ImageID']}.json"
-                    assert sha(backup) == copied[name]
+                    assert scan['OriginalJSONSHA256'] == copied[name]
                 else:
                     assert sha(target) == copied[name]
                     output_inodes.add(target.stat().st_ino)
         assert mapped == set(copied) and len(output_inodes) == 2
         for record in read(bids_root / 'sourcedata/conversion/conversion-hashes.csv'):
             iid = record['SOURCE_IMAGE_ID']
-            backup = bids_root / f'sourcedata/conversion/original-json/I{iid}.json'
+            source_json = input_root / (record['ORIGINAL_NIFTI'].removesuffix('.nii.gz') + '.json')
             sidecar = (bids_root / record['BIDS_NIFTI']).with_suffix('').with_suffix('.json')
-            assert sha(backup) == record['ORIGINAL_JSON_SHA256']
+            assert sha(source_json) == record['ORIGINAL_JSON_SHA256']
             assert sha(sidecar) == record['CONVERTED_JSON_SHA256']
-            expected = dict(json.loads(backup.read_text()), ADNISubjectID=PERSON, ImageID=iid,
+            expected = dict(json.loads(source_json.read_text()), ADNISubjectID=PERSON, ImageID=iid,
                             StudyDate=record['STUDY_DATE'])
             if record['MODALITY'] == 'EPI':
                 expected.update(TaskName='rest', MatchedT1ImageID=plan[arm])

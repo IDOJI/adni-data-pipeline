@@ -2,7 +2,7 @@
 
 ## 🟩 Purpose
 
-Copy each EPI and T1w pair into an independent BIDS session while preserving the Step 2 inputs and original JSON bytes.
+Copy each EPI and T1w pair into a BIDS session and write new JSON sidecars from the unchanged Step 2 originals.
 
 ## 🟩 Input
 
@@ -19,6 +19,8 @@ The example shows two synthetic participants in `Step02/`, the default output fo
 - **File pair** · The `.nii.gz` file stores the image. Its `.json` sidecar stores the scan metadata. Both share the same base name.
 
 ![Step02 folders for synthetic participants 999_S_0001 and 999_S_0002. Each EPI and T1 folder contains a NIfTI image and a JSON file with the same base name.](../../.github/images/step-3-bids-input.png)
+
+<a id="input-json"></a>
 
 ### 🟨 JSON
 
@@ -63,7 +65,7 @@ PREVIOUS_STEP="Step02"
   --bids "$ADNI_WORK_DIR/$STEP_NAME"
 ```
 
-The command uses the [input folder you specify](docs/02_00_prepare_bids.md#choose-the-input). If you omit the second path, Step 3 can use the folder recorded in `metadata/nifti.json`.
+Step 3 checks the [files in the selected folder](docs/02_00_prepare_bids.md#choose-the-input) and records its path in the BIDS conversion record.
 
 For a browser interface, open the [Step 3 GUI](../support/gui/README.md).
 
@@ -73,22 +75,23 @@ Each session records the study folder name as `BatchID`. To use a specific batch
 
 ## 🟩 Output
 
+### 🟨 Folder Tree
+
 ```text
 study/
 ├── metadata/
-│   ├── nifti.json                   # Written by Step 2 when run in this study
 │   └── current.json                 # Active dataset and conversion record
 ├── Step02/                          # Original inputs remain here
 └── Step03/
     ├── dataset_description.json
+    ├── README
     ├── sourcedata/
     │   ├── sub-999S0001.json        # First participant's session mapping
     │   ├── sub-999S0002.json        # Second participant's session mapping
-    │   └── conversion/original-json/
-    │       ├── I801449.json
-    │       ├── I902451.json
-    │       ├── I803672.json
-    │       └── I904673.json
+    │   └── conversion/
+    │       ├── conversion.json
+    │       ├── conversion-hashes.csv
+    │       └── …
     ├── sub-999S0001/
     │   └── ses-EPII801449T1I902451/
     │       ├── sub-999S0001_ses-EPII801449T1I902451_scans.tsv
@@ -109,6 +112,31 @@ study/
                 └── sub-999S0002_ses-EPII803672T1I904673_T1w.nii.gz
 ```
 
+Each `sourcedata/sub-<id>.json` records one participant's sessions, batch names, original and BIDS file stems and hashes. Step 4A reads the original JSON files from the Step 2 folder recorded in `sourcedata/conversion/conversion.json`.
+
+### 🟨 JSON
+
+The new `func/sub-999S0001_ses-EPII801449T1I902451_task-rest_bold.json` keeps the [Step 2 scan parameters](#input-json) and adds the five fields shown after `EchoTime`.
+
+```json
+{
+  "Manufacturer": "Siemens",
+  "MagneticFieldStrength": 3,
+  "ImageType": ["ORIGINAL", "PRIMARY", "M"],
+  "RepetitionTime": 2,
+  "EchoTime": 0.03,
+  "ADNISubjectID": "999_S_0001",
+  "ImageID": "801449",
+  "StudyDate": "2020-01-01",
+  "TaskName": "rest",
+  "MatchedT1ImageID": "902451"
+}
+```
+
+- **Scan identity** · `ADNISubjectID`, `ImageID` and `StudyDate` come from the Step 2 filename. Both sidecars store these values as strings.
+- **BOLD** · `TaskName` identifies resting-state fMRI. `MatchedT1ImageID` identifies the paired T1w scan.
+- **T1w** · The matching `anat/…_T1w.json` has its own `ImageID` of `"902451"` and records `MatchedFMRIImageID` as `"801449"`.
+
 ### 🟨 Naming rules
 
 | Field | Step 2 | BIDS name or location |
@@ -118,8 +146,6 @@ study/
 | Resting-state fMRI | `EPI/` | `func/…_task-rest_bold` |
 | T1-weighted MRI | `T1/` | `anat/…_T1w` |
 | Scan date | `2020-01-01` | Recorded as `StudyDate` in each sidecar |
-
-Each `sourcedata/sub-<id>.json` records the participant's sessions, batch names, original and BIDS file stems and hashes. Both BIDS sidecars include `ADNISubjectID`, `ImageID` and `StudyDate`. The resting BOLD sidecar also records `TaskName` as `rest` and `MatchedT1ImageID` as `902451` in the first session. The corresponding T1w sidecar records `MatchedFMRIImageID` as `801449`.
 
 ## 🟩 Next
 
