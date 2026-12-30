@@ -1,7 +1,10 @@
 # 🟥 RS-fMRI + T1w
 
+## 🟩 Study folders and paths
+
 Each step writes to `$ADNI_WORK_DIR/$STEP_NAME` and reads the recorded inputs. In Step 3, set `REPO` and `ADNI_WORK_DIR` directly. For multiple batches, use a separate study per batch through Step 5, then their common parent for Steps 6–9. [See the folder layout](support/docs/00_18_study_folder_by_stage.md).
 
+<a id="archive-commands"></a>
 <a id="steps-and-commands"></a>
 
 ## 🟩 Pipeline steps
@@ -20,16 +23,6 @@ Each step writes to `$ADNI_WORK_DIR/$STEP_NAME` and reads the recorded inputs. I
 - [9 · Harmonize connectivity with ComBat](🔴09-harmonization/README.md)
 
 For preprocessed images and confounds, stop after Step 4B. Step 6 can be skipped for a single study. Step 7 requires human review. Step 8 exports eligible runs. Step 9 applies to eligible cross-sectional cohorts.
-
-<a id="archive-commands"></a>
-
-## 🟩 Working with a study
-
-- [Try three synthetic scans](support/reproducibility/00_07_run_examples.md#offline-image-id-pairing-example) or [process public images](support/reproducibility/00_07_run_examples.md#real-public-image-example).
-- [Find your files](support/docs/00_18_study_folder_by_stage.md) or [review a hold or error](support/docs/00_18_study_folder_by_stage.md#error-workbook).
-- [Pack, verify and merge participant archives](🔴06-archive-merge/docs/06_00_archive.md) after processing a batch.
-
-[Methods and validation](support/docs/) · [Shared tools](support/) · [All workflows](../README.md)
 
 <a id="references"></a>
 

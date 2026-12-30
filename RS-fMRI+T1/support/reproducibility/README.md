@@ -8,7 +8,7 @@ After [Python setup](../../🔴00-installation/README.md#run), choose one exampl
 |---|---|
 | [Offline scan pairing](00_07_run_examples.md#offline-image-id-pairing-example) | Two synthetic BOLD–T1w pairs reach BIDS verification. A tie remains on hold. |
 | [Offline analysis](00_07_run_examples.md#offline-synthetic-example) | Compare QC, clinical matching, region extraction and export with expected values. |
-| [OpenNeuro images](00_07_run_examples.md#real-public-image-example) | Run the imaging tools on the bundled public data with Docker and your FreeSurfer license. |
+| [OpenNeuro images](00_07_run_examples.md#real-public-image-example) | Run the imaging tools on external public data with Docker and your FreeSurfer license. |
 
 ## 🟩 Compare results
 

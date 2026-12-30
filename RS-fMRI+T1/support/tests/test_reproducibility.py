@@ -88,7 +88,7 @@ def test_public_fetch_with_pinned_cache_and_command_contract(tmp_path,monkeypatc
         'sub-10159/func/sub-10159_task-rest_bold.nii.gz':np.zeros((4,4,4,120),np.float32)}
     for path,values in sources.items():toy.image(cache/path,values,tr=2)
     toy.write_json(cache/'dataset_description.json',{'License':'CC0'})
-    toy.write_json(cache/'task-rest_bold.json',{'TaskName':'rest'})
+    toy.write_json(cache/'task-rest_bold.json',{'TaskName':'rest','CogAtlasID':'test1','CogPOID':'test2'})
     toy.write_json(cache/'sub-10159/func/sub-10159_task-rest_bold.json',dict(RepetitionTime=2,SliceTiming=[0,.5,1,1.5],PhaseEncodingDirection='j-'))
     for p in sorted(cache.rglob('*')):
         if p.is_file():files.append(dict(path=str(p.relative_to(cache)),url='https://example.invalid/'+p.name,bytes=p.stat().st_size,sha256=toy.sha(p)))
@@ -96,6 +96,14 @@ def test_public_fetch_with_pinned_cache_and_command_contract(tmp_path,monkeypatc
     monkeypatch.setattr(public,'specification',lambda:spec)
     monkeypatch.setattr(public.urllib.request,'urlopen',lambda *a,**k:pytest.fail('Cache test must not download'))
     root=tmp_path/'public';public.fetch(root,cache)
+    assert json.loads((root/'input_manifest.json').read_text())['payload_source']=='explicit_cache'
+    source = json.loads((root / 'download/task-rest_bold.json').read_text())
+    sidecar = next((root / 'bids').rglob('*_bold.json'))
+    adapted = json.loads(sidecar.read_text())
+    omitted = json.loads((root / 'input_manifest.json').read_text())['omitted_non_uri_ontology_ids']
+    assert omitted == {k: source[k] for k in ('CogAtlasID', 'CogPOID')}
+    assert omitted.keys().isdisjoint(adapted)
+    assert adapted['TaskName'] == source['TaskName']
     assert nib.load(next((root/'bids').rglob('*bold.nii.gz'))).shape[-1]==120
     license_file=tmp_path/'license.txt';license_file.write_text('synthetic planning placeholder, never executed')
     cmd=public.docker_command(root,'fmriprep',license_file)
@@ -172,58 +180,29 @@ def test_public_comparison_checks_completion_input_hashes_and_actual_argv(tmp_pa
     assert compare.compare(a,b,patterns=['values.tsv'])['status']=='FAIL'
 
 
-def test_real_sample_is_bundled_and_default_staging_is_offline(tmp_path,monkeypatch):
-    public=mod('00_22_run_public_example');toy=mod('_00_21_run_synthetic_example');spec=public.specification()
-    bundled=KIT/spec['bundled_path']
-    assert spec['distribution']=='ordinary_git_blobs'
-    assert len(spec['files'])==5 and sum(e['bytes'] for e in spec['files'])==35696832
-    expected_sums={e['path']:e['sha256'] for e in spec['files']}
-    actual_sums={line.split('  ',1)[1]:line.split('  ',1)[0] for line in (bundled/'SHA256SUMS').read_text().splitlines()}
-    assert actual_sums==expected_sums
-    for entry in spec['files']:
-        p=bundled/entry['path']
-        assert p.is_file() and not p.is_symlink()
-        assert p.stat().st_size==entry['bytes'] and toy.sha(p)==entry['sha256']
-    monkeypatch.setattr(public.urllib.request,'urlopen',lambda *a,**k:pytest.fail('Bundled staging must not access the network'))
-    root=tmp_path/'from-git';public.fetch(root)
-    assert json.loads((root/'input_manifest.json').read_text())['payload_source']=='bundled_git_files'
-    assert nib.load(root/'bids/sub-toy001/ses-M000/anat/sub-toy001_ses-M000_T1w.nii.gz').shape==(176,256,256)
-    assert nib.load(root/'bids/sub-toy001/ses-M000/func/sub-toy001_ses-M000_task-rest_bold.nii.gz').shape==(64,64,34,152)
-    for entry in spec['files']:assert toy.sha(root/'download'/entry['path'])==entry['sha256']
-
-
-def test_missing_bundle_never_falls_back_to_network(tmp_path,monkeypatch):
-    public=mod('00_22_run_public_example');spec=public.specification();spec['bundled_path']=str(tmp_path/'missing')
-    monkeypatch.setattr(public,'specification',lambda:spec)
-    monkeypatch.setattr(public.urllib.request,'urlopen',lambda *a,**k:pytest.fail('Missing bundle must not trigger a download'))
-    root=tmp_path/'output'
-    with pytest.raises(FileNotFoundError,match='Bundled public payload missing'):public.fetch(root)
+def test_public_fetch_requires_explicit_input(tmp_path, monkeypatch):
+    public = mod('00_22_run_public_example')
+    monkeypatch.setattr(public.urllib.request, 'urlopen', lambda *a, **k: pytest.fail('Unexpected download'))
+    root = tmp_path / 'output'
+    with pytest.raises(ValueError, match='--cache-dir or --source remote'):
+        public.fetch(root)
+    with pytest.raises(FileNotFoundError, match='Cached public payload missing'):
+        public.fetch(root, tmp_path / 'missing')
+    with pytest.raises(ValueError, match='either'):
+        public.fetch(root, tmp_path, source='remote')
     assert not root.exists()
 
 
-def test_git_ignore_exception_only_allows_two_approved_nii_files():
-    public=mod('00_22_run_public_example');spec=public.specification()
-    prefix='RS-fMRI+T1/support/reproducibility/'+spec['bundled_path']+'/'
+def test_git_ignores_public_and_private_images():
+    spec = mod('00_22_run_public_example').specification()
+    prefix = 'RS-fMRI+T1/support/reproducibility/public_data/ds000030-1.0.0/'
+    assert len(spec['files']) == 5
     for entry in spec['files']:
-        if entry['path'].endswith('.nii.gz'):
-            r=subprocess.run(['git','-C',str(ROOT.parent),'check-ignore','--no-index','--quiet',prefix+entry['path']])
-            assert r.returncode==1
+        subprocess.run(['git', '-C', str(ROOT.parent), 'check-ignore', '--no-index', '--quiet',
+                        prefix + entry['path']], check=True)
     for path in [prefix+'other_bold.nii.gz','RS-fMRI+T1/private_bold.nii.gz','RS-fMRI+T1/private_clinical.csv']:
         r=subprocess.run(['git','-C',str(ROOT.parent),'check-ignore','--no-index','--quiet',path])
         assert r.returncode==0
-
-
-def test_public_bids_omits_invalid_ontology_ids_only_from_execution_copy(tmp_path):
-    public = mod('00_22_run_public_example')
-    root = tmp_path / 'public'
-    public.fetch(root)
-    source = json.loads((root / 'download/task-rest_bold.json').read_text())
-    sidecar = next((root / 'bids').rglob('*_bold.json'))
-    adapted = json.loads(sidecar.read_text())
-    omitted = json.loads((root / 'input_manifest.json').read_text())['omitted_non_uri_ontology_ids']
-    assert omitted == {k: source[k] for k in ('CogAtlasID', 'CogPOID')}
-    assert omitted.keys().isdisjoint(adapted)
-    assert adapted['TaskName'] == source['TaskName']
 
 
 def test_public_xcpd_validation_uses_matching_confounds(tmp_path):

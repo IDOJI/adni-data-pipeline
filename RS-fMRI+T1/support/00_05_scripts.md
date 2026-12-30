@@ -22,7 +22,7 @@
 | [_00_19_iqm_seeded.py](workflow/_00_19_iqm_seeded.py) | Run the Step 7 MRIQC outlier model with fixed seeds. |
 | [00_20_source_review_metrics.py](workflow/00_20_source_review_metrics.py) | Apply reviewed exclusions to archived metrics. |
 | [_00_21_run_synthetic_example.py](reproducibility/_00_21_run_synthetic_example.py) | Run the software integration example. |
-| [00_22_run_public_example.py](reproducibility/00_22_run_public_example.py) | Prepare or process the bundled public sample. |
+| [00_22_run_public_example.py](reproducibility/00_22_run_public_example.py) | Prepare or process an external public sample. |
 | [00_23_compare_outputs.py](reproducibility/00_23_compare_outputs.py) | Compare numerical outputs and identity evidence. |
 | [00_24_run_pairing_example.py](reproducibility/00_24_run_pairing_example.py) | Verify synthetic same-day, cross-date and tied T1w choices through BIDS binding. |
 | [00_25_pairing_study.py](workflow/00_25_pairing_study.py) | Compare selection policies, plan and verify paired inputs, prepare review panels, assess FC and generate study reports. |

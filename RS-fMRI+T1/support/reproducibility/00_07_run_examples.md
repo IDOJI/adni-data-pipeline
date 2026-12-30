@@ -46,12 +46,12 @@ Expected result: `PASS` in `verification.json`, QC tables under `outputs/`, and 
 
 ## Real public-image example
 
-Uses bundled CC0 [OpenNeuro ds000030 1.0.0 data](public_data/ds000030-1.0.0/README.md). Requires Docker and your own FreeSurfer license. Imaging can take hours; this is separate from the offline check.
+Supply the CC0 files listed in the [OpenNeuro ds000030 1.0.0 manifest](public_dataset.json) outside the repository, preserving their relative paths. Requires Docker and your own FreeSurfer license. Imaging can take hours; this is separate from the offline check.
 
 ```sh
 export PUBLIC_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/adni-public.XXXXXX")/run"
 export FS_LICENSE=/ABS/freesurfer/license.txt
-python support/reproducibility/00_22_run_public_example.py fetch --root "$PUBLIC_ROOT"
+python support/reproducibility/00_22_run_public_example.py fetch --root "$PUBLIC_ROOT" --cache-dir /ABS/ds000030-1.0.0
 python support/reproducibility/00_22_run_public_example.py pull --root "$PUBLIC_ROOT" --execute
 python support/reproducibility/00_22_run_public_example.py mriqc --root "$PUBLIC_ROOT" --execute
 python support/reproducibility/00_22_run_public_example.py fmriprep --root "$PUBLIC_ROOT" \
@@ -62,7 +62,7 @@ python support/reproducibility/00_22_run_public_example.py xcpd --root "$PUBLIC_
 python support/reproducibility/00_22_run_public_example.py export --root "$PUBLIC_ROOT"
 ```
 
-`fetch` verifies and stages the included images. `pull` downloads pinned containers. MRIQC and fMRIPrep use their image defaults. The XCP-D command creates `$PUBLIC_ROOT/templateflow/` for its own cache. Omit `--execute` from a processing command to preview it. The execution BIDS sidecar omits two short ontology IDs. The input manifest records the original values required to trace that adaptation.
+`fetch` verifies the supplied files before staging them. To download them explicitly, replace `--cache-dir /ABS/ds000030-1.0.0` with `--source remote`. `pull` downloads pinned containers. MRIQC and fMRIPrep use their image defaults. The XCP-D command creates `$PUBLIC_ROOT/templateflow/` for its own cache. Omit `--execute` from a processing command to preview it. The execution BIDS sidecar omits two short ontology IDs. The input manifest records the original values required to trace that adaptation.
 
 | Location under PUBLIC_ROOT | Result |
 |---|---|

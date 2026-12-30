@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage bundled public NIfTIs; print imaging commands unless --execute is set."""
+"""Stage external public NIfTIs; print imaging commands unless --execute is set."""
 from __future__ import annotations
 from importlib import import_module
 import sys
@@ -40,26 +40,27 @@ SPACES = ['MNI152NLin6Asym:res-2', 'MNI152NLin2009cAsym', 'fsnative', 'fsaverage
 def specification(): return json.loads((HERE / 'public_dataset.json').read_text())
 
 
-def fetch(root, cache=None, source='bundled'):
+def fetch(root, cache=None, source='local'):
     if root.exists(): raise FileExistsError('Use a new public-demo root; inputs are never overwritten')
-    if source not in ('bundled', 'remote'): raise ValueError('Unknown public payload source')
+    if source not in ('local', 'remote'): raise ValueError('Unknown public payload source')
     if source == 'remote' and cache is not None: raise ValueError('Use either --source remote or --cache-dir')
     spec = specification()
-    payload_root = Path(cache) if cache is not None else HERE / spec['bundled_path']
-    if source == 'bundled':
+    if source == 'local':
+        if cache is None: raise ValueError('Supply --cache-dir or --source remote')
+        payload_root = Path(cache)
         # Verify availability and exact bytes before creating any output. Never download silently.
         for entry in spec['files']:
-            bundled = payload_root / entry['path']
-            if not bundled.is_file() or bundled.is_symlink():
-                raise FileNotFoundError('Bundled public payload missing/not a regular file: ' + str(bundled))
-            if bundled.stat().st_size != entry['bytes'] or sha(bundled) != entry['sha256']:
+            cached = payload_root / entry['path']
+            if not cached.is_file() or cached.is_symlink():
+                raise FileNotFoundError('Cached public payload missing/not a regular file: ' + str(cached))
+            if cached.stat().st_size != entry['bytes'] or sha(cached) != entry['sha256']:
                 raise ValueError('Public payload differs from pinned source: ' + entry['path'])
     root.mkdir(parents=True)
     for entry in spec['files']:
         dest = root / 'download' / entry['path']; dest.parent.mkdir(parents=True, exist_ok=True)
         temporary = dest.with_name(dest.name + '.partial')
         try:
-            if source == 'bundled': shutil.copyfile(payload_root / entry['path'], temporary)
+            if source == 'local': shutil.copyfile(payload_root / entry['path'], temporary)
             else:
                 with urllib.request.urlopen(entry['url'], timeout=120) as response, temporary.open('wb') as out:
                     received = 0
@@ -92,7 +93,7 @@ def fetch(root, cache=None, source='bundled'):
     write_json(root/'config/fmriprep_filter.json', filters)
     write_json(root/'config/mriqc_filter.json', {'bold':filters['bold'], 'T1w':filters['t1w']})
     write_json(root/'input_manifest.json', {'dataset':spec, 'source_subject':'sub-10159', 'execution_subject':'sub-toy001', 'execution_session':'ses-M000',
-        'payload_source':'explicit_cache' if cache is not None else 'bundled_git_files' if source == 'bundled' else 'upstream_download',
+        'payload_source':'explicit_cache' if cache is not None else 'upstream_download',
         'omitted_non_uri_ontology_ids': omitted,
         'session_note':'Execution wrapper for sessionwise processing; this is not an ADNI VISCODE or acquisition date.',
         'sha256':{str(p.relative_to(root)):sha(p) for folder in (bids,root/'config') for p in sorted(folder.rglob('*')) if p.is_file()}})
@@ -273,7 +274,7 @@ def main():
     parser.add_argument('stage', choices=['fetch','pull','mriqc','fmriprep','motion','xcpd','validate','export'])
     parser.add_argument('--root', type=external, required=True)
     parser.add_argument('--cache-dir', type=Path, help='Explicit local payload directory, verified against the same hashes')
-    parser.add_argument('--source', choices=['bundled','remote'], default='bundled', help='Use included Git files by default; remote explicitly re-downloads the upstream payloads')
+    parser.add_argument('--source', choices=['local','remote'], default='local', help='Use --cache-dir for local files or select remote to download')
     parser.add_argument('--license', type=Path, default=Path(os.environ['FS_LICENSE']) if os.environ.get('FS_LICENSE') else None)
     parser.add_argument('--execute', action='store_true')
     parser.add_argument('--ants-verbose', action='store_true')
