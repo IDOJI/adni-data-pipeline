@@ -515,7 +515,7 @@ def master(directory, subjects):
     book.save(directory / 'processing_master.xlsx')
 
 
-def pack(root, output, *, include_work=False, dry_run=False, original=None, dataset=None):
+def pack(root, output, *, include_work=False, dry_run=False, original=None, dataset=None, events=None):
     if (root.name in (*STEP2_DIRS, *STEP3_DIRS) or (root / 'dataset_description.json').is_file()
             or (root / _selection_identity.EVIDENCE / 'conversion.json').is_file()):
         if dataset is None and (root / 'dataset_description.json').is_file():
@@ -540,39 +540,71 @@ def pack(root, output, *, include_work=False, dry_run=False, original=None, data
                     file = locks.enter_context(path.open('rb'))
                     fcntl.flock(file, fcntl.LOCK_SH | fcntl.LOCK_NB)
         info = discover(root, original, dataset)
-        return pack_study(root, output, info, include_work, dry_run)
+        return pack_study(root, output, info, include_work, dry_run, events=events)
 
 
-def pack_study(root, output, info, include_work, dry_run):
+def pack_study(root, output, info, include_work, dry_run, *, events=None):
     people = info[0]
-    print(f'Found {len(people)} participants in {root}.')
+    rich = events is not None and events.console is not None
+    if rich:
+        events.emit('check', f'✓ Found {len(people):,} participants')
+        held = sum(str(b.meta['status']).startswith('held') for b in people.values())
+        if held:
+            events.emit('warning', f'{held:,} participants on hold in the source study', count=held)
+    else:
+        print(f'Found {len(people)} participants in {root}.')
     if dry_run:
-        for subject, bundle in sorted(people.items()):
-            print(subject, bundle.meta['status'], len(bundle.meta['pairs']), 'mapped pairs')
+        inventory = [(subject, bundle.meta['status'], len(bundle.meta['pairs']))
+                     for subject, bundle in sorted(people.items())]
+        if rich:
+            events.emit('plan', 'Preview packing', participants=len(people), inventory=inventory)
+        else:
+            for subject, status, pairs in inventory:
+                print(subject, status, pairs, 'mapped pairs')
         return
     with destination(output, [root, info[2] or root, *set(info[1].values())]) as stage:
+        if rich:
+            events.emit('work', 'Collecting BIDS files, processing records and batch metadata')
         shared = populate(root, info, include_work)
         add_batch(stage, root, info[3], people, shared)
         if info[1] and not info[4]:
             from support.workflow._archive_inputs import add_inputs
             add_inputs(next(iter(info[1].values())), people)
             ready = sum('step4a' in bundle.meta for bundle in people.values())
-            print(f'Step 4A evidence included in {ready} of {len(people)} participant ZIPs.')
+            message = f'Step 4A evidence included in {ready} of {len(people)} participant ZIPs.'
+            if rich:
+                if ready < len(people):
+                    events.emit('warning', message, count=len(people) - ready)
+                else:
+                    events.emit('check', f'✓ {message}')
+            else:
+                print(message)
         if shared.meta.get('policy') and 'evidence/01-selection/source-qc/artifact.json' in shared.files:
             from support.pipeline._scan_age import write_scan_ages
             ages = stage / 'scan-age.tsv'
             write_scan_ages(root, ages)
             shared.add('evidence/scan-age.tsv', ages)
         entries = {}
-        for bundle in [*people.values(), shared]:
+        bundles = [*people.values(), shared]
+        if rich:
+            events.emit('pack', 'Writing archives', completed=0, total=len(bundles))
+        for bundle in bundles:
             name, record = bundle.write(stage)
             entries[name] = record
-            print(f'{name}: {record["files"]} paths, {record["unique_files"]} unique files', flush=True)
+            if rich:
+                events.emit('pack', 'Writing archives', completed=len(entries), total=len(bundles))
+            else:
+                print(f'{name}: {record["files"]} paths, {record["unique_files"]} unique files', flush=True)
         master(stage, [b.meta for b in people.values()])
-        for bundle in [*people.values(), shared]:
+        for bundle in bundles:
             bundle.stable()
         (stage / 'scan-age.tsv').unlink(missing_ok=True)
         (stage / INDEX).write_bytes(encoded(dict(format=FORMAT, archives=entries,
                                                batch_sha256=digest(stage / 'batch_metadata.json'),
                                                workbook_sha256=digest(stage / 'processing_master.xlsx'))))
-    print(f'Packed {len(people)} participants into {output}')
+    if rich:
+        events.emit('verified', '✓ Source files checked and archive index saved', participants=len(people),
+                    archives=len(entries), pairs=sum(len(b.meta['pairs']) for b in people.values()),
+                    receipt=str(output.expanduser().resolve() / INDEX))
+    else:
+        print(f'Packed {len(people)} participants into {output}')

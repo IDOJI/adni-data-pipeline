@@ -3,6 +3,7 @@ import fcntl
 from hashlib import sha256
 import json
 from pathlib import Path
+import runpy
 import subprocess
 import sys
 import zipfile
@@ -68,6 +69,46 @@ def sample(root, number='9999', epi='200', t1='100', legacy=False):
             dict(Name='synthetic', DatasetType='derivative', BIDSVersion='1.10.0'))
         put(root / '03-imaging/analysis/demo/tsv' / person / 'test.tsv', 'matrix')
     return person
+
+
+def test_step6_terminal_reports_archives_and_verified_outputs(tmp_path, monkeypatch, capsys):
+    pytest.importorskip('rich')
+    monkeypatch.setattr(sys.stdout, 'isatty', lambda: True)
+    monkeypatch.setenv('TERM', 'xterm-256color')
+
+    def run(*args, fail=False):
+        monkeypatch.setattr(sys, 'argv', [str(SCRIPT), *map(str, args)])
+        if fail:
+            with pytest.raises(SystemExit) as exc:
+                runpy.run_path(str(SCRIPT), run_name='__main__')
+            assert exc.value.code == 1
+        else:
+            runpy.run_path(str(SCRIPT), run_name='__main__')
+        text = capsys.readouterr().out
+        assert 'ADNI Pipeline | Step 06' in text
+        return text
+
+    step = tmp_path / 'Custom archive step'
+    first, second = step / 'archives/A', step / 'archives/B'
+    study = tmp_path / 'Study [A]'
+    person = sample(study)
+    preview = run('pack', study, '--dry-run')
+    assert 'Dry run' in preview and person in preview and 'Success' not in preview
+    assert not step.exists()
+    packed = run('pack', study, '--output', first)
+    assert packed.index('2/2 ZIPs (100%)') < packed.index('archive index saved') < packed.index('Success')
+    assert str(first / 'archive-index.json') in packed and 'Saved to' in packed
+    checked = run('verify', first)
+    assert '2/2 ZIPs (100%)' in checked and 'Success' in checked and 'Saved to' not in checked
+    study_b = tmp_path / 'Study B'
+    sample(study_b, '9998', '201', '101')
+    run('pack', study_b, '--output', second)
+    merged = run('merge', first, second, '--step-dir', step)
+    assert '4/4 ZIPs (100%)' in merged and 'Mapped pairs 2' in merged
+    assert str(step / 'cohort/metadata/archive-merge.json') in merged and 'Success' in merged
+    (first / (person + '.zip')).write_bytes(b'damaged')
+    failed = run('verify', first, fail=True)
+    assert 'Failed' in failed and 'Success' not in failed and 'Saved to' not in failed
 
 
 def test_legacy_pack_keeps_holds_and_deduplicates(tmp_path):
