@@ -16,7 +16,7 @@ Start with the stage title followed by these five level-two headings in order.
 4. **Output** — Identify the result, its location and a concrete success check.
 5. **Next** — Link only the next step number. Return to the overview after Step 9.
 
-In Step 0, place `# 🟥 Installation` between Output and Next. Under `## 🟩 Step 1` through `## 🟩 Step 9`, link each stage README and its installation guides. Include both parts of Step 4. Use `stepN_tool.md` for these guides and keep shared setup in the numbered Step 0 guides.
+In Step 0, place `# 🟥 Installation` between Output and Next. List Steps 1–9 as bullets. Link each label, such as `🟩 Step 1`, to its stage README and nest each installation guide in a separate bullet under that step. Nest Steps 4A and 4B under Step 4, each with its own README link and guides. Use `stepN_tool.md` for these guides and keep shared setup in the numbered Step 0 guides.
 
 After **Next**, finish with the level-one heading `# 🟥 References`. On one line, link **Guides** to `docs/` and **Code** to `code/`, separated by ` · `. In Step 1, append the Mermaid source link to the same line.
 
