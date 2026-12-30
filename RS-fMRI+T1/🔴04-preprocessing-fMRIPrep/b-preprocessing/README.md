@@ -20,7 +20,7 @@ Keep the [FreeSurfer license](../../🔴00-installation/docs/step4b_freesurfer.m
 <a id="choose-slice-timing-and-epi-distortion-correction"></a>
 <a id="cleanup-work"></a>
 
-Set the input and output folders, then uncomment any additional options you need. Both corrections default to `on` for new runs. **Cleanup permanently deletes temporary files after each verified session.**
+Set `REPO` and `ADNI_WORK_DIR`. Uncomment only the options you need, including the path options if you change the folder names. Both corrections default to `on` for new runs. **Cleanup permanently deletes temporary files after each verified session.**
 
 ```sh
 REPO="/path/to/adni-data-pipeline"
@@ -32,8 +32,8 @@ PREVIOUS_STEP="Step03_BIDS"
   set --
 
   # Input and output folders
-  set -- "$@" --bids "$ADNI_WORK_DIR/$PREVIOUS_STEP"
-  set -- "$@" --step-dir "$ADNI_WORK_DIR/$STEP_NAME"
+  # set -- "$@" --bids "$ADNI_WORK_DIR/$PREVIOUS_STEP"
+  # set -- "$@" --step-dir "$ADNI_WORK_DIR/$STEP_NAME"
 
   # Preprocessing workflow and corrections
   # set -- "$@" --binding "$ADNI_WORK_DIR/Step04A_preparation/binding/07.binding-receipt.json"
@@ -62,24 +62,6 @@ PREVIOUS_STEP="Step03_BIDS"
     "$ADNI_WORK_DIR" "$@"
 )
 ```
-
-- `REPO` — Repository path.
-- `ADNI_WORK_DIR` — Study folder containing the input and output folders.
-- `PREVIOUS_STEP` / `--bids` — Step 3 dataset. Use the folder name from Step 3’s `STEP_NAME`.
-- `STEP_NAME` / `--step-dir` — Step 4B output folder.
-- `--binding` — Select a specific Step 4A receipt.
-- `--pairs` — Process only the EPI keys listed in a text file.
-- `--slice-timing-correction` — Use `on` to require usable BOLD `SliceTiming` or `off` to skip correction.
-- `--epi-correction` — Use `on` to request SyN for a valid phase-encoding direction or `off` to skip SyN.
-- `--max-cpus` — Limit total CPU cores.
-- `--max-memory-gib` — Limit total memory in GiB.
-- `--max-jobs` — Cap the number of concurrent pairs.
-- `--jobs` — Request a fixed number of concurrent pairs. Choose either `--jobs` or `--max-jobs`.
-- `--license` — Set the FreeSurfer license path.
-- `--dry-run` — Preview inputs and resources without starting imaging.
-- `--cleanup-fmriprep-work` — Delete only fMRIPrep work files after verification.
-- `--cleanup-work` — Delete MRIQC and fMRIPrep work files after verification. Choose one cleanup option.
-- `--help` — Show command usage and exit.
 
 <a id="output"></a>
 
