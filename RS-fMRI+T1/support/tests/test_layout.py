@@ -68,7 +68,7 @@ def test_starting_points_and_study_commands():
     assert re.findall(r'^## 🟩 (.+)', readme, re.MULTILINE) == [
         'Overview', 'Pipeline at a Glance', 'Quick Start', 'Choose Your Starting Point',
         'Run the Pipeline', 'Example Outputs', 'Validation and Benchmarks', 'Methods and Citation']
-    assert '00_24_run_pairing_example.py' in readme
+    assert 'RS-fMRI+T1/🔴00-installation/README.md' in readme
     assert 'SNP/07_toy/README.md' in readme
     assert 'RS-fMRI+T1/support/docs/00_19_pairing_study.md' in readme
     overview = (ROOT / 'README.md').read_text()
@@ -414,7 +414,7 @@ def test_stage_commands_never_load_another_stage():
 
 
 
-def test_bids_commands_use_only_numbered_sources(tmp_path, monkeypatch):
+def test_bids_commands_use_only_numbered_sources(tmp_path, monkeypatch, scan_inputs):
     # Exercise source files with no installed aliases or inherited search paths.
     root = tmp_path / 'checkout with spaces/RS-fMRI+T1'
     for source in tracked_paths(ROOT):
@@ -430,8 +430,7 @@ def test_bids_commands_use_only_numbered_sources(tmp_path, monkeypatch):
     monkeypatch.delenv('PYTHONPATH', raising=False)
     monkeypatch.setattr(sys, 'path', sys.path.copy())
     study = tmp_path / 'study'
-    example = runpy.run_path(str(ROOT / 'support/reproducibility/00_24_run_pairing_example.py'))
-    example['make_inputs'](study)
+    scan_inputs(study)
     # Load each original file first in a fresh interpreter, before any study command.
     probe = '''
 from importlib import import_module
@@ -782,7 +781,6 @@ def test_numbered_markdown_and_github_stage_indexes():
                    or p.name.startswith('00_'))}
     for guide in ('config/00_06_versions.md', '00_05_scripts.md', 'pipeline/00_11_troubleshooting.md'):
         assert support / guide in common
-    assert support / 'reproducibility/00_07_run_examples.md' in common
     common_numbers = []
     for doc in common:
         match = re.fullmatch(r'00_(\d{2})_.+\.md', doc.name)

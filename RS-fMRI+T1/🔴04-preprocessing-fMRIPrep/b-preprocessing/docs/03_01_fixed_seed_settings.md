@@ -30,6 +30,6 @@ resources:
 
 ## Compare runs
 
-The runtime’s `seed_policy/` folder preserves the policy and implementation. Check stage logs and cache signatures for the actual command. Use a new runtime when changing the seed or implementation. Floating-point results may differ across machines even with [identical seeds](../../../support/reproducibility/00_07_run_examples.md#compare-two-runs).
+The runtime’s `seed_policy/` folder preserves the policy and implementation. Check stage logs and cache signatures for the actual command. Use a new runtime when changing the seed or implementation. Floating-point results may differ across machines even with identical seeds.
 
 The [thread comparison experiment](../../../support/docs/00_21_compare_thread_settings.md) varies OpenMP and ITK limits in isolated runtimes while keeping BLAS at one thread. It measures preprocessing and XCP-D wall time and compares derivatives with frozen ranges from repeat runs of each case. Assess scientific equivalence separately.

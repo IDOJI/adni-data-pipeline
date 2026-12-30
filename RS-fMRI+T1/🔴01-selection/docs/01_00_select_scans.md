@@ -10,4 +10,4 @@
 
 Keep `Step01_selection/images/07.run-manifest.json` with its outputs. Use a new study folder when changing input CSVs.
 
-[Try a worked example](../../support/reproducibility/00_07_run_examples.md#offline-image-id-pairing-example) · [Run Step 1](../README.md#run)
+[Run Step 1](../README.md#run)

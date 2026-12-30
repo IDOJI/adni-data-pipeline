@@ -131,12 +131,9 @@ def test_existing_study_keeps_its_original_outputs(tmp_path):
     assert not (tmp_path / 'Fresh review').exists()
 
 
-def test_readme_handoff_uses_custom_selection_and_preparation_paths(tmp_path):
-    import runpy
-
-    example = runpy.run_path(str(LAB / 'support/reproducibility/00_24_run_pairing_example.py'))
+def test_readme_handoff_uses_custom_selection_and_preparation_paths(tmp_path, scan_inputs):
     study = tmp_path / 'private study with spaces'
-    example['make_inputs'](study)
+    scan_inputs(study)
     jobs = [('🔴01-selection', 'Step01_selection', 'Chosen scans'), ('🔴03-bids', 'Step03_BIDS', 'BIDS copy'),
             ('🔴04-preprocessing-fMRIPrep/a-preparation', 'Step04A_preparation', 'Ready pairs')]
     for directory, default, custom in jobs:

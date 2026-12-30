@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Compare selected numerical products and identity evidence; never infer scientific equivalence."""
 from __future__ import annotations
-from importlib import import_module
 import sys
 from pathlib import Path
 import argparse
@@ -15,13 +14,16 @@ import numpy as np
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-_run_synthetic_example = import_module('support.reproducibility._00_21_run_synthetic_example')
-PAIR = _run_synthetic_example.PAIR
-sha = _run_synthetic_example.sha
-write_json = _run_synthetic_example.write_json
+from support.pipeline._shared import sha
+
+
+def write_json(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value, indent=2, allow_nan=False) + '\n')
+
 
 PUBLIC = ['derivatives/fmriprep/sub-*/**/*.nii.gz', 'derivatives/fmriprep/sub-*/**/*.tsv', 'xcpd/derivatives/sub-*/**/*.nii.gz', 'xcpd/derivatives/sub-*/**/*.tsv']
-SYNTHETIC = ['outputs/5c/valid_sessions.tsv', 'outputs/9a/clinical_validation.tsv', 'outputs/9b/inclusion_audit.tsv', 'outputs/8/motion_summary.tsv', 'outputs/8a/paper_motion_summary.tsv', 'outputs/11/timeseries.tsv', 'outputs/11/frames.tsv', 'outputs/11/roi_coverage.tsv', str(PAIR/'results/metrics.csv')]
+SYNTHETIC = ['outputs/5c/valid_sessions.tsv', 'outputs/9a/clinical_validation.tsv', 'outputs/9b/inclusion_audit.tsv', 'outputs/8/motion_summary.tsv', 'outputs/8a/paper_motion_summary.tsv', 'outputs/11/timeseries.tsv', 'outputs/11/frames.tsv', 'outputs/11/roi_coverage.tsv', 'fixture_archive/999_S_9999/EPI_20200101_MT1_20200101/results/metrics.csv']
 
 
 def numeric(a, b, atol, rtol, exact=False):

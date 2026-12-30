@@ -63,14 +63,13 @@
 | [test_study_review.py](test_study_review.py) | Revised binding selection, repeatable preview, deferred reviews and finalization. | [Step 7 · cohort review](../../🔴07-quality-control/code/_06_11_cohort_review.py) |
 | [test_layout.py](test_layout.py) | Numbered stage files, links, commands and cross-stage code dependencies. | [Step 0 · repository layout check](../../🔴00-installation/code/00_00_check_layout.py) |
 | [test_protocol_source.py](test_protocol_source.py) | Source hashes, original attribution and modified checkouts. | [Setup · provenance](../workflow/_protocol_source.py) |
-| [test_reproducibility.py](test_reproducibility.py) | Public and synthetic examples, numerical differences and missing data. | [Validation · example outputs](../reproducibility/00_23_compare_outputs.py) |
+| [test_reproducibility.py](test_reproducibility.py) | Execution identity, numerical differences and missing data. | [Output comparison](../reproducibility/00_23_compare_outputs.py) |
 | [test_workflow.py](test_workflow.py) | Installation checks, external configurations and dry runs. | [Setup · workflow inspection](../workflow/00_03_inspect_pipeline.py) |
 
-## 🟩 Pairing example and study tests
+## 🟩 Pairing study tests
 
 | Test | Checks | Method |
 |---|---|---|
-| [test_pairing_example.py](test_pairing_example.py) | Two synthetic verified sessions, a held tie and external output paths. | [Offline example](../reproducibility/00_24_run_pairing_example.py) |
 | [test_pairing_study.py](test_pairing_study.py) | Date-window comparisons and paired study planning. | [Study entry point](../workflow/00_25_pairing_study.py) |
 | [test_pairing_exports.py](test_pairing_exports.py) | Paired export validation and connectivity comparisons. | [Connectivity evaluation](../workflow/_paired_connectivity.py) |
 | [test_paired_review.py](test_paired_review.py) | Session identity, masked review panels and rater agreement. | [Registration review](../workflow/_paired_review.py) |

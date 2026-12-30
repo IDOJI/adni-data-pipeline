@@ -19,7 +19,7 @@ For new Step 4B and 5 studies, the automatic CPU budget is the full available al
 | [8 · Export](../../🔴08-export/README.md) | 12 | Export only imaging-included, clinically eligible runs; check the index and ROI order. |
 | [9 · Harmonize FC](../../🔴09-harmonization/README.md) | 14 | Inspect scanner groups and the cross-sectional model design before fitting ComBat. |
 
-The [pairing study](00_19_pairing_study.md) is a separate experiment. Use it to compare candidate windows and evaluate registration and connectivity with alternative T1w references. The [offline example](../reproducibility/00_07_run_examples.md#offline-image-id-pairing-example) demonstrates selection and binding without running preprocessing.
+The [pairing study](00_19_pairing_study.md) is a separate experiment. Use it to compare candidate windows and evaluate registration and connectivity with alternative T1w references.
 
 ## Repository map
 
@@ -28,7 +28,7 @@ The [pairing study](00_19_pairing_study.md) is a separate experiment. Use it to 
 | [Study stages](../../README.md) | Each stage contains its implementation, guide and a numbered entry point. |
 | [pipeline/](../pipeline/README.md) | Shared processing utilities |
 | [config/](../config) · [workflow/](../workflow) | Configuration templates and managed batch runs |
-| [tests/](../tests) · [reproducibility/](../reproducibility/00_07_run_examples.md) | Software checks and practice data |
+| [tests/](../tests) | Software checks |
 | [docs/](.) · [provenance/](../provenance) | Setup, research methods and source history |
 
 <a id="steps-and-commands"></a>

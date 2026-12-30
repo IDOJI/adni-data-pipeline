@@ -23,10 +23,10 @@ def run(action, source, out, *flags):
 
 
 @pytest.fixture(scope='module')
-def study(tmp_path_factory):
+def study(tmp_path_factory, scan_inputs):
     folder = tmp_path_factory.mktemp('pairing') / 'synthetic source'
-    subprocess.run([sys.executable, LAB / 'support/reproducibility/00_24_run_pairing_example.py',
-                    '--root', folder], check=True)
+    scan_inputs(folder)
+    subprocess.run([sys.executable, LAB / '🔴01-selection/code/01_00_select_scans.py', folder], check=True)
     return folder
 
 
@@ -104,7 +104,7 @@ def test_previous_session_disqualifies_a_whole_participant(study, tmp_path):
         run('evaluate-paired-fc', out, tmp_path / 'invalid')
 
 
-def test_two_real_bindings_and_incomplete_report(study, tmp_path):
+def test_two_real_bindings_and_incomplete_report(study, tmp_path, scan_inputs):
     base = sha(cohort.selection_path(study))
     pilot = tmp_path / 'pilot'
     comparison = tmp_path / 'comparison'
@@ -117,10 +117,9 @@ def test_two_real_bindings_and_incomplete_report(study, tmp_path):
     bids = LAB / '🔴03-bids/code/02_00_prepare_bids.py'
     prepare = LAB / '🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py'
     hashes = set()
-    subprocess.run([sys.executable, LAB / 'support/reproducibility/00_24_run_pairing_example.py',
-                    '--root', study, '--pilot-inputs', pilot], check=True)
     for arm in cohort.ARMS:
         root = pilot / arm
+        scan_inputs(root, {'200', plan[arm]})
         input_root = root / STEP2_DIR
         bids_root = root / STEP3_DIR
         copied = {p.relative_to(root).as_posix(): sha(p) for p in input_root.rglob('*')
