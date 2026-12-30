@@ -283,6 +283,10 @@ def test_stage_readme_is_a_complete_default_route(stage):
         help_text = subprocess.check_output([sys.executable, '-B', ROOT / stage / 'code' / STAGES[stage],
                                              '--help'], text=True)
         options = set(re.findall(r'--[a-z][a-z-]*', help_text))
+        if step == '4B':
+            # The standard run selects inputs automatically.
+            options -= {'--binding', '--pairs'}
+            assert all(value not in run for value in ('--binding', '--pairs', 'keys.txt'))
         assert options == set(re.findall(r'--[a-z][a-z-]*', command))
         assert options == set(re.findall(r'--[a-z][a-z-]*', guide))
         optional = set(re.findall(r'^  # set -- "\$@" (--[a-z][a-z-]*)', command, re.M))

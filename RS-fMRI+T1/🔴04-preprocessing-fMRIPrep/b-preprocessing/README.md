@@ -21,7 +21,7 @@ Run MRIQC and fMRIPrep on BOLD–T1w pairs.
 
 Start Docker. Replace the first two paths with the full paths to the repository and your study folder. If you renamed the Step 3 folder, set `PREVIOUS_STEP` to its name.
 
-- **Run with defaults** · Paste the entire block into Terminal. Step 4B reads `Step03_BIDS/` and writes `Step04B_preprocessing-fMRIPrep/` beside it. Both corrections are on for a new run. CPU and memory are allocated automatically.
+- **Run with defaults** · Paste the entire block into Terminal. Step 4B reads the BOLD–T1w pairs in `Step03_BIDS/` and saves results in `Step04B_preprocessing-fMRIPrep/`. Both corrections are on for a new run. CPU and memory are allocated automatically.
 - **Use an option** · Remove only the leading `#` from the line containing that option. Keep `set -- "$@"` and edit the value if needed. Run the entire block.
 - **Preview first** · Change `# set -- "$@" --dry-run` to `set -- "$@" --dry-run`. Check the planned jobs, CPUs and GiB per job. Put the `#` back and rerun the block to start processing.
 
@@ -39,9 +39,7 @@ PREVIOUS_STEP="Step03_BIDS"
   # Preview only
   # set -- "$@" --dry-run
 
-  # Select inputs
-  # set -- "$@" --binding "$ADNI_WORK_DIR/Step04A_preparation/binding/07.binding-receipt.json"
-  # set -- "$@" --pairs "$ADNI_WORK_DIR/keys.txt"
+  # Use a different FreeSurfer license
   # set -- "$@" --license "$ADNI_WORK_DIR/license.txt"
 
   # Disable either correction
@@ -74,11 +72,9 @@ PREVIOUS_STEP="Step03_BIDS"
 
 ### 🟨 Choose options
 
-- `--bids` reads the Step 3 folder named by `PREVIOUS_STEP`.
+- `--bids` reads the pairs from the Step 3 participant mappings. Step 3 reports unmatched EPIs separately in `Step03_BIDS_❌fail/`.
 - `--step-dir` writes to the folder named by `STEP_NAME`. Use the same folder to [resume](docs/03_00_preprocess.md#resume).
 - `--dry-run` previews the plan. To preview a limit of two concurrent pairs, also uncomment `--max-jobs 2`.
-- `--binding` selects a specific [Step 4A receipt](docs/03_00_preprocess.md#input-paths). Step 4B normally finds the matching receipt automatically.
-- `--pairs` selects a subset on the first run. Put one EPI key per line in `keys.txt`.
 - `--license` uses a different FreeSurfer license file. Replace the example path with yours.
 - `--slice-timing-correction off` skips slice timing correction.
 - `--epi-correction off` skips SyN distortion correction. You can turn either correction off independently. [Correction settings and Excel table](docs/03_00_preprocess.md#correction-table)
