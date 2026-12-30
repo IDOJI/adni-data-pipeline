@@ -22,7 +22,7 @@ The table records the layout at retirement. The current repository keeps [refere
 | Exact original files, private configuration, results, environments and Git metadata | Complete private backup outside this repository; every regular file, directory mode and symbolic-link target was checked against the original inventory |
 | Original Git history | Complete verified local Git bundle restores all 154 reachable commits and every reference from the standalone checkout; the existing public history index covers the 153-commit imported main history |
 
-Private participant data, original notebook outputs, machine configuration and installed packages were not added to public source. Synthetic examples replace participant/scan/image examples in the additional reference export. No scientific settings, active runner files, caches or result identities were changed.
+Private participant data, original notebook outputs, machine configuration and installed packages were not added to public source. The additional reference export uses fictitious participant, scan and image identifiers. No scientific settings, active runner files, caches or result identities were changed.
 
 The final coverage audit accounted for all 83 original Python/R/shell source files in the protocol and local additions, with no missing file. All five original notebook hashes also matched the existing export manifest.
 

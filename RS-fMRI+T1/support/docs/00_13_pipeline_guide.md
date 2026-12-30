@@ -30,6 +30,6 @@ Keep the CSV selection diagram and an example DICOM tree in Step 1. Update both 
 
 ## Validation
 
-Preserve QC rules, evidence, licensing and attribution. Keep the volume-only aCompCor and sessionwise 36P/GSR profiles distinct. Use the seeded entry points for local imaging examples.
+Preserve QC rules, evidence, licensing and attribution. Keep the volume-only aCompCor and sessionwise 36P/GSR profiles distinct.
 
 After a code change, run `python -m pytest -q` and `python support/workflow/00_03_inspect_pipeline.py doctor` from `RS-fMRI+T1/`. Use a separate checkout while an existing deployment is running.
