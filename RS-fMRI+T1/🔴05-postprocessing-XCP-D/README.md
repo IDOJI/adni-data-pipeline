@@ -16,7 +16,7 @@ Use the [Step 4B output folder](docs/04_00_postprocess.md#input) containing `pre
 
 <a id="cleanup-work"></a>
 
-Set `REPO` and `ADNI_WORK_DIR`. Uncomment only the options you need, including the path options if you change the folder names. **Cleanup permanently deletes new XCP-D work files after each verified session.**
+Set `REPO` and `ADNI_WORK_DIR`. Uncomment only the options you need, including the path options if you change the folder names. Leave the CPU and memory options commented to share available resources across XCP-D jobs. **Cleanup permanently deletes new XCP-D work files after each verified session.**
 
 ```sh
 REPO="/path/to/adni-data-pipeline"
@@ -35,7 +35,7 @@ PREVIOUS_STEP="Step04B_preprocessing-fMRIPrep"
   # set -- "$@" --license "$ADNI_WORK_DIR/license.txt"
   # set -- "$@" --templateflow "$ADNI_WORK_DIR/templateflow"
 
-  # Computing resources
+  # Computing resources (automatic by default)
   # set -- "$@" --max-cpus 8
   # set -- "$@" --max-memory-gib 32
   # set -- "$@" --max-jobs 2

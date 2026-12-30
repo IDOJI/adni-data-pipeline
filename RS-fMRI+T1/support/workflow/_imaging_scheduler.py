@@ -171,15 +171,15 @@ def disk_demand(plan, snap, profile):
                    math.ceil(peaks.get(d, 0) * 1.25)) for d, info in snap['disks'].items()}
 
 
-def compute_demand(plan, profile, free, *, stage=None):
+def compute_demand(plan, profile, free):
     """Reserve the CPU quota exactly once and account for host memory overhead."""
     cpu, memory = plan['cpus_per_job'], plan['memory_gib_per_job'] * GIB
     if plan.get('jobs') is not None:
         return cpu, memory
-    # The first job runs alone. Without a measured memory peak, preprocessing
+    # The first job runs alone. Without a measured memory peak, each job
     # uses the container limit within the reserved headroom.
     peak_memory = profile.get('peak_memory_bytes', 0)
-    if stage == 'preprocess' and not peak_memory and plan.get('max_memory_gib') is None:
+    if not peak_memory and plan.get('max_memory_gib') is None:
         return cpu, memory
     mem_estimate = math.ceil(peak_memory * 1.25) if peak_memory > 0 else memory * 2
     return cpu, max(memory, min(mem_estimate, int(free['memory'])))
@@ -232,10 +232,10 @@ def allocate_stage(stage, folder, pending, *, max_cpus=None, max_memory_gib=None
                         max(1, sizing_gib // BATCH_MEMORY_GIB[stage]))
         auto_jobs = resources.balanced_jobs(sizing_cpu, auto_jobs)
         job_cpu = sizing_cpu // auto_jobs
-        # For uncapped preprocessing the target sizes determine concurrency.
+        # For uncapped runs the target sizes determine concurrency.
         # Divide the available budget across those workers, including any surplus.
         job_gib = sizing_gib // auto_jobs
-        if stage == 'postprocess' or max_memory_gib is not None:
+        if max_memory_gib is not None:
             job_gib = min(resources.MAX_JOB_MEMORY_GIB, job_gib)
             if auto_jobs > 1:
                 job_gib = min(job_gib, BATCH_MEMORY_GIB[stage])
@@ -256,7 +256,7 @@ def allocate_stage(stage, folder, pending, *, max_cpus=None, max_memory_gib=None
                 available_cpus=free['cpu'], available_memory_bytes=free['memory'],
                 active_reservations=len(leases), external_containers=free['external_containers'])
     profile = read_profile(folder, stage, plan)
-    demand = compute_demand(plan, profile, free, stage=stage)
+    demand = compute_demand(plan, profile, free)
     slots, reasons = slot_limits(free, snap, plan, disk_demand(plan, snap, profile), pending,
                                  max_jobs or (pending + len(leases)), len(leases), demand)
     if manual and slots > concurrency:
@@ -425,7 +425,7 @@ def run_jobs(stage, folder, items, plan, worker, *, max_cpus=None, max_memory_gi
                     if candidate and any(lease['path'] == candidate for lease in leases):
                         raise ValueError(f'An imaging job already owns {candidate}')
                     free = available(snap, leases, max_cpus, max_memory_gib, storage[pending[0]], manual=manual)
-                    demand = compute_demand(plan, profile, free, stage=stage)
+                    demand = compute_demand(plan, profile, free)
                     slots, reasons = slot_limits(free, snap, plan, disks, len(pending),
                                                  max_jobs or (len(items) + len(leases)), len(leases), demand)
                     local_slots = max(0, plan['concurrent_jobs'] - len(active))

@@ -233,13 +233,13 @@ def test_light_xcpd_pilot_increases_safe_concurrency(runtime, monkeypatch):
     peak = [0]
     def measured(*args):
         jobs = list(live)
-        loads = [dict(cpu_used=1.5, memory_used=3 * GIB, cpus=2, memory=8 * GIB,
+        loads = [dict(cpu_used=1.5, memory_used=3 * GIB, cpus=6, memory=9 * GIB,
                       writes=[str(root / f'case-{i}' / 'job')]) for i in jobs]
         return dict(snap, workloads=loads, host_available_memory=(24 - 3 * len(jobs)) * GIB)
     monkeypatch.setattr(probe, 'probe', measured)
     plan = scheduler.allocate_stage('postprocess', root, 4)
     assert (plan['available_jobs'], plan['concurrent_jobs']) == (1, 2)
-    assert plan['reserved_memory_bytes_per_job'] == 16 * GIB
+    assert plan['reserved_memory_bytes_per_job'] == 9 * GIB
     def work(i):
         live.add(i)
         peak[0] = max(peak[0], len(live))
@@ -251,7 +251,7 @@ def test_light_xcpd_pilot_increases_safe_concurrency(runtime, monkeypatch):
     assert peak[0] == 2
     warm = scheduler.allocate_stage('postprocess', root, 4, fixed_resources=plan)
     assert warm['available_jobs'] == 2
-    assert warm['reserved_memory_bytes_per_job'] == warm['memory_gib_per_job'] * GIB == 8 * GIB
+    assert warm['reserved_memory_bytes_per_job'] == warm['memory_gib_per_job'] * GIB == 9 * GIB
     assert warm['reserved_cpus_per_job'] == warm['cpus_per_job'] == 6
     high = dict(peak_cpus=2, peak_memory_bytes=8 * GIB)
     assert scheduler.compute_demand(warm, high, {'cpu': 7, 'memory': 18 * GIB}) == (6, 10 * GIB)
@@ -287,19 +287,36 @@ def test_preprocessing_uses_available_budget_without_caps(runtime, pairs, option
     assert limits['cpus'] == expected[1]
 
 
-def test_preprocessing_respects_live_limits_and_saved_allocation(runtime):
+@pytest.mark.parametrize('pairs, options, expected', [
+    (1, {}, (1, 32, 72)),
+    (2, {}, (2, 16, 36)),
+    (10, {}, (8, 4, 9)),
+    (10, {'max_jobs': 2}, (2, 16, 36)),
+    (2, {'max_cpus': 8}, (2, 4, 36)),
+    (2, {'max_memory_gib': 32}, (2, 16, 8)),
+])
+def test_xcpd_uses_available_budget(runtime, pairs, options, expected):
+    root, _ = runtime
+    plan = scheduler.allocate_stage('postprocess', root, pairs, **options)
+    jobs, cpus, gib = expected
+    assert plan['concurrent_jobs'] == jobs
+    assert probe.tool_resources(plan, 'mem_mb') == {
+        'cpus': cpus, 'docker_memory': f'{gib}g', 'mem_mb': gib * 768,
+    }
+
+
+@pytest.mark.parametrize('stage', ['preprocess', 'postprocess'])
+def test_imaging_respects_live_limits_and_saved_allocation(runtime, stage):
     root, snap = runtime
     snap['cpu_limits']['docker'] = 12
     snap['memory_limits']['docker'] = 64 * GIB
     snap['host_available_memory'] = 42 * GIB
     snap['workloads'] = [dict(cpu_used=2, memory_used=4 * GIB, cpus=4, memory=8 * GIB, writes=[])]
-    plan = scheduler.allocate_stage('preprocess', root, 2)
+    plan = scheduler.allocate_stage(stage, root, 2)
     assert (plan['available_cpus'], plan['available_memory_bytes']) == (8, 38 * GIB)
     assert (plan['concurrent_jobs'], plan['cpus_per_job'], plan['memory_gib_per_job']) == (2, 4, 19)
-    resumed = scheduler.allocate_stage('preprocess', root, 1, fixed_resources=plan)
+    resumed = scheduler.allocate_stage(stage, root, 1, fixed_resources=plan)
     assert (resumed['cpus_per_job'], resumed['memory_gib_per_job']) == (4, 19)
-    post = scheduler.allocate_stage('postprocess', root, 2)
-    assert post['memory_gib_per_job'] == 8
 
 
 def test_remote_docker_and_single_cpu(tmp_path, monkeypatch):
