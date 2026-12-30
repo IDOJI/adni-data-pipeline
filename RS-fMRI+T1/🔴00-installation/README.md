@@ -51,44 +51,31 @@ Check for `RS-fMRI+T1 study directories verified.` and a `Step00/doctor-<commit>
 
 [Full installation](docs/00_01_software.md) · Run the commands from `RS-fMRI+T1/` with the paths from [Run](#run).
 
-## 🟩 Step 1
-
-[README](../🔴01-selection/README.md) · [Python environment](docs/step1_python.md)
-
-## 🟩 Step 2
-
-[README](../🔴02-dicom-to-nifti/README.md) · [dcm2niix](docs/step2_dcm2niix.md)
-
-## 🟩 Step 3
-
-[README](../🔴03-bids/README.md) · [Python and optional Rich output](docs/step3_python.md)
-
-## 🟩 Step 4
-
-[README](../🔴04-preprocessing-fMRIPrep/README.md)
-
-- [Step 4A](../🔴04-preprocessing-fMRIPrep/a-preparation/README.md) · [NiBabel and NumPy](docs/step4a_python.md)
-- [Step 4B](../🔴04-preprocessing-fMRIPrep/b-preprocessing/README.md) · [Docker](docs/step4b_docker.md) · [FreeSurfer license](docs/step4b_freesurfer.md) · [MRIQC and fMRIPrep images](docs/step4b_mriqc_fmriprep.md)
-
-## 🟩 Step 5
-
-[README](../🔴05-postprocessing-XCP-D/README.md) · [XCP-D](docs/step5_xcpd.md)
-
-## 🟩 Step 6
-
-[README](../🔴06-archive-merge/README.md) · [Python and openpyxl](docs/step6_python.md)
-
-## 🟩 Step 7
-
-[README](../🔴07-quality-control/README.md) · [R and Rscript](docs/step7_r.md) · [R packages](docs/step7_r_packages.md)
-
-## 🟩 Step 8
-
-[README](../🔴08-export/README.md) · [PyArrow for Parquet](docs/step8_pyarrow.md) · [Rscript for RDS](docs/step8_rds.md)
-
-## 🟩 Step 9
-
-[README](../🔴09-harmonization/README.md) · [neuroCombat](docs/step9_neurocombat.md)
+- [🟩 Step 1](../🔴01-selection/README.md)
+  - [Python environment](docs/step1_python.md)
+- [🟩 Step 2](../🔴02-dicom-to-nifti/README.md)
+  - [dcm2niix](docs/step2_dcm2niix.md)
+- [🟩 Step 3](../🔴03-bids/README.md)
+  - [Python and optional Rich output](docs/step3_python.md)
+- [🟩 Step 4](../🔴04-preprocessing-fMRIPrep/README.md)
+  - [🟩 Step 4A](../🔴04-preprocessing-fMRIPrep/a-preparation/README.md)
+    - [NiBabel and NumPy](docs/step4a_python.md)
+  - [🟩 Step 4B](../🔴04-preprocessing-fMRIPrep/b-preprocessing/README.md)
+    - [Docker](docs/step4b_docker.md)
+    - [FreeSurfer license](docs/step4b_freesurfer.md)
+    - [MRIQC and fMRIPrep images](docs/step4b_mriqc_fmriprep.md)
+- [🟩 Step 5](../🔴05-postprocessing-XCP-D/README.md)
+  - [XCP-D](docs/step5_xcpd.md)
+- [🟩 Step 6](../🔴06-archive-merge/README.md)
+  - [Python and openpyxl](docs/step6_python.md)
+- [🟩 Step 7](../🔴07-quality-control/README.md)
+  - [R and Rscript](docs/step7_r.md)
+  - [R packages](docs/step7_r_packages.md)
+- [🟩 Step 8](../🔴08-export/README.md)
+  - [PyArrow for Parquet](docs/step8_pyarrow.md)
+  - [Rscript for RDS](docs/step8_rds.md)
+- [🟩 Step 9](../🔴09-harmonization/README.md)
+  - [neuroCombat](docs/step9_neurocombat.md)
 
 ## 🟩 Next
 

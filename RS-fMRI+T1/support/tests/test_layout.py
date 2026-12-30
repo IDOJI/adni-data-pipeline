@@ -182,14 +182,20 @@ def test_stage_readme_is_a_complete_default_route(stage):
         software = ROOT / stage / 'docs/00_01_software.md'
         assert software in set(local_links(ROOT / stage / 'README.md'))
         assert '00_01_load_images.py --stage all' in software.read_text()
-        sections = re.split(r'^## 🟩 Step (\d+)\n', installation, flags=re.M)
-        assert sections[1::2] == list('123456789')
-        for number, section in zip(sections[1::2], sections[2::2]):
-            targets = {path for path, label in STEP_LABELS.items() if label.startswith(number)}
-            if number == '4':
-                targets.add('🔴04-preprocessing-fMRIPrep')
-            assert all(f'(../{path}/README.md)' in section for path in targets)
-            assert re.search(rf'\(docs/step{number}[ab]?_\w+\.md\)', section)
+        assert not re.search(r'^## ', installation, re.M)
+        sections = re.split(r'^( *)- \[🟩 Step (\d[AB]?)\]\(\.\./(.+)/README\.md\)\n', installation, flags=re.M)
+        assert sections[2::4] == ['1', '2', '3', '4', '4A', '4B', '5', '6', '7', '8', '9']
+        targets = {STEP_LABELS[path]: path for path in STAGES}
+        targets['4'] = '🔴04-preprocessing-fMRIPrep'
+        for indent, label, path, guides in zip(sections[1::4], sections[2::4], sections[3::4], sections[4::4]):
+            assert path == targets[label]
+            assert indent == ('  ' if label in ('4A', '4B') else '')
+            if label == '4':
+                assert not guides
+                continue
+            assert guides.strip()
+            for line in guides.strip('\n').splitlines():
+                assert re.fullmatch(rf'{indent}  - \[.+\]\(docs/step{label.lower()}_\w+\.md\)', line)
     elif stage == '🔴01-selection':
         assert 'LONI_download/sourcedata/' in output and '*.dcm' in output
     elif stage == '🔴02-dicom-to-nifti':
