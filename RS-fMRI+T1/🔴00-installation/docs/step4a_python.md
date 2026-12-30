@@ -1,11 +1,9 @@
 # 🟥 Step 4A · NiBabel and NumPy
 
-## 🟩 Check the image libraries
+## 🟩 Check the installed versions
 
-The [shared setup](../README.md#run) installs NiBabel and NumPy. [Step 4A](../../🔴04-preprocessing-fMRIPrep/a-preparation/README.md) uses them to inspect image headers and verify acquisition metadata. Check the installed versions from `RS-fMRI+T1/`.
+[Step 0](../README.md#run) installs both libraries for [Step 4A](../../🔴04-preprocessing-fMRIPrep/a-preparation/README.md). From `RS-fMRI+T1/`, check that both version numbers appear.
 
 ```sh
 .venv/bin/python -c 'import nibabel, numpy; print(nibabel.__version__, numpy.__version__)'
 ```
-
-For preprocessing after the pair checks, prepare [Docker](step4b_docker.md), the [FreeSurfer license](step4b_freesurfer.md) and the [Step 4B images](step4b_mriqc_fmriprep.md).
