@@ -18,7 +18,7 @@ from support.gui import _project, _runs
 
 def make_study(root, *, broken=False):
     study = root / "Study 한글 '$(touch PWNED); [space]"
-    original = study / 'Step02' / '999_S_9999'
+    original = study / _project.STEP2_DIR / '999_S_9999'
     (original / 'EPI').mkdir(parents=True)
     (original / 'T1').mkdir()
     images = {
@@ -52,7 +52,8 @@ def wait_run(study, run_id):
 def test_worker_runs_documented_argv_and_preserves_step2(tmp_path):
     study, originals = make_study(tmp_path)
     project = _project.Project.parse(str(study), 'Step03 output ; [safe]', '')
-    expected = [sys.executable, str(_project.SCRIPT), str(study), str(study / 'Step02'), '--bids', str(project.destination)]
+    expected = [sys.executable, str(_project.SCRIPT), str(study), str(study / _project.STEP2_DIR),
+                '--bids', str(project.destination)]
     assert project.command() == expected
     assert shlex.split(project.preview()) == expected
     with pytest.raises(ValueError, match='Previous step'):
@@ -114,8 +115,9 @@ def test_settings_roundtrip_and_symlink_rejection(tmp_path, monkeypatch):
     monkeypatch.setattr(_project, 'SETTINGS', settings)
     _project.save_settings(project)
     assert _project.load_settings() == project.fields()
+    (study / _project.STEP2_DIR).rename(study / 'Step02')
     settings.write_text(json.dumps(dict(study=str(study), output='Step03', batch='Batch_001')))
-    assert _project.load_settings() == project.fields()
+    assert _project.load_settings() == dict(project.fields(), previous_step='Step02')
     target = tmp_path / 'real-settings.json'
     target.write_text(json.dumps(project.fields()))
     settings.unlink()
@@ -167,5 +169,5 @@ def test_stop_requested_before_command_launch(tmp_path, monkeypatch):
     with (folder.parent / '.manager.lock').open('a+b') as lock:
         worker.execute(_project.Project(study), folder, record, lock.fileno())
     assert record['status'] == 'cancelled' and record['returncode'] == 130
-    assert not (study / 'Step03').exists()
+    assert not (study / _project.STEP3_DIR).exists()
     assert not (study / 'metadata/current.json').exists()

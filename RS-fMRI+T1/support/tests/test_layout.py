@@ -14,6 +14,8 @@ import sys
 import pytest
 import yaml
 
+from support.start._step_paths import STEP_DEFAULTS
+
 ROOT = Path(__file__).resolve().parents[2]
 REPO = ROOT.parent
 STAGES = {
@@ -148,24 +150,18 @@ def test_stage_readme_is_a_complete_default_route(stage):
     assert page.count('```sh') == len(blocks)
     initialized = blocks if stage in cleanup or step == '6' else blocks[:1]
     assert 'BASE_DIR' not in run
-    title = stage.split('-', 1)[1]
-    if step == '3':
-        title = 'BIDS'
-    elif step == '4A':
-        title = 'preparation'
-    elif step == '4B':
-        title = title.split('/')[0]
+    default = STEP_DEFAULTS[f'Step0{step}']
     for command in initialized:
         assert command.splitlines()[:3] == [
             'REPO="/path/to/adni-data-pipeline"',
             'ADNI_WORK_DIR="/path/to/adni-work"',
-            f'STEP_NAME="Step0{step}_{title}"',
+            f'STEP_NAME="{default}"',
         ]
     if step in ('2', '3'):
         assert blocks[0].count('/.venv/bin/python') == 1
         assert f'/{stage}/code/{STAGES[stage]}"' in blocks[0]
         if step == '3':
-            assert 'PREVIOUS_STEP="Step02_dicom-to-nifti"' in blocks[0].splitlines()
+            assert f'PREVIOUS_STEP="{STEP_DEFAULTS["Step02"]}"' in blocks[0].splitlines()
             assert blocks[0].endswith('"$ADNI_WORK_DIR" "$ADNI_WORK_DIR/$PREVIOUS_STEP" \\\n'
                                       '  --bids "$ADNI_WORK_DIR/$STEP_NAME"')
         else:
@@ -448,14 +444,14 @@ assert Path(module.__file__).resolve() == root.joinpath(*sys.argv[2].split('.'))
                    cwd=tmp_path, check=True)
     command = [sys.executable, '-I', root / '🔴03-bids/code/02_00_prepare_bids.py', study]
     subprocess.run(command, check=True)
-    assert list((study / 'Step03').glob('sub-*/sub-*_mapping.json'))
-    assert not (study / 'Step03/sourcedata').exists()
+    assert list((study / 'Step03_BIDS').glob('sub-*/sub-*_mapping.json'))
+    assert not (study / 'Step03_BIDS/sourcedata').exists()
     assert not (study / 'metadata/current.json').exists()
-    assert not (study / 'Step04A/binding').exists()
+    assert not (study / 'Step04A_preparation/binding').exists()
     detached.rename(root / '🔴04-preprocessing-fMRIPrep/a-preparation')
     prepare = [sys.executable, '-I', root / '🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study]
     subprocess.run(prepare, check=True)
-    assert (study / 'Step04A/binding/07.binding-receipt.json').is_file()
+    assert (study / 'Step04A_preparation/binding/07.binding-receipt.json').is_file()
     assert not (root / '🔴03-bids/dcm2niix').exists()
     assert not any(p.is_symlink() for p in root.rglob('*'))
 

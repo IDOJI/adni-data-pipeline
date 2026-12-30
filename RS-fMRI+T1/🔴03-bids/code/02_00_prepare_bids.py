@@ -7,7 +7,7 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from support.start._events import Cancelled, ExecutionEvents
-from support.start._step_paths import check_conversion_output
+from support.start._step_paths import check_conversion_output, default_folder
 from support.start._study import STEP2_DIR, STEP2_DIRS, STEP3_DIR, bids_state_dir, parser, run, stage_folder
 
 source = import_module('🔴03-bids.code._02_25_original_to_bids')
@@ -38,7 +38,7 @@ def bids(args):
         numbered = original.parent == study and original.name != 'nifti_from_dicom'
         if numbered and (study / '02-bids').is_dir():
             numbered = bids_state_dir(study) == study / 'metadata'
-        destination = study / (STEP3_DIR if numbered else 'bids')
+        destination = default_folder(study, 'Step03') if numbered else study / 'bids'
     state = bids_state_dir(study, output=destination)
     if (study / 'metadata').is_symlink():
         raise ValueError(f'Redirected study path: {study / "metadata"}')

@@ -40,8 +40,10 @@ def console(app):
 
 def test_preview_and_saved_form_do_not_start_a_job(app, tmp_path):
     assert app.button(key='run').disabled
+    assert app.text_input(key='previous_step').value == 'Step02_dicom-to-nifti'
+    assert app.text_input(key='output').value == 'Step03_BIDS'
     study, _ = make_study(tmp_path)
-    (study / 'Step02').rename(study / 'Step2')
+    (study / _project.STEP2_DIR).rename(study / 'Step2')
     app.text_input(key='study').set_value(str(study)).run()
     app.text_input(key='previous_step').set_value('Step2').run()
     app.text_input(key='output').set_value('BIDS prepared').run()
@@ -58,11 +60,39 @@ def test_preview_and_saved_form_do_not_start_a_job(app, tmp_path):
     assert not (study / 'BIDS prepared').exists()
 
 
+def test_selecting_an_older_study_preserves_its_folder_names(app, tmp_path):
+    study, _ = make_study(tmp_path)
+    (study / _project.STEP2_DIR).rename(study / 'Step02')
+    (study / 'Step03').mkdir()
+    app.text_input(key='study').set_value(str(study)).run()
+    assert app.text_input(key='previous_step').value == 'Step02'
+    assert app.text_input(key='output').value == 'Step03'
+    app.button(key='preview').click().run()
+    assert shlex.split(app.code[0].value)[-3:] == [str(study / 'Step02'), '--bids', str(study / 'Step03')]
+
+
+def test_ambiguous_input_does_not_hide_existing_output(app, tmp_path):
+    study = tmp_path / 'mixed'
+    study.mkdir()
+    for folder in ('Step02', _project.STEP2_DIR, 'Step03'):
+        (study / folder).mkdir()
+    app.text_input(key='study').set_value(str(study)).run()
+    assert app.text_input(key='previous_step').value == ''
+    assert app.text_input(key='output').value == 'Step03'
+    assert app.button(key='run').disabled and 'Multiple Step 2' in app.error[0].value
+    other = tmp_path / 'other'
+    (other / _project.STEP2_DIR).mkdir(parents=True)
+    app.text_input(key='study').set_value(str(other)).run()
+    assert app.text_input(key='previous_step').value == _project.STEP2_DIR
+    assert app.text_input(key='output').value == _project.STEP3_DIR
+    assert not app.error
+
+
 def test_run_open_history_filter_and_download(app, tmp_path):
     from support.gui._console_view import download
 
     study, _ = make_study(tmp_path)
-    (study / 'Step02').rename(study / 'Previous scans')
+    (study / _project.STEP2_DIR).rename(study / 'Previous scans')
     app.text_input(key='study').set_value(str(study)).run()
     app.text_input(key='previous_step').set_value('Previous scans').run()
     runs = []

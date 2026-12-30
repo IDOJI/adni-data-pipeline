@@ -22,7 +22,6 @@ POLICIES = {'same_day': 0, 'days_90': 90, 'days_180': 180, 'days_365': 365,
 ARMS = ('reference', 'alternative')
 PLAN_FIELDS = ('ptid', 'epi_image_id', 'epi_date', 'reference', 'reference_date',
                'alternative', 'alternative_date', 'signed_gap_days', 'phase', 'vendor', 'model')
-RECEIPT = 'Step01/images/07.run-manifest.json'
 SEED = 1123
 
 
@@ -286,16 +285,17 @@ def prepare_arm(proof, plan, arm, root):
     # Every planned pair has already passed full-pool source QC, holds and tie checks.
     # Only included source rows are copied. Do not relax the original exclusion ledger.
     qc = Path(proof['inputs']['source_qc_receipt']['path']).parent
-    cfg = dict(collections=collections, source_qc=str(qc), output_dir=str(root / 'Step01/images'))
+    folder = step_path(root, 'Step01')
+    cfg = dict(collections=collections, source_qc=str(qc), output_dir=str(folder / 'images'))
     if config.get('confirmed_exclusions'):
         excluded = read(proof['inputs']['confirmed_exclusions']['path'])
         if any(image_id(r['IMAGE_ID']) in ids for r in excluded):
             raise ValueError('Pilot selection conflicts with an exclusion.')
-    file = root / 'Step01/selection.json'
+    file = folder / 'selection.json'
     file.parent.mkdir()
     file.write_text(json.dumps(cfg, indent=2) + '\n')
     selection.run(file, metadata_dir=root / 'metadata')
-    receipt = root / RECEIPT
+    receipt = selection_path(root)
     generated = proof_files(receipt)
     actual = {(r['subject_id'], image_id(r['epi_image_id']), image_id(r['t1_image_id']),
                r['epi_date'], r['t1_date']) for r in read(generated['outputs']['mapping']['path'])}

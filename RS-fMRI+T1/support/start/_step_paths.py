@@ -4,18 +4,51 @@ import json
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-# Existing studies keep their pinned inputs and resumable working directories.
+# Keep the keys in step-folders.json stable across changes to the display names.
+STEP_DEFAULTS = {
+    'Step00': 'Step00_installation',
+    'Step01': 'Step01_selection',
+    'Step02': 'Step02_dicom-to-nifti',
+    'Step03': 'Step03_BIDS',
+    'Step04A': 'Step04A_preparation',
+    'Step04B': 'Step04B_preprocessing-fMRIPrep',
+    'Step05': 'Step05_postprocessing-XCP-D',
+    'Step06': 'Step06_archive-merge',
+    'Step07': 'Step07_quality-control',
+    'Step08': 'Step08_export',
+    'Step09': 'Step09_harmonization',
+}
 STEPS = ('Step00', 'Step01', 'Step04A', 'Step04B', 'Step05', 'Step06', 'Step07', 'Step08', 'Step09')
 RESERVED = {'metadata', 'review', 'collections', 'LONI_download', 'work', 'templateflow',
             'derivatives', 'bids', 'nifti_from_dicom', 'original', 'archive-records',
             '01-selection', '02-bids', '03-imaging', '04-harmonization',
-            'Step02', 'Step03', 'Step2_dcm to nifti', 'Step3_bids'}
+            'Step2_dcm to nifti', 'Step3_bids'}
+
+
+def _reserved_for_other_steps(step):
+    names = RESERVED.copy()
+    for key, default in STEP_DEFAULTS.items():
+        if key != step:
+            names.update((key, default))
+    return names
+
+
+def default_folder(study, step):
+    """Prefer an existing numbered folder and never choose between two outputs."""
+    current = study / STEP_DEFAULTS[step]
+    previous = study / step
+    if not (previous.exists() or previous.is_symlink()):
+        return current
+    if current.exists() or current.is_symlink():
+        option = {'Step02': 'NIFTI_DIR', 'Step03': '--bids'}.get(step, '--step-dir')
+        raise ValueError(f'Multiple folders for {step}. Specify {option}.')
+    return previous
 
 
 def _validate(study, step, name):
     if (step not in STEPS or not isinstance(name, str) or not name.strip() or name.startswith('.')
             or '/' in name or '\\' in name or any(ord(c) < 32 for c in name)
-            or name.casefold() in {n.casefold() for n in RESERVED | (set(STEPS) - {step})}):
+            or name.casefold() in {n.casefold() for n in _reserved_for_other_steps(step)}):
         raise ValueError(f'Choose a distinct folder name directly inside the study for {step}.')
     path = study / name
     if path.is_symlink() or (path.exists() and not path.is_dir()):
@@ -47,12 +80,12 @@ def check_conversion_output(study, step, path):
     if not root.is_relative_to(study) or root == study:
         return  # Standalone exports and input overlaps are checked by the converter.
     name = root.relative_to(study).parts[0]
-    allowed = {'Step02': {'Step02', 'Step2_dcm to nifti', 'nifti_from_dicom'},
-               'Step03': {'Step03', 'Step3_bids', 'bids'}}[step]
+    allowed = {'Step02': {'Step2_dcm to nifti', 'nifti_from_dicom'},
+               'Step03': {'Step3_bids', 'bids'}}[step]
     if step == 'Step03' and root == study / '02-bids/rawdata':
         return
     _, saved = _folders(study)
-    occupied = set(STEPS) | (RESERVED - allowed) | set(saved.values())
+    occupied = (_reserved_for_other_steps(step) - allowed) | set(saved.values())
     if name.casefold() in {value.casefold() for value in occupied}:
         raise ValueError(f'{name} is reserved for another step or study input.')
 
@@ -94,7 +127,7 @@ def step_path(study, step, requested=None):
     elif pinned:
         path = study / pinned
     else:
-        path = _validate(study, step, step)
+        path = _validate(study, step, default_folder(study, step).name)
     if not pinned:
         previous = _previous(study, step)
         if previous is not None and (previous.exists() or previous.is_symlink()):

@@ -11,7 +11,7 @@ import yaml
 
 from support.pipeline._shared import read, sha, snapshot, write
 from support.start._step_paths import step_path
-from support.workflow._pairing_cohort import ARMS, RECEIPT, bold_signature, selection_path, selection_digest
+from support.workflow._pairing_cohort import ARMS, bold_signature, selection_path, selection_digest
 from support.pipeline import _scan_contract as _selection_identity
 image_id = _selection_identity.image_id
 pair_session_id = _selection_identity.pair_session_id

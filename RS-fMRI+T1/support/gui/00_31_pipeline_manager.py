@@ -69,6 +69,29 @@ def run_label(row):
     return f"{when}  ·  {row['output']}  ·  {action}"
 
 
+def change_study():
+    session.pop('history_id', None)
+    try:
+        root = _project.study_path(session.study)
+    except (OSError, ValueError, RuntimeError) as exc:
+        session.problem = str(exc)
+        return
+    problems = []
+    if not session.previous_step or session.previous_step in _project.STEP2_DIRS:
+        try:
+            session.previous_step = _project.previous_folder(root)
+        except (OSError, ValueError, RuntimeError) as exc:
+            session.previous_step = ''
+            problems.append(str(exc))
+    if not session.output or session.output in (_project.STEP3_DIR, 'Step03'):
+        try:
+            session.output = _project.default_folder(root, 'Step03').name
+        except (OSError, ValueError, RuntimeError) as exc:
+            session.output = ''
+            problems.append(str(exc))
+    session.problem = ' '.join(problems)
+
+
 def controls():
     """Keep edits and command previews separate from a running or historical invocation."""
     with st.container(key='setup', gap='small'):
@@ -79,7 +102,7 @@ def controls():
             save = st.button('Save', icon=':material/bookmark_border:', key='save')
         st.html('<div class="field-heading">Study folder</div>')
         with st.container(horizontal=True, gap='xsmall'):
-            value = st.text_input('Study folder', key='study', label_visibility='collapsed',
+            value = st.text_input('Study folder', key='study', label_visibility='collapsed', on_change=change_study,
                                   placeholder='/path/to/adni-work')
             if st.button('', icon=':material/folder_open:', help='Browse folders', key='browse'):
                 try:
@@ -88,9 +111,9 @@ def controls():
                     browse()
                 except OSError as exc:
                     st.error(str(exc))
-        previous_step = st.text_input('Previous step', key='previous_step', placeholder='Step02',
+        previous_step = st.text_input('Previous step', key='previous_step', placeholder=_project.STEP2_DIR,
                                       help='Folder containing the Step 2 results inside the study folder.')
-        output = st.text_input('Output folder', key='output', placeholder='Step03')
+        output = st.text_input('Output folder', key='output', placeholder=_project.STEP3_DIR)
         project = study = None
         problem = ''
         if value.strip():
@@ -110,8 +133,9 @@ def controls():
                 problem = problem or 'Choose a study folder first.'
         if session.get('notice'):
             st.toast(session.pop('notice'))
-        if problem or session.get('problem'):
-            st.error(problem or session.pop('problem'))
+        problem = session.pop('problem', '') or problem
+        if problem:
+            st.error(problem)
         try:
             rows = _runs.history(study) if study else []
         except (OSError, ValueError) as exc:
@@ -156,10 +180,11 @@ def main():
         try:
             session.update(_project.initial_settings())
         except (OSError, ValueError) as exc:
-            session.update(study='', output='Step03', batch='', previous_step='Step02', problem=str(exc))
+            session.update(study='', output=_project.STEP3_DIR, batch='', previous_step=_project.STEP2_DIR,
+                           problem=str(exc))
     if 'chosen' in session:
         session.study = session.pop('chosen')
-        session.pop('history_id', None)
+        change_study()
     banner()
     st.html('<div class="heading"><span>STEP 03</span><h1>Build BIDS</h1></div>')
     left, right = st.columns([1, 2.35], gap='medium')

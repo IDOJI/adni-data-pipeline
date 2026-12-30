@@ -23,7 +23,7 @@ RUN_ID = '0123456789abcdef' * 2
 def study(tmp_path):
     root = tmp_path / 'Study [A]'
     for kind, image in [('EPI', 101), ('EPI', 102), ('T1', 201)]:
-        stem = root / 'Step02' / '999_S_0001' / kind / f'999_S_0001_{kind}_2020-01-01_I{image}'
+        stem = root / 'Step02_dicom-to-nifti' / '999_S_0001' / kind / f'999_S_0001_{kind}_2020-01-01_I{image}'
         stem.parent.mkdir(parents=True, exist_ok=True)
         stem.with_suffix('.nii.gz').write_bytes(b'fake image')
         stem.with_suffix('.json').write_text('{}')
@@ -70,13 +70,13 @@ def test_private_stream_preserves_cli_and_counts_reused_t1(study, stream, cancel
     result = subprocess.run([sys.executable, '-B', CLI, study],
                             pass_fds=(stream[0], cancel_pipe[0]), capture_output=True, text=True, timeout=15)
     assert result.returncode == 0, result.stderr
-    target = study / 'Step03'
+    target = study / 'Step03_BIDS'
     assert result.stdout == f'Copied 3 acquisitions into {target}. See {target}/sub-<id>/sub-<id>_mapping.json\n'
     events = records(stream)
     assert [e['kind'] for e in events] == [
         'start', 'discovery', 'check', 'check', 'check', 'copy', 'copy', 'publish', 'verified']
     assert events[0]['batch_id'] == study.name
-    assert events[0]['original'] == str(study / 'Step02')
+    assert events[0]['original'] == str(study / 'Step02_dicom-to-nifti')
     assert events[0]['destination'] == str(target)
     assert [e['completed'] for e in events if e['kind'] == 'check'] == [1, 2, 3]
     assert [e['images'] for e in events if e['kind'] == 'copy'] == [2, 4]
@@ -98,7 +98,7 @@ def test_reject_invalid_manager_run_id(stream, monkeypatch, value):
 
 def test_legacy_discovery_does_not_read_manager_environment(study, stream):
     source = import_module('🔴03-bids.code._02_25_original_to_bids')
-    assert len(source.discover_rows(study / 'Step02')) == 3
+    assert len(source.discover_rows(study / 'Step02_dicom-to-nifti')) == 3
     assert not stream[1].read_bytes()
 
 
@@ -106,11 +106,11 @@ def test_legacy_discovery_does_not_read_manager_environment(study, stream):
 def test_failure_and_excel_share_run_id(study, stream, monkeypatch, with_fd):
     if not with_fd:
         monkeypatch.delenv('ADNI_STEP3_EVENTS_FD')
-    next((study / 'Step02').rglob('*.json')).write_text('[]')
+    next((study / 'Step02_dicom-to-nifti').rglob('*.json')).write_text('[]')
     result = subprocess.run([sys.executable, '-B', CLI, study], pass_fds=(stream[0],),
                             capture_output=True, text=True, timeout=15)
     assert result.returncode == 1 and 'Expected a JSON object' in result.stderr
-    assert not (study / 'Step03').exists()
+    assert not (study / 'Step03_BIDS').exists()
     workbook = load_workbook(study / 'metadata/pipeline_errors.xlsx')
     run_id = workbook['Errors']['K2'].value
     if with_fd:
@@ -135,7 +135,7 @@ def test_cancel_before_staging(study, stream, monkeypatch, request_stop):
     assert result.returncode == 130
     assert records(stream)[-1]['kind'] == 'cancelled'
     assert not (study / 'metadata').exists()
-    assert not (study / 'Step03').exists()
+    assert not (study / 'Step03_BIDS').exists()
 
 
 @pytest.mark.parametrize('phase', ['check', 'copy', 'last-copy', 'publish'])
@@ -157,12 +157,12 @@ def test_cancel_boundary(study, stream, cancel_pipe, monkeypatch, phase):
         assert records(stream)[-1]['kind'] == 'cancelled'
         assert 'publish' not in [e['kind'] for e in records(stream)]
         assert study_bids(study) is None
-        assert not (study / 'Step03').exists()
+        assert not (study / 'Step03_BIDS').exists()
         assert not (study / 'metadata/pipeline_errors.xlsx').exists()
     else:
         cli.main()
         assert records(stream)[-1]['kind'] == 'verified'
-        assert study_bids(study) == study / 'Step03'
+        assert study_bids(study) == study / 'Step03_BIDS'
     assert not list(study.glob('.adni-bids-*'))
 
 
@@ -180,7 +180,7 @@ def test_reject_unverified_participant_mapping(study, stream, monkeypatch, capsy
     assert exc.value.code == 1
     assert [e['kind'] for e in records(stream)[-2:]] == ['publish', 'error']
     assert study_bids(study) is None
-    assert not (study / 'Step03').exists()
+    assert not (study / 'Step03_BIDS').exists()
     if tty:
         output = capsys.readouterr()
         assert '2/2 sessions (100%)' in output.out
@@ -203,7 +203,7 @@ def test_tty_with_optional_rich(study, monkeypatch, capsys, rich_available):
     output = capsys.readouterr().out
     if rich_available:
         assert 'ADNI Pipeline | Step 03' in output and 'BIDS Dataset Preparation' in output
-        assert 'Study [A]' in output and str(study / 'Step02') in output
+        assert 'Study [A]' in output and str(study / 'Step02_dicom-to-nifti') in output
         assert re.search(r'Participants +1\b', output)
         assert re.search(r'Sessions +2\b', output)
         assert re.search(r'Acquisitions +3\b', output)
@@ -212,7 +212,7 @@ def test_tty_with_optional_rich(study, monkeypatch, capsys, rich_available):
         assert output.index('Dataset published') < output.index('Participant mappings verified') < output.index('Success')
         assert re.search(r'Warnings +0\b', output) and re.search(r'Errors +0\b', output)
         assert re.search(r'Elapsed +\d+:\d{2}:\d{2}', output)
-        assert 'Saved to' in output and str(study / 'Step03') in output
+        assert 'Saved to' in output and str(study / 'Step03_BIDS') in output
         assert 'Copied 3 acquisitions' not in output
     else:
         assert output.startswith('Copied 3 acquisitions')

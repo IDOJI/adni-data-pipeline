@@ -10,7 +10,7 @@ Run from `RS-fMRI+T1/` with the [Python environment](../../🔴00-installation/R
 
 ## Offline Image ID pairing example
 
-Start here to follow one synthetic participant from the [Step 1 selection](../../🔴01-selection/README.md) to [Step 3 BIDS conversion](../../🔴03-bids/README.md) and [Step 4A pair verification](../../🔴04-preprocessing-fMRIPrep/a-preparation/README.md). The example creates the collection and QC tables and four selected tiny NIfTI/JSON pairs. The held I202 appears only in the selection tables. It skips DICOM conversion and stops before preprocessing. Step 3 copies the selected files from `Step02/` into the sibling `Step03/`. It reads the original JSON directly from Step 2 and writes an independent NIfTI copy and a new BIDS sidecar for each session.
+Start here to follow one synthetic participant from the [Step 1 selection](../../🔴01-selection/README.md) to [Step 3 BIDS conversion](../../🔴03-bids/README.md) and [Step 4A pair verification](../../🔴04-preprocessing-fMRIPrep/a-preparation/README.md). The example creates the collection and QC tables and four selected tiny NIfTI/JSON pairs. The held I202 appears only in the selection tables. It skips DICOM conversion and stops before preprocessing. Step 3 copies the selected files from `Step02_dicom-to-nifti/` into the sibling `Step03_BIDS/`. It reads the original JSON directly from Step 2 and writes an independent NIfTI copy and a new BIDS sidecar for each session.
 
 ```sh
 export PAIR_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/adni-pairing.XXXXXX")/study"
@@ -22,10 +22,10 @@ Expect `PASS` in `$PAIR_ROOT/verification.json`. All three BOLD scans share a vi
 | BOLD Image ID | Acquisition | T1w choice | What to check under `$PAIR_ROOT` |
 |---|---|---|---|
 | I200 | January 1 | I100 on January 1 | `metadata/bids_session_mapping.tsv` shows an interval of 0 days. |
-| I201 | January 9 | I101 on January 11 | `Step03/sub-999S9999/ses-EPII201T1I101/` contains independent copies of both images. The positive interval means the T1w came two days later. |
-| I202 | January 6 | Both T1w scans are five days away | `Step01/images/05.pairing-review.csv` lists the tie. No BIDS session is created for I202. |
+| I201 | January 9 | I101 on January 11 | `Step03_BIDS/sub-999S9999/ses-EPII201T1I101/` contains independent copies of both images. The positive interval means the T1w came two days later. |
+| I202 | January 6 | Both T1w scans are five days away | `Step01_selection/images/05.pairing-review.csv` lists the tie. No BIDS session is created for I202. |
 
-The BIDS dataset is rooted directly at `Step03/`. `Step03/sub-<id>/sub-<id>_mapping.json` records each participant’s source-to-copy paths, and the original JSON files remain in `Step02/`. The binding receipt is `Step04A/binding/07.binding-receipt.json`. Its two execution plans passed identity checks. Neither pair has undergone imaging or clinical review. To recheck the saved evidence without writing files, run
+The BIDS dataset is rooted directly at `Step03_BIDS/`. `Step03_BIDS/sub-<id>/sub-<id>_mapping.json` records each participant’s source-to-copy paths, and the original JSON files remain in `Step02_dicom-to-nifti/`. The binding receipt is `Step04A_preparation/binding/07.binding-receipt.json`. Its two execution plans passed identity checks. Neither pair has undergone imaging or clinical review. To recheck the saved evidence without writing files, run
 
 ```sh
 python support/reproducibility/00_24_run_pairing_example.py --root "$PAIR_ROOT" --verify-only

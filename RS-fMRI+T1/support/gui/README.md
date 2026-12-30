@@ -22,7 +22,7 @@ bash support/gui/00_31_pipeline_manager.command
 
 ## 🟩 Build BIDS
 
-1. Choose the study folder. Enter the Step 2 folder name under **Previous step** (default `Step02`). The batch ID defaults to the study folder name. Use a new or empty output folder such as `Step03`.
+1. Choose the study folder. **Previous step** defaults to `Step02_dicom-to-nifti` and **Output folder** to `Step03_BIDS`. The form recognizes earlier `Step02` and `Step03` folders. Select the exact input if several exist. Use a new or empty output folder. The batch ID defaults to the study folder name.
 2. Select **Preview** to inspect the [Step 3 command](../../🔴03-bids/README.md#run), then **Run Step 3**. The original files stay intact.
 3. **Complete** means the command finished successfully and verified the participant mappings. One T1w scan can appear in several sessions, so the number of BIDS images can exceed the original scan count.
 

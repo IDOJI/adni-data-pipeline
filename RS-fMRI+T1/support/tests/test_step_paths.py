@@ -10,14 +10,15 @@ from types import SimpleNamespace
 import pytest
 
 from support.start._step_paths import (
-    check_conversion_output, derivative_root, imaging_path, merged_study, register_step, reserve_step, step_path,
+    STEP_DEFAULTS, check_conversion_output, derivative_root, imaging_path, merged_study, register_step,
+    reserve_step, step_path,
 )
 from support.start._study import LAB, step_folder
 
 
 def test_numbered_stage_folders_and_retry(tmp_path):
     for name in ('Step00', 'Step01', 'Step04A', 'Step04B', 'Step05', 'Step07', 'Step08', 'Step09'):
-        assert step_path(tmp_path, name) == tmp_path / name
+        assert step_path(tmp_path, name) == tmp_path / STEP_DEFAULTS[name]
         chosen = tmp_path / ('Visit one ' + name)
         args = SimpleNamespace(study=tmp_path, step=name, step_dir=chosen)
         with step_folder(args) as folder:
@@ -38,6 +39,19 @@ def test_dry_run_does_not_create_the_folder_or_select_it(tmp_path):
         with step_folder(args) as folder:
             assert folder == args.step_dir
         assert not list(tmp_path.iterdir())
+
+
+def test_previous_step_names_stay_pinned_on_retry(tmp_path):
+    record = tmp_path / 'metadata/step-folders.json'
+    record.parent.mkdir()
+    record.write_text(json.dumps({'Step01': 'Step01', 'Step04A': 'Ready pairs'}))
+    for key, name in [('Step01', 'Step01'), ('Step04A', 'Ready pairs')]:
+        folder = tmp_path / name
+        folder.mkdir()
+        (folder / 'artifact').write_text('keep')
+        assert register_step(tmp_path, key) == folder
+        assert (folder / 'artifact').read_text() == 'keep'
+        assert not (tmp_path / STEP_DEFAULTS[key]).exists()
 
 
 @pytest.mark.parametrize('name', ['metadata', 'collections', 'Step02', 'Step01', 'nested/output', '../outside',
@@ -67,7 +81,8 @@ def test_overlapping_or_redirected_output_is_not_adopted(tmp_path):
 @pytest.mark.parametrize('step, other', [('Step02', 'Step03'), ('Step03', 'Step02')])
 def test_conversion_avoids_other_steps_and_inputs(tmp_path, step, other):
     reserved = register_step(tmp_path, 'Step04A', tmp_path / 'For review')
-    for target in (reserved, reserved / 'nested', tmp_path / other, tmp_path / 'Step08', tmp_path / 'collections'):
+    for target in (reserved, reserved / 'nested', tmp_path / other, tmp_path / STEP_DEFAULTS[other],
+                   tmp_path / 'Step08', tmp_path / 'Step08_export', tmp_path / 'collections'):
         with pytest.raises(ValueError, match='reserved'):
             check_conversion_output(tmp_path, step, target)
     for name in (step, 'Other scans'):
@@ -97,7 +112,7 @@ def test_only_a_finished_merge_selects_a_cohort(tmp_path):
         receipt.write_text('{}')
     assert merged_study(tmp_path) == requested / 'cohort'
     assert imaging_path(tmp_path) == requested / 'cohort/03-imaging'
-    assert step_path(tmp_path, 'Step07') == tmp_path / 'Step07'
+    assert step_path(tmp_path, 'Step07') == tmp_path / 'Step07_quality-control'
     receipt.rename(receipt.with_suffix('.moved'))
     with pytest.raises(ValueError, match='Complete Step 6'):
         merged_study(tmp_path)
@@ -122,7 +137,6 @@ def test_readme_handoff_uses_custom_selection_and_preparation_paths(tmp_path):
     example = runpy.run_path(str(LAB / 'support/reproducibility/00_24_run_pairing_example.py'))
     study = tmp_path / 'private study with spaces'
     example['make_inputs'](study)
-    (study / 'Step02').rename(study / 'Step02_dicom-to-nifti')
     jobs = [('🔴01-selection', 'Step01_selection', 'Chosen scans'), ('🔴03-bids', 'Step03_BIDS', 'BIDS copy'),
             ('🔴04-preprocessing-fMRIPrep/a-preparation', 'Step04A_preparation', 'Ready pairs')]
     for directory, default, custom in jobs:
