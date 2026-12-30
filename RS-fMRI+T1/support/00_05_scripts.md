@@ -30,6 +30,8 @@
 | [00_28_priority.py](reproducibility/thread_trials/00_28_priority.py) | Reserve worker capacity for the experiment. |
 | [_00_29_execute_thread_trials.py](reproducibility/thread_trials/_00_29_execute_thread_trials.py) | Run fMRIPrep and XCP-D at each thread setting. |
 | [_00_30_compare_thread_trials.py](reproducibility/thread_trials/_00_30_compare_thread_trials.py) | Compare trial outputs with reference tolerances. |
+| [00_31_pipeline_manager.py](gui/00_31_pipeline_manager.py) | Serve the Step 3 GUI. |
+| [00_32_run_step3.py](gui/00_32_run_step3.py) | Run Step 3 for the GUI internally. |
 
 ## Shared modules
 

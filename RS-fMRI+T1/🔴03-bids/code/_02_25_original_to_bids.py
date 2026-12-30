@@ -10,6 +10,7 @@ import shutil
 from support.pipeline import _scan_contract as conversion
 from support.pipeline._participant_metadata import paired_metadata, participant_records
 from support.pipeline._shared import REPO, new_output, read, read_json, sha, write
+from support.start._events import ExecutionEvents
 from support.start._study import read_handoff, save_handoff
 
 AUDIT_FIELDS = conversion.AUDIT_FIELDS
@@ -23,11 +24,13 @@ def has_participants(root):
         conversion.PARTICIPANT.fullmatch(path.name) and path.is_dir() for path in root.iterdir())
 
 
-def discover_rows(original):
+def discover_rows(original, events=None):
     """Index complete and incomplete pairs by the acquisition identity in the file names."""
     pattern = re.compile(r'(\d{3}_S_\d{4,})_(EPI|T1)_(\d{4}-\d{2}-\d{2})_I(0|[1-9]\d*)')
     by_id = {}
     for path in original.glob('*/*/*'):
+        if events is not None:
+            events.checkpoint()
         if path.parent.name not in ('EPI', 'T1') or path.name.startswith('.'):
             continue
         if not path.name.endswith(SUFFIXES):
@@ -124,21 +127,24 @@ def fingerprint(path):
     return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
 
 
-def source_files(original, rows, dataset):
+def source_files(original, rows, dataset, events):
     """Check all file pairs and carry forward any Step 2 provenance by Image ID."""
     managed, step2 = managed_records(original)
     if managed is not None and set(managed) != {row['IMAGE_ID'] for row in rows}:
         raise ValueError('Participant files differ from the Step 2 conversion evidence')
     files, sources = {}, {}
-    for row in rows:
+    for number, row in enumerate(rows, 1):
         iid = row['IMAGE_ID']
         stem = original_stem(row)
         image, sidecar = (original / stem.with_suffix(ext) for ext in SUFFIXES)
         for path in (image, sidecar):
+            events.checkpoint()
             if not path.is_file() or path.resolve() != path:
                 raise ValueError(f'Missing or redirected NIfTI/JSON file: {path}')
             files[path] = fingerprint(path)
-        nifti_hash, json_hash = sha(image), sha(sidecar)
+        nifti_hash = sha(image)
+        events.checkpoint()
+        json_hash = sha(sidecar)
         meta = read_json(sidecar)
         if not isinstance(meta, dict):
             raise ValueError(f'Expected a JSON object: {sidecar}')
@@ -156,6 +162,7 @@ def source_files(original, rows, dataset):
                             SOURCE_IMAGE_ID=iid, SERIES_UID=uid, NIFTI_SHA256=nifti_hash,
                             ORIGINAL_NIFTI=str(relative), ORIGINAL_JSON_SHA256=json_hash,
                             DICOM_MANIFEST_SHA256=record['DICOM_MANIFEST_SHA256'] if record else '')
+        events.emit('check', 'Check original images', completed=number, total=len(rows))
     return files, sources, step2
 
 
@@ -169,18 +176,20 @@ def write_bids_metadata(dataset, scans):
         'See sourcedata/sub-<id>.json for the session mapping and acquisition dates.\n')
 
 
-def copy_verified(source, target, digest):
+def copy_verified(source, target, digest, events):
     """Write an independent copy and check it against the original acquisition."""
+    events.checkpoint()
     shutil.copyfile(source, target)
+    events.checkpoint()
     if sha(target) != digest:
         raise ValueError(f'Copy differs from the original file: {source}')
 
 
-def prepare_layout(original, dataset, pairs, sources, step2, batch_id):
+def prepare_layout(original, dataset, pairs, sources, step2, batch_id, events):
     """Stage independent session files and keep one original JSON per Image ID."""
     scans = defaultdict(list)
     records, audits = [], []
-    for epi, t1 in pairs:
+    for number, (epi, t1) in enumerate(pairs, 1):
         sub = 'sub-' + epi['PTID'].replace('_', '')
         ses = conversion.pair_session_id(epi['IMAGE_ID'], t1['IMAGE_ID'])
         pair = dict(bids_subject_id=sub, bids_session_id=ses)
@@ -195,8 +204,8 @@ def prepare_layout(original, dataset, pairs, sources, step2, batch_id):
             backup = EVIDENCE / 'original-json' / f'I{iid}.json'
             (dataset / backup.parent).mkdir(parents=True, exist_ok=True)
             if not (dataset / backup).exists():
-                copy_verified(sidecar, dataset / backup, sources[iid]['ORIGINAL_JSON_SHA256'])
-            copy_verified(source.with_suffix('.nii.gz'), dataset / image, sources[iid]['NIFTI_SHA256'])
+                copy_verified(sidecar, dataset / backup, sources[iid]['ORIGINAL_JSON_SHA256'], events)
+            copy_verified(source.with_suffix('.nii.gz'), dataset / image, sources[iid]['NIFTI_SHA256'], events)
             meta = paired_metadata(read_json(dataset / backup), row, counterpart['IMAGE_ID'])
             conversion.save(dataset / published, meta)
             scans[sub, ses].append(dict(filename=str(image.relative_to(Path(sub, ses)))))
@@ -204,6 +213,7 @@ def prepare_layout(original, dataset, pairs, sources, step2, batch_id):
                                 CONVERTED_JSON_SHA256=sha(dataset / published)))
             audits.append(dict({key: row[key] for key in AUDIT_FIELDS[:5]}, status='converted', reason='',
                                bids_nifti=str(image), bids_session_id=ses))
+        events.emit('copy', 'Copy BIDS sessions', completed=number, total=len(pairs), images=len(records))
     write_bids_metadata(dataset, scans)
     participant_hashes = {}
     for sub, data in participant_records(records, batch_id).items():
@@ -220,9 +230,10 @@ def prepare_layout(original, dataset, pairs, sources, step2, batch_id):
                               participant_hashes=participant_hashes)
 
 
-def publish_layout(study, dataset, destination, files, *, empty_folder):
+def publish_layout(study, dataset, destination, files, *, empty_folder, events):
     """Publish only a complete dataset. Never move or remove the input files."""
     for source, expected in files.items():
+        events.checkpoint()
         if source.resolve() != source or fingerprint(source) != expected:
             raise ValueError(f'Input changed during BIDS conversion: {source}')
     generated = layout_files(dataset)
@@ -230,6 +241,8 @@ def publish_layout(study, dataset, destination, files, *, empty_folder):
     try:
         if destination.is_symlink() or (destination.exists() and (not empty_folder or any(destination.iterdir()))):
             raise ValueError('BIDS destination already exists')
+        events.checkpoint()
+        events.emit('publish', 'Publish BIDS dataset')
         dataset.rename(destination)
         save_handoff(study, 'convert', destination, receipt)
     except BaseException:
@@ -243,29 +256,41 @@ def publish_layout(study, dataset, destination, files, *, empty_folder):
             if empty_folder:
                 destination.mkdir(mode=0o700)
         raise
+    handoff = read_handoff(study)
+    if handoff is None or handoff.root != destination or handoff.receipt != receipt:
+        raise ValueError('Published dataset does not match the active study record')
+    events.emit('verified', 'Verified study record')
 
 
 def layout_files(root):
     return {p.relative_to(root): fingerprint(p) for p in root.rglob('*') if p.is_file() or p.is_symlink()}
 
 
-def copy_to_bids(study, original, destination, *, batch_id=None):
+def copy_to_bids(study, original, destination, *, batch_id=None, events=None):
+    if events is None:
+        events = ExecutionEvents()
+    if batch_id is None:
+        batch_id = study.name
+    events.emit('start', 'Build BIDS', study=str(study), original=str(original),
+                destination=str(destination), batch_id=batch_id)
+    events.checkpoint()
     if not original.is_dir() or original.resolve() != original or original.is_relative_to(REPO):
         raise ValueError(f'Missing or redirected participant folder: {original}')
     if destination.resolve() != destination or destination.is_symlink():
         raise ValueError('Use a new BIDS destination without symbolic links')
-    rows = discover_rows(original)
+    rows = discover_rows(original, events)
     pairs = list(filename_pairs(rows))
+    epi = sum(row['MODALITY'] == 'EPI' for row in rows)
+    events.emit('discovery', 'Found original images', participants=len({row['PTID'] for row in rows}),
+                sessions=len(pairs), epi=epi, t1=len(rows) - epi, images=0, completed=0, total=len(rows))
     empty_folder = destination.parent == study and destination.name != 'bids' and destination.is_dir()
     new_output(destination, {original / row['PTID'] for row in rows} if original == study else [original],
                allow_empty=empty_folder)
-    if batch_id is None:
-        batch_id = study.name
     destination.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=destination.parent, prefix='.adni-bids-') as tmp:
         dataset = Path(tmp) / 'dataset'
         dataset.mkdir(mode=0o700)
-        files, sources, step2 = source_files(original, rows, dataset)
-        prepare_layout(original, dataset, pairs, sources, step2, batch_id)
-        publish_layout(study, dataset, destination, files, empty_folder=empty_folder)
+        files, sources, step2 = source_files(original, rows, dataset, events)
+        prepare_layout(original, dataset, pairs, sources, step2, batch_id, events)
+        publish_layout(study, dataset, destination, files, empty_folder=empty_folder, events=events)
     return len(rows), destination / 'sourcedata'

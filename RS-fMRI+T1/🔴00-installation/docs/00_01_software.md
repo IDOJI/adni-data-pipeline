@@ -2,6 +2,20 @@
 
 Use the [Step 0 environment](../README.md#run) and run these commands from `RS-fMRI+T1/`. Steps 1, 3 and 8 use the Python packages already installed there.
 
+## Optional Step 3 interface
+
+The [Pipeline Manager](../../support/gui/README.md) adds a local Step 3 interface and Rich terminal output. Install it in the Step 0 environment.
+
+```sh
+if .venv/bin/python -m pip --version >/dev/null 2>&1; then
+  .venv/bin/python -m pip install -r support/gui/requirements.txt
+else
+  uv pip install --python .venv/bin/python -r support/gui/requirements.txt
+fi
+```
+
+For Rich alone, replace `-r support/gui/requirements.txt` with `rich==14.3.4`. The standard Step 3 command works without either option.
+
 ## dcm2niix
 
 Before Step 2, install [dcm2niix](https://github.com/rordenlab/dcm2niix#install) with `brew install dcm2niix` on macOS or `sudo apt install dcm2niix` on Ubuntu. Check that `command -v dcm2niix` prints a path.
