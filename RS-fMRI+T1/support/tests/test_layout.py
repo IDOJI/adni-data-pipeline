@@ -192,7 +192,8 @@ def test_stage_readme_is_a_complete_default_route(stage):
             assert image_guide in set(local_links(ROOT / stage / 'README.md'))
             assert f'00_01_load_images.py --stage {option}' in image_guide.read_text()
         assert not re.search(r'^## ', installation, re.M)
-        sections = re.split(r'^( *)- \[([🟩🟨]) Step (\d[AB]?)\]\(\.\./(.+)/README\.md\)\n', installation, flags=re.M)
+        sections = re.split(r'^( *)- \[([🟩🟨]) Step (\d[AB]?) · \w[^\]\n]*\]\(\.\./(.+)/README\.md\)\n',
+                            installation, flags=re.M)
         assert sections[3::5] == ['1', '2', '3', '4', '4A', '4B', '5', '6', '7', '8', '9']
         targets = {STEP_LABELS[path]: path for path in STAGES}
         targets['4'] = '🔴04-preprocessing-fMRIPrep'
