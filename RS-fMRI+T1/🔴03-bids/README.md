@@ -56,6 +56,8 @@ STEP_NAME="Step03"
   "$ADNI_WORK_DIR" --bids "$ADNI_WORK_DIR/$STEP_NAME"
 ```
 
+For a browser interface, open the [Step 3 GUI](../support/gui/README.md).
+
 Each session records the study folder name as `BatchID`. To use a specific batch name, append `--batch-id Batch_001` to the command.
 
 <a id="output"></a>

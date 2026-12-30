@@ -1,0 +1,4 @@
+# Optional local interface. The Step 3 command also works without these.
+streamlit==1.69.0
+rich==14.3.4
+pyarrow==20.0.0

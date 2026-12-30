@@ -10,6 +10,9 @@
 | [test_direct_conversion.py](test_direct_conversion.py) | DICOM identity, repeated acquisitions and partial conversions. | [Step 2 · DICOM conversion](../../🔴02-dicom-to-nifti/code/02_00_convert_dicom.py) |
 | [test_dicom_sidecars.py](test_dicom_sidecars.py) | Byte preservation, conversion provenance and invalid sources. | [Step 2 · DICOM sidecars](../../🔴02-dicom-to-nifti/code/_02_03_convert_dicom.py) |
 | [test_bids_rename.py](test_bids_rename.py) | BIDS names, conflicting inputs, shared T1w scans and recovery after interruption. | [Step 3 · BIDS conversion](../../🔴03-bids/code/_02_25_original_to_bids.py) |
+| [test_execution_events.py](test_execution_events.py) | Shared progress counts, stop points and terminal output. | [Step 3 · events](../start/_events.py) |
+| [test_step3_manager.py](test_step3_manager.py) | Detached runs, history, output protection and interruption. | [Step 3 · run manager](../gui/_runs.py) |
+| [test_step3_gui.py](test_step3_gui.py) | Settings, command preview, run selection and console controls. | [Step 3 · local interface](../gui/00_31_pipeline_manager.py) |
 | [test_preparation_timing.py](test_preparation_timing.py) | Philips timing, source identity and sidecar repair evidence. | [Step 4A · metadata preparation](../../🔴04-preprocessing-fMRIPrep/a-preparation/code/_02_29_prepare_metadata.py) |
 | [test_handoff.py](test_handoff.py) | Session handoffs, duplicate identifiers and QC flags. | [Step 4A · session handoff](../../🔴04-preprocessing-fMRIPrep/a-preparation/code/02_19_validate_handoff.py) |
 | [test_bids_binding.py](test_bids_binding.py) | Acquisition identity, eligibility and verified file hashes. | [Step 4A · pair verification](../../🔴04-preprocessing-fMRIPrep/a-preparation/code/bids_identity/_02_26_bind_pairs.py) |

@@ -6,6 +6,7 @@ import sys
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from support.start._events import Cancelled, ExecutionEvents
 from support.start._step_paths import check_conversion_output
 from support.start._study import STEP2_DIR, STEP2_DIRS, STEP3_DIR, bids_state_dir, parser, read_handoff, run, stage_folder
 
@@ -33,6 +34,10 @@ def input_folder(study, explicit):
 
 
 def bids(args):
+    if args.events.run_id is not None:
+        args.errors.run_id = args.events.run_id
+    args.events.run_id = args.errors.run_id
+    args.events.checkpoint()
     study = args.study
     destination = args.bids.expanduser().absolute() if args.bids else None
     state = bids_state_dir(study, output=destination)
@@ -44,8 +49,9 @@ def bids(args):
             default = STEP3_DIR if original.parent == study and state == study / 'metadata' else 'bids'
             destination = study / default
         check_conversion_output(study, 'Step03', destination)
-        count, folder = source.copy_to_bids(study, original, destination, batch_id=args.batch_id)
-        print(f'Copied {count} acquisitions into {destination}. See {folder}/sub-<id>.json')
+        count, folder = source.copy_to_bids(study, original, destination, batch_id=args.batch_id, events=args.events)
+        if args.events.console is None:
+            print(f'Copied {count} acquisitions into {destination}. See {folder}/sub-<id>.json')
 
 
 def main():
@@ -58,7 +64,28 @@ def main():
     args = cli.parse_intermixed_args()
     if str(args.nifti_dir) in ('original', 'nifti', 'convert', 'bind') and not args.nifti_dir.is_dir():
         cli.error('Step 3 takes the study folder and optionally a NIfTI directory.')
-    run(cli, bids, args=args, stage='03-bids')
+    try:
+        args.events = ExecutionEvents.from_environment()
+    except (ValueError, OverflowError, OSError) as exc:
+        cli.error(str(exc))
+
+    def convert(args):
+        try:
+            bids(args)
+        except Exception as exc:
+            args.events.emit('error', str(exc))
+            raise
+
+    try:
+        run(cli, convert, args=args, stage='03-bids')
+    except Cancelled:
+        args.events.emit('cancelled', 'Stopped before publication')
+        raise
+    except SystemExit as exc:
+        if exc.code == 2:
+            args.events.emit('error', 'Invalid study path')
+        raise
+    args.events.finish()
 
 
 if __name__ == '__main__':
