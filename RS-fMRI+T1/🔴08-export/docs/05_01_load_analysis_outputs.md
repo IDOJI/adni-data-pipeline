@@ -2,17 +2,32 @@
 
 ## Analysis data from a completed study
 
+<a id="run-options"></a>
+
+### Run options
+
+In the [Run block](../README.md#run), set `REPO` to the absolute repository path and `ADNI_WORK_DIR` to the study folder or batch parent used in Step 7. Remove the leading `#` from each option you need.
+
+- `--review-dir` specifies the Step 7 review folder. Step 8 looks it up automatically by default. To pass it explicitly, set `PREVIOUS_STEP` to the folder name used for `STEP_NAME` in Step 7 and uncomment the option. Step 8 checks the path against the study record before creating the output folder.
+- `--step-dir` selects the export folder directly inside the study. New exports use `Step08_export` by default. To use a different folder, edit `STEP_NAME` and uncomment the option. Use the same folder for retries.
+- `--format` selects a [table format](#choose-a-table-format) or [eligible BIDS images](#eligible-bids-images). Leave all format lines commented for TSV or uncomment one line per run.
+- `--help` prints the command syntax and exits.
+
 [Export the final imaging-included and clinically eligible postprocessing results](../README.md). The exporter verifies the published MRIQC and fMRIPrep identities, the XCP-D completion and execution records, and the recorded checksums of the XCP-D files it reads. It also checks the volume counts, censor mask, ROI order, and the Pearson matrix against the retained time series.
 
 ## Eligible BIDS images
 
-Append `--format bids` to the [Run command](../README.md#run) to create `Step08_export/analysis/<config-id>/bids/`. This optional export makes independent copies of the Step 3 BOLD and matching T1w NIfTI and JSON files, records only the included sessions in each participant JSON and writes a scan list per session. It needs the participant records created in Step 3 and enough space for the copies.
+Uncomment `--format bids` in the [Run block](../README.md#run) to create `Step08_export/analysis/<config-id>/bids/`. This optional export makes independent copies of the Step 3 BOLD and matching T1w NIfTI and JSON files, records only the included sessions in each participant JSON and writes a scan list per session. It needs the participant records created in Step 3 and enough space for the copies.
 
 The files retain their original Step 3 bytes. Step 4A corrections and processed derivatives stay in the study. Keep the archive sets for restoration.
 
 ## Choose a table format
 
-TSV is the default. For `--format parquet`, install [PyArrow](../../🔴00-installation/docs/step8_pyarrow.md). For `--format rds`, reuse [Rscript from Step 7](../../🔴00-installation/docs/step7_r.md). Step 8 uses base R to write and verify `analysis.rds`.
+| Option | Exported files |
+|---|---|
+| `--format tsv` | Tab-separated analysis tables and FC matrices. This is the default. |
+| `--format parquet` | Analysis tables in Parquet and FC matrices in TSV. Install [PyArrow](../../🔴00-installation/docs/step8_pyarrow.md) first. |
+| `--format rds` | Tables and the FC matrix in each atlas’s `analysis.rds`, plus `scans.tsv` and `fc.tsv`. Step 8 uses [Rscript from Step 7](../../🔴00-installation/docs/step7_r.md) to write and verify the RDS file. |
 
 Each bundle lives under `Step08_export/analysis/<config-id>/<format>/<participant>/<pair>/`. Rerunning the command verifies the existing bundle. Changed sources or files stop the export and leave the bundle intact.
 

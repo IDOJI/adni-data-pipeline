@@ -12,9 +12,9 @@ The same study or batch parent used in Step 7, final imaging decisions, clinical
 
 ## 🟩 Run 💝
 
-[Export formats](docs/05_01_load_analysis_outputs.md#choose-a-table-format) · [Eligible BIDS images](docs/05_01_load_analysis_outputs.md#eligible-bids-images) · [Check exported files](docs/05_01_load_analysis_outputs.md#find-a-successful-run)
+[Run options](docs/05_01_load_analysis_outputs.md#run-options) · [Export formats](docs/05_01_load_analysis_outputs.md#choose-a-table-format) · [Eligible BIDS images](docs/05_01_load_analysis_outputs.md#eligible-bids-images) · [Check exported files](docs/05_01_load_analysis_outputs.md#find-a-successful-run)
 
-Set the input and output folders. Choose one format per run.
+Set `REPO` and `ADNI_WORK_DIR`. The default export uses TSV. Uncomment the path options for custom folders and choose at most one format per run.
 
 ```sh
 REPO="/path/to/adni-data-pipeline"
@@ -26,11 +26,11 @@ PREVIOUS_STEP="Step07_quality-control"
   set --
 
   # Input and output folders
-  set -- "$@" --review-dir "$ADNI_WORK_DIR/$PREVIOUS_STEP"
-  set -- "$@" --step-dir "$ADNI_WORK_DIR/$STEP_NAME"
+  # set -- "$@" --review-dir "$ADNI_WORK_DIR/$PREVIOUS_STEP"
+  # set -- "$@" --step-dir "$ADNI_WORK_DIR/$STEP_NAME"
 
-  # Choose one format
-  set -- "$@" --format tsv
+  # Export format
+  # set -- "$@" --format tsv
   # set -- "$@" --format parquet
   # set -- "$@" --format rds
   # set -- "$@" --format bids
@@ -42,16 +42,6 @@ PREVIOUS_STEP="Step07_quality-control"
     "$ADNI_WORK_DIR" "$@"
 )
 ```
-
-- `REPO` — Repository path.
-- `ADNI_WORK_DIR` — Study folder or batch parent used in Step 7.
-- `PREVIOUS_STEP` / `--review-dir` — Step 7 input folder. Use the folder name from Step 7’s `STEP_NAME`.
-- `STEP_NAME` / `--step-dir` — Step 8 output folder. Keep the same name for retries.
-- `--format tsv` — Export tab-separated analysis tables and FC matrices by default.
-- `--format parquet` — Write analysis tables in Parquet with [PyArrow](../🔴00-installation/docs/step8_pyarrow.md) and keep FC matrices in TSV.
-- `--format rds` — Save tables and FC matrices in `analysis.rds` per atlas using [Rscript](../🔴00-installation/docs/step7_r.md).
-- `--format bids` — Copy eligible Step 3 BOLD and paired T1w NIfTI images and JSON sidecars.
-- `--help` — Show command usage and exit.
 
 <a id="output"></a>
 
