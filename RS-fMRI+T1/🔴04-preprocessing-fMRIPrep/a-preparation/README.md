@@ -35,7 +35,7 @@ For a Step 3 dataset, Step 4A updates the image JSON and its hash in the partici
 
 <a id="run"></a>
 
-## 🟩 Run
+## 🟩 Run 💝
 
 - `REPO` — The full path to the `adni-data-pipeline/` repository from Step 0.
 - `ADNI_WORK_DIR` — The full path to the private study folder from Step 0. After a ZIP merge, use the Step 6 output path, such as `/path/to/adni-work/Reprocess`.

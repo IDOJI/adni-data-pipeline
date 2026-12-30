@@ -12,7 +12,7 @@ For Python 3.12, use `python3.12` below.
 
 <a id="run"></a>
 
-## 🟩 Run
+## 🟩 Run 💝
 
 - `REPO` — The full path to the [IDOJI/adni-data-pipeline](https://github.com/IDOJI/adni-data-pipeline) repository, including the folder name. For example, `REPO="$HOME/Research/adni-data-pipeline"` clones the repository there if the folder is missing or empty. You can also use an existing clone.
 - `ADNI_WORK_DIR` — The full path to your private study folder outside the repository. This folder holds your ADNI data and pipeline results.

@@ -106,8 +106,6 @@ def test_stage_readme_is_a_complete_default_route(stage):
     step = STEP_LABELS[stage]
     page = (ROOT / stage / 'README.md').read_text()
     assert page.startswith(f'# 🟥 Step {step} · ')
-    if step == '3':
-        page = page.replace('\n## 🟩 Run 💝\n', '\n## 🟩 Run\n')
     body, heading, references = page.partition('\n\n# 🟥 References\n\n')
     guide_target = '#installation' if step == '0' else 'docs/'
     links = [f'[Guides]({guide_target})', '[Code](code/)']
@@ -122,11 +120,11 @@ def test_stage_readme_is_a_complete_default_route(stage):
         body = before + next_heading + after
     intro, *sections = body.split('\n## ')
     assert intro.strip() == page.splitlines()[0]
-    labels = ['Purpose', 'Input', 'Run', 'Output', 'Next']
+    labels = ['Purpose', 'Input', 'Run 💝', 'Output', 'Next']
     assert re.findall(r'^## (.+)', body, re.MULTILINE) == [f'🟩 {label}' for label in labels]
     assert all(line.startswith('### 🟨 ') for line in re.findall(r'^###.*', page, re.MULTILINE))
-    for label in ('Run', 'Output'):
-        assert f'<a id="{label.lower()}"></a>\n\n## 🟩 {label}\n' in page
+    for anchor, label in (('run', 'Run 💝'), ('output', 'Output')):
+        assert f'<a id="{anchor}"></a>\n\n## 🟩 {label}\n' in page
     purpose, inputs, run, output, next_step = [s.partition('\n')[2].strip() for s in sections]
     if stage == '🔴04-preprocessing-fMRIPrep/a-preparation':
         purpose, separator, tree = purpose.partition('\n\n```text\n')

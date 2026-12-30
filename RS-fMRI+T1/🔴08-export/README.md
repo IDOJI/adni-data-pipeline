@@ -10,7 +10,7 @@ The same study or batch parent used in Step 7, final imaging decisions, clinical
 
 <a id="run"></a>
 
-## 🟩 Run
+## 🟩 Run 💝
 
 - `REPO` — The full path to the `adni-data-pipeline/` repository from Step 0.
 - `ADNI_WORK_DIR` — The full path to the study folder or batch parent used in Step 7.

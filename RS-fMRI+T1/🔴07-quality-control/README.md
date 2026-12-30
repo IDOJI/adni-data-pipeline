@@ -11,7 +11,7 @@ Review imaging quality across the pooled cohort and assess clinical eligibility 
 
 <a id="run"></a>
 
-## 🟩 Run
+## 🟩 Run 💝
 
 - `REPO` — The full path to the `adni-data-pipeline/` repository from Step 0.
 - `ADNI_WORK_DIR` — The full path to the single study folder or, for merged batches, their common parent from Step 6.

@@ -10,7 +10,7 @@ Use completed Step 5 studies for packing, full archive sets for cohort QC or ind
 
 <a id="run"></a>
 
-## 🟩 Run
+## 🟩 Run 💝
 
 - `REPO` — The full path to the `adni-data-pipeline/` repository from Step 0.
 - `ADNI_WORK_DIR` — The full path to the common parent of the batch folders.

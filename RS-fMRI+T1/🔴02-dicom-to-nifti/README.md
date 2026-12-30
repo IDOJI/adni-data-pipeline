@@ -2,29 +2,36 @@
 
 ## 🟩 Purpose
 
-Convert the resting-state fMRI and T1w DICOM series selected in Step 1 to NIfTI images (`.nii.gz`) and JSON metadata (`.json`) in a separate folder for each participant.
+In this step, you'll turn the DICOM files for each scan you selected in Step 1 into a single NIfTI image (`.nii.gz`) and a JSON file (`.json`) that describes how the scan was taken.
 
 ## 🟩 Input
 
-[DICOMs](../🔴01-selection/README.md#output) in `LONI_download/sourcedata/`, `Step01_selection/images/07.run-manifest.json` and [dcm2niix](../🔴00-installation/docs/step2_dcm2niix.md).
+In your study folder, check that you have both of these from Step 1.
 
-The example below shows a download with synthetic identifiers under `ADNI_raw_dcm/`.
+- [The downloaded scans](../🔴01-selection/README.md#output) in `LONI_download/sourcedata/`. Each scan can span several DICOM files (`.dcm`).
+- `Step01_selection/images/07.run-manifest.json`, which tells the script which scans to convert.
 
-- **Subject ID** · `999_S_0001`
-- **Scan name** · `Axial_fcMRI__Eyes_Open_`
-- **Acquisition date and time** · `2020-01-01_09_25_11.0`. Use the folder date (`2020-01-01`) because the timestamp in the DICOM filename can differ.
-- **Image ID** · `I801449`
-- **DICOM file** · Each of the four files ends in `_I801449.dcm`, matching the Image ID.
+The script uses [dcm2niix](../🔴00-installation/docs/step2_dcm2niix.md), the conversion tool you installed in Step 0.
+
+Here's how to read the example under `ADNI_raw_dcm/` in the screenshot. The IDs are fictional.
+
+- **Subject ID** · `999_S_0001` tells you whose scan this is.
+- **Scan name** · `Axial_fcMRI__Eyes_Open_` identifies a resting-state fMRI scan with eyes open.
+- **Acquisition date and time** · `2020-01-01_09_25_11.0` tells you when the scan was taken. If the filename shows a different date, use the folder date (`2020-01-01`).
+- **Image ID** · `I801449` identifies this scan. You can follow it into the output folder below.
+- **DICOM file** · All four filenames end in `_I801449.dcm`, so you can see that they belong to the same scan.
 
 ![Finder view of the synthetic ADNI download for 999_S_0001, showing the scan folder, acquisition timestamp and four DICOM files under Image ID I801449.](../../.github/images/step-2-dicom-input.png)
 
 <a id="run"></a>
 
-## 🟩 Run
+## 🟩 Run 💝
 
-- `REPO` — The full path to the `adni-data-pipeline/` repository from Step 0.
-- `ADNI_WORK_DIR` — The full path to the private study folder from Step 0. Step 2 reads the Step 1 selection and the DICOMs in `LONI_download/sourcedata/`.
-- `STEP_NAME` — The folder name for the converted NIfTI images and JSON files. The default is `Step02_dicom-to-nifti`.
+Replace the two example paths with your own, then run the whole block in your terminal.
+
+- `REPO` is the full path to the `adni-data-pipeline/` folder from Step 0.
+- `ADNI_WORK_DIR` is the full path to your private study folder, the one containing `Step01_selection/` and `LONI_download/`.
+- `STEP_NAME` names the new folder inside your study folder. You can keep the name shown below.
 
 ```sh
 REPO="/path/to/adni-data-pipeline"
@@ -57,9 +64,21 @@ $ADNI_WORK_DIR/
             └── conversion-audit.tsv
 ```
 
-In [`Step02_dicom-to-nifti/<PTID>/`](docs/02_00_convert_dicom.md#participant-folders), each scan has a NIfTI image and a matching JSON file in `EPI/` or `T1/`. The JSON bytes remain unchanged from dcm2niix. The conversion folder also contains [other evidence files](docs/02_04_convert_dicom.md#inspect-conversion-records).
+Each participant gets a folder named after their Subject ID (`PTID`) in [`Step02_dicom-to-nifti/<PTID>/`](docs/02_00_convert_dicom.md#participant-folders). Look in `EPI/` for resting-state fMRI scans and in `T1/` for structural scans (T1w).
 
-Check that every selected image is marked `converted` in `conversion-audit.tsv`. Keep `sourcedata/conversion/` with the images, and use the output folder’s name for `PREVIOUS_STEP` in Step 3.
+Look for `I801449` in `EPI/`. From the four DICOM files in the screenshot, you get one NIfTI image and a matching JSON file. Both filenames start with `999_S_0001_EPI_2020-01-01_I801449`. Step 2 keeps the JSON unchanged, exactly as dcm2niix wrote it.
+
+### 🟨 Check your results
+
+Open `sourcedata/conversion/conversion-audit.tsv` in the output folder. There's one row per selected Image ID. Check the `status` column.
+
+- `converted` means the scan was saved successfully.
+- `missing_dicom` means the script couldn't find the scan. Check that you downloaded and extracted the files for that Image ID.
+- `held` means the script set the scan aside for review. Read the `reason` column to see what needs checking.
+
+If any scan needs attention, correct the problem and [run Step 2 again in a fresh folder](docs/02_00_convert_dicom.md#choose-the-input-and-output-folders).
+
+Once every scan shows `converted`, keep the entire `sourcedata/conversion/` folder alongside the participant folders. Step 3 uses these records to verify the files. Copy the folder name you used for `STEP_NAME` into `PREVIOUS_STEP` in Step 3.
 
 ## 🟩 Next
 
