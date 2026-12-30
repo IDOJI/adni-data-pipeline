@@ -46,7 +46,7 @@ The example below shows five fields from the Step 2 JSON file for EPI scan `I801
 
 <a id="run"></a>
 
-## 🟩 Run
+## 🟩 Run 💝
 
 - `REPO` — The full path to the `adni-data-pipeline/` repository from Step 0.
 - `ADNI_WORK_DIR` — The full path to the parent of the Step 2 output folder. For `/path/to/adni-work/Step02_dicom-to-nifti/`, use `/path/to/adni-work`.
