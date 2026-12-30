@@ -100,7 +100,7 @@ def test_merge_repeated_participant_and_shared_t1(tmp_path):
     assert len(list((dest / '03-imaging/results' / SUBJECT).glob('*/output.tsv'))) == 2
     for n, source in enumerate(sources, 1):
         record = dest / 'archive-records' / f'batch-{n:04d}' / SUBJECT
-        for name in (mapping_path, 'metadata/batch_metadata.json', 'evidence/notes.json'):
+        for name in (f'bids/sourcedata/{SUB}.json', 'metadata/batch_metadata.json', 'evidence/notes.json'):
             assert (record / name).read_bytes() == (source.parent / name).read_bytes()
 
 

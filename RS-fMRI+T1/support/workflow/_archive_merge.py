@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 
 from support.pipeline._shared import write
-from support.pipeline._participant_metadata import MAPPING_IGNORE, mapping_path, validate_participant
+from support.pipeline._participant_metadata import MAPPING_IGNORE, mapping_path, session_identity, validate_participant
 from support.pipeline._scan_contract import MAPPING_FIELDS, image_id
 from support.start._derivatives import report_index
 from support.workflow._archive_batch import check_preprocessing
@@ -183,8 +183,11 @@ class Cohort:
             require(sub.startswith('sub-') and ptid(sub) == subject and 'bids/dataset_description.json' in data['files']
                     and any(p.startswith('bids/' + sub + '/') for p in data['files']), 'Incomplete BIDS subject.')
         mapping_name = 'bids/' + mapping_path(sub).as_posix()
+        legacy_name = f'bids/sourcedata/{sub}.json'
+        require(not (mapping_name in self.metadata and legacy_name in self.metadata),
+                'Multiple participant mapping layouts in the same archive.')
         if mapping_name not in self.metadata:
-            mapping_name = f'bids/sourcedata/{sub}.json'
+            mapping_name = legacy_name
         mapped = mapping_name in self.metadata
         if PARTICIPANT_BATCH in self.metadata:
             info = self.metadata[PARTICIPANT_BATCH]
@@ -251,7 +254,7 @@ class Cohort:
             ses = session['SessionID']
             if ses in sessions:
                 # The first batch supplies the canonical visit. All source mappings remain in archive-records.
-                require(dict(session, BatchID=sessions[ses]['BatchID']) == sessions[ses],
+                require(session_identity(session) == session_identity(sessions[ses]),
                         f'Conflicting session metadata: {ses}')
             else:
                 mapping['Sessions'].append(session)
