@@ -25,7 +25,7 @@ Cohort derivatives and reviews → QC and inclusion records.
 
 ## 🟩 [_06_11_cohort_review.py](_06_11_cohort_review.py)
 
-Cohort evidence and reviewed flags → Imaging decisions and clinical eligibility.
+Report EPI–T1w date differences once for the cohort. Combine the flagged scans and visual decisions in the final QC master. Check clinical eligibility for included scans.
 
 <a id="script-06-08"></a>
 

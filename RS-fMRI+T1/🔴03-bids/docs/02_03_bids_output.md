@@ -51,6 +51,6 @@ Each participant has one mapping file, such as `sub-999S0001_mapping.json`. It l
 
 If an EPI has no unique T1w match, open [`Step03_BIDS_❌fail/failed_scans.xlsx`](02_00_prepare_bids.md#review-unmatched-epis-in-excel) beside the BIDS folder. Each row shows one skipped EPI, its nearest T1w candidates, the acquisition dates, the signed gaps in days and the reason. A custom `STEP_NAME="Step03"` gives you `Step03_❌fail/failed_scans.xlsx`.
 
-Step 3 creates this folder only for unmatched EPIs. If every EPI fails to match, Step 3 saves the workbook and stops without publishing BIDS. Otherwise, matched pairs proceed.
+Step 3 creates this folder only for unmatched EPIs. If every EPI fails to match, Step 3 saves the workbook and stops without publishing BIDS. Otherwise, matched pairs proceed. [Step 7](../../🔴07-quality-control/docs/06_00_review_cohort.md#cross-date-pairs) reports successful pairs acquired on different dates.
 
 If a participant is missing from BIDS, check the [Step 2 failure report](../../🔴02-dicom-to-nifti/docs/02_04_convert_dicom.md#review-failed-pairs-in-excel). A single `held` or `missing_dicom` scan excludes all visits for that participant.

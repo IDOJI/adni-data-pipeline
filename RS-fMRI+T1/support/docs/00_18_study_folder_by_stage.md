@@ -190,6 +190,7 @@ Run [Step 7](../../🔴07-quality-control/README.md) in order. Check the cohort 
 
 ```text
 $ADNI_WORK_DIR/Step07_quality-control/
+├── cross-date-pairs.tsv                 # Only if EPI and T1w dates differ
 ├── cohort-iqms/all_IQMs_with_QC_flags_clean.tsv
 ├── postprocessing/<config-id>/
 │   ├── visual_review.tsv                # Enter visual decisions here

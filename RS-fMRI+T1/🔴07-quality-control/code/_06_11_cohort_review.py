@@ -150,12 +150,47 @@ def review_inputs(folder, xcpd):
     return app, qc_pairs(post, app), None
 
 
+def report_cross_dates(folder, identities, events):
+    """Summarize the verified review cohort once, before any imaging exclusions."""
+    from support.workflow._study_archive import check_pair, mapped_row
+
+    rows = []
+    seen = set()
+    for pair, (sub, ses) in identities.items():
+        row = mapped_row(xcpd.load(pair / 'pair_metadata.json'))
+        check_pair(row, row['subject_id'], sub)
+        if row['bids_session_id'] != ses or row['epi_image_id'] in seen:
+            raise ValueError(f'Conflicting or repeated EPI in the review cohort: {sub}/{ses}')
+        seen.add(row['epi_image_id'])
+        if int(row['interval_days']):
+            rows.append(row)
+    rows.sort(key=lambda r: (-abs(int(r['interval_days'])), r['subject_id'], r['epi_date'], r['epi_image_id']))
+    report = folder / 'cross-date-pairs.tsv'
+    if report.is_symlink() or (not rows and report.exists()):
+        raise ValueError(f'Unexpected cross-date report. Check the review folder: {report}')
+    message = f'Different acquisition dates: {len(rows):,}/{len(identities):,} EPI–T1w pairs'
+    if rows:
+        fields = ['subject_id', 'bids_session_id', 'epi_image_id', 'epi_date', 't1_image_id', 't1_date',
+                  'interval_days']
+        stream = StringIO()
+        writer = csv.DictWriter(stream, fieldnames=fields, delimiter='\t', lineterminator='\n',
+                                extrasaction='ignore')
+        writer.writeheader()
+        writer.writerows(rows)
+        fixed_text(report, stream.getvalue())
+        message += f'. See {report}'
+    events.emit('check', message)
+    if events.console is None:
+        print(message)
+
+
 def cohort_iqms(args, folder):
     """Build the two wide metric tables used by the native seeded R fitter."""
     xcpd.inspect_protocol(LAB)
     app, identities, _ = review_inputs(folder, xcpd)
     events = args.events
     events.emit('check', f'✓ Imaging records verified · {len(identities):,} pairs')
+    report_cross_dates(folder, identities, events)
     total = 2 * len(identities)
     completed = 0
     if total:
@@ -316,6 +351,9 @@ def finalize(args, folder):
     xcpd.inspect_protocol(LAB)
     app, identities, checks = review_inputs(folder, xcpd)
     args.events.emit('check', '✓ Cohort records and MRIQC flags located')
+    if args.mriqc_flags:
+        # Supplied MRIQC flags allow review without running the local iqms action.
+        report_cross_dates(folder, identities, args.events)
     args.events.emit('work', 'Checking phase encoding, Euler metrics and visual review')
     review_cohort(app, flags, folder / 'finalization.json', preview=preview, allow_pending=args.allow_pending,
                   checks=checks if checks is not None else phase_checks(imaging_path(args.study), identities),
