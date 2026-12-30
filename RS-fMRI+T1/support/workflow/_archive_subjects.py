@@ -86,10 +86,12 @@ def validate_sidecars(participant, metadata):
                     and record.get('phase_encoding_direction') == recorded_value(bold.get('PhaseEncodingDirection')),
                     f'Step 4B image record differs from the BIDS session: {name}')
             require(record.get('epi_correction') in ('on', 'off'), f'Invalid EPI correction setting: {name}')
+            timing = record.get('slice_timing_correction', 'on')
+            require(timing in ('on', 'off'), f'Invalid slice timing correction setting: {name}')
             if record.get('decision') == 'skipped':
                 require(record.get('sdc') is None and record.get('reason'), f'Invalid skip record: {name}')
             else:
                 correction = record['epi_correction'] == 'on' and bold.get('PhaseEncodingDirection')
-                require(record.get('decision') == 'preprocess' and bold.get('SliceTiming')
+                require(record.get('decision') == 'preprocess' and (timing == 'off' or bold.get('SliceTiming'))
                         and record.get('sdc') == ('syn' if correction else 'none'),
                         f'Step 4B correction decision differs from the BOLD metadata: {name}')

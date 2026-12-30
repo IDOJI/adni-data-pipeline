@@ -4,6 +4,7 @@
 
 ## 🟩 Plan or resume a study
 
+- [Choose Step 4B run options and preview a batch](03_11_run_options.md)
 - [Check inputs, resume a study or clean up work files](03_00_preprocess.md)
 - [Set resource limits and trace the scripts behind each workflow](03_12_script_reference.md)
 - [Choose between surface and volume outputs](03_03_choose_fmriprep_profile.md)

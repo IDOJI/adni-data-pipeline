@@ -38,6 +38,8 @@ def check_runtime(cfg, plan):
         raise ValueError('Configuration does not match the verified EPI/T1 pairing')
     if 'sdc' in plan and (case.get('sdc') != plan['sdc'] or cfg.get('epi_correction') != plan['epi_correction']):
         raise ValueError('Runtime EPI correction differs from the Step 3 input list.')
+    if 'sdc' in plan and cfg.get('slice_timing_correction', 'on') != plan.get('slice_timing_correction', 'on'):
+        raise ValueError('Runtime slice timing correction differs from the Step 3 input list.')
     manifest = binding.read_json(Path(cfg['source_bids']).parent / 'isolated-inputs.json')
     if cfg.get('execution_session_scheme') != manifest.get('execution_session_scheme'):
         raise ValueError('Execution session scheme differs from the isolated inputs')
@@ -79,6 +81,8 @@ def prepare(receipt, epi_key, base, template):
     if 'sdc' in plan:
         if cfg.get('epi_correction', 'on') != plan['epi_correction']:
             raise ValueError('EPI correction differs from the Step 3 input list.')
+        if cfg.get('slice_timing_correction', 'on') != plan.get('slice_timing_correction', 'on'):
+            raise ValueError('Slice timing correction differs from the Step 3 input list.')
         cfg['epi_correction'] = plan['epi_correction']
     mod = backend()
     sub, ses = plan['subject'], execution_session(plan)

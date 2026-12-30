@@ -48,10 +48,14 @@ def _scan(root, participant, session, role):
     return record, meta
 
 
-def step3_inputs(dataset, keys, correction):
+def step3_inputs(dataset, keys, correction, timing='on'):
     """Use the exact sessions listed in Step 3, including separate copies of a shared T1w."""
     if correction not in ('on', 'off'):
         raise ValueError('Choose on or off for EPI correction.')
+    # An older saved input list implicitly required timing. Preserve its image hashes on retry.
+    if timing not in ('on', 'off', None):
+        raise ValueError('Choose on or off for slice timing correction.')
+    timing_setting = {} if timing is None else {'slice_timing_correction': timing}
     root = Path(dataset).expanduser().resolve()
     description = root / 'dataset_description.json'
     if description.resolve() != description or not description.is_file():
@@ -93,9 +97,9 @@ def step3_inputs(dataset, keys, correction):
             image = dict(identity, batch_id=session['BatchID'], date=date, t1_date=t1['StudyDate'],
                          bold_json_sha256=bold['JSON_SHA256'], slice_timing=recorded_value(meta.get('SliceTiming')),
                          phase_encoding_direction=recorded_value(direction), epi_correction=correction,
-                         decision='skipped', sdc=None, reason=None)
+                         decision='skipped', sdc=None, reason=None, **timing_setting)
             images[f'I{iid}.json'] = image
-            if meta.get('SliceTiming') in (None, []):
+            if timing != 'off' and meta.get('SliceTiming') in (None, []):
                 image['reason'] = 'Missing SliceTiming'
                 skipped.append(dict(identity, reason=image['reason'], bold_json=bold_json))
                 continue
@@ -104,7 +108,8 @@ def step3_inputs(dataset, keys, correction):
                 if resident_sha(scan['BIDS_NIFTI_PATH']) != scan['NIFTI_SHA256']:
                     raise ValueError(f"Step 3 image differs from its participant mapping: {scan['BIDS_NIFTI_PATH']}")
             try:
-                bound.inspect_header(bold['BIDS_NIFTI_PATH'], meta, 'EPI', require_phase=False)
+                bound.inspect_header(bold['BIDS_NIFTI_PATH'], meta, 'EPI', require_phase=False,
+                                     require_timing=timing != 'off')
                 bound.inspect_header(anatomy['BIDS_NIFTI_PATH'], t1_meta, 'T1')
             except (ValueError, nib.filebasedimages.ImageFileError) as exc:
                 image['reason'] = str(exc)
@@ -117,14 +122,14 @@ def step3_inputs(dataset, keys, correction):
             plans.append(dict(identity, date=date, t1_date=t1['StudyDate'], session_scheme='image_ids',
                               phase=phases.get(iid) or 'unknown', epi=bold, t1=anatomy, mapping=path.stem,
                               phase_encoding_direction=direction, epi_correction=correction, sdc=sdc, preprocessing_ready=True,
-                              analysis_ready=False))
+                              analysis_ready=False, **timing_setting))
     if not seen or (keys is not None and (not keys or not keys <= seen)):
         raise ValueError('Empty or unknown EPI keys in the Step 3 selection.')
     files = {name: json.dumps(image, indent=2, sort_keys=True, allow_nan=False) + '\n'
              for name, image in images.items()}
     hashes = {name: sha256(content.encode()).hexdigest() for name, content in files.items()}
     record = dict(version=VERSION, bids_root=str(root), inputs=inputs, epi_correction=correction,
-                  plans=plans, skipped=skipped, image_records=hashes)
+                  plans=plans, skipped=skipped, image_records=hashes, **timing_setting)
     return record, files
 
 
@@ -170,6 +175,8 @@ def verified_plans(receipt, keys=None):
             raise ValueError('EPI key is missing from the Step 3 input list.')
     for plan in plans:
         bound._check_pair(plan, paired=True)
+        if plan.get('slice_timing_correction', 'on') != record.get('slice_timing_correction', 'on'):
+            raise ValueError('Slice timing correction differs from the Step 3 input list.')
         if plan['epi_correction'] != record['epi_correction']:
             raise ValueError('EPI correction differs from the Step 3 input list.')
     return record, plans

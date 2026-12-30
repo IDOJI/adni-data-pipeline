@@ -69,7 +69,7 @@ def load_expected(paths):
     return expected
 
 
-def inspect_header(path, meta, modality, *, require_phase=True):
+def inspect_header(path, meta, modality, *, require_phase=True, require_timing=True):
     img = nib.load(path)
     shape = img.shape
     if len(shape) != (4 if modality == 'EPI' else 3) or any(n < 1 for n in shape):
@@ -82,8 +82,9 @@ def inspect_header(path, meta, modality, *, require_phase=True):
             raise ValueError('Invalid JSON RepetitionTime')
         if img.header.get_xyzt_units()[1] != 'sec' or not np.isclose(tr, img.header.get_zooms()[3], atol=1e-5, rtol=0):
             raise ValueError('NIfTI/JSON TR or units mismatch')
-        direction = scanner.slice_direction(img.header, meta, require_phase=require_phase)
-        scanner.verify_slice_timing(shape, meta, direction)
+        direction = scanner.slice_direction(img.header, meta, require_phase=require_phase, require_slice=require_timing)
+        if require_timing:
+            scanner.verify_slice_timing(shape, meta, direction)
     return 'x'.join(map(str, shape))
 
 

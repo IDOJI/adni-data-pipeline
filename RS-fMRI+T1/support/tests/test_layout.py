@@ -157,7 +157,6 @@ def test_stage_readme_is_a_complete_default_route(stage):
     # Copying the sequence must retain both paths even in the next stage.
     blocks = re.findall(r'```sh\n(.*?)\n```', run, re.S)
     cleanup = {
-        '🔴04-preprocessing-fMRIPrep/b-preprocessing': ('--cleanup-fmriprep-work', '03_00_preprocess.md'),
         '🔴05-postprocessing-XCP-D': ('--cleanup-xcpd-work', '04_00_postprocess.md'),
     }
     expected_blocks = 2 if stage in cleanup else {'🔴06-archive-merge': 3, '🔴07-quality-control': 3, '🔴09-harmonization': 2}.get(stage, 1)
@@ -245,6 +244,32 @@ def test_stage_readme_is_a_complete_default_route(stage):
         assert 'MatchedFMRIImageID' in output and 'MatchedT1ImageID' in output
         assert all(key in output for key in ('ADNISubjectID', 'ImageID', 'StudyDate', 'TaskName'))
         assert 'binding' not in page.lower() and 'conversion-audit.tsv' not in output
+    elif stage == '🔴04-preprocessing-fMRIPrep/b-preprocessing':
+        assert 'MRIQC' in purpose and 'fMRIPrep' in purpose and 'Step 3' in inputs
+        command = blocks[0]
+        assert command.count('/.venv/bin/python') == 1
+        assert f'/{stage}/code/{STAGES[stage]}"' in command
+        docs = ROOT / stage / 'docs'
+        assert 'docs/03_11_run_options.md' in run and 'docs/03_00_preprocess.md#cleanup-work' in run
+        assert 'docs/03_00_preprocess.md#correction-table' in run
+        corrections = (docs / '03_00_preprocess.md').read_text()
+        assert all(term in corrections for term in ('--epi-correction on', '--epi-correction off', 'SliceTiming',
+                                                     'Preprocessing Skipped', 'EPI Correction Skipped'))
+        assert run.index('permanently deletes') < run.index(command)
+        assert f'PREVIOUS_STEP="{STEP_DEFAULTS["Step03"]}"' in command.splitlines()
+        assert '  set -- "$@" --bids "$ADNI_WORK_DIR/$PREVIOUS_STEP"' in command.splitlines()
+        assert '  set -- "$@" --step-dir "$ADNI_WORK_DIR/$STEP_NAME"' in command.splitlines()
+        assert '"$ADNI_WORK_DIR" "$@"' in command.splitlines()[-2]
+        help_text = subprocess.check_output([sys.executable, '-B', ROOT / stage / 'code' / STAGES[stage],
+                                             '--help'], text=True)
+        options = set(re.findall(r'--[a-z][a-z-]*', help_text))
+        assert options == set(re.findall(r'--[a-z][a-z-]*', command))
+        guide = (docs / '03_11_run_options.md').read_text()
+        assert options == set(re.findall(r'--[a-z][a-z-]*', guide))
+        assert options == set(re.findall(r'^- .*?`(--[a-z][a-z-]*)` — .+', run, re.M))
+        assert options - {'--bids', '--step-dir'} == set(re.findall(r'^  # set -- "\$@" (--[a-z][a-z-]*)', command, re.M))
+        active = '\n'.join(line for line in command.splitlines() if not line.lstrip().startswith('#'))
+        assert set(re.findall(r'--[a-z][a-z-]*', active)) == {'--bids', '--step-dir'}
     elif stage == '🔴04-preprocessing-fMRIPrep/a-preparation' or stage in cleanup:
         assert blocks[0].count('/.venv/bin/python') == 1
         assert f'/{stage}/code/{STAGES[stage]}"' in blocks[0]
@@ -253,9 +278,6 @@ def test_stage_readme_is_a_complete_default_route(stage):
             assert 'PREPROCESSING_READY=True' in output and '07.binding-receipt.json' in output
             assert '### 🟨 ' in output
         else:
-            if stage == '🔴04-preprocessing-fMRIPrep/b-preprocessing':
-                assert 'MRIQC' in purpose and 'fMRIPrep' in purpose and 'Step 3' in inputs
-                assert all(flag in run for flag in ('--epi-correction on', '--epi-correction off', 'SliceTiming'))
             option, guide = cleanup[stage]
             assert run.count('### 🟨 ') == 2
             assert '--cleanup' not in blocks[0] and blocks[1] == f'{blocks[0]} {option}'

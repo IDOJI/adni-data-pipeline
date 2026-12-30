@@ -258,9 +258,12 @@ def command(cfg, stage, case, image):
         sdc = case.get("sdc", "none" if cfg.get("epi_correction") == "off" else "syn")
         if sdc not in ("syn", "none"):
             raise ValueError("Invalid EPI distortion correction method")
+        ignore = ["fieldmaps"]
+        if cfg.get("slice_timing_correction") == "off":
+            ignore.append("slicetiming")
         correction = ["--force", "syn-sdc", "--use-syn-sdc", "error"] if sdc == "syn" else []
         args += ["--task-id", "rest", "--subject-anatomical-reference", "sessionwise",
-                 "--ignore", "fieldmaps", *correction,
+                 "--ignore", *ignore, *correction,
                  "--output-spaces", *cfg["output_spaces"], "--cifti-output", "91k",
                  "--fs-license-file", "/license.txt", "--fs-subjects-dir", "/fsdir",
                  "--mem-mb", str(r["workflow_memory_mb"]), "--random-seed", str(cfg["random_seed"]),

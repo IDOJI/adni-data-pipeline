@@ -124,7 +124,7 @@ $ADNI_WORK_DIR/Step04A_preparation/binding/
 
 ## 🟩 Step 4B · Preprocess Step 3 pairs
 
-Step 4B uses matching Step 4A plans when available. Each plan points to the Step 3 images and the appropriate JSON files. Without Step 4A, Step 4B reads the Step 3 participant mappings and sidecars directly. The [preprocessing guide](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_00_preprocess.md#epi-correction) explains the slice timing checks and EPI correction setting.
+Step 4B uses matching Step 4A plans when available. Each plan points to the Step 3 images and the appropriate JSON files. Without Step 4A, Step 4B reads the Step 3 participant mappings and sidecars directly. The [preprocessing guide](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_00_preprocess.md#epi-correction) explains both correction settings. [`Step04B_preprocessing-fMRIPrep_❌fail/failed_scans.xlsx`](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_00_preprocess.md#missing-metadata-report) separates pairs skipped for missing slice timing from sessions that continue without EPI correction. Only enabled corrections can produce entries.
 
 The participant report in `Step04B_preprocessing-fMRIPrep/derivatives/fmriprep/` links to the individual session reports. Step 4B retains the per-pair MRIQC results and validation records under `Step04B_preprocessing-fMRIPrep/cases/`.
 

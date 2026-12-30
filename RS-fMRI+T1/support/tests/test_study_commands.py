@@ -1167,11 +1167,20 @@ def test_step4b_metadata_record_values():
         assert recorded_value([0, value]) is None
 
 
-@pytest.mark.parametrize('option,expected', [([], ['syn', 'none']), (['--epi-correction', 'off'], ['none', 'none'])])
-def test_preprocess_step3_only(tmp_path, imaging, monkeypatch, capsys, option, expected):
+@pytest.mark.parametrize('timing', ['on', 'off'])
+@pytest.mark.parametrize('epi', ['on', 'off'])
+def test_preprocess_step3_only(tmp_path, imaging, monkeypatch, capsys, timing, epi):
     import nibabel as nib
     import numpy as np
 
+    from openpyxl import load_workbook
+
+    option = [] if epi == 'on' else ['--epi-correction', 'off']
+    if timing == 'off':
+        option.extend(['--slice-timing-correction', 'off'])
+    expected = ['syn' if epi == 'on' else 'none', 'none']
+    if timing == 'off':
+        expected.append('none')
     study = tmp_path / 'study with spaces'
     original = tmp_path / 'original'
     make_existing_original(tmp_path, original)
@@ -1183,10 +1192,13 @@ def test_preprocess_step3_only(tmp_path, imaging, monkeypatch, capsys, option, e
         fields = dict(meta, SeriesInstanceUID='1.2.' + iid)
         if missing:
             del fields[missing]
+        if iid == '202':
+            del fields['PhaseEncodingDirection']
         path.write_text(json.dumps(fields))
         image = nib.Nifti1Image(np.zeros((4, 4, 56, 160), dtype=np.float32), np.eye(4))
         image.header.set_xyzt_units('mm', 'sec')
-        image.header.set_dim_info(slice=2)
+        if iid != '202':
+            image.header.set_dim_info(slice=2)
         image.header.set_zooms((1, 1, 3, 3))
         nib.save(image, path.with_suffix('.nii.gz'))
     study.mkdir()
@@ -1198,12 +1210,12 @@ def test_preprocess_step3_only(tmp_path, imaging, monkeypatch, capsys, option, e
     entry = LAB / '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/03_00_preprocess.py'
     folder = study / 'Step04B_preprocessing-fMRIPrep'
     batch = imaging.template('local_batch.seeded.example.json')
-    images = dict(zip(batch['preprocessing_template']['images'].values(), batch['pinned_images'].values()))
+    digests = dict(zip(batch['preprocessing_template']['images'].values(), batch['pinned_images'].values()))
     monkeypatch.setattr(imaging, 'ensure_docker_ready', lambda: None)
     monkeypatch.setattr(imaging, 'allocate_stage', lambda *a, **kw: dict(
         memory_gib_per_job=8, cpus_per_job=2, concurrent_jobs=1))
     backend = imaging.gate.backend()
-    monkeypatch.setattr(backend, 'image_record', lambda tag: dict(resolved=images[tag]))
+    monkeypatch.setattr(backend, 'image_record', lambda tag: dict(resolved=digests[tag]))
     monkeypatch.setattr(imaging.gate, 'backend', lambda: backend)
     # Exercise the real acquisition checks without requiring a deployed Git revision or Docker.
     monkeypatch.setitem(backend.intake.__globals__, 'inspect_protocol', lambda root: {'upstream_commit': 'synthetic'})
@@ -1227,37 +1239,77 @@ def test_preprocess_step3_only(tmp_path, imaging, monkeypatch, capsys, option, e
     monkeypatch.setattr(imaging, 'verified_handoff', lambda folder: {'pairs': []})
     monkeypatch.setattr(sys, 'argv', [str(entry), str(study), *option])
     runpy.run_path(str(entry), run_name='__main__')
-    assert 'Missing SliceTiming' in capsys.readouterr().err
+    assert ('Missing SliceTiming' in capsys.readouterr().err) == (timing == 'on')
+    report = study / (folder.name + '_❌fail') / 'failed_scans.xlsx'
+    if timing == epi == 'off':
+        assert not report.parent.exists()
+    else:
+        book = load_workbook(report)
+        assert book.sheetnames == ['Preprocessing Skipped', 'EPI Correction Skipped']
+        full, partial = book.worksheets
+        assert [row[1] for row in list(full.values)[1:]] == (['I202'] if timing == 'on' else [])
+        missed = ['I201'] + (['I202'] if timing == 'off' else [])
+        assert [row[1] for row in list(partial.values)[1:]] == (missed if epi == 'on' else [])
+        for sheet, reason in zip(book.worksheets, ('Missing SliceTiming', 'Missing PhaseEncodingDirection')):
+            assert sheet.freeze_panes == 'A2' and sheet.auto_filter.ref == sheet.dimensions
+            for row in list(sheet.values)[1:]:
+                assert (row[0], row[3], row[5], row[6]) == ('999_S_9999', 'I100', study.name, reason)
+        book.close()
     record = json.loads((folder / 'step3-inputs.json').read_text())
-    assert [p['epi_image_id'] for p in record['plans']] == ['200', '201']
+    assert record['slice_timing_correction'] == timing
+    assert [p['epi_image_id'] for p in record['plans']] == ['200', '201', '202'][:len(expected)]
     assert [p['sdc'] for p in record['plans']] == expected
-    assert [p['epi_image_id'] for p in record['skipped']] == ['202']
+    assert [p['epi_image_id'] for p in record['skipped']] == (['202'] if timing == 'on' else [])
     images = folder / 'images'
     assert {p.name: sha(p) for p in images.glob('*.json')} == record['image_records']
-    first, second, skipped = [json.loads((images / f'I{iid}.json').read_text()) for iid in (200, 201, 202)]
-    assert [first['sdc'], second['sdc']] == expected
+    first, second, third = [json.loads((images / f'I{iid}.json').read_text()) for iid in (200, 201, 202)]
+    assert [first['sdc'], second['sdc']] == expected[:2]
     assert first['batch_id'] == study.name and first['t1_image_id'] == '100'
     assert first['slice_timing'] == meta['SliceTiming'] and first['phase_encoding_direction'] == 'j'
-    assert second['reason'] == ('EPI correction disabled' if option else 'Missing PhaseEncodingDirection')
-    assert skipped['decision'] == 'skipped' and skipped['reason'] == 'Missing SliceTiming'
-    assert skipped['sdc'] is None and skipped['slice_timing'] is None
-    assert not (folder / 'cases/I202').exists()
+    assert second['reason'] == ('EPI correction disabled' if epi == 'off' else 'Missing PhaseEncodingDirection')
+    assert third['slice_timing_correction'] == timing and third['slice_timing'] is None
+    from support.workflow._archive_subjects import validate_sidecars
+    mapping, = dataset.glob('sub-*/*_mapping.json')
+    metadata = {'bids/' + str(p.relative_to(dataset)): json.loads(p.read_text())
+                for p in dataset.glob('sub-*/ses-*/*/*.json')}
+    metadata.update({'03-imaging/images/' + p.name: json.loads(p.read_text()) for p in images.glob('*.json')})
+    validate_sidecars(json.loads(mapping.read_text()), metadata)
+    if timing == 'on':
+        assert third['decision'] == 'skipped' and third['reason'] == 'Missing SliceTiming'
+        assert third['sdc'] is None and not (folder / 'cases/I202').exists()
+    else:
+        assert third['decision'] == 'preprocess' and third['sdc'] == 'none'
     assert not (study / 'Step04A_preparation').exists()
     assert all(sha(p) == digest for p, digest in baseline.items())
-    assert len(commands) == 2
+    assert len(commands) == len(expected)
     for cmd, method in zip(commands, expected):
+        assert ('slicetiming' in cmd) == (timing == 'off')
         assert cmd[cmd.index('--ignore') + 1] == 'fieldmaps'
         assert ('--use-syn-sdc' in cmd) == ('syn-sdc' in cmd) == (method == 'syn')
-    assert len(common.cohort_inputs(folder)[1]) == 2
+    assert len(common.cohort_inputs(folder)[1]) == len(expected)
     assert common.phase_checks(folder, {folder: ('sub-999S9999', 'ses-EPII201T1I100')})[
         'sub-999S9999', 'ses-EPII201T1I100'][2]['phase_qc_status'] == 'not_comparable'
+    # Retry without options. The same report covers the full original selection, including excluded images.
+    before = sha(report) if report.exists() else None
+    monkeypatch.setattr(imaging, 'run_jobs', lambda *args, **kwargs: None)
+    monkeypatch.setattr(sys, 'argv', [str(entry), str(study)])
+    runpy.run_path(str(entry), run_name='__main__')
+    assert (sha(report) if report.exists() else None) == before
     config_path = folder / 'cases/I201/pair/verified-config.yaml'
     config = yaml.safe_load(config_path.read_text())
+    opposite_timing = 'off' if timing == 'on' else 'on'
+    monkeypatch.setattr(sys, 'argv', [str(entry), str(study), '--slice-timing-correction', opposite_timing, '--dry-run'])
+    with pytest.raises(SystemExit):
+        runpy.run_path(str(entry), run_name='__main__')
+    assert 'Slice timing correction differs' in capsys.readouterr().err
+    config_path.write_text(yaml.safe_dump(dict(config, slice_timing_correction=opposite_timing)))
+    with pytest.raises(ValueError, match='Runtime slice timing correction differs'):
+        imaging.gate.dispatch(config_path, 'check')
     config['runs'][0]['sdc'] = 'syn'
     config_path.write_text(yaml.safe_dump(config))
     with pytest.raises(ValueError, match='Runtime EPI correction differs'):
         imaging.gate.dispatch(config_path, 'check')
-    opposite = 'on' if option else 'off'
+    opposite = 'on' if epi == 'off' else 'off'
     monkeypatch.setattr(sys, 'argv', [str(entry), str(study), '--epi-correction', opposite, '--dry-run'])
     with pytest.raises(SystemExit):
         runpy.run_path(str(entry), run_name='__main__')
@@ -1285,13 +1337,42 @@ def test_all_missing_slice_timing_skips_before_docker(tmp_path):
     cli('🔴03-bids/code/02_00_prepare_bids.py', study)
     command = '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/03_00_preprocess.py'
     folder = study / 'Step04B_preprocessing-fMRIPrep'
+    report = study / (folder.name + '_❌fail') / 'failed_scans.xlsx'
     preview = cli(command, study / STEP3_DIR, '--dry-run')
-    assert 'Missing SliceTiming' in preview.stderr and not folder.exists()
+    assert 'Missing SliceTiming' in preview.stderr and not folder.exists() and not report.parent.exists()
     result = cli(command, study)
     assert '0 ready' in result.stdout and '1 skipped' in result.stdout
     assert not (folder / 'cohort.json').exists() and not (folder / 'cases').exists()
     assert json.loads((folder / 'step3-inputs.json').read_text())['skipped'][0]['reason'] == 'Missing SliceTiming'
     assert json.loads((folder / 'images/I200.json').read_text())['decision'] == 'skipped'
+    digest = sha(report)
+    cli(command, study)
+    assert sha(report) == digest
+    report.unlink()
+    cli(command, study)
+    assert report.exists()
+
+
+@pytest.mark.parametrize('times', [[], [0.5]])
+def test_step4b_report_uses_custom_folder_only_for_missing_timing(tmp_path, times):
+    study = tmp_path / 'study'
+    original = study / STEP2_DIR
+    make_existing_original(tmp_path, original)
+    bold, = original.glob('*/EPI/*.json')
+    meta = json.loads(bold.read_text())
+    meta['SliceTiming'] = times
+    del meta['PhaseEncodingDirection']
+    bold.write_text(json.dumps(meta))
+    cli('🔴03-bids/code/02_00_prepare_bids.py', study)
+    command = '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/03_00_preprocess.py'
+    cli(command, study, '--step-dir', study / 'custom')
+    report = study / 'custom_❌fail' / 'failed_scans.xlsx'
+    if times:
+        assert not report.parent.exists()
+        assert 'SliceTiming count/type mismatch' in (study / 'custom/images/I200.json').read_text()
+    else:
+        assert report.is_file()
+        assert not (study / 'Step04B_preprocessing-fMRIPrep_❌fail').exists()
 
 
 @pytest.mark.parametrize('invalid', [False, True])
@@ -1405,7 +1486,7 @@ def test_bind_reports_unsigned_epi_and_restores_matched_mayo_direction(tmp_path,
     folder.mkdir()
     receipt = study / '02-bids/binding/07.binding-receipt.json'
     args = SimpleNamespace(study=study, bids=study / 'bids', binding=None, pairs=None)
-    chosen, ready, record, _ = imaging.preprocessing_inputs(args, folder, {}, 'on')
+    chosen, ready, record, _ = imaging.preprocessing_inputs(args, folder, {}, 'on', 'on')
     assert chosen == receipt and ready == plans and record is None
     imaging.settings(folder / 'cohort.json', dict(receipt=receipt, sha256=sha(receipt), epi_keys=[plans[0]['epi_key']]))
     key = 'sub-999S9999', 'ses-EPII200T1I100'
@@ -1424,7 +1505,7 @@ def test_bind_reports_unsigned_epi_and_restores_matched_mayo_direction(tmp_path,
             saved = path.read_bytes()
             path.write_bytes(saved + b'\n')
             with pytest.raises(ValueError, match='changed'):
-                imaging.preprocessing_inputs(args, folder, {}, 'on')
+                imaging.preprocessing_inputs(args, folder, {}, 'on', 'on')
             assert 'changed' in cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study, success=False).stderr.lower()
             path.write_bytes(saved)
         assert 'Verified pairs: 1' in cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study).stdout
@@ -1739,7 +1820,7 @@ def test_named_dataset_only_uses_per_scan_metadata(tmp_path, imaging, monkeypatc
     assert plans == imaging.cohort_plans(receipt, None) == imaging.cohort_plans(older, None)
     args = SimpleNamespace(study=study, bids=dataset, binding=None, pairs=None)
     folder = study / 'Step04B_preprocessing-fMRIPrep'
-    assert imaging.preprocessing_inputs(args, folder, {}, 'on')[:2] == (receipt, plans)
+    assert imaging.preprocessing_inputs(args, folder, {}, 'on', 'on')[:2] == (receipt, plans)
     with pytest.raises(ValueError, match='No Step 4A receipt matches'):
         common.preparation_receipt(study, tmp_path / 'different dataset')
     (study / 'license.txt').touch()
@@ -1750,11 +1831,11 @@ def test_named_dataset_only_uses_per_scan_metadata(tmp_path, imaging, monkeypatc
     assert str(receipt) in capsys.readouterr().out and not folder.exists()
     cli(prepare, study, '--binding-dir', study / 'Second preparation')
     with pytest.raises(ValueError, match='Multiple Step 4A receipts.*--binding'):
-        imaging.preprocessing_inputs(args, folder, {}, 'on')
+        imaging.preprocessing_inputs(args, folder, {}, 'on', 'on')
     prior = dict(receipt=str(receipt), sha256=sha(receipt), epi_keys=[plans[0]['epi_key']])
-    assert imaging.preprocessing_inputs(args, folder, prior, 'on')[:2] == (receipt, plans)
+    assert imaging.preprocessing_inputs(args, folder, prior, 'on', 'on')[:2] == (receipt, plans)
     args.binding = receipt
-    assert imaging.preprocessing_inputs(args, folder, {}, 'on')[:2] == (receipt, plans)
+    assert imaging.preprocessing_inputs(args, folder, {}, 'on', 'on')[:2] == (receipt, plans)
     sidecar, = dataset.glob('sub-*/ses-*/func/*_task-rest_bold.json')
     sidecar.write_text('{}')
     with pytest.raises(ValueError, match='changed'):
