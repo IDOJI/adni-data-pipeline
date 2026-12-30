@@ -14,9 +14,9 @@ def capture(folder, people, shared, datasets, prepared):
     """Check native receipts on the source host before recording portable evidence."""
     from support.start import _imaging as imaging
     from support.pipeline import _xcpd_review as xcpd
-    from support.start._step_paths import step_path
+    from support.start._step_paths import processing_path, processing_study
 
-    post = step_path(folder.parent, 'Step05')
+    post = processing_path(processing_study(folder), 'Step05')
     app = xcpd.XcpdReview.completed_study(post / 'xcpd.json')
     identities = imaging.qc_pairs(post, app)
     checks = imaging.phase_checks(folder, identities)
@@ -37,10 +37,7 @@ def capture(folder, people, shared, datasets, prepared):
         shared.expected['evidence/03-imaging/cohort.json'] = handoff['cohort_sha256']
     _, plans = imaging.cohort_inputs(folder)
     bound = {p['epi_image_id']: p for p in plans}
-    excluded = {'root', 'work_root', 'repo', 'preprocessing_root', 'fmriprep_root', 'templateflow', 'license', 'resources',
-                '_config_id', 'run_id', 'mriqc_flags_file'}
-    shared.meta['policy'] = {k: v for k, v in app.cfg.items() if k not in excluded}
-    shared.meta['policy']['resources'] = {'omp_nthreads': app.cfg['resources']['omp_nthreads']}
+    shared.meta['policy'] = portable_policy(app.cfg)
     for pair, (sub, ses) in identities.items():
         subject = pair.parent.name
         data = people[subject].meta
@@ -108,17 +105,118 @@ def check_evidence(pair, ready):
                 f'Changed completion evidence: {relative}')
 
 
-def check_policies(groups):
+def portable_policy(cfg):
+    """Keep the scientific settings and omit machine-specific paths and quotas."""
+    excluded = {'root', 'work_root', 'repo', 'preprocessing_root', 'fmriprep_root', 'templateflow', 'license', 'resources',
+                '_config_id', 'run_id', 'mriqc_flags_file'}
+    policy = {k: v for k, v in cfg.items() if k not in excluded}
+    policy['resources'] = {'omp_nthreads': cfg['resources']['omp_nthreads']}
+    return policy
+
+
+def held_participant(data, metadata):
+    """Preserve documented holds without interpreting missing results as completed work."""
+    pre = metadata.get('evidence/Step04B/subject.json')
+    if not pre:
+        return False
+    subject = data['subject']
+    require(pre['version'] == 1 and pre['subject'] == subject and pre['step'] == 'Step04B',
+            'Invalid Step 4B participant record.')
+    mapping = {r['bids_session_id'][4:]: (r['epi_image_id'][1:], r['t1_image_id'][1:]) for r in data['pairs']}
+    decisions = {}
+    for row in pre['sessions']:
+        session = row['session']
+        require(session not in decisions and mapping.get(session) == (row['epi_image_id'], row['t1_image_id']),
+                'Step 4B participant decisions differ from the mapped scans.')
+        require(row['status'] in ('published', 'held', 'skipped'), 'Invalid Step 4B decision.')
+        decisions[session] = row['status']
+    for name, expected in pre['files_sha256'].items():
+        if name.startswith('images/'):
+            path = '03-imaging/' + checked(name)
+        else:
+            parts = checked(name).split('/', 2)
+            require(len(parts) == 3 and parts[0] == 'sessions' and decisions.get(parts[1]) == 'published',
+                    'Unpublished Step 4B session file.')
+            if not parts[1].startswith('EPII'):
+                continue  # Historical pairs use separate execution and storage labels.
+            path = f'03-imaging/results/{subject}/{parts[1]}/{parts[2]}'
+        require(data['files'].get(path, {}).get('sha256') == expected, 'Changed Step 4B participant file.')
+    if data['review']:
+        require({s for s, status in decisions.items() if status == 'published'} == {r['pair'] for r in data['review']},
+                'Step 4B participant sessions differ from the review.')
+    if not decisions or not all(status in ('skipped', 'held') for status in decisions.values()):
+        return False
+    require(not data['review'] and 'evidence/Step05/subject.json' not in data['files']
+            and not any(name.startswith('03-imaging/results/') for name in data['files']),
+            'Held participant has unexpected imaging results.')
+    return decisions.keys() == mapping.keys()
+
+
+def participant_policy(data, metadata):
+    """Accept a review only when its original completion evidence travels with the participant."""
+    from support.pipeline._xcpd_contract import digest as config_digest, run_key
+    from support.pipeline._xcpd_review import validate_qc_policy
+
+    policy = data['processing']['ProcessingSettings']['XCPD']
+    if not policy:
+        require(not data['review'], 'Missing processing policy for reviewed sessions.')
+        return None
+    validate_qc_policy(policy)
+    files = data['files']
+    subject = data['subject']
+    pairs = {name.removesuffix('/pair_metadata.json') for name in files
+             if name.startswith('03-imaging/results/') and name.endswith('/pair_metadata.json')}
+    require(pairs and pairs == {f"03-imaging/results/{subject}/{r['pair']}" for r in data['review']},
+            'Incomplete participant review inventory.')
+    runs = []
+    for item in data['review']:
+        cid = item['source_config_id']
+        require(re.fullmatch(r'[\w.-]+', cid) and cid not in ('.', '..'), 'Invalid source configuration.')
+        pair = f"03-imaging/results/{subject}/{item['pair']}"
+        stage = f'{pair}/s10/{cid}'
+        receipt = stage + '/archive_ready.json'
+        require(receipt in files and files[receipt]['sha256'] == item['receipt_sha256'],
+                'Missing or changed participant completion receipt.')
+        ready = metadata[receipt]
+        require(ready['config_id'] == cid and ready['subject'] == data['bids_subject'][4:]
+                and ready['status'] == 'postprocessing_complete_final_QC_pending' and ready['runs']
+                and f's10/{cid}/pre_qc.json' in ready['evidence'], 'Invalid archived XCP-D completion receipt.')
+        runs.extend((item['pair'], run_key(row), row['xcpd_status'], item['epi'], item['t1'])
+                    for row in ready['runs'])
+        for name, expected in ready['evidence'].items():
+            rel = pair + '/' + checked(name)
+            require(rel in files and files[rel]['sha256'] == expected, 'Incomplete or changed XCP-D evidence.')
+            if name.endswith('/output_manifest.json'):
+                for output, value in metadata[rel].items():
+                    entry = rel.removesuffix('output_manifest.json') + 'derivatives/' + checked(output)
+                    require(entry in files and files[entry]['sha256'] == value, 'Incomplete XCP-D derivative inventory.')
+        config = metadata.get(stage + '/configuration.json')
+        if config is not None:
+            base = {k: v for k, v in config.items() if k != '_config_id'}
+            require(cid == config['_config_id'] == config['run_id'] + '-' + config_digest(base)[:12]
+                    and portable_policy(config) == policy, 'Archived XCP-D processing policy conflict.')
+        else:
+            require('evidence/Step05/subject.json' not in files, 'Missing XCP-D configuration.')
+    post = metadata.get('evidence/Step05/subject.json')
+    if post is not None:
+        require(post['version'] == 1 and post['step'] == 'Step05' and post['subject'] == subject,
+                'Invalid Step 5 participant record.')
+        recorded = [(row['session'], row['run'], row['status'], str(row['epi_image_id']), str(row['t1_image_id']))
+                    for row in post['sessions']]
+        require(sorted(recorded) == sorted(runs), 'Step 5 participant runs differ from completion receipts.')
+    return policy
+
+
+def check_policies(policies):
     """Verify compatibility even when the caller only checks the ZIPs."""
-    policies = [shared.get('policy') if shared else None for shared, _ in groups]
     known = [p for p in policies if p]
     require(all(p == known[0] for p in known), 'Cannot pool different processing or QC policies.')
     return policies[0] if policies and all(policies) else None
 
 
-def publish(root, groups, subjects):
+def publish(root, policies, subjects):
     """Keep historical or incomplete archives available without inventing processing receipts."""
-    policy = check_policies(groups)
+    policy = check_policies(policies)
     if not policy:
         return 'storage_only'
     records = {}
@@ -158,7 +256,7 @@ def open_review(folder, xcpd, *, review_dir=None):
 
     root = folder.parent
     receipt = json.loads((study_folders(root).metadata / 'archive-merge.json').read_text())
-    require(receipt['imaging_review'] == 'pending_review', 'Storage-only archive. Use completed study sets for Step 7.')
+    require(receipt['imaging_review'] == 'pending_review', 'Storage-only archive. Use verified participant ZIPs with completed processing for Step 7.')
     path = folder / 'merged-review.json'
     require(digest(path) == receipt['review_sha256'], 'Merged review evidence changed.')
     review = json.loads(path.read_text())

@@ -13,8 +13,9 @@ from support.pipeline._participant_metadata import (MAPPING_IGNORE, VERIFICATION
 from support.pipeline._scan_contract import MAPPING_FIELDS, image_id
 from support.start._derivatives import report_index
 from support.workflow._archive_batch import check_preprocessing
+from support.workflow._archive_clinical import ClinicalInputs
 from support.workflow._archive_inputs import merged_inputs, validate_inputs
-from support.workflow._archive_files import (INDEX, SHARED, archives, checked, destination, digest, encoded,
+from support.workflow._archive_files import (INDEX, SHARED, SUBJECT_FORMAT, archives, checked, destination, digest, encoded,
                                              key, require, stream, unpack)
 from support.workflow._archive_subjects import validate_archive_participant, validate_sidecars
 from support.workflow._study_archive import OPTIONAL_BIDS_FILES, check_pair, master, owner, ptid
@@ -25,11 +26,17 @@ VERIFICATION_RECORD = 'evidence/bids/' + VERIFICATION
 DESCRIPTION = 'bids/dataset_description.json'
 
 
+def records_root(batch, data):
+    if data['format'] == SUBJECT_FORMAT:
+        return Path('archive-records') / data['subject'] / batch.replace('batch-', 'source-')
+    return Path('archive-records') / batch / data['subject']
+
+
 def target(batch, data, name):
     subject = data['subject']
     path = Path(name)
     first = path.parts[0]
-    records = Path('archive-records') / batch / subject
+    records = records_root(batch, data)
     if first == 'evidence':
         return records / path
     if name == PARTICIPANT_BATCH:
@@ -53,7 +60,7 @@ def target(batch, data, name):
             require(path.parts[1] == data['bids_subject'], 'Mismatched BIDS subject path.')
     elif first == 'derivatives':
         require(len(path.parts) > 2, 'Invalid derivative path.')
-        if path.parts[2:] == ('dataset_description.json',):
+        if path.parts[2:] in (('dataset_description.json',), ('logs', 'CITATION.md')):
             return records / path
         identity = owner(name)
         require(not identity or identity == subject, 'Mismatched derivative subject path.')
@@ -74,16 +81,19 @@ class Cohort:
         self.output = output
         self.reprocess = reprocess
         self.inputs = []
+        self.clinical = ClinicalInputs()
         self.complete_inputs = True
         self.subjects = {}
         self.images = {}
         self.epis = {}
         self.participants = {}
-        self.batches = {}
+        self.batches = []
         self.metadata = {}
         self.paths = {}
         self.descriptions = {}
-        self.groups = []
+        self.profiles = []
+        self.policies = []
+        self.shared_sets = False
         self.links = {}
         self.report_indexes = {}
 
@@ -125,7 +135,12 @@ class Cohort:
         if not self.reprocess and self.report_records is None:
             self.report_records = self.report_files(data)
         # Verify the same JSON identities in verify mode without extracting scan payloads.
-        json_names = [name for name in names if name in (PARTICIPANT_BATCH, SHARED_BATCH, DESCRIPTION, VERIFICATION_RECORD)
+        json_names = [name for name in names if name in (
+                          PARTICIPANT_BATCH, SHARED_BATCH, DESCRIPTION, VERIFICATION_RECORD,
+                          'evidence/Step04B/subject.json', 'evidence/Step05/subject.json')
+                      or (data['format'] == SUBJECT_FORMAT and name.startswith('03-imaging/results/')
+                          and '/s10/' in name
+                          and name.endswith(('/archive_ready.json', '/configuration.json', '/output_manifest.json')))
                       or (name.startswith(('bids/sourcedata/', 'bids/sub-', '03-imaging/images/'))
                           and name.endswith('.json'))]
         if json_names:
@@ -140,7 +155,7 @@ class Cohort:
             if self.reprocess and not name.startswith('bids/'):
                 continue
             if not self.reprocess and (name in self.report_records or (name, expected) in self.report_copies):
-                rel = Path('archive-records') / batch / data['subject'] / rel
+                rel = records_root(batch, data) / name
             identity = key(rel.as_posix())
             if identity in self.paths:
                 require(self.paths[identity] == (rel, expected), f'Conflicting shared file: {rel}')
@@ -170,12 +185,13 @@ class Cohort:
         for name, link in data.get('links', {}).items():
             rel = target(batch, data, checked(name))
             source = Path(checked(link))
-            require(rel.parts[:2] == source.parts[:2] and rel.parts[:1] == ('derivatives',)
+            require(owner(link) in (None, subject) and rel.parts[:2] == source.parts[:2]
+                    and rel.parts[:1] == ('derivatives',)
                     and rel.parts[2:4] == ('logs', 'reports') and source.parts[2:3] != ('logs',)
                     and len(source.parts) >= 3 and (self.reprocess or self.links.setdefault(rel, source) == source),
                     'Invalid report mirror link.')
         if self.output:
-            path = self.output / 'archive-records' / batch / subject / 'manifest.json'
+            path = self.output / records_root(batch, data) / 'manifest.json'
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(encoded(data))
             for rel in data['files']:
@@ -205,14 +221,25 @@ class Cohort:
         if mapping_name not in self.metadata:
             mapping_name = legacy_name
         mapped = mapping_name in self.metadata
-        if PARTICIPANT_BATCH in self.metadata:
+        standalone = data['format'] == SUBJECT_FORMAT
+        if standalone:
+            from support.workflow._archive_review import held_participant, participant_policy
+            require(PARTICIPANT_BATCH not in self.metadata and 'processing' in data,
+                    'Expected a self-contained participant profile.')
+            info = data['processing']
+            require(not data['review'] or mapped, 'Missing participant mapping for reviewed sessions.')
+            self.profiles.append(info)
+            policy = participant_policy(data, self.metadata)
+            if not held_participant(data, self.metadata):
+                self.policies.append(policy)
+            self.clinical.register(data)
+        elif PARTICIPANT_BATCH in self.metadata:
             info = self.metadata[PARTICIPANT_BATCH]
             require(isinstance(info, dict) and isinstance(info.get('BatchID'), str) and info['BatchID'].strip(),
                     'Missing participant BatchID.')
-            require(self.reprocess or self.batches.setdefault(info['BatchID'], info) == info,
-                    'Conflicting batch metadata.')
+            self.batches.append(info)
         if mapped:
-            require(PARTICIPANT_BATCH in self.metadata, 'Incomplete participant and batch metadata.')
+            require(standalone or PARTICIPANT_BATCH in self.metadata, 'Incomplete participant and batch metadata.')
             participant = self.metadata[mapping_name]
             hashes = {name: entry['sha256'] for name, entry in data['files'].items()}
             validate_archive_participant(data, participant, info, hashes)
@@ -224,7 +251,7 @@ class Cohort:
             raise ValueError(f'Missing participant mapping for Step 4A: {subject}.')
         elif any(name.startswith('03-imaging/images/') for name in data['files']):
             raise ValueError(f'Missing participant mapping for Step 4B image records: {subject}.')
-        if 'step4a' not in data:
+        if 'step4a' not in data and (sub or data['pairs']):
             self.complete_inputs = False
         previous = self.subjects.get(subject)
         if previous:
@@ -306,6 +333,7 @@ class Cohort:
             batch = f'batch-{number:04d}'
             participants = []
             shared = None
+            standalone = []
             batch_info = {}
             descriptions, mappings = {}, {}
             verification = None
@@ -315,6 +343,7 @@ class Cohort:
                 self.report_records = None
                 data = unpack(path, lambda m, names, h, src: self.install(batch, m, names, h, src))
                 self.register(batch, data)
+                standalone.append(data['format'] == SUBJECT_FORMAT)
                 if data['subject'] == SHARED:
                     shared = data
                     shared_info = data['files'].get(SHARED_BATCH, {}).get('sha256')
@@ -340,7 +369,9 @@ class Cohort:
                     events.emit(phase, 'Checking ZIPs', completed=completed, total=total)
                 else:
                     print(f'Verified {path.name} ({len(data["files"])} paths)', flush=True)
+            require(all(standalone) or not any(standalone), 'Do not mix legacy sets with standalone ZIPs.')
             if shared:
+                self.shared_sets = True
                 require(sorted(participants) == shared['subjects'], 'Shared and participant inventories disagree.')
                 if VERIFICATION_RECORD in shared['files'] or any(value is not None for value in descriptions.values()):
                     digest_value = shared['files'].get(VERIFICATION_RECORD, {}).get('sha256')
@@ -354,15 +385,19 @@ class Cohort:
                     require(index.get('batch_sha256') == shared_info, 'Indexed and shared batch metadata disagree.')
                 require(all(value == shared_info for value in batch_info.values()),
                         'Shared and participant batch metadata disagree.')
-            self.groups.append((shared, participants))
+            if not any(standalone):
+                self.policies.append(shared.get('policy') if shared else None)
         require(self.subjects, 'No participants to process.')
         if not self.reprocess:
-            check_preprocessing(self.batches.values())
+            check_preprocessing([*self.batches, *self.profiles])
+        if self.profiles and self.shared_sets:
+            require(not self.inputs or self.complete_inputs,
+                    'Repack legacy archives with verified selection evidence before combining them with new ZIPs.')
         require(all(key(name) not in self.paths for name in self.report_indexes),
                 'Conflicting derivative participant report index.')
         if not self.output:
             from support.workflow._archive_review import check_policies
-            check_policies(self.groups)
+            check_policies(self.policies)
         return completed
 
     def publish(self, *, events=None):
@@ -411,9 +446,17 @@ class Cohort:
         write(metadata / 'bids_session_mapping.tsv', rows, MAPPING_FIELDS)
         master(root, subjects)
         from support.workflow._archive_review import publish
-        review = publish(root, self.groups, self.subjects)
+        review = publish(root, self.policies, self.subjects)
         receipt = dict(participants=len(subjects), bids_participants=bids_count, pairs=len(rows), imaging_review=review,
                        files={path.as_posix(): h for path, h in self.paths.values()})
+        if self.clinical.records and not self.clinical.missing and not self.shared_sets:
+            receipt['files'].update(self.clinical.publish(root))
+        elif self.clinical.records:
+            message = 'Some ZIPs lack clinical tables. Provide the full reviewed tables for Step 7.'
+            if events is not None and events.console is not None:
+                events.emit('warning', message)
+            else:
+                print(message)
         if review == 'pending_review':
             receipt['review_sha256'] = digest(root / '03-imaging/merged-review.json')
         (metadata / 'archive-merge.json').write_bytes(encoded(receipt))
@@ -428,7 +471,7 @@ class Cohort:
     def publish_bids(self, mappings):
         dataset = self.output / 'bids'
         ignore = MAPPING_IGNORE
-        if self.complete_inputs and self.inputs and not any(shared for shared, _ in self.groups):
+        if self.complete_inputs and self.inputs and (not self.shared_sets or self.profiles):
             record = dataset / VERIFICATION
             record.write_bytes(encoded(merged_inputs(self.inputs, mappings)))
             description = dataset / 'dataset_description.json'

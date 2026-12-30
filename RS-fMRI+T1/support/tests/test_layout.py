@@ -181,17 +181,20 @@ def test_stage_readme_is_a_complete_default_route(stage):
     elif step == '6':
         command = blocks[0]
         assert f'PREVIOUS_STEP="{STEP_DEFAULTS["Step05"]}"' in command.splitlines()
-        assert 'BATCH_DIR="$ADNI_WORK_DIR/$BATCH_NAME"' in command
-        assert 'RECEIPT="$BATCH_DIR/$PREVIOUS_STEP/processed-pairs.json"' in command
-        assert 'ARCHIVE_ROOT="$ADNI_WORK_DIR/$STEP_NAME/archives"' in command
-        assert 'ARCHIVE_DIR="$ARCHIVE_ROOT/$BATCH_NAME"' in command
+        assert 'SOURCE_STUDY="/path/to/processing-study"' in command
+        assert '"$SOURCE_STUDY/$PREVIOUS_STEP"' in command
+        assert 'ARCHIVE_DIR="$ADNI_WORK_DIR/$STEP_NAME/archives"' in command
+        assert all(word not in command for word in ('BATCH_', 'pack_batch', 'processed-pairs.json'))
         active = '\n'.join(line for line in command.splitlines() if not line.lstrip().startswith('#'))
         assert not re.search(r'--[a-z]', active)
-        assert 'pack_batch --output "$ARCHIVE_DIR" "$@"' in command
+        assert 'pack_study --output "$ARCHIVE_DIR" "$@" || exit 1' in command
         assert 'verify "$ARCHIVE_DIR" || exit 1' in command
-        assert 'merge "$@" --step-dir "$ADNI_WORK_DIR/$STEP_NAME"' in command
-        assert command.index('pack_batch --output') < command.index('verify "$ARCHIVE_DIR"') < command.index('merge "$@"')
+        assert 'merge "$ARCHIVE_DIR" --step-dir "$ADNI_WORK_DIR/$STEP_NAME"' in command
+        assert command.index('pack_study --output') < command.index('verify "$ARCHIVE_DIR"') < command.index('merge "$ARCHIVE_DIR"')
+        assert 'merge "$ARCHIVE_DIR/999_S_0001.zip" "$ARCHIVE_DIR/999_S_0002.zip" --output' in command
         assert '--reprocess --output "$ADNI_WORK_DIR/Reprocess"' in command
+        assert '--include-clinical' in command
+        subprocess.run(['sh', '-n'], input=command, text=True, check=True)
         assert 'docs/06_00_archive.md#run-options' in run
         assert not re.search(r'^- .*?`--', run, re.M)
         options = set()
@@ -887,7 +890,7 @@ def test_numbered_markdown_and_github_stage_indexes():
         if stage == '🔴06-archive-merge':
             assert f'PYTHON={expected[0]}' in commands.splitlines()
             assert f'ARCHIVE={expected[1]}' in commands.splitlines()
-            assert '"$PYTHON" "$ARCHIVE" pack "$BATCH_DIR" "$@"' in commands
+            assert '"$PYTHON" "$ARCHIVE" pack "$SOURCE_STUDY" "$@"' in commands
             actions = re.findall(r'^\s*# "\$PYTHON" "\$ARCHIVE" (\w+)', commands, re.M)
             assert set(actions) == {'pack', 'verify', 'merge'}
         else:

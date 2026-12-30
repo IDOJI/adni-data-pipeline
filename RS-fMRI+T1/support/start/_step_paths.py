@@ -2,8 +2,10 @@
 from contextlib import contextmanager, nullcontext
 import json
 from pathlib import Path
-from tempfile import NamedTemporaryFile
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 from typing import NamedTuple
+
+from support.pipeline._scan_contract import PARTICIPANT
 
 
 class StudyFolders(NamedTuple):
@@ -55,6 +57,7 @@ STEP_DEFAULTS = {
     'Step09': 'Step09_harmonization',
 }
 STEPS = ('Step00', 'Step01', 'Step04A', 'Step04B', 'Step05', 'Step06', 'Step07', 'Step08', 'Step09')
+PROCESSING_STEPS = ('Step04B', 'Step05')
 RESERVED = {*CURRENT, *PREVIOUS_ROOTS, 'work', 'templateflow',
             'derivatives', 'bids', 'nifti_from_dicom', 'original', 'archive-records',
             '01-selection', '02-bids', '03-imaging', '04-harmonization',
@@ -216,6 +219,78 @@ def register_step(study, step, requested=None, *, metadata_locked=False):
         return target
 
 
+def processing_path(study, step, requested=None):
+    """Find the execution records for a registered output or an earlier study."""
+    if step not in PROCESSING_STEPS:
+        raise ValueError(f'Unknown imaging step: {step}')
+    public = step_path(study, step, requested)
+    registry, saved = _folders(study)
+    state = registry.parent / 'imaging' / step
+    for path in (state.parent, state):
+        if path.is_symlink() or (path.exists() and not path.is_dir()):
+            raise ValueError(f'Invalid or redirected imaging state: {path}')
+    entries = []
+    if public.is_dir():
+        entries = [p for p in public.iterdir() if p.name != '.DS_Store' and not p.name.startswith('._')]
+    subjects = [p for p in entries if PARTICIPANT.fullmatch(p.name)]
+    previous = study / '03-imaging'
+    if public != previous and (previous.exists() or previous.is_symlink()):
+        raise ValueError(f'Mixed imaging layouts for {step}: {public} and {previous}')
+    if state.exists():
+        record = state / 'output.json'
+        if (saved.get(step) != public.name or record.is_symlink() or not record.is_file()
+                or json.loads(record.read_text()) != {'step': step, 'public_folder': public.name}):
+            raise ValueError(f'Missing or conflicting imaging state: {record}')
+        if entries != subjects or any(p.is_symlink() or not p.is_dir() for p in subjects):
+            raise ValueError(f'Mixed imaging layouts for {step}: {public}')
+        return state
+    if subjects:
+        raise ValueError(f'Missing imaging state for participant outputs: {public}')
+    return public
+
+
+def register_processing(study, step, requested=None):
+    """Keep the execution directory and its public destination paired across retries."""
+    from support.start._study import settings, stage_folder
+
+    with stage_folder(study, study_folders(study).metadata.name) as metadata:
+        folder = processing_path(study, step, requested)
+        public = register_step(study, step, requested, metadata_locked=True)
+        if folder != public or public.name == '03-imaging':
+            return folder
+        if public.is_dir() and any(p.name != '.DS_Store' and not p.name.startswith('._') for p in public.iterdir()):
+            # A previous numbered run left a lock or a stage-specific record in the public folder.
+            markers = ('cohort.json', 'preprocessing.yaml', 'step3-inputs.json') if step == 'Step04B' else (
+                'xcpd.json', 'processed-pairs.json')
+            if any((public / name).is_file() and not (public / name).is_symlink()
+                   for name in (*markers, '.running.lock')):
+                return public
+            raise ValueError(f'Unexpected files in the imaging output: {public}')
+        state = metadata / 'imaging' / step
+        state.parent.mkdir(mode=0o700, exist_ok=True)
+        with TemporaryDirectory(dir=state.parent, prefix='.setup-') as temp:
+            staging = Path(temp) / step
+            staging.mkdir(mode=0o700)
+            settings(staging / 'output.json', dict(step=step, public_folder=public.name))
+            staging.rename(state)
+        return state
+
+
+def processing_study(folder):
+    """Resolve both metadata-backed execution directories and direct study children."""
+    if folder.parent.name == 'imaging' and folder.parent.parent.name in ('metadata', 'shared-metadata'):
+        study = folder.parents[2]
+        if processing_path(study, folder.name) != folder:
+            raise ValueError(f'Unregistered imaging state: {folder}')
+        return study
+    return folder.parent
+
+
+def public_output(folder):
+    study = processing_study(folder)
+    return folder if study == folder.parent else step_path(study, folder.name)
+
+
 def merged_study(study):
     """Follow a Step 6 merge from its workspace or accept the merged cohort itself."""
     _, saved = _folders(study)
@@ -233,7 +308,7 @@ def imaging_path(study):
     root = merged_study(study)
     if (study_folders(root).metadata / 'archive-merge.json').is_file():
         return root / '03-imaging'
-    return step_path(study, 'Step04B')
+    return processing_path(study, 'Step04B')
 
 
 def derivative_root(folder):

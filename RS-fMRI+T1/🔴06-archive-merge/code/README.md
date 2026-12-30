@@ -8,4 +8,4 @@
 
 ## 🟩 [06_00_archive.py](06_00_archive.py)
 
-Completed study → Verified participant archives and merged cohort.
+Use `pack` to write a ZIP per PTID. Use `verify` with individual paths or a ZIP directory. The [clinical option](../docs/06_00_archive.md#clinical-records) includes only the corresponding participant’s rows. Use `merge` with `--step-dir` to register a cohort for Step 7 or `--output` to create a standalone cohort.

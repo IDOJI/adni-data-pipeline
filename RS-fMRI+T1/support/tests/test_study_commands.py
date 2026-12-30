@@ -1330,12 +1330,16 @@ def test_preprocess_step3_only(tmp_path, imaging, monkeypatch, capsys, timing, e
             for row in list(sheet.values)[1:]:
                 assert (row[0], row[3], row[5], row[6]) == ('999_S_9999', 'I100', study.name, reason)
         book.close()
+    from support.start._step_paths import processing_path
+    public = folder / '999_S_9999'
+    assert list(folder.iterdir()) == [public]
+    folder = processing_path(study, 'Step04B')
     record = json.loads((folder / 'step3-inputs.json').read_text())
     assert record['slice_timing_correction'] == timing
     assert [p['epi_image_id'] for p in record['plans']] == ['200', '201', '202'][:len(expected)]
     assert [p['sdc'] for p in record['plans']] == expected
     assert [p['epi_image_id'] for p in record['skipped']] == (['202'] if timing == 'on' else [])
-    images = folder / 'images'
+    images = public / 'images'
     assert {p.name: sha(p) for p in images.glob('*.json')} == record['image_records']
     first, second, third = [json.loads((images / f'I{iid}.json').read_text()) for iid in (200, 201, 202)]
     assert [first['sdc'], second['sdc']] == expected[:2]
@@ -1418,8 +1422,10 @@ def test_all_missing_slice_timing_skips_before_docker(tmp_path):
     result = cli(command, study)
     assert '0 ready' in result.stdout and '1 skipped' in result.stdout
     assert not (folder / 'cohort.json').exists() and not (folder / 'cases').exists()
-    assert json.loads((folder / 'step3-inputs.json').read_text())['skipped'][0]['reason'] == 'Missing SliceTiming'
-    assert json.loads((folder / 'images/I200.json').read_text())['decision'] == 'skipped'
+    subject = folder / '999_S_9999'
+    assert list(folder.iterdir()) == [subject]
+    assert json.loads((subject / 'subject.json').read_text())['sessions'][0]['reason'] == 'Missing SliceTiming'
+    assert json.loads((subject / 'images/I200.json').read_text())['decision'] == 'skipped'
     digest = sha(report)
     cli(command, study)
     assert sha(report) == digest
@@ -1444,7 +1450,7 @@ def test_step4b_report_uses_custom_folder_only_for_missing_timing(tmp_path, time
     report = study / 'custom_❌fail' / 'failed_scans.xlsx'
     if times:
         assert not report.parent.exists()
-        assert 'SliceTiming count/type mismatch' in (study / 'custom/images/I200.json').read_text()
+        assert 'SliceTiming count/type mismatch' in (study / 'custom/999_S_9999/images/I200.json').read_text()
     else:
         assert report.is_file()
         assert not (study / 'Step04B_preprocessing-fMRIPrep_❌fail').exists()

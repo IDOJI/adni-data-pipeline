@@ -181,8 +181,8 @@ class XcpdReview:
         # The verified pair archives stay with their acquisition and execution evidence.
         root = Path(self.cfg.get('preprocessing_root', self.root))
         if 'preprocessing_root' in self.cfg:
-            from support.start._step_paths import step_path
-            if root != step_path(self.root.parent, 'Step04B'):
+            from support.start._step_paths import processing_path, processing_study
+            if root != processing_path(processing_study(self.root), 'Step04B'):
                 raise ValueError('XCP-D input differs from the recorded preprocessing folder.')
         return root
 

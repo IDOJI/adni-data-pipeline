@@ -8,6 +8,8 @@ import nibabel as nib
 from support.pipeline import _bound_plans as bound
 from support.pipeline._participant_metadata import VERIFICATION, mapping_files, read_participant, verification_record
 from support.pipeline._shared import read_json, resident_sha
+from support.start._step_paths import public_output
+from support.start._subject_outputs import participant
 
 
 VERSION = 'step3-preprocessing-v1'
@@ -133,28 +135,32 @@ def step3_inputs(dataset, keys, correction, timing='on'):
     return record, files
 
 
+def image_paths(folder, record):
+    root = public_output(folder)
+    return {f"I{item['epi_image_id']}.json":
+            (folder if root == folder else participant(root, item['ptid'])) / IMAGE_DIR / f"I{item['epi_image_id']}.json"
+            for item in [*record['plans'], *record['skipped']]}
+
+
 def image_records(folder, record, *, keys=None):
     """Check the portable decision files against the original run inventory."""
     hashes = record.get('image_records')
     if hashes is None:
         return {}  # Older Step 4B studies only recorded the batch input list.
-    directory = folder / IMAGE_DIR
-    entries = [*record['plans'], *record['skipped']]
-    expected = {f"I{item['epi_image_id']}.json" for item in entries}
-    if directory.resolve() != directory or hashes.keys() != expected:
+    paths = image_paths(folder, record)
+    if hashes.keys() != paths.keys():
         raise ValueError('Step 4B image record inventory differs from the input list.')
     if keys is None:
-        if {path.name for path in directory.glob('*.json')} != expected:
+        directories = {p.parent for p in paths.values()}
+        if {p for directory in directories for p in directory.glob('*.json')} != set(paths.values()):
             raise ValueError('Step 4B image record inventory differs from the input list.')
     else:
         # Each worker only needs its own decision. The cohort and archive check every file.
-        expected = {f"I{item['epi_image_id']}.json" for item in entries if item['epi_key'] in keys}
-    paths = {}
-    for name in expected:
-        path = directory / name
+        paths = {name: paths[name] for item in [*record['plans'], *record['skipped']] if item['epi_key'] in keys
+                 for name in [f"I{item['epi_image_id']}.json"]}
+    for name, path in paths.items():
         if path.resolve() != path or resident_sha(path) != hashes[name]:
             raise ValueError(f'Step 4B image record changed: {name}')
-        paths[name] = path
     return paths
 
 

@@ -6,7 +6,7 @@ Export only the sessions that passed both imaging QC and clinical review.
 
 ## 🟩 Input
 
-The same study or batch parent used in Step 7, final imaging decisions, clinical inclusion audit, XCP-D results and session mapping.
+Use the same analysis workspace as Step 7. Step 8 reads the final imaging decisions and clinical inclusion audit from Step 7 and the XCP-D results and session mapping from the merged cohort. For direct review after Step 5, use the original study folder.
 
 <a id="run"></a>
 

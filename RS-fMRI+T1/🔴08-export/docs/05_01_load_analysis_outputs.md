@@ -6,7 +6,7 @@
 
 ### Run options
 
-In the [Run block](../README.md#run), set `REPO` to the absolute repository path and `ADNI_WORK_DIR` to the study folder or batch parent used in Step 7. Remove the leading `#` from each option you need.
+In the [Run block](../README.md#run), set `REPO` to the absolute repository path and `ADNI_WORK_DIR` to the same analysis workspace used in Step 7. Step 8 follows the recorded Step 6 merge to the cohort created from the participant ZIPs. For a standalone merged cohort or direct review after Step 5, keep the same directory used in Step 7. Remove the leading `#` from each option you need.
 
 - `--review-dir` specifies the Step 7 review folder. Step 8 looks it up automatically by default. To pass it explicitly, set `PREVIOUS_STEP` to the folder name used for `STEP_NAME` in Step 7 and uncomment the option. Step 8 checks the path against the study record before creating the output folder.
 - `--step-dir` selects the export folder directly inside the study. New exports use `Step08_export` by default. To use a different folder, edit `STEP_NAME` and uncomment the option. Use the same folder for retries.
@@ -19,7 +19,7 @@ In the [Run block](../README.md#run), set `REPO` to the absolute repository path
 
 Uncomment `--format bids` in the [Run block](../README.md#run) to create `Step08_export/analysis/<config-id>/bids/`. This optional export makes independent copies of the Step 3 BOLD and matching T1w NIfTI and JSON files, records only the included sessions in each participant JSON and writes a scan list per session. It needs the participant records created in Step 3 and enough space for the copies.
 
-The files retain their original Step 3 bytes. Step 4A corrections and processed derivatives stay in the study. Keep the archive sets for restoration.
+The files retain their original Step 3 bytes. Step 4A corrections and processed derivatives stay in the study. Keep the participant ZIPs for restoration.
 
 ## Choose a table format
 

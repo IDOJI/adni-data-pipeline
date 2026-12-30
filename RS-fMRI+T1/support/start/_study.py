@@ -11,7 +11,10 @@ import tempfile
 from typing import NamedTuple
 
 from ._error_log import StudyErrors
-from ._step_paths import CURRENT, PREVIOUS_ROOTS, STEP_DEFAULTS, register_step, step_path, study_folders
+from ._step_paths import (
+    CURRENT, PREVIOUS_ROOTS, STEP_DEFAULTS, processing_path, register_processing, register_step, step_path,
+    study_folders,
+)
 
 LAB = Path(__file__).resolve().parents[2]
 PIPELINE = LAB / 'support/pipeline'
@@ -118,9 +121,9 @@ def use_managed_bids(args, study, dataset):
         if args.bids is not None and args.bids.expanduser().resolve() != dataset:
             raise ValueError('The positional BIDS path and --bids specify different datasets.')
         args.bids = dataset
-    elif action and (step_path(study, 'Step04B') / 'cohort.json').is_file():
+    elif action and (processing_path(study, 'Step04B') / 'cohort.json').is_file():
         from ._imaging import check_bids_root, cohort_inputs
-        _, plans = cohort_inputs(step_path(study, 'Step04B'))
+        _, plans = cohort_inputs(processing_path(study, 'Step04B'))
         check_bids_root(plans, dataset)
 
 
@@ -212,6 +215,17 @@ def step_folder(args):
         return
     target = register_step(args.study, args.step, args.step_dir)
     with stage_folder(args.study, target.name) as folder:
+        yield folder
+
+
+@contextmanager
+def processing_folder(args):
+    """Keep stage locks and transient files outside the participant output."""
+    if getattr(args, 'dry_run', False):
+        yield processing_path(args.study, args.step, args.step_dir)
+        return
+    target = register_processing(args.study, args.step, args.step_dir)
+    with stage_folder(target.parent, target.name) as folder:
         yield folder
 
 

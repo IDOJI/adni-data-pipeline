@@ -7,13 +7,13 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from support.start._events import run_imaging
-from support.start._study import parser, step_folder
+from support.start._study import parser, processing_folder
 from support.start._imaging import resource_options
 
 
 def process(args):
     runner = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.sessionwise_preprocessing._03_01_imaging')
-    with step_folder(args) as folder:
+    with processing_folder(args) as folder:
         runner.preprocess(args, folder)
 
 

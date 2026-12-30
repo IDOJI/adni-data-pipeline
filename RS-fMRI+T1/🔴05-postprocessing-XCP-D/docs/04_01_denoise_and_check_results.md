@@ -1,20 +1,20 @@
 # XCP-D outputs and quality checks
 
-Use the [study command](../README.md#run) with verified Step 4B derivatives. For separately published pairs, use the [manual route](04_02_xcpd_execution_routes.md).
+Use the [study command](../README.md#run) with verified Step 4B participant outputs. For separately published pairs, use the [manual route](04_02_xcpd_execution_routes.md).
 
 ## Verify
 
-1. Open `Step05_postprocessing-XCP-D/processed-pairs.json` for the configuration ID and pair paths. Review each pair’s `qc_report.html` and `s10/<config-id>/archive_ready.json`. The receipt records one status per run.
-2. For `success`, follow `xcpd_attempt` to the recorded attempt under `s10/<config-id>/runs/<run>/attempt-*/`. Check `status: success`, `exit_code: 0` and `input_unchanged: true` in `execution.json`. In `output_validation.json`, check `functional_outputs_valid: true` and follow `actual_configuration_file` to the XCP-D TOML for the model, filter and atlas settings.
-3. For `skipped_pre_qc_fail`, check `pre_qc.json` beside the pair receipt. For `skipped_insufficient_time`, read the attempt’s `duration_gate.json`. If every run was skipped, the study has a receipt but no published XCP-D dataset. For incomplete runs, inspect `Step05_postprocessing-XCP-D/postprocessing/<config-id>/events.jsonl` and the [error workbook](../../support/docs/00_18_study_folder_by_stage.md#error-workbook).
+1. Open `Step05_postprocessing-XCP-D/<PTID>/subject.json` for participant and session status. For each session, check `sessions/<pair>/pre_qc.json` and `archive_ready.json`.
+2. For a successful run, open `sessions/<pair>/runs/<run-key>/xcp_d/` and review the run report and validated derivatives. Execution details, including the attempt receipt, `execution.json`, `output_validation.json` and actual XCP-D configuration, are in the shared Step 5 records under `$ADNI_WORK_DIR/shared-metadata/imaging/Step05/` (older studies may use `metadata/`).
+3. A held or skipped run has no successful `xcp_d/` output. Use shared execution records for its reason, including `skipped_pre_qc_fail` or `skipped_insufficient_time`. If all runs were skipped, the participant status records that outcome and there are no successful run folders. For incomplete runs, inspect the shared Step 5 events and the [error workbook](../../support/docs/00_18_study_folder_by_stage.md#error-workbook).
 
-Compare the successful attempts’ `derivatives/` with the published `Step05_postprocessing-XCP-D/derivatives/xcp_d/`. Check denoised BOLD, ALFF (slow fluctuation amplitude), ReHo (local synchrony) and the regional files for each run.
+Check each successful `xcp_d/` folder for denoised BOLD, ALFF (slow fluctuation amplitude), ReHo (local synchrony) and regional files.
 
 - `*_stat-mean_timeseries.tsv` contains the mean signal per parcel.
 - `*_stat-pearsoncorrelation_relmat.tsv` contains the Pearson connectivity matrix.
 - `*_stat-coverage_bold.tsv` identifies parcels with limited coverage.
 
-The study’s `Step05_postprocessing-XCP-D/postprocessing/<config-id>/final_qc_master.tsv` summarizes provisional run outcomes. Use [Step 7](../../🔴07-quality-control/README.md) for cohort review and eligibility.
+The shared Step 5 `final_qc_master.tsv` summarizes provisional run outcomes. Use [Step 7](../../🔴07-quality-control/README.md) for cohort review and eligibility.
 
 ## Motion and duration
 

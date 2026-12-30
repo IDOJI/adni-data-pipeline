@@ -18,15 +18,19 @@ from support.workflow._study_archive import pack
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     commands = cli.add_subparsers(dest='action', required=True)
-    build = commands.add_parser('pack', help='Create a participant ZIP set from a study or legacy runtime')
-    build.add_argument('study', type=Path, help='One completed batch study, outside the archive destination')
-    build.add_argument('--output', type=Path, help='New archive directory')
+    build = commands.add_parser('pack', help='Create one independent ZIP per participant')
+    build.add_argument('study', type=Path, help='Source study or legacy runtime')
+    build.add_argument('--output', type=Path, help='New or existing participant ZIP directory outside the source study')
+    build.add_argument('--subject', metavar='PTID', action='append',
+                       help='Pack only this participant. Repeat for more PTIDs. Defaults to all.')
     build.add_argument('--original', type=Path, help='External participant NIfTI root used for this study')
     build.add_argument('--bids', type=Path, help='Non-default BIDS dataset used by this study')
     build.add_argument('--dry-run', action='store_true', help='List participants without copying or hashing images')
+    build.add_argument('--include-clinical', action='store_true',
+                       help='Include only each participant’s rows from prepared Step 7 clinical and review tables')
     build.add_argument('--include-work', action='store_true', help='Include per-case working trees')
     for name, help_text in [('verify', 'Check archive integrity and scan identities'),
-                            ('merge', 'Verify and combine one or more archive sets')]:
+                            ('merge', 'Combine individual ZIPs or ZIP directories for Step 7')]:
         command = commands.add_parser(name, help=help_text)
         command.add_argument('archives', nargs='+', type=Path, help='Archive directory or participant ZIP')
         if name == 'merge':
@@ -35,7 +39,7 @@ def main():
             dest = command.add_mutually_exclusive_group(required=True)
             dest.add_argument('--output', type=Path, help='New standalone cohort directory')
             dest.add_argument('--step-dir', type=Path,
-                              help=f"Step folder under the batch parent, e.g. {STEP_DEFAULTS['Step06']}. "
+                              help=f"Step folder under the analysis workspace, e.g. {STEP_DEFAULTS['Step06']}. "
                                    "Register its cohort/ for Step 7.")
     args = cli.parse_args()
     events = ExecutionEvents(console=terminal(step=6))
@@ -49,10 +53,10 @@ def main():
             sources = [str(path) for path in (original, dataset) if path]
             events.emit('start', 'Pack study', operation='Archive packing', study=str(root),
                         original=sources[0] if sources else str(root), additional_inputs=sources[1:],
-                        destination=None if args.dry_run else str(args.output.expanduser().resolve()),
-                        batch_id=root.name)
-            pack(root, args.output, events=events,
-                 include_work=args.include_work, dry_run=args.dry_run, original=original, dataset=dataset)
+                        destination=None if args.dry_run else str(args.output.expanduser().resolve()))
+            pack(root, args.output, subjects=args.subject, events=events,
+                 include_work=args.include_work, include_clinical=args.include_clinical,
+                 dry_run=args.dry_run, original=original, dataset=dataset)
         else:
             from support.workflow._archive_merge import process
             inputs = [p.expanduser().resolve(strict=True) for p in args.archives]
@@ -71,8 +75,7 @@ def main():
                 'Cohort merge' if output else 'Archive verification')
             events.emit('start', 'Read archives', operation=operation, study=str(study),
                         original=str(inputs[0]), additional_inputs=[str(p) for p in inputs[1:]],
-                        destination=str(output.expanduser().resolve()) if output else None,
-                        batch_id=inputs[0].name if len(inputs) == 1 and inputs[0].is_dir() else None)
+                        destination=str(output.expanduser().resolve()) if output else None)
             if step_dir:
                 if (not study.is_dir() or study.is_relative_to(ROOT) or ROOT.is_relative_to(study)
                         or any(study.is_relative_to(src) for src in inputs)
@@ -80,7 +83,7 @@ def main():
                             'metadata/archive-merge.json', 'metadata/current.json', 'shared-metadata/archive-merge.json',
                             'shared-metadata/current.json', '03-imaging',
                             'Step01', STEP_DEFAULTS['Step01']))):
-                    raise ValueError('Use a separate workspace for merged cohorts, outside each batch and the repository.')
+                    raise ValueError('Use a separate workspace for merged cohorts, outside each source and the repository.')
                 with reserve_step(study, 'Step06', folder) as target:
                     process(inputs, target / 'cohort', events=events)
             else:

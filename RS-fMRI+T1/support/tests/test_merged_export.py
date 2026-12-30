@@ -12,7 +12,9 @@ from test_study_commands import cli, make_existing_original, study_inputs, mayo_
 from test_study_archive import archive, put
 from support.pipeline._shared import read, sha, write
 from support.start._study import STEP2_DIR, STEP3_DIR
-from support.start._step_paths import register_step, step_path
+from support.start._step_paths import register_processing, register_step, step_path, study_folders
+from support.start import _subject_outputs
+from support.pipeline._xcpd_review import XcpdReview
 
 QC = '🔴07-quality-control/code/06_00_review_cohort.py'
 
@@ -39,16 +41,39 @@ def make_batch(tmp, iid, *, separate=False):
     receipt = study / 'Step04A_preparation/binding/07.binding-receipt.json'
     plan, = json.loads((receipt.parent / '05.execution-plans.json').read_text())
     if separate:
-        imaging = register_step(study, 'Step04B', study / 'Preprocessed scans')
-        register_step(study, 'Step05', study / 'Denoised scans')
+        imaging = register_processing(study, 'Step04B', study / 'Preprocessed scans')
+        post = register_processing(study, 'Step05', study / 'Denoised scans')
     else:
         imaging = study / '03-imaging'
     put(imaging / 'cohort.json', dict(receipt=str(receipt), sha256=sha(receipt), epi_keys=[plan['epi_key']]))
     _, _, original = study_fixture(work, approved=False, study=study, plan=plan, separate=separate)
+    if separate:
+        pair, = (imaging / 'results').glob('*/*')
+        files = {str(f.relative_to(pair)): sha(f) for folder in ('mriqc', 'fmriprep')
+                 for f in (pair / folder).rglob('*') if f.is_file()}
+        case = dict(plan, pair=str(pair), status='published', artifacts_sha256=files,
+                    metadata_sha256=sha(pair / 'pair_metadata.json'))
+        _subject_outputs.preprocessing(imaging, {'acquisitions': [case]}, {}, persist=True)
+        app = XcpdReview.completed_study(post / 'xcpd.json')
+        rows = app.merge(json.loads((app.stage_dir(pair) / 'pre_qc.json').read_text())['rows'])
+        _subject_outputs.postprocessing(post, app, [(pair, rows)], persist=True)
     return study, sha(original)
 
 
-def review_cohort(dest, ids):
+def clinical_sources(study):
+    defaults = study_folders(study)
+    tables = defaults.tables
+    tables.mkdir(parents=True, exist_ok=True)
+    _, _, dx, pt = clinical_fixture(study.parent)
+    shutil.copyfile(dx, tables / 'DXSUM.csv')
+    shutil.copyfile(pt, tables / 'PTDEMOG.csv')
+    evidence = defaults.review / 'confirmed-st-absence.csv'
+    evidence.parent.mkdir(exist_ok=True)
+    csv_write(evidence, [dict(IMAGE_ID='202', PTID='999_S_9999', MRI_STUDY_DATE='2020-01-01',
+                              ST_STATUS='confirmed_absent', EVIDENCE_REF='synthetic')])
+
+
+def review_cohort(dest, ids, *, archived=False):
     out = register_step(dest, 'Step07', dest / 'Shared decisions')
     flags = out / 'cohort-iqms/all_IQMs_with_QC_flags_clean.tsv'
     flags.parent.mkdir(parents=True)
@@ -67,15 +92,10 @@ def review_cohort(dest, ids):
     assert {r['epi_image_id']: r['final_qc_status'] for r in read(master)} == {
         '200': 'include', '201': 'exclude', '202': 'include'}
     assert export(dest).returncode != 0 and not (step_path(dest, 'Step08') / 'analysis').exists()
-    tables = dest / 'shared-clindata'
-    tables.mkdir(parents=True)
-    _, _, dx, pt = clinical_fixture(dest.parent)
-    shutil.copyfile(dx, tables / 'DXSUM.csv')
-    shutil.copyfile(pt, tables / 'PTDEMOG.csv')
-    evidence = dest / 'shared-review/confirmed-st-absence.csv'
-    evidence.parent.mkdir(exist_ok=True)
-    csv_write(evidence, [dict(IMAGE_ID='202', PTID='999_S_9999', MRI_STUDY_DATE='2020-01-01',
-                              ST_STATUS='confirmed_absent', EVIDENCE_REF='synthetic')])
+    if archived:
+        assert not (dest / 'shared-clindata').exists() and not (dest / 'shared-review').exists()
+    else:
+        clinical_sources(dest)
     cli(QC, dest, 'clinical')
     audit = read(out / 'inclusion/inclusion_audit.tsv')
     assert len(audit) == 2 and [r['IMAGE_ID'] for r in audit if r['INCLUSION_STATUS'] == 'eligible'] == ['200']
@@ -97,17 +117,24 @@ def test_merged_export_is_limited_to_eligible_runs(tmp_path, workspace):
                 record.write_bytes(saved + b' ')
                 assert 'changed' in archive('pack', study, '--output', target, fail=True)
                 record.write_bytes(saved)
-        archive('pack', study, '--output', target)
-        archive('verify', target)
+        if workspace:
+            clinical_sources(study)
+        archive('pack', study, '--output', target, *(['--include-clinical'] if workspace else []))
+        assert [p.name for p in target.iterdir()] == ['999_S_9999.zip']
+        archive('verify', target / '999_S_9999.zip' if workspace else target)
         if workspace:
             assert not (study / '03-imaging').exists()
-            assert (study / 'Denoised scans/processed-pairs.json').is_file()
+            for label in ('Preprocessed scans', 'Denoised scans'):
+                assert [path.name for path in (study / label).iterdir()] == ['999_S_9999']
+                assert (study / label / '999_S_9999/subject.json').is_file()
         sets.append(target)
         study.rename(study.with_name('offline'))
     dest = tmp_path / 'merged cohort'
     if workspace:
         dest.mkdir()
-        archive('merge', *sets, '--step-dir', dest / 'Combined visits')
+        standalone = [folder / '999_S_9999.zip' for folder in sets]
+        archive('verify', *standalone)
+        archive('merge', *standalone, '--step-dir', dest / 'Combined visits')
         cohort = dest / 'Combined visits/cohort'
     else:
         archive('merge', *sets, '--output', dest)
@@ -138,7 +165,7 @@ def test_merged_export_is_limited_to_eligible_runs(tmp_path, workspace):
     out = dest / 'Approved exports'
     assert export(dest, '--step-dir', out).returncode != 0 and not (out / 'analysis').exists()
     assert export(dest, '--format', 'bids').returncode != 0
-    review_cohort(dest, ids)
+    review_cohort(dest, ids, archived=workspace)
     result = export(dest)
     assert result.returncode == 0, result.stdout + result.stderr
     fc, = (out / 'analysis').rglob('fc.tsv')
@@ -146,7 +173,7 @@ def test_merged_export_is_limited_to_eligible_runs(tmp_path, workspace):
     assert {p.name for p in (out / 'analysis').glob('*/tsv/*/*') if p.is_dir()} == {'EPII200T1I100'}
     assert 'already_exported' in export(dest).stdout
     verify_bids_subset(dest, cohort / 'bids')
-    dx = dest / 'shared-clindata/DXSUM.csv'
+    dx = (cohort / 'archived-clinical' if workspace else dest / 'shared-clindata') / 'DXSUM.csv'
     dx.write_text(dx.read_text() + '\n')
     assert export(dest).returncode != 0 and sha(fc) == hashes['200']
     assert export(dest, '--format', 'bids').returncode != 0
@@ -193,3 +220,91 @@ def test_single_study_bids_export_uses_the_frozen_participant_record(tmp_path):
         assert not list((study / 'Step08_export/analysis').glob('*/bids'))
     receipt.write_bytes(before)
     verify_bids_subset(study, source)
+
+
+def test_documented_skips_do_not_hide_reviewable_participants(tmp_path):
+    study, _ = make_batch(tmp_path, '200', separate=True)
+    backups = tmp_path / 'backups'
+    archive('pack', study, '--output', backups)
+    other = tmp_path / 'other' / study.name
+    tables = study_inputs(other)
+    original = other / STEP2_DIR
+    make_existing_original(tmp_path / 'other-fixture', original)
+
+    def rename(value):
+        return value.replace('9999', '9998').replace('200', '205').replace('100', '105')
+
+    for path in [*tables.glob('*.csv'), *(other / 'collections').glob('*.csv'), *original.rglob('*.json')]:
+        path.write_text(rename(path.read_text()))
+    for path in original.glob('*/*/*'):
+        path.rename(path.with_name(rename(path.name)))
+    (original / '999_S_9999').rename(original / '999_S_9998')
+    bold, = original.glob('*/EPI/*.json')
+    sidecar = json.loads(bold.read_text())
+    del sidecar['SliceTiming']
+    put(bold, sidecar)
+    cli('🔴01-selection/code/01_00_select_scans.py', other)
+    cli('🔴03-bids/code/02_00_prepare_bids.py', other)
+    cli('🔴04-preprocessing-fMRIPrep/b-preprocessing/code/03_00_preprocess.py', other)
+    archive('pack', other, '--output', backups)
+    first = backups / '999_S_9999.zip'
+    second = backups / '999_S_9998.zip'
+    assert set(backups.iterdir()) == {first, second}
+    study.rename(study.with_name('offline'))
+    other.rename(other.with_name('offline'))
+    with ZipFile(second) as bundle:
+        manifest = json.loads(bundle.read('manifest.json'))
+        assert manifest['pairs'][0]['status'] == 'skipped'
+        assert manifest['pairs'][0]['phase_qc_reason'] == 'Missing SliceTiming'
+    archive('verify', backups)
+    merged = tmp_path / 'new-study'
+    archive('merge', second, first, '--output', merged)
+    receipt = json.loads((merged / 'shared-metadata/archive-merge.json').read_text())
+    assert receipt['participants'] == 2 and receipt['imaging_review'] == 'pending_review'
+    assert len(read(merged / 'shared-metadata/bids_session_mapping.tsv')) == 2
+    review = json.loads((merged / '03-imaging/merged-review.json').read_text())
+    assert list(review['pairs']) == ['results/999_S_9999/EPII200T1I100']
+    assert set(json.loads((merged / 'bids/adni_verification.json').read_text())['sources']) == {'200', '205'}
+
+
+def test_zip_rejects_a_rewritten_processing_profile_or_completion_record(tmp_path):
+    from hashlib import sha256
+    from support.workflow._archive_files import encoded
+
+    study, _ = make_batch(tmp_path, '200', separate=True)
+    target = tmp_path / 'backups'
+    archive('pack', study, '--output', target)
+    path = target / '999_S_9999.zip'
+    with ZipFile(path) as bundle:
+        payload = {name: bundle.read(name) for name in bundle.namelist()}
+    original = payload.pop('manifest.json')
+    for fault in ('policy', 'receipt', 'missing', 'participant'):
+        data = json.loads(original)
+        files = data['files']
+        body = dict(payload)
+        if fault == 'policy':
+            data['processing']['ProcessingSettings']['XCPD']['random_seed'] += 1
+        elif fault == 'receipt':
+            data['review'][0]['receipt_sha256'] = '0' * 64
+        elif fault == 'missing':
+            key, = [name for name in files if name.endswith('/output_manifest.json')]
+            member = files.pop(key)['member']
+            del body[member]
+        else:
+            entry = files['evidence/Step05/subject.json']
+            record = json.loads(body[entry['member']])
+            record['subject'] = '999_S_9998'
+            raw = encoded(record)
+            entry.update(sha256=sha256(raw).hexdigest(), size=len(raw))
+            body[entry['member']] = raw
+        with ZipFile(path, 'w') as bundle:
+            for name, raw in body.items():
+                bundle.writestr(name, raw)
+            manifest = encoded(data)
+            bundle.writestr('manifest.json', manifest)
+            bundle.comment = sha256(manifest).hexdigest().encode()
+        reason = archive('verify', path, fail=True)
+        assert any(text in reason.lower() for text in ('participant', 'policy', 'receipt', 'evidence')), reason
+        output = tmp_path / fault
+        archive('merge', path, '--output', output, fail=True)
+        assert not output.exists()

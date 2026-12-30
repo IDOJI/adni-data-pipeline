@@ -1,10 +1,14 @@
 """Image-ID session publication, scoped downstream mounts and shared output integrity."""
+from functools import partial
 from importlib import import_module
 import json
 from pathlib import Path
 
 import pytest
 
+from support.pipeline._xcpd_review import XcpdReview
+from support.start import _subject_outputs
+from support.start._step_paths import public_output, register_processing
 from test_xcpd_integrated import cfg, p
 
 sha = p.sha
@@ -234,3 +238,186 @@ def test_no_empty_publication_or_partial_success(tmp_path, monkeypatch, status):
         assert out.is_file()
     assert not (tmp_path / 'derivatives/xcp_d').exists()
     assert not (stage / 'xcp_d-publication.json').exists()
+
+
+@pytest.fixture
+def participant_study(tmp_path):
+    pre = register_processing(tmp_path, 'Step04B', tmp_path / 'Prepared visits')
+    post = register_processing(tmp_path, 'Step05', tmp_path / 'Denoised visits')
+    app = XcpdReview()
+    app.root = post
+    app.config_id = 'synthetic'
+    app.cfg = dict(xcpd_version='test', random_seed=7, atlases=['test'])
+    handoff = dict(acquisitions=[], skipped=[])
+    inputs = dict(plans=[], skipped=[], image_records={})
+    results = []
+    visits = [
+        ('999_S_9999', '201', '101', 'published', 'success'),
+        ('999_S_9999', '202', '101', 'published', 'skipped_insufficient_time'),
+        ('998_S_8888', '203', '102', 'published', 'skipped_pre_qc_fail'),
+        ('998_S_8888', '204', '102', 'held', None),
+        ('997_S_7777', '205', '103', 'skipped', None),
+    ]
+    for ptid, epi, t1, status, outcome in visits:
+        session = f'EPII{epi}T1I{t1}'
+        identity = dict(ptid=ptid, subject=ptid.replace('_', ''), session=session, epi_image_id=epi, t1_image_id=t1)
+        image = public_output(pre) / ptid / 'images' / f'I{epi}.json'
+        p.save(image, dict(identity, decision='skipped' if status == 'skipped' else 'preprocess'))
+        inputs['image_records'][image.name] = sha(image)
+        if status == 'skipped':
+            inputs['skipped'].append(identity)
+            handoff['skipped'].append(dict(identity, reason='Missing SliceTiming'))
+            continue
+        inputs['plans'].append(identity)
+        case = dict(identity, status=status, sdc='syn')
+        handoff['acquisitions'].append(case)
+        if status == 'held':
+            continue
+        pair = pre / 'results' / ptid / session
+        target = pre / 'cases' / f'I{epi}' / 'results' / ptid / session
+        p.save(target / 'pair_metadata.json', dict(identity, pair_id=session, execution_session_label=session, mt1_image_id=t1))
+        pair.parent.mkdir(parents=True, exist_ok=True)
+        pair.symlink_to(target, target_is_directory=True)
+        artifacts = {}
+        for tool in ('mriqc', 'fmriprep'):
+            path = pair / tool / 'report.json'
+            p.save(path, identity)
+            artifacts[f'{tool}/report.json'] = sha(path)
+        case.update(pair=str(pair), artifacts_sha256=artifacts, metadata_sha256=sha(pair / 'pair_metadata.json'))
+        row = dict(sub='sub-' + ptid.replace('_', ''), ses='ses-' + session, task='task-rest',
+                   epi_image_id=epi, mt1_image_id=t1, xcpd_status=outcome)
+        stage = app.stage_dir(pair)
+        if outcome == 'success':
+            attempt = stage / 'runs' / p.run_key(row) / 'attempt-001'
+            row['xcpd_attempt'] = str(attempt)
+            artifact = attempt / 'derivatives/func/bold.json'
+            p.save(artifact, identity)
+            p.save(attempt / 'output_manifest.json', {'func/bold.json': sha(artifact)})
+        p.save(stage / 'pre_qc.json', dict(rows=[row]))
+        p.save(stage / 'archive_ready.json', dict(config_id=app.config_id, runs=[row]))
+        results.append((pair, [row]))
+    p.save(pre / 'step3-inputs.json', inputs)
+    return pre, post, handoff, app, results
+
+
+@pytest.fixture
+def subject_outputs(participant_study):
+    pre, post, handoff, app, results = participant_study
+    return {
+        'Step04B': (pre, partial(_subject_outputs.preprocessing, pre, handoff, {'random_seed': 7})),
+        'Step05': (post, partial(_subject_outputs.postprocessing, post, app, results)),
+    }
+
+
+def test_participant_copy_is_independent_of_execution_record(tmp_path):
+    source, published = tmp_path / 'internal.json', tmp_path / 'output' / 'public.json'
+    source.write_bytes(b'original')
+    _subject_outputs._install(source, published)
+    assert published.read_bytes() == b'original' and not published.samefile(source)
+    published.write_bytes(b'changed')
+    assert source.read_bytes() == b'original'
+    _subject_outputs._install(source, published)
+    assert published.read_bytes() == b'changed'
+
+
+def test_participant_publication_keeps_visits_and_holds_separate(subject_outputs):
+    records = {}
+    for step, (folder, publish) in subject_outputs.items():
+        publish(persist=True)
+        root = public_output(folder)
+        subjects = _subject_outputs.verified_subjects(folder)
+        assert set(root.iterdir()) == {root / ptid for ptid in subjects}
+        records[step] = {}
+        for ptid, digest in subjects.items():
+            target = root / ptid
+            manifest = target / 'subject.json'
+            record = p.load(manifest)
+            assert sha(manifest) == digest and record['step'] == step and record['subject'] == ptid
+            assert record['settings']['random_seed'] == 7
+            assert {name: sha(target / name) for name in record['files_sha256']} == record['files_sha256']
+            for path in target.rglob('*.json'):
+                if path.name in ('pair_metadata.json', 'report.json', 'bold.json') or path.parent.name == 'images':
+                    assert p.load(path)['ptid'] == ptid
+            records[step][ptid] = {row['session']: row['status'] for row in record['sessions']}
+    assert records['Step04B'] == {
+        '999_S_9999': {'EPII201T1I101': 'published', 'EPII202T1I101': 'published'},
+        '998_S_8888': {'EPII203T1I102': 'published', 'EPII204T1I102': 'held'},
+        '997_S_7777': {'EPII205T1I103': 'skipped'},
+    }
+    assert records['Step05'] == {
+        '999_S_9999': {'EPII201T1I101': 'success', 'EPII202T1I101': 'skipped_insufficient_time'},
+        '998_S_8888': {'EPII203T1I102': 'skipped_pre_qc_fail'},
+    }
+    pre = public_output(subject_outputs['Step04B'][0])
+    assert {path.name for path in (pre / '998_S_8888/images').iterdir()} == {'I203.json', 'I204.json'}
+    assert not (pre / '998_S_8888/sessions/EPII204T1I102').exists()
+    assert not (pre / '997_S_7777/sessions').exists()
+    post = public_output(subject_outputs['Step05'][0])
+    derivative, = post.glob('*/sessions/*/runs/*/xcp_d/func/bold.json')
+    assert derivative.relative_to(post).parts[:3] == ('999_S_9999', 'sessions', 'EPII201T1I101')
+    assert not list(pre.rglob('s10')) and not list(post.rglob('fmriprep'))
+
+
+def test_participant_output_rejects_crossed_subjects_and_sessions(participant_study):
+    pre, post, handoff, app, results = participant_study
+    first, _, other, _ = handoff['acquisitions']
+    first['pair'] = handoff['acquisitions'][1]['pair']
+    with pytest.raises(ValueError, match='Preprocessing session mismatch'):
+        _subject_outputs.preprocessing(pre, handoff, {}, persist=True)
+    first['pair'] = other['pair']
+    with pytest.raises(ValueError, match='Preprocessing participant mismatch'):
+        _subject_outputs.preprocessing(pre, handoff, {}, persist=True)
+    assert not (pre / 'subjects.json').exists()
+    pair, rows = results[0]
+    for field, value in [('sub', 'sub-998S8888'), ('ses', 'ses-EPII202T1I101')]:
+        wrong = dict(rows[0], **{field: value})
+        with pytest.raises(ValueError, match='XCP-D participant or session mismatch'):
+            _subject_outputs.postprocessing(post, app, [(pair, [wrong])], persist=True)
+    assert not public_output(post).exists()
+
+
+@pytest.mark.parametrize('step', ['Step04B', 'Step05'])
+def test_participant_publication_verification_and_retry_do_not_write(tmp_path, subject_outputs, step):
+    folder, publish = subject_outputs[step]
+
+    def snapshot():
+        return {path: (path.lstat().st_mtime_ns, sha(path) if path.is_file() else None)
+                for path in tmp_path.rglob('*')}
+
+    before = snapshot()
+    with pytest.raises(ValueError):
+        publish(persist=False)
+    assert snapshot() == before
+    publish(persist=True)
+    before = snapshot()
+    publish(persist=False)
+    _subject_outputs.verified_subjects(folder)
+    publish(persist=True)
+    assert snapshot() == before
+
+
+@pytest.mark.parametrize('step', ['Step04B', 'Step05'])
+@pytest.mark.parametrize('change', ['tampered', 'missing', 'extra', 'empty_session', 'extra_subject', 'wrong_subject'])
+def test_participant_publication_rejects_changed_inventory(subject_outputs, step, change):
+    folder, publish = subject_outputs[step]
+    publish(persist=True)
+    root = public_output(folder)
+    target = root / '999_S_9999'
+    proof = target / 'sessions/EPII201T1I101' / ('pair_metadata.json' if step == 'Step04B' else 'pre_qc.json')
+    if change == 'tampered':
+        proof.write_text('{}')
+    elif change == 'missing':
+        proof.rename(folder / 'retained.json')
+    elif change == 'extra':
+        (target / 'extra.json').write_text('{}')
+    elif change == 'empty_session':
+        (target / 'sessions/EPII777T1I888').mkdir()
+    elif change == 'extra_subject':
+        (root / '996_S_6666').mkdir()
+    else:
+        (target / 'subject.json').write_bytes((root / '998_S_8888/subject.json').read_bytes())
+    with pytest.raises(ValueError):
+        _subject_outputs.verified_subjects(folder)
+    for persist in (False, True):
+        with pytest.raises(ValueError):
+            publish(persist=persist)

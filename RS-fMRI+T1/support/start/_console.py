@@ -236,8 +236,8 @@ class PostprocessingTerminal(ProcessingTerminal):
 
 class ArchiveTerminal(Terminal):
     step = '06'
-    title = 'Archive and Batch Merge'
-    phases = {'pack': ('Writing participant and shared archives', 'ZIPs'),
+    title = 'Participant ZIPs and Cohort Merge'
+    phases = {'pack': ('Writing participant ZIPs', 'ZIPs'),
               'verify': ('Checking ZIP contents and scan identities', 'ZIPs'),
               'merge': ('Verifying and restoring archive contents', 'ZIPs')}
 

@@ -14,7 +14,8 @@ from tempfile import NamedTemporaryFile
 import yaml
 
 from support.start._error_log import append_errors, failure_folder, new_error_sheet
-from support.start._step_paths import derivative_root
+from support.start import _subject_outputs
+from support.start._step_paths import derivative_root, processing_study, public_output
 from support.pipeline import _preprocessing_inputs as inputs
 from support.pipeline._preprocessed_pairs import PINNED_IMAGES, case_evidence, handoff_evidence, pair_link
 from support.pipeline._shared import new_output, read, read_json, sha
@@ -105,7 +106,7 @@ def case_session(case, plan):
 
 def session_work(folder, plan, revision, session):
     runtime = case_path(folder, plan) / 'pair/processing'
-    root = folder.parent / 'work' if plan.get('session_scheme') == 'image_ids' else runtime / 'work'
+    root = processing_study(folder) / 'work' if plan.get('session_scheme') == 'image_ids' else runtime / 'work'
     return {stage: root / stage / revision / ('sub-' + plan['subject']) / ('ses-' + session)
             for stage in continuation.STAGES}
 
@@ -260,7 +261,7 @@ def preprocessing_inputs(args, folder, prior, correction, timing='on'):
     if not bids:
         raise ValueError('Choose a Step 3 BIDS directory with --bids or an existing receipt with --binding.')
     root = bids.expanduser().resolve()
-    if folder.is_relative_to(root) or root.is_relative_to(folder):
+    if any(path.is_relative_to(root) or root.is_relative_to(path) for path in (folder, public_output(folder))):
         raise ValueError('Keep the Step 4B output folder separate from the Step 3 dataset.')
     keys = set(existing(args.pairs).read_text().splitlines()) if args.pairs else None
     record, files = inputs.step3_inputs(root, keys, correction, timing)
@@ -290,7 +291,7 @@ def report_missing_metadata(folder, record, paths):
 
     headers = ('Subject ID', 'EPI Image ID', 'EPI Date', 'T1 Image ID', 'T1 Date', 'Batch ID', 'Reason')
     sheets = {'Preprocessing Skipped': skipped, 'EPI Correction Skipped': uncorrected}
-    target = failure_folder(folder) / 'failed_scans.xlsx'
+    target = failure_folder(public_output(folder)) / 'failed_scans.xlsx'
     if target.resolve() != target or target.is_symlink():
         raise ValueError(f'Redirected failure report: {target}')
     if target.exists():
@@ -401,7 +402,7 @@ def preprocess(args, folder):
     if rich:
         original = record['bids_root'] if record else plans[0]['epi']['BIDS_ROOT']
         events.emit('start', 'Preprocess pairs', study=str(args.study), original=original,
-                    destination=str(folder), batch_id=args.study.name, binding=str(receipt))
+                    destination=str(public_output(folder)), batch_id=args.study.name, binding=str(receipt))
         if not record:
             events.emit('check', f'✓ Recorded inputs verified · {len(plans):,} sessions')
     elif not record and receipt != saved:
@@ -409,15 +410,11 @@ def preprocess(args, folder):
     if recorded and record and recorded != record:
         raise ValueError('Step 3 inputs or EPI correction differ from the saved input list.')
     if record and not dry_run:
-        directory = folder / inputs.IMAGE_DIR
-        if directory.resolve() != directory:
-            raise ValueError(f'Redirected Step 4B image directory: {directory}')
-        directory.mkdir(exist_ok=True)
-        for name, content in files.items():
-            path = directory / name
-            if path.is_symlink():
+        for name, path in inputs.image_paths(folder, record).items():
+            if path.resolve() != path:
                 raise ValueError(f'Redirected Step 4B image record: {path}')
-            fixed_text(path, content)
+            path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            fixed_text(path, files[name])
     if not dry_run and receipt == saved:
         paths = inputs.image_records(folder, record or recorded)
         if record:
@@ -425,6 +422,9 @@ def preprocess(args, folder):
         report_missing_metadata(folder, record or recorded, paths)
     report_selection(args, record, plans, dry_run)
     if record and not plans:
+        if not dry_run:
+            _subject_outputs.preprocessing(folder, dict(acquisitions=[], skipped=record['skipped']), record,
+                                           persist=True)
         if rich:
             events.emit('plan' if dry_run else 'warning', 'All selected sessions skipped')
         return

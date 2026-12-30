@@ -1,6 +1,7 @@
 """Streaming, content-checked ZIP64 storage for private study files."""
 from contextlib import contextmanager
 from hashlib import sha256
+import errno
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -11,6 +12,7 @@ import unicodedata
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED, ZIP_STORED
 
 FORMAT = 'adni-rsfmri-archive-v1'
+SUBJECT_FORMAT = 'adni-rsfmri-subject-v2'
 INDEX = 'archive-index.json'
 SHARED = 'cohort_metadata'
 PTID = re.compile(r'\d{3}_S_\d{4,}')
@@ -45,21 +47,56 @@ def distinct(names):
         lookup.add(normalized)
 
 
+def append_zip(source, target):
+    """Protect existing names even on destinations that lack hard link support."""
+    try:
+        os.link(source, target)
+    except OSError as exc:
+        if exc.errno not in (errno.EXDEV, errno.EPERM, errno.EACCES, errno.ENOTSUP, errno.EMLINK, errno.ENOSYS):
+            raise
+        with source.open('rb') as src, target.open('xb') as out:
+            identity = os.fstat(out.fileno())
+            try:
+                expected = stream(src, out)
+                out.flush()
+                require(digest(target) == expected, f'ZIP changed during transfer: {target}')
+            except BaseException:
+                if target.exists() and os.path.samestat(identity, target.lstat()):
+                    target.unlink()
+                raise
+
+
 @contextmanager
-def destination(path, sources):
+def destination(path, sources, *, participants=()):
     path = path.expanduser().absolute()
     require(not path.is_symlink(), 'Choose a new output directory.')
     path = path.resolve()
-    require(not path.is_relative_to(ROOT) and not path.exists(), 'Use a new output folder outside the repository.')
+    append = bool(participants) and path.is_dir()
+    require(not path.is_relative_to(ROOT) and (append or not path.exists()),
+            'Use a new output folder outside the repository.')
     for root in sources:
         require(not path.is_relative_to(root.resolve()), 'The output must be outside the input.')
+    if append:
+        for entry in path.iterdir():
+            if entry.name == '.DS_Store' or entry.name.startswith('._'):
+                continue
+            require(entry.is_file() and not entry.is_symlink() and entry.suffix == '.zip'
+                    and PTID.fullmatch(entry.stem), 'Use a new output folder or a participant ZIP directory.')
+            require(entry.stem not in participants, f'{entry.name} already exists. Use a new output folder.')
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=path.parent, prefix='.archive-') as temp:
         stage = Path(temp) / 'new'
         stage.mkdir(mode=0o700)
         yield stage
-        require(not path.exists() and not path.is_symlink(), 'Output appeared during publication.')
-        stage.rename(path)
+        if append:
+            # The staging directory contains only verified, complete ZIPs.
+            require(path.resolve() == path and path.is_dir(), 'Archive directory changed during publication.')
+            for subject in sorted(participants):
+                name = subject + '.zip'
+                append_zip(stage / name, path / name)
+        else:
+            require(not path.exists() and not path.is_symlink(), 'Output appeared during publication.')
+            stage.rename(path)
 
 
 def stream(source, target=None):
@@ -140,9 +177,10 @@ def unpack(path, install=None):
         raw = z.read('manifest.json')
         require(sha256(raw).hexdigest().encode() == z.comment, 'Manifest checksum mismatch.')
         manifest = json.loads(raw)
-        require(raw == encoded(manifest) and manifest['format'] == FORMAT, 'Unsupported archive format.')
+        require(raw == encoded(manifest) and manifest['format'] in (FORMAT, SUBJECT_FORMAT), 'Unsupported archive format.')
         subject = manifest['subject']
-        require((subject == SHARED or PTID.fullmatch(subject)) and path.name == subject + '.zip',
+        require(((subject == SHARED and manifest['format'] == FORMAT) or PTID.fullmatch(subject))
+                and path.name == subject + '.zip',
                 'Archive name and subject disagree.')
         files = manifest['files']
         distinct([*files, 'manifest.json'])
@@ -169,6 +207,11 @@ def archives(source):
     if source.is_file():
         require(source.suffix == '.zip', 'Supply an archive directory or a participant ZIP.')
         return [source]
+    if not (source / INDEX).exists():
+        files = sorted(p for p in source.glob('*.zip') if not p.name.startswith('._'))
+        require(files and all(PTID.fullmatch(p.stem) and p.is_file() and not p.is_symlink() for p in files),
+                'Missing participant ZIPs or incomplete legacy archive set.')
+        return files
     index = json.loads((source / INDEX).read_text())
     files = index['archives']
     require(index['format'] == FORMAT and SHARED + '.zip' in files and len(files) > 1,

@@ -2,7 +2,7 @@
 
 ## 🟩 Study folders and paths
 
-Each step writes to `$ADNI_WORK_DIR/$STEP_NAME` and reads the recorded inputs. In Step 3, set `REPO` and `ADNI_WORK_DIR` directly. For multiple batches, use a separate study per batch through Step 5, then their common parent for Steps 6–9. [Resume an existing study](🔴00-installation/docs/00_01_environment.md#existing-study) or [see the folder layout](support/docs/00_18_study_folder_by_stage.md).
+Set `REPO` to the full repository path and `ADNI_WORK_DIR` to the private study folder. Each Run block sets `STEP_NAME` for its output folder under the study. Steps 4B and 5 publish one folder per participant. Step 6 packs independent ZIPs. For joint review, collect selected ZIPs in a separate analysis workspace and use that workspace for Steps 6–9. [Resume an existing study](🔴00-installation/docs/00_01_environment.md#existing-study) or [see the folder layout](support/docs/00_18_study_folder_by_stage.md).
 
 <a id="archive-commands"></a>
 <a id="steps-and-commands"></a>
@@ -17,7 +17,7 @@ Each step writes to `$ADNI_WORK_DIR/$STEP_NAME` and reads the recorded inputs. I
   - [4A · Optionally prepare inputs and check pair readiness](🔴04-preprocessing-fMRIPrep/a-preparation/README.md)
   - [4B · Run MRIQC and fMRIPrep directly from Step 3](🔴04-preprocessing-fMRIPrep/b-preprocessing/README.md)
 - [5 · Denoise and compute connectivity with XCP-D](🔴05-postprocessing-XCP-D/README.md)
-- [6 · Archive and merge batches](🔴06-archive-merge/README.md)
+- [6 · Pack and merge participant ZIPs](🔴06-archive-merge/README.md)
 - [7 · Review imaging and clinical eligibility](🔴07-quality-control/README.md)
 - [8 · Export eligible scans and results](🔴08-export/README.md)
 - [9 · Harmonize connectivity with ComBat](🔴09-harmonization/README.md)

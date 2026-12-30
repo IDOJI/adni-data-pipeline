@@ -1,6 +1,6 @@
 # 🟥 Pack, verify and merge participants
 
-Use this stage after processing each batch. A single study can skip it and proceed directly to Step 7. The utility reads the original study in place and writes into a new directory. Keep the originals until you have verified the archive and checked the restored data. ZIPs contain identifiable study data and are unencrypted.
+Keep the source study until a restored ZIP has passed verification. The ZIPs contain identifiable data and are unencrypted. Use private storage and keep copies outside this repository.
 
 [![Pack, verify and merge](../../../.github/diagrams/06_00_code_archive.png)](../../../.github/diagrams/06_00_code_archive.mmd)
 
@@ -8,86 +8,96 @@ Use this stage after processing each batch. A single study can skip it and proce
 
 ## 🟩 Run options
 
-In the [Step 6 Run block](../README.md#run), set `REPO` to the repository path and `ADNI_WORK_DIR` to the common parent of the batch studies. Set `PREVIOUS_STEP` to the Step 5 folder name and `STEP_NAME` to the Step 6 folder name. List the batch names in the loop. Before packing, `pack_batch` checks for `$BATCH_DIR/$PREVIOUS_STEP/processed-pairs.json`. If the Step 5 folder names differ, pack the studies separately.
-
-Remove the leading `#` from the lines you need. For a new cohort, enable the `pack_batch` line with `--output`, the batch `verify` command and one `merge` command. The loop stops if packing or verification fails. To reuse existing archives, enable verification and merging. Run individual ZIP commands separately using the same path settings.
+The [Step 6 Run block](../README.md#run) defines `SOURCE_STUDY` for packing and `ADNI_WORK_DIR` for analysis. These folders can have unrelated names and locations. `PREVIOUS_STEP` is the Step 5 folder inside the source study. Start with verification if you already have ZIPs.
 
 | Command | Option | Effect |
 |---|---|---|
-| `pack` | `--dry-run` | Preview participants and statuses without copying or hashing images. Use this line alone for a preview. |
-| `pack` | `--output` | Write each batch to a new `ARCHIVE_DIR` under `ARCHIVE_ROOT`, outside the source study. |
-| `pack` | `--original` | Specify the Step 2 participant NIfTI folder. |
-| `pack` | `--bids` | Specify the Step 3 BIDS dataset used for preprocessing. |
-| `pack` | `--include-work` | Include temporary per-case work directories. |
-| `merge` | `--step-dir` | Create `cohort/` alongside `archives/` in the Step 6 folder and register it for Steps 7–9. |
-| `merge` | `--output` | Write a standalone cohort to a new folder. Use that folder as `ADNI_WORK_DIR` for Step 7. |
-| `merge` | `--reprocess` | Restore selected participant ZIPs for Step 4A. Enable both lines of the ZIP merge command and supply a new `--output` folder. |
-| All three | `--help` | Show the selected command’s usage and exit. |
+| `pack` | `--dry-run` | List participants and current statuses without writing ZIPs. |
+| `pack` | `--output` | Write one ZIP per participant to a new folder or add new names to a participant ZIP directory. |
+| `pack` | `--subject` | Select one PTID, such as `--subject 999_S_0001`. Repeat for more people. The default packs everyone. |
+| `pack` | `--original` | Identify the external Step 2 participant NIfTI folder. |
+| `pack` | `--bids` | Choose the BIDS dataset used for processing when more than one is available. |
+| `pack` | `--include-work` | Include local per-case work files. This can substantially increase archive size. |
+| `pack` | `--include-clinical` | Include the participant's rows from the prepared clinical and slice timing review tables. |
+| `merge` | `--step-dir` | Create `cohort/` under the Step 6 folder and register it for Steps 7–9. |
+| `merge` | `--output` | Write a new standalone study. For cohort review use its path as `ADNI_WORK_DIR`. |
+| `merge` | `--reprocess` | Restore the selected ZIPs' verified BIDS inputs to a fresh `--output` folder for Step 4A. |
+| All | `--help` | Print the command's options. |
 
-## 🟩 Pack one study per batch
+<a id="pack-one-study-per-batch"></a>
 
-Run these commands from the repository root. Use a distinct study folder name and archive directory for each batch, including batches processed on different computers. A legacy batch with `inputs/raw/`, `sources/`, `runs/` and `results/` can also be the input. The dry run lists participants and recorded statuses without scanning the image payloads.
+## 🟩 Pack one study
+
+Use the variables from the Run block. Point `SOURCE_STUDY` at the study root. Step 6 checks the saved folder names, input scan identities, processing settings and completion records. The public Step 4B and Step 5 participant folders and the private state in `shared-metadata/imaging/` belong together until packing is complete.
 
 ```sh
-REPO="${REPO:-$PWD}"
-ADNI_WORK_DIR="${ADNI_WORK_DIR:-$HOME/adni-work}"
-ARCHIVE_DIR="${ARCHIVE_DIR:-$HOME/adni-archives/site-a}"
-COHORT_DIR="${COHORT_DIR:-$HOME/adni-cohort}"
-PYTHON="$REPO/RS-fMRI+T1/.venv/bin/python"
-ARCHIVE="$REPO/RS-fMRI+T1/🔴06-archive-merge/code/06_00_archive.py"
-
-"$PYTHON" "$ARCHIVE" pack "$ADNI_WORK_DIR" --dry-run
-"$PYTHON" "$ARCHIVE" pack "$ADNI_WORK_DIR" --output "$ARCHIVE_DIR"
+"$PYTHON" "$ARCHIVE" pack "$SOURCE_STUDY" --dry-run
+"$PYTHON" "$ARCHIVE" pack "$SOURCE_STUDY" --output "$ARCHIVE_DIR"
+"$PYTHON" "$ARCHIVE" verify "$ARCHIVE_DIR"
 ```
 
-Pass the study folder to pack the BIDS dataset and downstream results. A complete Step 3 dataset can be archived without Step 2. If the original folder is available locally, the archive also verifies and includes its files. For a custom Step 2 folder before BIDS conversion, pass its path with `--original`. You can also pass the verified Step 3 folder directly, or either step folder when both are present. Earlier studies can use `Step2_dcm to nifti/` and `Step3_bids/` or `nifti_from_dicom/` and `bids/`. For external inputs append `--original "/path/to/participant-folders"` or `--bids "/path/to/bound-bids"` to both commands. Temporary work directories are omitted by default. The optional `--include-work` requires local files and links that resolve inside the study. Keep licenses, the XCP-D TemplateFlow cache, DICOM collections and clinical source tables separately.
+Repeat with another study to add new participants. To add one person from a larger study, include `--subject 999_S_9999` in the pack command. The command still checks the recorded source study. Packing stops if a destination PTID already exists. If one participant has more visits in another study, write the second ZIP to a different directory. Keep the original `<PTID>.zip` filename and pass both paths to `merge`. The source studies can even have the same folder name.
+
+For an input-only backup, the command also accepts a verified Step 3 dataset, earlier studies and legacy runtimes with `inputs/raw/`, `sources/`, `runs/` and `results/`. Use `--original` for a custom Step 2 folder and `--bids` for an external BIDS dataset. A backup of unprocessed images cannot supply completed processing evidence.
 
 <a id="batch-records"></a>
 
-## 🟩 Keep one archive set per batch
+## 🟩 Inside one participant ZIP
 
-- **One ZIP per participant** contains the available Step 2 originals under `original/<PTID>/`, BIDS sessions under `bids/sub-…/`, its individual mapping at `bids/sub-<id>/sub-<id>_mapping.json`, `metadata/batch_metadata.json`, Step 4A corrections and results. Its `manifest.json` lists paths, sizes and SHA-256 hashes. Identical files share one ZIP member. The merge command restores independent copies.
-- **One `cohort_metadata.zip` per batch** keeps batch configuration and QC evidence. Each participant ZIP holds the participant’s BIDS mapping and any available original JSON files.
-- **Keep `archive-index.json`, `batch_metadata.json` and `processing_master.xlsx`** with all ZIPs. The index verifies the set. The batch record stores software versions, processing settings, seeds, atlases and dates when available. The workbook includes held and failed participants.
+- `manifest.json` records the participant, mapped visits, processing settings, software versions, QC evidence, file sizes and SHA-256 hashes. The original `BatchID` in the scan mapping identifies a source. You can move or select a ZIP independently.
+- `bids/` holds this participant's images, JSON files and mapping. `original/<PTID>/` holds Step 2 files when available. The `step4a` entry in the manifest retains verified selection, age, source QC, phase encoding and slice timing evidence when available.
+- `03-imaging/results/<PTID>/` holds the native per-pair results. `03-imaging/images/` contains [direct Step 3 decisions](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_00_preprocess.md#epi-correction), including skipped scans. `evidence/` holds the participant's stage records. Validated derivative files and referenced assets are restored from the ZIP.
+- Identical file contents share a ZIP member. Restore using `merge` so every logical path is reconstructed as an independent file. Licenses, shared caches and DICOM downloads stay in the source environment.
 
-The participant mapping records sessions, IDs, relative original and BIDS stems, hashes and BatchID. Each participant ZIP also includes the [Step 4B decisions](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_00_preprocess.md#epi-correction) for its BOLD images under `03-imaging/images/`, including skipped images. Resume unfinished work in the original study.
+<a id="clinical-records"></a>
+
+## 🟩 Include clinical records for offline review
+
+To run Step 7 without returning to the source tables, prepare `shared-clindata/DXSUM.csv`, `shared-clindata/PTDEMOG.csv` and the reviewed `shared-review/confirmed-st-absence.csv` in the study. Use this command in place of the default pack command.
+
+```sh
+"$PYTHON" "$ARCHIVE" pack "$SOURCE_STUDY" --include-clinical --output "$ARCHIVE_DIR"
+```
+
+Only rows for the matching PTID or unique RID and reviewed slice timing exclusions for its scans travel in each ZIP. Optional `DM.csv`, `ADSL.csv` and `APOERES.csv` are included when available. Protect these ZIPs as clinical records. Step 6 builds `archived-clinical/` only when all selected ZIPs carry clinical evidence. It restores optional tables common to all of them. Conflicting records for the same person require review.
+
+Without this option, supply the clinical tables and reviewed absence file in the analysis workspace for [Step 7 clinical review](../../🔴07-quality-control/docs/06_00_review_cohort.md#clinical-inputs). If a study lacks the verified Step 1 evidence, supply reviewed `--scan-links` and `--source-qc` or repack the study with its selection records. A ZIP cannot supply a missing clinical or visual decision.
 
 ## 🟩 Verify before and after transfer
 
 ```sh
+"$PYTHON" "$ARCHIVE" verify "$ARCHIVE_DIR/999_S_9999.zip"
 "$PYTHON" "$ARCHIVE" verify "$ARCHIVE_DIR"
 ```
 
-To inspect a single package use `verify "$ARCHIVE_DIR/999_S_9999.zip"` with its actual filename. Whole-directory verification additionally checks the inventory, workbook and archive hashes. Keep a trusted copy of the index for integrity checks.
+A directory check covers the ZIPs present. Compare participant and visit counts with your intended selection to catch missing transfers. Older indexed archives still need their original `archive-index.json`, `cohort_metadata.zip`, workbook and any recorded batch metadata for full review. Restore complete legacy sets together or repack the source study in the current format.
+
+<a id="merge-into-a-fresh-cohort"></a>
+
+## 🟩 Merge into a fresh cohort
+
+To use every ZIP in the directory, run the following command in the analysis workspace.
+
+```sh
+"$PYTHON" "$ARCHIVE" merge "$ARCHIVE_DIR" --step-dir "$ADNI_WORK_DIR/$STEP_NAME"
+```
+
+Alternatively, select files directly. This example combines visits from two copies of a participant's ZIP and adds a second participant.
+
+```sh
+"$PYTHON" "$ARCHIVE" merge "$ARCHIVE_DIR/999_S_9999.zip" "/private/other-visits/999_S_9999.zip" "$ARCHIVE_DIR/999_S_9998.zip" --output "$ADNI_WORK_DIR/Cohort"
+```
+
+The merge uses the PTID and EPI–T1w Image IDs. Different EPI scans on the same date remain distinct. Matching visits appear once. Conflicting identities, hashes, processing settings or QC policies stop the merge. The combined `processing_master.xlsx` and `shared-metadata/archive-merge.json` are created here. Original records are kept under `archive-records/<PTID>/source-…/`. Look up a BOLD decision by Image ID in `03-imaging/images/I901234.json`.
+
+Check `imaging_review` in the merge record. With `pending_review`, run [Step 7](../../🔴07-quality-control/README.md#run) on the combined cohort starting with `iqms`. Keep the analysis workspace for `--step-dir`, or switch to the new cohort folder for `--output`. Documented held or skipped visits do not become completed runs. A `storage_only` result lacks complete imaging evidence. Resume missing work in the original study or select fully processed ZIPs. Step 8 exports only eligible runs after final QC and clinical review.
 
 <a id="reprocess-from-participant-zips"></a>
 
 ## 🟩 Reprocess from participant ZIPs
 
-Use the [Step 6 command](../README.md#run) with `--reprocess` and a new `--output` folder. Pass each ZIP directly. The command checks the stored hashes and restores the BIDS images and JSON files. It combines visits by participant and EPI–T1w Image IDs, including visits from different batches.
-
-The `step4a` entry in each `manifest.json` holds that participant’s selected scans, pairing decisions, scan ages and source QC rows. It includes the available phase encoding and slice timing evidence. The archive also preserves the original Step 2 files when available. If an older ZIP lacks the entry, pack the original study again with its verified selection records.
-
-The new study contains `bids/` and the source records under `archive-records/`. Step 6 writes one dataset description, README and ignore list and rebuilds `adni_verification.json` from the selected participants. Set `ADNI_WORK_DIR` to the output folder and run [Step 4A](../../🔴04-preprocessing-fMRIPrep/a-preparation/README.md#run). The earlier processing results stay in their ZIPs.
-
-## 🟩 Merge into a fresh cohort
-
-Choose one command. For a single archive set use
-
 ```sh
-"$PYTHON" "$ARCHIVE" merge "$ARCHIVE_DIR" --output "$COHORT_DIR"
+"$PYTHON" "$ARCHIVE" merge "$ARCHIVE_DIR/999_S_9999.zip" --reprocess --output "$ADNI_WORK_DIR/Reprocess"
 ```
 
-For two independent machines use
-
-```sh
-"$PYTHON" "$ARCHIVE" merge "$ARCHIVE_DIR" "$HOME/adni-archives/site-b" --output "$COHORT_DIR"
-```
-
-The command rechecks the complete set before writing the cohort. It combines sessions by participant and the EPI–T1w Image ID pair. Different EPI scans on the same date remain distinct. Identical visits appear once, with both batch records retained. A conflicting pairing, file hash, processing policy or shared path stops the merge.
-
-Compare the restored `original/<PTID>/`, `bids/sub-…/` and `derivatives/` files with the source before deleting working files. Batch records are under `archive-records/`. Output directories must be new.
-
-Look up a BOLD image across batches by opening `03-imaging/images/I901234.json` in the merged cohort. The file retains its original batch ID and correction decision. The merge checks these files against the participant mapping and BOLD JSON and records their hashes in `shared-metadata/archive-merge.json`. A conflicting record for the same Image ID stops the merge.
-
-For complete current Image ID study sets, check for `pending_review` in `shared-metadata/archive-merge.json`. For an explicit `--output` merge, set `ADNI_WORK_DIR="$COHORT_DIR"`. Run [Step 7](../../🔴07-quality-control/README.md#run) starting at `iqms`. The combined review uses the source execution evidence and phase check recorded at packing. New archive sets carry merged age and source QC evidence; older archives require reviewed `--scan-links` and `--source-qc` as needed. Before clinical review, put `DXSUM.csv` and `PTDEMOG.csv` in `$ADNI_WORK_DIR/shared-clindata/` and `confirmed-st-absence.csv` in `$ADNI_WORK_DIR/shared-review/`. Use the batch parent for a `--step-dir` merge or the merged folder for an explicit `--output`. Historical runtimes, incomplete sets and individual ZIP imports are marked `storage_only`. They do not receive new execution receipts. Step 8 exports only runs with final imaging inclusion and clinical eligibility.
+Supply individual ZIP paths with verified `step4a` records. Step 6 rebuilds `bids/adni_verification.json`, mappings, sidecars and images in the new study. Set `ADNI_WORK_DIR` to that study and `PREVIOUS_STEP="bids"` for [Step 4A](../../🔴04-preprocessing-fMRIPrep/a-preparation/README.md#run). Processing results stay in the original ZIPs.

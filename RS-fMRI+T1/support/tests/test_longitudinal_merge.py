@@ -268,9 +268,9 @@ def test_merge_published_derivative_reports(tmp_path):
             assert (mirror / f'{SUB}.html').read_text() == f'<html>{ses}</html>'
             assert (mirror / SUB / 'figures/shared.svg').read_text() == epi
             assert (mirror / SUB / ses / 'func/data.tsv').read_text() == epi
-            records = dest / 'archive-records' / f'batch-{n:04d}'
-            assert (records / SUBJECT / 'derivatives' / tool / f'{SUB}.html').read_text().count(ses) == 2
-            assert (records / SHARED / 'derivatives' / tool / 'logs/CITATION.md').read_text() == epi
+            records = dest / 'archive-records' / SUBJECT / f'source-{n:04d}'
+            assert (records / 'derivatives' / tool / f'{SUB}.html').read_text().count(ses) == 2
+            assert (records / 'derivatives' / tool / 'logs/CITATION.md').read_text() == epi
 
 
 @pytest.mark.parametrize('mirror', [False, True])

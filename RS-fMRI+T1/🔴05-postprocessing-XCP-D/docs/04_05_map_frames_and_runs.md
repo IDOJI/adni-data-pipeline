@@ -19,7 +19,7 @@ image_id=999999999
 audit="/DATA/audit/run-001"
 ```
 
-For a standard study, use the pair’s `Step04B_preprocessing-fMRIPrep/cases/I<image-id>/pair/processing/bids/` copy with matching session labels. Read the datasets from `Step04B_preprocessing-fMRIPrep/derivatives/fmriprep/` and `Step05_postprocessing-XCP-D/derivatives/xcp_d/`. Use `$ADNI_WORK_DIR/Step07_quality-control/inclusion` for the audit. Choose a new output directory for each run.
+For a standard study, use the verified pair’s Step 4B subject output at `Step04B_preprocessing-fMRIPrep/<PTID>/sessions/<pair>/fmriprep/`, with matching session labels. Read the successful Step 5 run output from `Step05_postprocessing-XCP-D/<PTID>/sessions/<pair>/runs/<run-key>/xcp_d/`. Use `$ADNI_WORK_DIR/Step07_quality-control/inclusion` for the audit. Choose a new output directory for each run.
 
 ## Map censored frames
 
