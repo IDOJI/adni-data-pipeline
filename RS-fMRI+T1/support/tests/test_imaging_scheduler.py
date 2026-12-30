@@ -269,6 +269,39 @@ def test_full_cpu_allocation_and_explicit_limits(runtime, stage):
         assert scheduler.allocate_stage(stage, root, 2, jobs=2)['cpus_per_job'] == 16
 
 
+@pytest.mark.parametrize('pairs, options, expected', [
+    (1, {}, (1, 32, 72)),
+    (2, {}, (2, 16, 36)),
+    (10, {}, (4, 8, 18)),
+    (10, {'max_jobs': 2}, (2, 16, 36)),
+    (1, {'max_cpus': 8}, (1, 8, 72)),
+    (1, {'max_memory_gib': 20}, (1, 32, 20)),
+    (2, {'jobs': 2}, (2, 16, 48)),
+])
+def test_preprocessing_uses_available_budget_without_caps(runtime, pairs, options, expected):
+    root, _ = runtime
+    plan = scheduler.allocate_stage('preprocess', root, pairs, **options)
+    assert (plan['concurrent_jobs'], plan['cpus_per_job'], plan['memory_gib_per_job']) == expected
+    limits = probe.tool_resources(plan, 'workflow_memory_mb')
+    assert limits['docker_memory'] == f'{expected[2]}g'
+    assert limits['cpus'] == expected[1]
+
+
+def test_preprocessing_respects_live_limits_and_saved_allocation(runtime):
+    root, snap = runtime
+    snap['cpu_limits']['docker'] = 12
+    snap['memory_limits']['docker'] = 64 * GIB
+    snap['host_available_memory'] = 42 * GIB
+    snap['workloads'] = [dict(cpu_used=2, memory_used=4 * GIB, cpus=4, memory=8 * GIB, writes=[])]
+    plan = scheduler.allocate_stage('preprocess', root, 2)
+    assert (plan['available_cpus'], plan['available_memory_bytes']) == (8, 38 * GIB)
+    assert (plan['concurrent_jobs'], plan['cpus_per_job'], plan['memory_gib_per_job']) == (2, 4, 19)
+    resumed = scheduler.allocate_stage('preprocess', root, 1, fixed_resources=plan)
+    assert (resumed['cpus_per_job'], resumed['memory_gib_per_job']) == (4, 19)
+    post = scheduler.allocate_stage('postprocess', root, 2)
+    assert post['memory_gib_per_job'] == 8
+
+
 def test_remote_docker_and_single_cpu(tmp_path, monkeypatch):
     monkeypatch.delenv('DOCKER_CONTEXT', raising=False)
     monkeypatch.setenv('DOCKER_HOST', 'ssh://example')

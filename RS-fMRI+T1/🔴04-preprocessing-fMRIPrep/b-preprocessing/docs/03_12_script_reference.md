@@ -13,7 +13,11 @@ Start Docker and use [`--dry-run`](03_11_run_options.md) to preview scheduling. 
 
 The scheduler splits CPUs evenly and uses the first acquisition to estimate memory and disk demand. `--max-jobs` caps concurrency. `--jobs` requests a fixed count from the first batch.
 
-`--max-cpus` and `--max-memory-gib` cap total resources. Host, Docker, Slurm, reservations and free space can lower capacity. Retries reuse the saved allocation.
+For a new run, leave `--max-cpus` and `--max-memory-gib` commented to use the full CPU allocation and share the available memory budget across jobs. The scheduler uses the lowest applicable host, Docker, cgroup and Slurm limits. It accounts for other containers and active reservations.
+
+Automatic scheduling reserves 25% of the memory limit for overhead and checks available RAM before each job. For example, with 32 CPUs, 96 GiB of RAM available to Docker and two pending pairs, the budget is 72 GiB. Each job gets 16 CPUs and 36 GiB when both can run together. The first pair runs alone to measure demand.
+
+Set either option to lower that resource's total budget. Retries reuse the saved per-job allocation.
 
 Fixed seeds use `--nprocs` and one OpenMP thread per process. Check `validated_acquisitions_per_hour` in `Step04B_preprocessing-fMRIPrep/resources/*-schedule.jsonl`.
 
