@@ -12,7 +12,9 @@ Use XCP-D to denoise eligible BOLD runs and compute regional measures and functi
 
 ## 🟩 Run
 
-Use the same repository and study paths. Set `STEP_NAME` before the first run and keep it for retries. Choose one command.
+- `REPO` — The full path to the `adni-data-pipeline/` repository from Step 0.
+- `ADNI_WORK_DIR` — The full path to the study folder containing the Step 4B results.
+- `STEP_NAME` — The folder name for XCP-D results, including denoised runs and connectivity matrices. Use `Step05` by default and keep the same name for retries.
 
 ### 🟨 Keep temporary files (default)
 

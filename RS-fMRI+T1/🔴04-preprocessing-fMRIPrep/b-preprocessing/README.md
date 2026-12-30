@@ -12,7 +12,9 @@ Run MRIQC and fMRIPrep on BOLD–T1w pairs marked ready in Step 4A to produce qu
 
 ## 🟩 Run
 
-Keep the Step 3 dataset and Step 4A binding folder in place. Use the same repository and study paths. Set `STEP_NAME` before the first run and keep it for retries. Choose one command.
+- `REPO` — The full path to the `adni-data-pipeline/` repository from Step 0.
+- `ADNI_WORK_DIR` — The full path to the study folder used in Step 4A. Keep the BIDS dataset and Step 4A records in place.
+- `STEP_NAME` — The folder name for MRIQC and fMRIPrep results. Use `Step04B` by default and keep the same name for retries.
 
 ### 🟨 Keep temporary files (default)
 

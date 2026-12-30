@@ -50,12 +50,10 @@ The fields that `dcm2niix` writes vary by scanner and imaging sequence.
 
 ## 🟩 Run
 
-Set the four variables below. In this example, Step 3 reads `Step02/` and writes the BIDS dataset to `Step03/`. Both folders are under `ADNI_WORK_DIR`.
-
-- **`REPO`** · The full path to `adni-data-pipeline/`.
-- **`ADNI_WORK_DIR`** · The full path to the parent of `Step02/`. For `/path/to/adni-work/Step02/`, use `/path/to/adni-work`.
-- **`STEP_NAME`** · The name of a new or empty folder for the BIDS dataset.
-- **`PREVIOUS_STEP`** · The value of `STEP_NAME` from Step 2. If you used a different folder name, replace `Step02` with that name.
+- `REPO` — The full path to the `adni-data-pipeline/` repository from Step 0.
+- `ADNI_WORK_DIR` — The full path to the parent of the Step 2 output folder. For `/path/to/adni-work/Step02/`, use `/path/to/adni-work`.
+- `STEP_NAME` — The name of a new or empty folder for the BIDS dataset. The default is `Step03`.
+- `PREVIOUS_STEP` — The folder name you used for `STEP_NAME` in Step 2, usually `Step02`.
 
 ```sh
 REPO="/path/to/adni-data-pipeline"

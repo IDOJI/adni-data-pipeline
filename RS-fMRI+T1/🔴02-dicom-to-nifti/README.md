@@ -22,7 +22,9 @@ The example below shows a download with synthetic identifiers under `ADNI_raw_dc
 
 ## 🟩 Run
 
-Use the repository and study paths from Step 1. Change `STEP_NAME` to choose a new output folder inside the study.
+- `REPO` — The full path to the `adni-data-pipeline/` repository from Step 0.
+- `ADNI_WORK_DIR` — The full path to the private study folder from Step 0. Step 2 reads the Step 1 selection and the DICOMs in `LONI_download/sourcedata/`.
+- `STEP_NAME` — The folder name for the converted NIfTI images and JSON files. The default is `Step02`.
 
 ```sh
 REPO="/path/to/adni-data-pipeline"

@@ -12,9 +12,11 @@ Use the [Step 3 dataset](../../🔴03-bids/README.md#output) or the [BIDS datase
 
 ## 🟩 Run
 
-Use the same repository and study paths. Set `STEP_NAME` before the first run and keep it for retries.
+- `REPO` — The full path to the `adni-data-pipeline/` repository from Step 0.
+- `ADNI_WORK_DIR` — The full path to the private study folder from Step 0. After a ZIP merge, use the Step 6 output path, such as `/path/to/adni-work/Reprocess`.
+- `STEP_NAME` — The folder name for the readiness checks and records used by Step 4B. Use `Step04A` by default and keep the same name for retries.
 
-After a ZIP merge, replace the `ADNI_WORK_DIR` line below with `ADNI_WORK_DIR="/path/to/adni-work/Reprocess"`, using the output folder from Step 6. Step 4A finds `bids/` and checks each session against its own batch records. If the study has several BIDS folders, append `--bids "$ADNI_WORK_DIR/Step03"` with the folder you want to use.
+Step 4A finds `bids/` in a merged study and checks each session against its batch records. If the study has several BIDS folders, append `--bids "$ADNI_WORK_DIR/Step03"` with the folder you want to use.
 
 ```sh
 REPO="/path/to/adni-data-pipeline"

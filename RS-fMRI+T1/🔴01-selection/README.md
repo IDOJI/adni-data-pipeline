@@ -17,7 +17,9 @@ Under `$ADNI_WORK_DIR`, save the [IDA exports](docs/01_01_request_adni_access.md
 
 ## 🟩 Run
 
-Use the repository and study paths from Step 0. Change `STEP_NAME` before selection to choose the output folder.
+- `REPO` — The full path to the `adni-data-pipeline/` repository from Step 0.
+- `ADNI_WORK_DIR` — The full path to the private study folder from Step 0. It contains `collections/` and `LONI_download/clindata/`.
+- `STEP_NAME` — The folder name for the scan selection records and download list. The default is `Step01`.
 
 ```sh
 REPO="/path/to/adni-data-pipeline"

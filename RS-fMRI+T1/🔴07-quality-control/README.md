@@ -13,11 +13,15 @@ Review imaging quality across the pooled cohort and assess clinical eligibility 
 
 ## 🟩 Run
 
-Use the same repository and study paths. Set `STEP_NAME` before the first run and keep it for retries. Run the blocks in the same shell, pausing for review between them.
+- `REPO` — The full path to the `adni-data-pipeline/` repository from Step 0.
+- `ADNI_WORK_DIR` — The full path to the single study folder or, for merged batches, their common parent from Step 6.
+- `STEP_NAME` — The folder name for the QC review and clinical eligibility results. Keep the same name, `Step07` by default, throughout the review.
+
+Run the blocks in the same shell and pause for review before finalizing.
 
 ### 🟨 Compute cohort MRIQC flags
 
-Use the batch parent from Step 6 or the single study folder. Run `iqms` once for the complete cohort.
+Run `iqms` once for the complete cohort.
 
 ```sh
 REPO="/path/to/adni-data-pipeline"

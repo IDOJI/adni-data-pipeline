@@ -14,7 +14,11 @@ For a merged cohort, use the joint Step 7 finalization and the original XCP-D re
 
 ## 🟩 Run
 
-Use the same repository and study paths. Set `STEP_NAME` before the first run and keep it for retries. Run the blocks in the same shell, pausing for review between them.
+- `REPO` — The full path to the `adni-data-pipeline/` repository from Step 0.
+- `ADNI_WORK_DIR` — The full path to the study folder or batch parent used in Step 7.
+- `STEP_NAME` — The folder name for the scanner group audit and ComBat results. Use `Step09` by default and keep the same name for retries.
+
+Run both blocks in the same shell, pausing for review after the audit.
 
 ### 🟨 Audit scanner groups
 
