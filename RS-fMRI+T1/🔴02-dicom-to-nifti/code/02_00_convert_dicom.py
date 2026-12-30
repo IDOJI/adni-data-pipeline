@@ -6,6 +6,8 @@ import sys
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from support.start._console import terminal
+from support.start._events import ExecutionEvents
 from support.start._step_paths import check_conversion_output, step_path
 from support.start._study import STEP2_DIR, bids_state_dir, parser, run, stage_folder
 
@@ -29,7 +31,16 @@ def main():
     cli.add_argument('--selection', type=Path, help='Existing selection receipt')
     cli.set_defaults(action='nifti')
     args = cli.parse_intermixed_args()
-    run(cli, participant_folders, args=args, stage='02-dicom-to-nifti')
+    args.events = ExecutionEvents(console=terminal(step=2))
+    try:
+        run(cli, participant_folders, args=args, stage='02-dicom-to-nifti')
+    except KeyboardInterrupt:
+        args.events.emit('cancelled', 'DICOM conversion interrupted')
+        raise
+    except (Exception, SystemExit):
+        args.events.emit('error', 'DICOM conversion failed')
+        raise
+    args.events.finish()
 
 
 if __name__ == '__main__':

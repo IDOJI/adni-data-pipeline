@@ -1,4 +1,4 @@
-"""Render Step 3 events in an interactive terminal when Rich is available."""
+"""Render conversion events in an interactive terminal when Rich is available."""
 import sys
 
 from support.pipeline._shared import REPO
@@ -10,7 +10,7 @@ def duration(seconds):
     return f'{hours:02d}:{minutes:02d}:{seconds:02d}'
 
 
-def terminal():
+def terminal(*, step=3):
     if not sys.stdout.isatty():
         return None
     try:
@@ -38,7 +38,7 @@ def terminal():
         TextColumn('{task.fields[elapsed]}', style='stamp', markup=False),
         console=console,
     )
-    return Terminal(console, progress)
+    return {2: DicomTerminal, 3: BidsTerminal}[step](console, progress)
 
 
 class Terminal:
@@ -53,12 +53,14 @@ class Terminal:
     def banner(self, event):
         self.destination = event['destination']
         self.console.rule(characters='━')
-        self.console.print(' 🧠 ADNI Pipeline | Step 03\n    BIDS Dataset Preparation', style='heading')
+        self.console.print(f' 🧠 ADNI Pipeline | Step {self.step}\n    {self.title}', style='heading')
         self.console.rule(characters='━')
-        for label, value in [('Repository', REPO), ('Working', event['study']), ('Input', event['original']),
-                             ('Output', self.destination), ('Batch', event['batch_id'])]:
-            icon = '📦' if label == 'Batch' else '📂'
-            self.console.print(f' {icon} {label:<12} {value}', style='body', soft_wrap=True)
+        paths = [('Repository', REPO), ('Working', event['study']), ('Input', event['original'])]
+        if 'selection' in event:
+            paths.append(('Selection', event['selection']))
+        for label, value in [*paths, ('Output', self.destination)]:
+            self.console.print(f' 📂 {label:<12} {value}', style='body', soft_wrap=True)
+        self.console.print(f" 📦 Batch        {event['batch_id']}", style='body', soft_wrap=True)
         self.console.rule()
 
     def log(self, clock, message, style='body'):
@@ -73,60 +75,51 @@ class Terminal:
 
     def show_progress(self, event, clock):
         completed, total = event['completed'], event['total']
-        copying = event['kind'] == 'copy'
         status = dict(completed=completed, clock=clock, percent=100 * completed // total,
                       elapsed=duration(event['elapsed_seconds']))
         if self.task is None:
-            self.console.print(' Preparing BIDS dataset' if copying else ' Checking original images', style='running')
-            self.task = self.progress.add_task('sessions' if copying else 'images', total=total, **status)
+            title, unit = self.phases[event['kind']]
+            self.console.print(f' {title}', style='running')
+            self.task = self.progress.add_task(unit, total=total, **status)
             self.progress.start()
         else:
             self.progress.update(self.task, **status)
         if completed == total:
             self.stop_progress()
-            if copying:
-                self.log(clock, f"✓ BIDS NIfTI {event['images']:,}", 'success')
-            else:
-                self.log(clock, '✓ Original images and sidecars checked', 'success')
+            self.phase_completed(event, clock)
 
     def render(self, event):
         kind = event['kind']
-        message = event['message']
         clock = event['time'][11:19]
-        if kind in ('check', 'copy'):
+        if kind in self.phases:
             self.show_progress(event, clock)
             return
 
         self.stop_progress()
         if kind == 'start':
             self.banner(event)
-            self.log(clock, '🚀 Starting BIDS preparation (UTC)', 'running')
+            self.log(clock, f'🚀 Starting {self.operation} (UTC)', 'running')
             self.log(clock, '✓ Study settings checked', 'success')
         elif kind == 'discovery':
             self.participants = event['participants']
             self.log(clock, '✓ Input directory verified', 'success')
-            self.log(clock, '✓ EPI–T1w pairs identified', 'success')
-            self.console.print(f" 👥 Participants  {self.participants:>8,}\n"
-                               f" 🗂️ Sessions      {event['sessions']:>8,}\n"
-                               f" 🧲 Acquisitions  {event['epi'] + event['t1']:>8,}  ·  "
+            self.discovery(event, clock)
+            self.console.print(f' 👥 Participants  {self.participants:>8,}', style='body')
+            if 'sessions' in event:
+                self.console.print(f" 🗂️ Sessions      {event['sessions']:>8,}", style='body')
+            self.console.print(f" 🧲 Acquisitions  {event['epi'] + event['t1']:>8,}  ·  "
                                f"EPI {event['epi']:,}  ·  T1w {event['t1']:,}", style='body')
-        elif kind == 'publish':
-            self.log(clock, '✓ Session metadata prepared', 'success')
-            self.log(clock, 'Publishing BIDS dataset', 'running')
-        elif kind == 'verified':
-            self.log(clock, '✓ Dataset published', 'success')
-            self.log(clock, '✓ Participant mappings verified', 'success')
         elif kind == 'error':
             # The numbered command already reports the diagnostic on stderr.
             self.summary('❌ Failed', event['elapsed_seconds'], 'failure', errors=1)
         elif kind == 'cancelled':
-            self.log(clock, message, 'running')
+            self.log(clock, event['message'], 'running')
             self.summary('■ Cancelled', event['elapsed_seconds'], 'running')
         elif kind == 'warning':
-            self.warnings += 1
-            self.log(clock, message, 'running')
+            self.warnings += event.get('count', 1)
+            self.log(clock, event['message'], 'running')
         else:
-            self.log(clock, message)
+            self.milestone(event, clock)
 
     def summary(self, status, elapsed_seconds, style, *, errors=0):
         self.console.rule(characters='━')
@@ -142,4 +135,55 @@ class Terminal:
         self.console.rule(characters='━')
 
     def finish(self, elapsed_seconds):
-        self.summary('✅ Success · BIDS preparation completed', elapsed_seconds, 'success')
+        self.summary(f'✅ Success · {self.operation} completed', elapsed_seconds, 'success')
+
+
+class BidsTerminal(Terminal):
+    step = '03'
+    title = 'BIDS Dataset Preparation'
+    operation = 'BIDS preparation'
+    phases = {'check': ('Checking original images', 'images'), 'copy': ('Preparing BIDS dataset', 'sessions')}
+
+    def discovery(self, event, clock):
+        self.log(clock, '✓ EPI–T1w pairs identified', 'success')
+
+    def phase_completed(self, event, clock):
+        if event['kind'] == 'copy':
+            self.log(clock, f"✓ BIDS NIfTI {event['images']:,}", 'success')
+        else:
+            self.log(clock, '✓ Original images and sidecars checked', 'success')
+
+    def milestone(self, event, clock):
+        if event['kind'] == 'publish':
+            self.log(clock, '✓ Session metadata prepared', 'success')
+            self.log(clock, 'Publishing BIDS dataset', 'running')
+        elif event['kind'] == 'verified':
+            self.log(clock, '✓ Dataset published', 'success')
+            self.log(clock, '✓ Participant mappings verified', 'success')
+        else:
+            self.log(clock, event['message'])
+
+
+class DicomTerminal(Terminal):
+    step = '02'
+    title = 'DICOM to NIfTI Conversion'
+    operation = 'DICOM conversion'
+    phases = {'convert': ('Converting DICOM series', 'Image IDs')}
+
+    def discovery(self, event, clock):
+        self.log(clock, '✓ Step 1 selection verified', 'success')
+        self.log(clock, f"✓ dcm2niix {event['version']}", 'success')
+
+    def phase_completed(self, event, clock):
+        converted, total = event['converted'], event['total']
+        self.log(clock, f'Converted {converted:,}/{total:,} Image IDs', 'success' if converted == total else 'running')
+
+    def milestone(self, event, clock):
+        if event['kind'] == 'publish':
+            self.log(clock, 'Publishing NIfTI images and JSON sidecars', 'running')
+        elif event['kind'] == 'audit':
+            self.console.print(f" 📄 Audit        {event['audit']}", style='body', soft_wrap=True)
+        elif event['kind'] == 'verified':
+            self.log(clock, '✓ Conversion audit verified', 'success')
+        else:
+            self.log(clock, event['message'])
