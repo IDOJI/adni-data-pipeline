@@ -247,7 +247,8 @@ def test_stage_readme_is_a_complete_default_route(stage):
         assert 'participants.tsv' not in output and '── task-rest_bold.json' not in output
         assert 'sub-999S0001_mapping.json' in output and 'sub-999S0002_mapping.json' in output
         assert all(x not in page for x in ('sourcedata/', 'metadata/current.json', 'conversion.json'))
-        assert re.findall(r'^### 🟨 (.+)$', output, re.M) == ['Folder Tree', 'JSON', 'Naming rules']
+        assert output.startswith('[File names, JSON fields, participant mappings and missing scans](docs/02_03_bids_output.md)')
+        assert re.findall(r'^### 🟨 (.+)$', output, re.M) == ['Folder Tree', 'JSON']
         source = json.loads(re.search(r'```json\n(.*?)\n```', inputs, re.S)[1])
         sidecar = json.loads(re.search(r'```json\n(.*?)\n```', output, re.S)[1])
         assert sidecar == dict(source, ADNISubjectID='999_S_0001', ImageID='801449',
