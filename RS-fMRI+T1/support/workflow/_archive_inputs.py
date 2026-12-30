@@ -11,7 +11,7 @@ def participant_inputs(data, participant):
     """Select only the rows belonging to this participant, including held EPI decisions."""
     ptid = participant['SubjectID']
     ids = {s['FMRI']['ImageID'] for s in participant['Sessions']}
-    return dict(selection_sha256=data['selection_sha256'],
+    result = dict(selection_sha256=data['selection_sha256'],
                 images=[r for r in data['images'] if r['PTID'] == ptid],
                 pairs=[r for r in data['pairs'] if r['subject_id'] == ptid],
                 epi=[r for r in data['epi'] if r['PTID'] == ptid],
@@ -19,9 +19,17 @@ def participant_inputs(data, participant):
                 quality=[r for r in data['quality'] if r['IMAGE_ID'] in ids],
                 phase={role: {iid: rows for iid, rows in scans.items() if iid in ids}
                        for role, scans in data['phase'].items()},
-                phase_sources=data['phase_sources'],
+                phase_sources=data.get('phase_sources', {}),
                 timing={iid: item for iid, item in data['timing'].items() if iid in ids},
                 timing_sources=data['timing_sources'])
+    if data.get('version') == 2:
+        sources = {iid: data['sources'][iid] for iid in ids}
+        result['sources'] = sources
+        result['selection_sha256'] = selection_digest(sources)
+        result.pop('phase_sources')
+    paths = {path for item in result['timing'].values() for path, *_ in item['matches']}
+    result['timing_sources'] = {path: data['timing_sources'][path] for path in paths}
+    return result
 
 
 def validate_inputs(data, participant, mapping_hash, sidecars):
@@ -31,14 +39,27 @@ def validate_inputs(data, participant, mapping_hash, sidecars):
     scans = {s[role]['ImageID']: (s[role], modality) for s in sessions.values()
              for role, modality in ROLES.items()}
     epis = {s['FMRI']['ImageID'] for s in sessions.values()}
-    require(data['mapping_sha256'] == mapping_hash and data['version'] == 1,
+    require(data['mapping_sha256'] == mapping_hash and data['version'] in (1, 2),
             f'Step 4A evidence differs from the participant mapping: {ptid}')
     selection = data['selection_sha256']
     require(isinstance(selection, str) and len(selection) == 64 and set(selection) <= set('0123456789abcdef'),
             'Invalid Step 1 selection digest.')
+    if data['version'] == 2:
+        sources = data['sources']
+        require(set(sources) == epis and selection == selection_digest(sources),
+                f'Step 1 selection sources differ for {ptid}.')
     for session in sessions.values():
         recorded = session.get('Source', {}).get('SelectionSHA256')
-        require(not recorded or recorded == selection, f'Step 1 selection differs for {ptid}.')
+        if data['version'] == 2:
+            source = sources[session['FMRI']['ImageID']]
+            selected = source['selection_sha256']
+            require(source['batch'] == session['BatchID'] and isinstance(source['phase_sources'], dict)
+                    and isinstance(selected, str) and len(selected) == 64
+                    and set(selected) <= set('0123456789abcdef'),
+                    f'Invalid Step 1 source for {ptid}.')
+        else:
+            selected = selection
+        require(not recorded or recorded == selected, f'Step 1 selection differs for {ptid}.')
     images = {r['IMAGE_ID']: r for r in data['images']}
     uids = {}
     require(len(images) == len(data['images']) and images.keys() == scans.keys(),
@@ -90,8 +111,6 @@ def add_inputs(dataset, people):
     """Freeze the checked selection inside each ZIP manifest, without copying the cohort tables."""
     if (dataset / VERIFICATION).is_file():
         data = verification_record(dataset)
-        if data['version'] == 2:
-            raise ValueError('Pack original batches separately. This dataset combines archived selections.')
     else:
         if not any(dataset.glob('sub-*/sub-*_mapping.json')):
             return
@@ -112,13 +131,15 @@ def add_inputs(dataset, people):
         if name not in bundle.files:
             continue
         participant = read_json(bundle.files[name][0])
-        record = dict(version=1, mapping_sha256=bundle.expected[name],
+        record = dict(version=data.get('version', 1), mapping_sha256=bundle.expected[name],
                       verification_sha256=description.get('ADNIVerificationSHA256'),
                       **participant_inputs(data, participant))
         sidecars = {key: read_json(path) for key, (path, *_) in bundle.files.items()
                     if key.startswith('bids/' + sub + '/ses-') and key.endswith('.json')}
         validate_inputs(record, participant, bundle.expected[name], sidecars)
         bundle.meta['step4a'] = record
+    if (dataset / VERIFICATION).is_file():
+        require(verification_record(dataset) == data, 'Step 3 verification evidence changed during packing.')
 
 
 def merged_inputs(records, mappings):
@@ -145,8 +166,9 @@ def merged_inputs(records, mappings):
             tables['ages'][iid, row['collection_file'], row['collection_row']] = row
         for session in sessions:
             iid = session['FMRI']['ImageID']
-            source = dict(batch=session['BatchID'], selection_sha256=record['selection_sha256'],
-                          phase_sources=record['phase_sources'])
+            source = (record['sources'][iid] if record['version'] == 2 else
+                      dict(batch=session['BatchID'], selection_sha256=record['selection_sha256'],
+                           phase_sources=record['phase_sources']))
             require(sources.setdefault(iid, source) == source, f'Conflicting selection for I{iid}.')
         for role, rows in record['phase'].items():
             selected = phase.setdefault(role, {})

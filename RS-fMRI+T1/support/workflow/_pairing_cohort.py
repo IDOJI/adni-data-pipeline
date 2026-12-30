@@ -9,7 +9,7 @@ import random
 import re
 
 from support.pipeline._shared import read, sha, snapshot, write
-from support.start._step_paths import derivative_root, step_path, study_folders
+from support.start._step_paths import derivative_root, processing_path, step_path, study_folders
 selection = import_module('🔴01-selection.code.image_selection._01_04_select_images')
 from support.pipeline import _scan_contract as _selection_identity
 VERSION = _selection_identity.VERSION
@@ -198,7 +198,7 @@ def previous_cases(studies, inputs):
     for study in studies:
         if not study.is_dir():
             raise ValueError('Missing prior study directory.')
-        folder = step_path(study, 'Step04B')
+        folder = processing_path(study, 'Step04B')
         cohort = folder / 'cohort.json'
         if cohort.exists():
             inputs.update(snapshot([cohort]))
@@ -212,7 +212,7 @@ def previous_cases(studies, inputs):
             seen.add(json.loads(p.read_text())['ptid'])
         for base, pattern in ((study, 'derivatives/*/sub-*'), (study, 'runs/*'), (study, 'results/*'),
                               (folder, 'results/*'), (derivative_root(folder), '*/sub-*'),
-                              (derivative_root(step_path(study, 'Step05')), '*/sub-*')):
+                              (derivative_root(processing_path(study, 'Step05')), '*/sub-*')):
             for p in base.glob(pattern):
                 m = re.fullmatch(r'(?:sub-)?(?:ADNI)?(\d{3})_?S_?(\d{4,})', p.name)
                 if m:

@@ -33,7 +33,7 @@ Verified Step 4B derivatives → XCP-D results and QC.
 
 ## 🟩 [_04_17_postprocessing.py](xcpd_integrated_qc/_04_17_postprocessing.py)
 
-Preprocessing receipt and derivatives → Verified XCP-D cohort and completion receipt.
+Verify the Step 4B handoff, schedule each pair, record status under shared Step 5 metadata and publish verified successful runs under each participant’s subject folder.
 
 <a id="script-04-01"></a>
 

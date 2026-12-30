@@ -6,11 +6,11 @@
 
 ## Choose the input and output folders
 
-In the [Run block](../README.md#run), set `REPO` to the absolute repository path. For a merged cohort, set `ADNI_WORK_DIR` to the common batch parent and `PREVIOUS_STEP` to the Step 6 folder name. For a single batch, use its study folder as `ADNI_WORK_DIR`. Keep clinical tables and review files under that folder.
+In the [Run block](../README.md#run), set `REPO` to the absolute repository path. After merging one or more participant ZIPs in [Step 6](../../🔴06-archive-merge/README.md), set `ADNI_WORK_DIR` to the separate analysis workspace and `PREVIOUS_STEP` to the registered Step 6 folder name. For a standalone merged cohort, use the cohort directory itself as `ADNI_WORK_DIR`. For direct review after Step 5, use the original study folder. Keep clinical tables and review files under the chosen `ADNI_WORK_DIR`.
 
 Step 7 looks up the recorded Step 6 cohort or Step 5 output automatically. To set paths explicitly, remove the leading `#` from the corresponding line in `review_cohort`.
 
-- `--input-dir` checks the selected path against the study records before creating the output folder. For a merged cohort, use `INPUT_DIR="$ADNI_WORK_DIR/$PREVIOUS_STEP/cohort"`. For a single batch, replace that assignment with its Step 5 folder.
+- `--input-dir` checks the selected path against the study records before creating the output folder. Use `INPUT_DIR="$ADNI_WORK_DIR/$PREVIOUS_STEP/cohort"` for a registered merge or `INPUT_DIR="$ADNI_WORK_DIR"` for a standalone merged cohort. For direct review after Step 5, use the recorded Step 5 folder.
 - `--step-dir` selects the output folder directly inside the study. New reviews use `Step07_quality-control` by default. To choose another name, edit `STEP_NAME` and uncomment this option. Use the same folder for all four commands.
 - `--help` prints command usage and exits.
 
@@ -25,7 +25,7 @@ To use reviewed external flags, uncomment `--mriqc-flags` in the `preview|finali
 
 ## Cross-date pairs
 
-The `iqms` command checks all pairs entering Step 7 from one study or the merged batches. Each EPI counts once, even when several EPIs share a T1w. If you supply external flags with `--mriqc-flags`, the review command performs the same check. Repeating the review reuses the same report.
+The `iqms` command checks all pairs entering Step 7 from the merged cohort or a single study. Each EPI counts once, even when several EPIs share a T1w. If you supply external flags with `--mriqc-flags`, the review command performs the same check. Repeating the review reuses the same report.
 
 When dates differ, `cross-date-pairs.tsv` in the Step 7 folder lists the participant, BIDS session, both Image IDs, both dates and `interval_days` (T1w date minus EPI date). The largest absolute differences appear first. For example, a January 1 T1w paired with a January 29 EPI has an interval of −28 days.
 
@@ -53,11 +53,13 @@ The local flag table is `cohort-iqms/all_IQMs_with_QC_flags_clean.tsv` under the
 
 Uncomment any combination of the following options in the `clinical` section of the Run block. They apply only to `review_cohort clinical`.
 
+When every participant ZIP contains the optional clinical records from Step 6, `clinical` can use the merged participant rows and any available auxiliary tables. Explicit `--tables` and `--st-absence` paths take precedence, followed by existing workspace inputs and then the merged copies.
+
 | Option | Input |
 |---|---|
 | `--final-qc` | A cohort-finalized `final_qc_master.tsv` with its companion `summary.json`, `final_included_runs.tsv` and scan links. By default Step 7 reads the master from `finalization.json`. |
-| `--tables` | Directory containing `DXSUM.csv` and `PTDEMOG.csv`. The default is `shared-clindata/`. |
-| `--st-absence` | Reviewed CSV of [confirmed slice-timing absences](#slice-timing-evidence). The default is `shared-review/confirmed-st-absence.csv`. |
+| `--tables` | Directory containing `DXSUM.csv` and `PTDEMOG.csv`. Step 7 checks `shared-clindata/` in the workspace first. |
+| `--st-absence` | Reviewed CSV of [confirmed slice-timing absences](#slice-timing-evidence). Step 7 checks `shared-review/confirmed-st-absence.csv` in the workspace first. |
 | `--source-qc` | Verified source QC directory when the study or archive lacks the required evidence. |
 | `--scan-links` | Audited scan links with age at acquisition. Use these when archived scan ages are missing. |
 | `--conversion-failures` | CSV of reviewed conversion exclusions to include in the eligibility audit. |
@@ -87,7 +89,9 @@ A documented `pass` clears the mismatch hold. A `fail` excludes the run. An inco
 
 ## Review a merged study
 
-For a [merged study](../../README.md#archive-commands), the archive retains the phase comparison and original configuration IDs for each binding. Verify the transferred raw inputs, IQMs and processing evidence. Recompute cohort IQM flags and decisions together. Clinical review uses the archived source QC and scan ages. For earlier archives missing this evidence, supply a combined source QC registry (`--source-qc`) and reviewed scan links with age (`--scan-links`) as needed.
+Check `shared-metadata/archive-merge.json` in the merged cohort. Start Step 7 when `imaging_review` is `pending_review`. A `storage_only` result requires a new merge with complete imaging evidence before review. Step 7 checks the transferred raw inputs, IQMs, phase comparisons and original configuration IDs, then evaluates the merged cohort together.
+
+Clinical review uses the source QC and scan ages carried by the participant ZIPs. Supply a combined source QC registry (`--source-qc`) and reviewed scan links with age (`--scan-links`) when these records are missing. This also applies to earlier archives. Prepare the clinical tables and confirmed slice-timing decisions before packing them or supply them in the analysis workspace.
 
 ## Code relationships
 

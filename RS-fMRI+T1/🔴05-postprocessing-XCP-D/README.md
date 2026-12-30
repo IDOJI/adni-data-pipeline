@@ -6,7 +6,7 @@ Use XCP-D to denoise eligible BOLD runs and compute regional measures and functi
 
 ## 🟩 Input
 
-Use the [Step 4B output folder](docs/04_00_postprocess.md#input) containing `preprocessed-pairs.json` and the complete `derivatives/fmriprep/` dataset. Load the [XCP-D image](../🔴00-installation/docs/step5_xcpd.md) before running Step 5.
+Use the [Step 4B participant folders](docs/04_00_postprocess.md#input) under `Step04B_preprocessing-fMRIPrep/`. Step 5 reads verified fMRIPrep sessions and execution records from the study. Load the [XCP-D image](../🔴00-installation/docs/step5_xcpd.md) before running Step 5.
 
 <a id="run"></a>
 
@@ -56,7 +56,7 @@ PREVIOUS_STEP="Step04B_preprocessing-fMRIPrep"
 
 ## 🟩 Output
 
-Follow `Step05_postprocessing-XCP-D/processed-pairs.json` to each [run report](docs/04_01_denoise_and_check_results.md#verify). Check successful runs in `Step05_postprocessing-XCP-D/derivatives/xcp_d/`. If all runs are skipped, no derivatives are published.
+Check `subject.json` in each `Step05_postprocessing-XCP-D/<PTID>/` folder. For each successful pair, review `sessions/<pair>/pre_qc.json`, `archive_ready.json` and the output under `runs/<run-key>/xcp_d/`. Held or skipped runs have no successful XCP-D output. Step 5 receipts, logs, locks, execution derivatives and review records stay under `$ADNI_WORK_DIR/shared-metadata/imaging/Step05/` (older studies may use `metadata/`).
 
 ## 🟩 Next
 

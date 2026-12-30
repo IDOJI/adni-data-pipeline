@@ -12,7 +12,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "support/pipeline"))
 
-from support.start._step_paths import step_path
+from support.start._step_paths import processing_path, step_path
 from support.start._study import PIPELINE, template
 from support.pipeline._shared import finish, sha, snapshot, write
 s10 = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_02_run_xcpd')
@@ -28,8 +28,8 @@ def study_fixture(tmp, *, approved=True, study=None, plan=None, separate=False):
                     epi_image_id=plan['epi_image_id'], mt1_image_id=plan['t1_image_id'],
                     epi_date=plan['date'], mt1_date=plan['t1_date'])
     study = study or tmp / "study with spaces"
-    folder = step_path(study, "Step04B") if separate else study / "03-imaging"
-    post = step_path(study, "Step05") if separate else folder
+    folder = processing_path(study, "Step04B") if separate else study / "03-imaging"
+    post = processing_path(study, "Step05") if separate else folder
     case = folder / "cases" / ("I" + meta["epi_image_id"])
     canonical = case / "results" / meta["ptid"] / meta["pair_id"]
     identity = dict(started_at="2000-01-01T00:00:00Z", runner_sha256="0" * 64, image={"resolved": "synthetic"})

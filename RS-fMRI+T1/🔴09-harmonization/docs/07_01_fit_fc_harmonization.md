@@ -17,7 +17,7 @@ I901	999_S_9999	2020-01-01	999	scanner-A	shared-review/log-001	surface-seed1123-
 - Use the same `preprocessing_profile` only after comparing fMRIPrep space, resolution and processing options. The program checks the runner hash, container digest and XCP-D configuration.
 - The last two columns are optional. Supply `pair_dir` for a moved native archive. For merged cohorts, leave it blank or give the exact result path in the merged study. Use `tie_choice_ref` on the chosen acquisition when two eligible scans tie for the earliest date.
 
-For [merged batches](../../🔴06-archive-merge/docs/06_00_archive.md#batch-records), complete joint Step 7 review first. The joint master identifies the cohort with `config_id` and each original run with `source_config_id`. Step 9 checks the finalization record, merge receipt, session mapping and archived pair records. It compares the original XCP-D settings with the merged policy, including the thread count. Host paths may differ. The program uses the verified source ID to locate each FC matrix and coverage table, and records the source configuration IDs in `artifact.json`.
+Keep the scanner map under the same `ADNI_WORK_DIR` used in Steps 7 and 8. For a cohort [merged from participant ZIPs](../../🔴06-archive-merge/README.md), complete joint Step 7 review first. The joint master identifies the cohort with `config_id` and each original run with `source_config_id`. Step 9 checks the finalization record, merge receipt, session mapping and archived pair records. It compares the original XCP-D settings with the merged policy, including the thread count. Host paths may differ. The program uses the verified source ID to locate each FC matrix and coverage table, and records the source configuration IDs in `artifact.json`.
 
 ## Review the audit
 
@@ -52,7 +52,7 @@ For the optional standalone command, copy the [example JSON](../code/fc_harmoniz
 | `inclusion_dir` | Folder containing `inclusion_audit.tsv` and its `artifact.json`. |
 | `final_qc` | Finalized `final_qc_master.tsv` beside `summary.json` with matching counts. |
 | `config_id` | Configuration ID in the final QC master. For merged cohorts use the joint review ID. |
-| `merged_study` | For merged cohorts only, the absolute path to the merged study with its joint finalization and archive records. |
+| `merged_study` | For merged cohorts only, the absolute `ADNI_WORK_DIR` used in Step 7. The command follows the registered Step 6 cohort or reads a standalone merged cohort directly. |
 | `scanner_map` | Path to the reviewed scanner TSV. |
 | `min_batch_size` | Five in the study command. Standalone configurations require a justified minimum of at least two. |
 

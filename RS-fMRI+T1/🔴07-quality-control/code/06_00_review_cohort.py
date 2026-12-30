@@ -7,7 +7,7 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from support.start._events import run_imaging
-from support.start._step_paths import merged_study, step_path, study_folders
+from support.start._step_paths import merged_study, processing_path, step_path, study_folders
 from support.start._study import parser, step_folder
 
 
@@ -27,7 +27,7 @@ def process(args):
                 inputs = [args.final_qc or folder / 'finalization.json',
                           args.tables or study_folders(args.study).tables]
             else:
-                inputs = [merged if merged.is_file() else step_path(args.study, 'Step05') / 'processed-pairs.json']
+                inputs = [merged if merged.is_file() else processing_path(args.study, 'Step05') / 'processed-pairs.json']
                 if args.action != 'iqms':
                     inputs.append(args.mriqc_flags or folder / 'cohort-iqms/all_IQMs_with_QC_flags_clean.tsv')
             args.events.emit('start', 'Review cohort', action=args.action, study=str(args.study),

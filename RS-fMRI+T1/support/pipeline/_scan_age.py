@@ -4,7 +4,8 @@ from pathlib import Path
 import json
 
 from support.start._step_paths import study_folders
-from support.pipeline._participant_metadata import is_mapping, session_identity, validate_participant
+from support.pipeline._participant_metadata import (VERIFICATION, is_mapping, mapping_files,
+                                                    session_identity, validate_participant, verification_record)
 from support.pipeline._scan_contract import image_id, scan_date, selected_rows, pair_mapping
 from support.pipeline._session_mapping import study_selection, mapped_scan
 from support.pipeline._shared import finish, read, sha, snapshot, unchanged, verify_bundle
@@ -53,88 +54,158 @@ def selected_ages(receipt_path, proof):
     return rows
 
 
+def portable_inputs(study, files, mapping, inputs, *, need_age, need_qc):
+    """Validate the receipt-covered, participant-derived BIDS verification record."""
+    dataset = study / 'bids'
+    record = dataset / VERIFICATION
+    paths = [record, dataset / 'dataset_description.json', *mapping_files(dataset)]
+    for path in paths:
+        if path.resolve() != path:
+            raise ValueError('Redirected archived clinical evidence: ' + str(path))
+    # The merge receipt commits the record and every mapping. The description
+    # is checked against the record by verification_record and snapshotted too.
+    for path in (record, *paths[2:]):
+        name = path.relative_to(study).as_posix()
+        if files.get(name) != sha(path):
+            raise ValueError('Archived clinical evidence changed: ' + name)
+    inputs.extend(paths)
+    hashes = snapshot(inputs)
+    if any(hashes[str(path)] != files[path.relative_to(study).as_posix()] for path in (record, *paths[2:])):
+        raise ValueError('Archived clinical evidence changed during verification.')
+    data = verification_record(dataset)
+    if data.get('version') != 2:
+        raise ValueError('Standalone clinical evidence requires a merged verification record.')
+    selected, seen_pairs = {}, set()
+    for path in paths[2:]:
+        participant = json.loads(path.read_text())
+        validate_participant(participant)
+        for session in participant['Sessions']:
+            fmri = session['FMRI']
+            pair = participant['BIDSSubjectID'], session['SessionID']
+            approved = mapped_scan(mapping, *pair, fmri['ImageID'], fmri['StudyDate'])
+            seen_pairs.add(pair)
+            identity = (participant['SubjectID'], image_id(fmri['ImageID']), scan_date(fmri['StudyDate']))
+            if approved['subject_id'] != identity[0] or identity[1] in selected:
+                raise ValueError('Conflicting standalone clinical scan identity.')
+            selected[identity[1]] = (identity, fmri.get('SeriesInstanceUID', ''))
+    if set(mapping) != seen_pairs or seen_pairs != {(p['bids_subject_id'], p['bids_session_id']) for p in data['pairs']}:
+        raise ValueError('Standalone clinical mapping differs from the merged cohort.')
+    ages, quality = defaultdict(list), {}
+    for field, needed in (('ages', need_age), ('quality', need_qc)):
+        if not needed:
+            continue
+        for row in data[field]:
+            iid = image_id(row['IMAGE_ID'])
+            identity = (row['PTID'], iid, scan_date(row['MRI_STUDY_DATE']))
+            if iid not in selected or identity != selected[iid][0]:
+                raise ValueError('Standalone scan-age or source QC identity conflicts with mapping.')
+            uid = selected[iid][1]
+            if uid and row.get('SERIES_UID') != uid:
+                raise ValueError('Standalone scan-age or source QC series conflicts with mapping.')
+            if field == 'ages':
+                item = {k: row[k] for k in AGE_FIELDS}
+                if item not in ages[identity]:
+                    ages[identity].append(item)
+            else:
+                if row['MODALITY'] != 'EPI' or row['SOURCE_QC_STATUS'] not in {'pass', 'pending', 'blocked'}:
+                    raise ValueError('Invalid standalone source QC evidence.')
+                if iid in quality and quality[iid] != row:
+                    raise ValueError('Conflicting standalone source QC for image I' + iid)
+                quality[iid] = row
+    unchanged(hashes)
+    return ages, quality, set(mapping), hashes
+
+
 def merged_inputs(study, folder, *, need_age=True, need_qc=True):
-    """Rebuild evidence only from receipt-covered files belonging to each batch."""
+    """Rebuild evidence only from files covered by the merge receipt."""
     from support.workflow._archive_review import merged_mapping
     study, folder = Path(study).resolve(), Path(folder).resolve()
     receipt_path = study_folders(study).metadata / 'archive-merge.json'
     receipt = json.loads(receipt_path.read_text())
     if receipt.get('imaging_review') != 'pending_review':
-        raise ValueError('Merged clinical review requires complete archive sets.')
+        raise ValueError('Merged clinical review requires completed imaging evidence.')
     mapping = merged_mapping(study)
     files = receipt['files']
     inputs = [receipt_path, study_folders(study).metadata / 'bids_session_mapping.tsv', study / '03-imaging/merged-review.json']
-    batches = defaultdict(dict)
-    for name, expected in files.items():
-        parts = Path(name).parts
-        if len(parts) < 5 or parts[0] != 'archive-records' or not parts[1].startswith('batch-'):
-            continue
-        relevant = (parts[2] == 'cohort_metadata' and parts[3:5] == ('evidence', 'scan-age.tsv') or
-                    parts[2] == 'cohort_metadata' and parts[3:6] == ('evidence', '01-selection', 'source-qc') or
-                    parts[3] == 'bids' and is_mapping(name))
-        if not relevant:
-            continue
-        path = (study / name).resolve()
-        if not path.is_relative_to(study) or path != study / name or sha(path) != expected:
-            raise ValueError('Archived clinical evidence changed: ' + name)
-        batches[parts[1]][name] = path
-        inputs.append(path)
-    hashes = snapshot(inputs)
-    if any(hashes[str(path)] != files[name] for paths in batches.values() for name, path in paths.items()):
-        raise ValueError('Archived clinical evidence changed during verification.')
-    ages, quality, seen_pairs = defaultdict(list), {}, {}
-    for batch, paths in batches.items():
-        members = [p for n, p in paths.items() if Path(n).parts[3] == 'bids' and is_mapping(n)]
-        if not members:
-            continue
-        selected = {}
-        for path in members:
-            data = json.loads(path.read_text())
-            validate_participant(data)
-            for item in data['Sessions']:
-                fmri = item['FMRI']
-                pair = (data['BIDSSubjectID'], item['SessionID'])
-                approved = mapped_scan(mapping, *pair, fmri['ImageID'], fmri['StudyDate'])
-                identity = (data['SubjectID'], image_id(fmri['ImageID']), scan_date(fmri['StudyDate']))
-                if approved['subject_id'] != identity[0]:
-                    raise ValueError('Conflicting batch membership for clinical scan.')
-                session = session_identity(item)
-                if pair in seen_pairs and seen_pairs[pair] != session:
-                    raise ValueError('Conflicting batch membership for clinical scan.')
-                seen_pairs[pair] = session
-                selected[identity[1]] = identity
-        base = study / 'archive-records' / batch / 'cohort_metadata/evidence'
-        age = base / 'scan-age.tsv'
-        qdir = base / '01-selection/source-qc'
-        if need_age:
-            if age not in paths.values():
-                raise ValueError('Missing archived scan-age evidence; supply reviewed --scan-links.')
-            for row in read(age, AGE_FIELDS):
-                iid = image_id(row['IMAGE_ID'])
-                if iid not in selected:
-                    continue
-                identity = (row['PTID'], iid, scan_date(row['MRI_STUDY_DATE']))
-                if identity != selected[iid]:
-                    raise ValueError('Archived scan-age identity conflicts with batch mapping.')
-                item = {k: row[k] for k in AGE_FIELDS}
-                if item not in ages[identity]:
-                    ages[identity].append(item)
-        if need_qc:
-            artifact, table = qdir / 'artifact.json', qdir / 'image_qc.tsv'
-            if artifact not in paths.values() or table not in paths.values():
-                raise ValueError('Missing archived source QC evidence; supply reviewed --source-qc.')
-            record = verify_bundle(qdir, 'source_qc_v1')
-            if 'image_qc.tsv' not in record['outputs_sha256'] or any(qdir / f not in paths.values() for f in record['outputs_sha256']):
-                raise ValueError('Source QC output is not covered by the archive receipt.')
-            for row in read(table, ('PTID', 'IMAGE_ID', 'MRI_STUDY_DATE', 'MODALITY', 'SOURCE_QC_STATUS')):
-                iid = image_id(row['IMAGE_ID'])
-                if iid not in selected:
-                    continue
-                if (row['PTID'], iid, scan_date(row['MRI_STUDY_DATE'])) != selected[iid] or row['MODALITY'] != 'EPI':
-                    raise ValueError('Archived source QC conflicts with batch mapping.')
-                if iid in quality and quality[iid] != row:
-                    raise ValueError('Conflicting archived source QC for image I' + iid)
-                quality[iid] = row
+    if 'bids/' + VERIFICATION in files:
+        ages, quality, seen_pairs, hashes = portable_inputs(
+            study, files, mapping, inputs, need_age=need_age, need_qc=need_qc)
+    elif any(name.startswith('archive-records/') and len(parts := Path(name).parts) > 2
+             and parts[2].startswith('source-') for name in files):
+        raise ValueError('A participant ZIP lacks verified scan-age or source QC records. '
+                         'Repack with the Step 1 selection or provide reviewed --scan-links and --source-qc.')
+    else:
+        batches = defaultdict(dict)
+        for name, expected in files.items():
+            parts = Path(name).parts
+            if len(parts) < 5 or parts[0] != 'archive-records' or not parts[1].startswith('batch-'):
+                continue
+            relevant = (parts[2] == 'cohort_metadata' and parts[3:5] == ('evidence', 'scan-age.tsv') or
+                        parts[2] == 'cohort_metadata' and parts[3:6] == ('evidence', '01-selection', 'source-qc') or
+                        parts[3] == 'bids' and is_mapping(name))
+            if not relevant:
+                continue
+            path = (study / name).resolve()
+            if not path.is_relative_to(study) or path != study / name or sha(path) != expected:
+                raise ValueError('Archived clinical evidence changed: ' + name)
+            batches[parts[1]][name] = path
+            inputs.append(path)
+        hashes = snapshot(inputs)
+        if any(hashes[str(path)] != files[name] for paths in batches.values() for name, path in paths.items()):
+            raise ValueError('Archived clinical evidence changed during verification.')
+        ages, quality, seen_pairs = defaultdict(list), {}, {}
+        for batch, paths in batches.items():
+            members = [p for n, p in paths.items() if Path(n).parts[3] == 'bids' and is_mapping(n)]
+            if not members:
+                continue
+            selected = {}
+            for path in members:
+                data = json.loads(path.read_text())
+                validate_participant(data)
+                for item in data['Sessions']:
+                    fmri = item['FMRI']
+                    pair = (data['BIDSSubjectID'], item['SessionID'])
+                    approved = mapped_scan(mapping, *pair, fmri['ImageID'], fmri['StudyDate'])
+                    identity = (data['SubjectID'], image_id(fmri['ImageID']), scan_date(fmri['StudyDate']))
+                    if approved['subject_id'] != identity[0]:
+                        raise ValueError('Conflicting batch membership for clinical scan.')
+                    session = session_identity(item)
+                    if pair in seen_pairs and seen_pairs[pair] != session:
+                        raise ValueError('Conflicting batch membership for clinical scan.')
+                    seen_pairs[pair] = session
+                    selected[identity[1]] = identity
+            base = study / 'archive-records' / batch / 'cohort_metadata/evidence'
+            age = base / 'scan-age.tsv'
+            qdir = base / '01-selection/source-qc'
+            if need_age:
+                if age not in paths.values():
+                    raise ValueError('Missing archived scan-age evidence; supply reviewed --scan-links.')
+                for row in read(age, AGE_FIELDS):
+                    iid = image_id(row['IMAGE_ID'])
+                    if iid not in selected:
+                        continue
+                    identity = (row['PTID'], iid, scan_date(row['MRI_STUDY_DATE']))
+                    if identity != selected[iid]:
+                        raise ValueError('Archived scan-age identity conflicts with batch mapping.')
+                    item = {k: row[k] for k in AGE_FIELDS}
+                    if item not in ages[identity]:
+                        ages[identity].append(item)
+            if need_qc:
+                artifact, table = qdir / 'artifact.json', qdir / 'image_qc.tsv'
+                if artifact not in paths.values() or table not in paths.values():
+                    raise ValueError('Missing archived source QC evidence; supply reviewed --source-qc.')
+                record = verify_bundle(qdir, 'source_qc_v1')
+                if 'image_qc.tsv' not in record['outputs_sha256'] or any(qdir / f not in paths.values() for f in record['outputs_sha256']):
+                    raise ValueError('Source QC output is not covered by the archive receipt.')
+                for row in read(table, ('PTID', 'IMAGE_ID', 'MRI_STUDY_DATE', 'MODALITY', 'SOURCE_QC_STATUS')):
+                    iid = image_id(row['IMAGE_ID'])
+                    if iid not in selected:
+                        continue
+                    if (row['PTID'], iid, scan_date(row['MRI_STUDY_DATE'])) != selected[iid] or row['MODALITY'] != 'EPI':
+                        raise ValueError('Archived source QC conflicts with batch mapping.')
+                    if iid in quality and quality[iid] != row:
+                        raise ValueError('Conflicting archived source QC for image I' + iid)
+                    quality[iid] = row
     if set(seen_pairs) != set(mapping):
         raise ValueError('Missing batch participant mapping for the merged cohort.')
     if need_age:

@@ -126,58 +126,61 @@ $ADNI_WORK_DIR/Step04A_preparation/binding/
 
 Step 4B uses matching Step 4A plans when available. Each plan points to the Step 3 images and the appropriate JSON files. Without Step 4A, Step 4B reads the Step 3 participant mappings and sidecars directly. The [preprocessing guide](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_00_preprocess.md#epi-correction) explains both correction settings. [`Step04B_preprocessing-fMRIPrep_❌fail/failed_scans.xlsx`](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_00_preprocess.md#missing-metadata-report) separates pairs skipped for missing slice timing from sessions that continue without EPI correction. Only enabled corrections can produce entries.
 
-The participant report in `Step04B_preprocessing-fMRIPrep/derivatives/fmriprep/` links to the individual session reports. Step 4B retains the per-pair MRIQC results and validation records under `Step04B_preprocessing-fMRIPrep/cases/`.
+New runs publish only PTID folders in each output directory. Step 4B records direct Step 3 decisions in each participant’s `images/` folder. Completed visits include the native MRIQC and fMRIPrep files. The study keeps its resume records, logs, resources and consolidated derivatives in `shared-metadata/imaging/`. Preserve this state until the ZIPs have been verified. Earlier studies resume in their existing layout.
 
 ```text
 $ADNI_WORK_DIR/
+├── shared-metadata/imaging/Step04B/
 ├── work/fmriprep/
 └── Step04B_preprocessing-fMRIPrep/
-    ├── cohort.json                       # Selected receipt and pair keys for scheduled runs
-    ├── images/I901234.json              # Direct Step 3 run only
-    ├── step3-inputs.json                # Direct Step 3 run only
-    ├── preprocessed-pairs.json
-    └── derivatives/fmriprep/
-        ├── dataset_description.json
-        ├── sub-999S9999.html
-        └── sub-999S9999/ses-EPII901234T1I902345/func/
+    └── 999_S_9999/
+        ├── subject.json
+        ├── images/I901234.json          # Direct Step 3 input
+        └── sessions/EPII901234T1I902345/
+            ├── pair_metadata.json
+            ├── mriqc/
+            └── fmriprep/
 ```
 
 <a id="stage-05"></a>
 
 ## 🟩 Step 5 · Denoise eligible runs with XCP-D
 
-XCP-D reads `Step04B_preprocessing-fMRIPrep/derivatives/fmriprep/` and selects the specific BOLD session recorded in the handoff. Successful attempts contribute their validated files to the study dataset. Each attempt's own evidence remains in its case archive.
+Step 5 verifies the Step 4B publication and selects the BOLD sessions in the handoff. Check each run’s status in `subject.json`. Only successful runs publish XCP-D derivatives.
 
 ```text
 $ADNI_WORK_DIR/
+├── shared-metadata/imaging/Step05/
 ├── work/xcp_d/
 └── Step05_postprocessing-XCP-D/
-    ├── processed-pairs.json
-    └── derivatives/xcp_d/
-        ├── dataset_description.json
-        ├── sub-999S9999.html
-        └── sub-999S9999/ses-EPII901234T1I902345/func/
+    └── 999_S_9999/
+        ├── subject.json
+        └── sessions/EPII901234T1I902345/
+            ├── archive_ready.json
+            ├── pre_qc.json
+            └── runs/<run-key>/xcp_d/
 ```
 
 <a id="stage-06"></a>
 
-## 🟩 Step 6 · Archive and merge batches
+## 🟩 Step 6 · Pack and merge participant ZIPs
 
-[Pack and verify](../../🔴06-archive-merge/README.md) each completed batch, then merge all complete archive sets into a fresh cohort before pooled review. A single study may skip this step. Each participant ZIP includes its mapping, originals, BIDS files and batch metadata. Keep the ZIPs with the cohort metadata, index and workbook.
+[Pack and verify](../../🔴06-archive-merge/README.md) each completed study. Each ZIP can travel on its own. In a separate analysis workspace, merge the selected files before pooled review. If the same participant has additional visits, keep their ZIPs in separate folders and pass both paths. A single study can go directly to Step 7.
 
-For multiple batches, use `adni-work/Batch_001/` in Steps 0–5 for the first batch and `Batch_002/` for the next. In Step 3, set `ADNI_WORK_DIR="/path/to/adni-work/Batch_001"` for the first batch. In Steps 6–9, set `ADNI_WORK_DIR="$BASE_DIR/adni-work"`. Step 7 reads the merged cohort from the recorded Step 6 directory. Keep `shared-review/` and `shared-clindata/` at the parent level for cohort review.
+For a registered merge, use the analysis workspace as `ADNI_WORK_DIR` for Steps 6–9. Step 7 reads `cohort/` from the recorded Step 6 folder. Keep `shared-review/` and `shared-clindata/` in the workspace if you supply clinical records there. [Clinical records in the ZIPs](../../🔴06-archive-merge/docs/06_00_archive.md#clinical-records) are optional.
 
 ```text
 $ADNI_WORK_DIR/
-├── Batch_001/
-├── Batch_002/
 └── Step06_archive-merge/
     ├── archives/
-    │   ├── Batch_001/
-    │   └── Batch_002/
+    │   ├── 999_S_9998.zip
+    │   └── 999_S_9999.zip
     └── cohort/
         ├── bids/sub-<id>/sub-<id>_mapping.json
+        ├── processing_master.xlsx
         ├── shared-metadata/archive-merge.json
+        ├── archive-records/999_S_9999/source-0001/
+        ├── archived-clinical/            # When provided by every ZIP
         ├── 03-imaging/images/I901234.json
         └── 03-imaging/merged-review.json
 ```

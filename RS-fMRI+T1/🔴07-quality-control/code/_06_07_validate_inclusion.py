@@ -12,6 +12,7 @@ import math
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from support.pipeline._clinical_identity import confirmed_absence, st_fields
 from support.pipeline._scan_contract import image_id as identifier, participant
 from support.pipeline._shared import finish, new_output, read, sha, snapshot, unchanged, verify_bundle, write
 
@@ -36,9 +37,7 @@ def exclusions(path, kind):
         fields = csv.DictReader(f, delimiter='\t' if Path(path).suffix == '.tsv' else ',').fieldnames or []
     native = kind == 'st' and 'EPI_IMAGE_ID' in fields
     if kind == 'st':
-        required = (['EPI_IMAGE_ID', 'PTID', 'MRI_STUDY_DATE', 'final_analysis_status',
-                     'final_slice_timing_class', 'full_dicom_recheck', 'nfq_usable_st', 'st_evidence_class']
-                    if native else ['IMAGE_ID', 'PTID', 'MRI_STUDY_DATE', 'ST_STATUS', 'EVIDENCE_REF'])
+        required = st_fields(native)
     else:
         required = ['IMAGE_ID', 'PTID', 'MRI_STUDY_DATE', 'MODALITY', 'SELECTION_ACTION', 'ERROR_CLASS', 'ERROR_REASON']
     rows = read(path, required)
@@ -50,13 +49,7 @@ def exclusions(path, kind):
         if modality not in {'EPI', 'T1'} or (kind == 'st' and row.get('MODALITY', 'EPI') != 'EPI'):
             raise ValueError('Invalid exclusion modality')
         if kind == 'st':
-            confirmed = (row['final_analysis_status'] == 'no_slice_timing_any_source'
-                         and row['final_slice_timing_class'] == 'no_slice_timing'
-                         and row['full_dicom_recheck'].strip().lower() in {'true', '1'}
-                         and row['nfq_usable_st'].strip().lower() in {'false', '0'}
-                         and row['st_evidence_class'] == 'not_found_anywhere') if native else (
-                             row['ST_STATUS'] == 'confirmed_absent' and bool(row['EVIDENCE_REF'].strip()))
-            if not confirmed:
+            if not confirmed_absence(row, native):
                 raise ValueError('ST table must contain only explicitly confirmed absence evidence')
             reason = 'confirmed_st_absence'
         else:

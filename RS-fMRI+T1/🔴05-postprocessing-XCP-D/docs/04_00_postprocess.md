@@ -11,23 +11,28 @@ In the [Run block](../README.md#run), set `REPO` to the absolute path of the rep
 - **Step 4B input.** Step 5 finds the recorded preprocessing folder automatically. To specify it explicitly, set `PREVIOUS_STEP` to the folder name used for `STEP_NAME` in Step 4B and uncomment `--preprocessing-dir`. Step 5 checks that the path matches the study’s Step 4B folder before creating the output folder.
 - **Step 5 output.** New runs use `Step05_postprocessing-XCP-D` by default. To choose another folder directly inside the study, edit `STEP_NAME` and uncomment `--step-dir`. Keep the same folder for retries.
 
-Step 5 verifies `preprocessed-pairs.json` against the binding, case records and published files, then mounts the complete fMRIPrep dataset read-only at `/input`. Each job selects one recorded subject, session and resting BOLD run. Earlier studies use the derivative paths recorded with their pairs. For a legacy study that shares `03-imaging/` across both steps, omit `--step-dir` to resume in that folder.
+Step 5 verifies the Step 4B participant outputs and shared execution records, then mounts the required fMRIPrep session read-only at `/input`. Each job selects one recorded subject, session and resting BOLD run. New runs publish subject folders only under the named Step 5 output. Receipts, logs, locks, execution derivatives and review records are kept separately under `$ADNI_WORK_DIR/shared-metadata/imaging/Step05/`. Older studies may use `metadata/` and keep their flat outputs in place. Resume them at their recorded paths. For a legacy study that shares `03-imaging/` across both steps, omit `--step-dir` to resume in that folder.
 
 ```text
 $ADNI_WORK_DIR/
 ├── Step04B_preprocessing-fMRIPrep/
-│   ├── preprocessed-pairs.json
-│   ├── derivatives/fmriprep/
-│   └── cases/I<image-id>/
+│   └── <PTID>/
+│       ├── subject.json
+│       └── sessions/<pair>/
+│           ├── pair_metadata.json
+│           ├── mriqc/
+│           └── fmriprep/
 ├── work/xcp_d/
 └── Step05_postprocessing-XCP-D/
-    ├── xcpd.json
-    ├── processed-pairs.json
-    ├── derivatives/xcp_d/
-    └── postprocessing/<config-id>/
+    └── <PTID>/
+        ├── subject.json
+        └── sessions/<pair>/
+            ├── pre_qc.json
+            ├── archive_ready.json
+            └── runs/<run-key>/xcp_d/          # Successful runs only
 ```
 
-Step 5 publishes `Step05_postprocessing-XCP-D/derivatives/xcp_d/` only when at least one run succeeds. Each participant report links to session reports. The case archive preserves inputs, container arguments, QC and output hashes for each attempt.
+Each `subject.json` lists the session outcomes. Only successful runs publish XCP-D files under their run keys. Keep `shared-metadata/imaging/Step05/` and the Step 4B state for retries and Step 6 packing.
 
 <a id="processing-order"></a>
 
@@ -43,7 +48,7 @@ The first eligible run serves as a pilot. After validation, the scheduler can ru
 
 ## XCP-D pipeline settings
 
-Step 5 uses the fixed-seed XCP-D profile and reads the seed from the preprocessing settings. The following options set paths for a new run. Existing runs keep the settings recorded in `Step05_postprocessing-XCP-D/xcpd.json`.
+Step 5 uses the fixed-seed XCP-D profile and reads the seed from the preprocessing settings. The following options set paths for a new run. Existing runs keep the settings recorded in `$ADNI_WORK_DIR/shared-metadata/imaging/Step05/xcpd.json` (older studies may use `metadata/`).
 
 - `--license PATH` overrides the FreeSurfer license path recorded in Step 4B.
 - `--templateflow PATH` selects a writable directory for XCP-D templates. Step 5 creates the default cache at `$ADNI_WORK_DIR/templateflow/` as needed.
@@ -74,9 +79,9 @@ After all writers stop, [pack participant archives](../../README.md#archive-comm
 
 [Step 5](../README.md#cleanup-work) keeps temporary files by default. With `--cleanup-xcpd-work`, Step 5 checks the session’s QC reports, execution records and output hashes as soon as its last run finishes. This frees space for other jobs while the cohort is still running. **Deletion is permanent.**
 
-Step 5 removes a new work directory only when the successful attempt and its recorded `/job/work` mount match the paths planned before the run. On the host, each directory is `work/xcp_d/<config-id>/<subject>/<session>/<run-key>/attempt-<number>/`. Earlier studies use `attempt-<number>/work/` inside the pair archive. A redirected path or an output linked to temporary files blocks cleanup.
+Step 5 removes a new work directory only when the successful attempt and its recorded `/job/work` mount match the paths planned before the run. On the host, each directory is recorded under shared Step 5 execution state. Earlier studies use `attempt-<number>/work/` inside the pair archive. A redirected path or an output linked to temporary files blocks cleanup.
 
-Dry runs leave files in place. Repeat the full option when resuming to clean up new attempts. Step 5 keeps pre-existing work directories, attempts resumed from `prepared` or `running`, and previously completed, failed, partial or skipped attempts. It also keeps fMRIPrep files, TemplateFlow and shared caches. The final cohort check still verifies the results before publishing `Step05_postprocessing-XCP-D/derivatives/xcp_d/`.
+Dry runs leave files in place. Repeat the full option when resuming to clean up new attempts. Step 5 keeps pre-existing work directories, attempts resumed from `prepared` or `running`, and previously completed, failed, partial or skipped attempts. It also keeps fMRIPrep files, TemplateFlow and shared caches. The final participant check verifies each successful run before publishing its subject output.
 
 <a id="scripts"></a>
 

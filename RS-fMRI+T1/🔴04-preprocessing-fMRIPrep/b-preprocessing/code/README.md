@@ -53,7 +53,7 @@ Use the matching Step 4A receipt or read Step 3 directly when no preparation exi
 
 ## 🟩 [_03_01_imaging.py](sessionwise_preprocessing/_03_01_imaging.py)
 
-Run intake, MRIQC and fMRIPrep for each eligible pair. Verify the outputs and write `preprocessed-pairs.json`.
+Run intake, MRIQC and fMRIPrep for each eligible pair. Write participant status and session outputs under the named Step 4B output; keep receipts and execution state in shared metadata.
 
 <a id="script-02-21"></a>
 

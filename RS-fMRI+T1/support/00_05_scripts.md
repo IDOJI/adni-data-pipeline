@@ -51,10 +51,13 @@
 | [_xcpd_review.py](pipeline/_xcpd_review.py) | Reopen completed runs and combine cohort flags with visual decisions. | [Steps 5 and 7 · cohort QC](../🔴07-quality-control/code/_06_11_cohort_review.py) |
 | [_imaging.py](start/_imaging.py) | Check resources, read cohort records and verify phase evidence. | [Steps 4B–5 and 7 · imaging checks](../🔴07-quality-control/code/_06_11_cohort_review.py) |
 | [\_\_init\_\_.py](pipeline/utils/__init__.py) | Expose the protocol utilities package. | [Step 4A · Philips slice timing](../🔴04-preprocessing-fMRIPrep/a-preparation/code/_02_04_insert_philips_slicetiming.py) |
+| [_subject_outputs.py](start/_subject_outputs.py) | Publish and verify each participant’s Step 4B and Step 5 files. | [Participant folders](docs/00_18_study_folder_by_stage.md#stage-05) |
 | [_study.py](start/_study.py) | Parse study paths and lock stage outputs. | [Steps 1–9 · study commands](../🔴03-bids/code/02_00_prepare_bids.py) |
 | [_imaging_resources.py](workflow/_imaging_resources.py) | Measure Docker, host and filesystem limits. | [Steps 4B–5 · resource planning](workflow/_imaging_scheduler.py) |
 | [_study_archive.py](workflow/_study_archive.py) | Discover current and legacy study files by participant. | [Archive commands](../🔴06-archive-merge/code/06_00_archive.py) |
-| [_archive_batch.py](workflow/_archive_batch.py) | Record batch settings and bind the original files. | [Step 6](../🔴06-archive-merge/README.md) |
+| [_clinical_identity.py](pipeline/_clinical_identity.py) | Check participant IDs and confirmed slice timing absence. | [Step 7](../🔴07-quality-control/README.md) |
+| [_archive_clinical.py](workflow/_archive_clinical.py) | Select and verify optional participant-specific clinical records. | [Step 6](../🔴06-archive-merge/README.md) |
+| [_archive_batch.py](workflow/_archive_batch.py) | Bind processing settings and original files to each participant. | [Step 6](../🔴06-archive-merge/README.md) |
 | [_archive_subjects.py](workflow/_archive_subjects.py) | Compare participant mappings with scan identities and hashes. | [Step 6](../🔴06-archive-merge/README.md) |
 | [_archive_files.py](workflow/_archive_files.py) | Stream and verify ZIP64 payloads. | [Archive commands](../🔴06-archive-merge/code/06_00_archive.py) |
 | [_archive_merge.py](workflow/_archive_merge.py) | Check identities and rebuild the BIDS cohort. | [Archive commands](../🔴06-archive-merge/code/06_00_archive.py) |

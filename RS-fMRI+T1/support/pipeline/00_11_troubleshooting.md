@@ -18,13 +18,16 @@ Use the current [stage READMEs](../../README.md#steps-and-commands) for commands
 
 ## Steps 4B–5 · Preprocessing and denoising
 
+- **A participant folder is missing or changed.** Preserve the study and `shared-metadata/imaging/`. Check the original stage and restore missing outputs from a trusted source before continuing. Use Step 6 for a portable backup.
 - **Docker cannot start or an image is missing.** Check `docker info`, the Step 0 pinned image setup and available disk/memory. The image loader verifies the expected digest and `linux/amd64` architecture.
 - **MRIQC cohort flags fail due to R packages.** Step 7 cohort flags require R with tidyverse, ggrain, shadowtext, patchwork and `rrobot` exposing `SHASH_out(..., iso_seed=...)`. See [fixed-seed settings](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_01_fixed_seed_settings.md).
 - **A session fails in fMRIPrep or XCP-D.** Inspect its execution receipt, crash report and container log. Check the FreeSurfer license, available resources and BIDS inputs before creating a fresh attempt. If TemplateFlow reports missing files, check network access for fMRIPrep or the writable cache path for XCP-D. Do not reuse a working directory after changing scientific settings.
 
 ## Steps 6–9 · Merge, review, export and harmonization
 
-- **The merged cohort is marked `storage_only`.** Use all participant ZIPs and the shared metadata, index and workbook from each [complete archive set](../../🔴06-archive-merge/README.md).
+- **The merged cohort is marked `storage_only`.** Check for incomplete processing or a historical ZIP without review evidence. [Pack the completed study](../../🔴06-archive-merge/README.md) and merge the selected participant ZIPs into a new cohort. Older indexed sets still require their original supporting files.
+- **A participant ZIP already exists.** Keep both versions in separate folders. Supply each path to `verify` and `merge` to combine compatible visits.
+- **Step 7 asks for clinical files after a merge.** Supply the [reviewed clinical inputs](../../🔴07-quality-control/docs/06_00_review_cohort.md#clinical-inputs) in the analysis workspace or include them when packing every selected participant.
 - **Step 8 cannot export a scan.** Check its imaging decision in `final_qc_master.tsv` and clinical eligibility in `inclusion_audit.tsv`. A changed source or previous export stops a rerun.
 - **The final sample-size cascade increases or counts disagree.** Review the cohort preview and finalization receipts, then check the [Step 7 guide](../../🔴07-quality-control/README.md). Pending or held evidence must remain visible and cannot be silently counted as eligible.
 - **Harmonization drops a scanner group or participant.** Inspect the Step 9 input audit, site/scanner groups and model-design diagnostics before fitting. Follow the [Step 9 guide](../../🔴09-harmonization/README.md).

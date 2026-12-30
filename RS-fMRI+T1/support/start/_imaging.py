@@ -8,7 +8,7 @@ import subprocess
 import sys
 import time
 
-from ._step_paths import step_path
+from ._step_paths import processing_study, step_path
 from ._study import bids_state_dir, existing
 from support.pipeline._shared import read, read_json, resident_sha, sha
 
@@ -228,7 +228,7 @@ def qc_pairs(folder, app):
     processed = json.loads(existing(folder / 'processed-pairs.json').read_text())
     if processed != dict(config_id=app.config_id, pairs=list(map(str, pairs))):
         raise ValueError('Published cohort differs from the completed run.')
-    mapping = session_index(folder.parent, (pair.name for pair in pairs))
+    mapping = session_index(processing_study(folder), (pair.name for pair in pairs))
     identities = {}
     for pair in pairs:
         meta = app.verify_complete_pair(pair)

@@ -8,7 +8,7 @@ if not __package__:
 
 from support.start._events import run_imaging
 from support.start._step_paths import step_path
-from support.start._study import parser, step_folder
+from support.start._study import parser, processing_folder
 from support.start._imaging import resource_options
 
 
@@ -19,7 +19,7 @@ def process(args):
         if requested.is_symlink() or requested.resolve() != expected:
             raise ValueError(f'--preprocessing-dir must match the study’s Step 4B folder: {expected}')
     workflow = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_17_postprocessing')
-    with step_folder(args) as folder:
+    with processing_folder(args) as folder:
         workflow.postprocess(args, folder)
 
 

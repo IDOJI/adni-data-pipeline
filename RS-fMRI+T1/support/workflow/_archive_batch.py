@@ -1,11 +1,11 @@
-"""Keep portable per-participant identities and one processing profile per batch."""
+"""Bind participant identities to their portable processing settings."""
 from datetime import date
 import json
 
 import yaml
 
 from support.pipeline._participant_metadata import VERIFICATION, mapping_files, mapping_path, read_participant, verification_record
-from support.workflow._archive_files import digest, encoded, require
+from support.workflow._archive_files import digest, require
 from support.workflow._archive_subjects import validate_archive_participant, validate_sidecars
 
 
@@ -91,23 +91,21 @@ def check_preprocessing(batches):
         settings.update({'Software.' + k: v for k, v in batch.get('Software', {}).items()})
         for key, value in settings.items():
             require(known.setdefault(key, value) == value,
-                    f'Incompatible processing settings for {key} in batch {batch["BatchID"]}.')
+                    f'Incompatible processing settings for {key}.')
 
 
-def add_batch(stage, root, imaging, people, shared):
-    """Record the software that actually processed these scans, with no guessed versions."""
-    participants, ids, commits, dates, software = {}, set(), set(), set(), {}
-    resolved = {}
+def add_profiles(imaging, people, policy):
+    """Keep each person's processing settings and provenance independent of other participants."""
+    prep_path = imaging / 'preprocessing.yaml'
+    prep = yaml.safe_load(prep_path.read_text()) if prep_path.is_file() else {}
     for subject, bundle in people.items():
-        sub = bundle.meta['bids_subject']
+        data = bundle.meta
+        sub = data['bids_subject']
         name = 'bids/' + mapping_path(sub).as_posix()
         if name not in bundle.files:
             name = f'bids/sourcedata/{sub}.json'
-        if name in bundle.files:
-            participant = json.loads(bundle.files[name][0].read_text())
-            participants[subject] = participant
-            ids.update(s['BatchID'] for s in participant['Sessions'])
-        record_versions(software, bundle.meta['versions'])
+        participant = json.loads(bundle.files[name][0].read_text()) if name in bundle.files else None
+        commits, dates, resolved = set(), set(), {}
         for path in (imaging / 'results' / subject).glob('*/pair_metadata.json'):
             identities = json.loads(path.read_text()).get('execution_identity', {})
             for tool, identity in identities.items():
@@ -116,30 +114,24 @@ def add_batch(stage, root, imaging, people, shared):
                     record_versions(resolved, {tool: image})
                 if identity.get('started_at'):
                     dates.add(identity['started_at'][:10])
-        for item in bundle.meta.get('review', []):
+        for item in data.get('review', []):
             path = imaging / 'results' / subject / item['pair'] / 's10' / item['source_config_id'] / 'provenance.json'
             if path.is_file():
                 commit = json.loads(path.read_text()).get('repo_commit')
                 if commit:
                     commits.add(commit)
-    require(len(ids) <= 1, 'Pack one BatchID at a time.')
-    prep_path = imaging / 'preprocessing.yaml'
-    prep = yaml.safe_load(prep_path.read_text()) if prep_path.is_file() else {}
-    settings = {key: prep[key] for key in ('images', 'output_spaces', 'random_seed', 'seed_policy',
-                'work_revision', 'resources', 'fmriprep_args', 'mriqc_args') if key in prep}
-    if resolved:
-        settings['resolved_images'] = resolved
-    policy = shared.meta.get('policy', {})
-    if policy.get('xcpd_version'):
-        record_versions(software, {'XCP-D': policy['xcpd_version']})
-    batch = dict(BatchID=next(iter(ids), root.name), PipelineCommits=sorted(commits), ProcessingDates=sorted(dates),
-                 Software=software, ProcessingSettings=dict(Preprocessing=settings, XCPD=policy),
-                 Templates=settings.get('output_spaces', []), Atlases=policy.get('atlases', []),
-                 RandomSeed=policy.get('random_seed', settings.get('random_seed')))
-    path = stage / 'batch_metadata.json'
-    path.write_bytes(encoded(batch))
-    shared.add('evidence/batch_metadata.json', path)
-    for subject, bundle in people.items():
-        if subject in participants:
-            bind_files(bundle, participants[subject], batch)
-        bundle.add('metadata/batch_metadata.json', path)
+        settings = {key: prep[key] for key in ('images', 'output_spaces', 'random_seed', 'seed_policy',
+                    'work_revision', 'resources', 'fmriprep_args', 'mriqc_args') if key in prep}
+        if prep:
+            for key in ('epi_correction', 'slice_timing_correction'):
+                settings[key] = prep.get(key, 'on')
+        if resolved:
+            settings['resolved_images'] = resolved
+        software = data['versions']
+        if policy.get('xcpd_version'):
+            record_versions(software, {'XCP-D': policy['xcpd_version']})
+        profile = dict(PipelineCommits=sorted(commits), ProcessingDates=sorted(dates), Software=software,
+                       ProcessingSettings=dict(Preprocessing=settings, XCPD=policy if data['review'] else {}))
+        data['processing'] = profile
+        if participant:
+            bind_files(bundle, participant, profile)

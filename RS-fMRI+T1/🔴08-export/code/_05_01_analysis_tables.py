@@ -313,8 +313,8 @@ def pair_export(pair, config_id, output, file_format, *, eligible, approval):
 
 def cohort_sources(folder, review_dir=None):
     """Map the joint review ID to each archived run's original processing configuration."""
-    study = folder.parent
-    from support.start._step_paths import step_path, study_folders
+    from support.start._step_paths import processing_path, processing_study, study_folders
+    study = processing_study(folder)
     if (study_folders(study).metadata / 'archive-merge.json').is_file():
         from support.pipeline import _xcpd_review
         from support.workflow._archive_review import merged_mapping, open_review
@@ -324,7 +324,12 @@ def cohort_sources(folder, review_dir=None):
         sources = {pair: review["pairs"][pair.relative_to(folder).as_posix()]["source_config_id"] for pair in pairs}
         hashes = s10.load(study_folders(study).metadata / 'archive-merge.json')["files"]
         return app.config_id, sources, merged_mapping(study, review), hashes
-    processed = s10.load(step_path(study, 'Step05') / "processed-pairs.json")
+    from support.start._subject_outputs import verified_subjects
+
+    post = processing_path(study, 'Step05')
+    processed = s10.load(post / "processed-pairs.json")
+    verified_subjects(folder)
+    verified_subjects(post)
     config_id, pairs = processed["config_id"], processed["pairs"]
     require(re.fullmatch(r"[\w.-]+", config_id) and config_id not in {".", ".."}, "Invalid configuration ID")
     require(pairs and pairs == sorted(str(p.parent) for p in (folder / "results").glob("*/*/pair_metadata.json")),

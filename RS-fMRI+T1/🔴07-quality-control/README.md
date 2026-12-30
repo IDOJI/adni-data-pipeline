@@ -6,8 +6,8 @@ Review imaging quality across the pooled cohort and assess clinical eligibility 
 
 ## 🟩 Input
 
-- Imaging — MRIQC measures, XCP-D results, the pair mapping, [phase-encoding evidence](docs/06_00_review_cohort.md#phase-encoding-review) and [R packages](../🔴00-installation/docs/step7_r_packages.md).
-- Clinical review — age and source QC evidence from the Step 4A records or the merged archives, `DXSUM.csv` and `PTDEMOG.csv` in `shared-clindata/`, and [`shared-review/confirmed-st-absence.csv`](docs/06_00_review_cohort.md#slice-timing-evidence). Keep the clinical tables and review file under `$ADNI_WORK_DIR`.
+- Imaging — use the cohort created in [Step 6](../🔴06-archive-merge/README.md) from one or more participant ZIPs. Check that `archive-merge.json` reports `imaging_review=pending_review`. You can also review a single study directly after Step 5. Both routes need MRIQC measures, XCP-D results, the pair mapping, [phase-encoding evidence](docs/06_00_review_cohort.md#phase-encoding-review) and [R packages](../🔴00-installation/docs/step7_r_packages.md).
+- Clinical review — use scan ages and source QC evidence from the merged cohort or the original study. Supply `DXSUM.csv` and `PTDEMOG.csv` in `shared-clindata/` and prepare [`shared-review/confirmed-st-absence.csv`](docs/06_00_review_cohort.md#slice-timing-evidence) under `$ADNI_WORK_DIR`. If every participant ZIP includes these records through Step 6 `pack --include-clinical`, Step 7 can use the merged copies automatically.
 
 <a id="run"></a>
 
@@ -15,7 +15,7 @@ Review imaging quality across the pooled cohort and assess clinical eligibility 
 
 [Run options](docs/06_00_review_cohort.md#run-options) · [Review decisions](docs/06_00_review_cohort.md#review-options) · [Phase encoding](docs/06_00_review_cohort.md#phase-encoding-review) · [Clinical inputs](docs/06_00_review_cohort.md#clinical-inputs) · [Clinical eligibility](docs/06_05_audit_eligibility.md)
 
-Set `REPO` and `ADNI_WORK_DIR`. Uncomment only the options you need. Run the block in one shell, then run each review command separately as you reach it. **Finalization cannot be undone.**
+Set `REPO` and use the Step 6 analysis workspace as `ADNI_WORK_DIR`. For direct review after Step 5, use the original study folder. Uncomment only the options you need. Run the block in one shell, then run each review command separately as you reach it. **Finalization cannot be undone.**
 
 ```sh
 REPO="/path/to/adni-data-pipeline"
@@ -23,7 +23,7 @@ ADNI_WORK_DIR="/path/to/adni-work"
 STEP_NAME="Step07_quality-control"
 PREVIOUS_STEP="Step06_archive-merge"
 INPUT_DIR="$ADNI_WORK_DIR/$PREVIOUS_STEP/cohort"
-# For a single study, use its Step 5 folder instead
+# For direct review in the original study, use its Step 5 folder
 # INPUT_DIR="$ADNI_WORK_DIR/Step05_postprocessing-XCP-D"
 
 review_cohort() (

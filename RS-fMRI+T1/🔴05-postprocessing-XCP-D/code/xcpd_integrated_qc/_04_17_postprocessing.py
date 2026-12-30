@@ -14,7 +14,8 @@ import yaml
 
 from support.pipeline._shared import read, sha
 from support.pipeline._preprocessed_pairs import verified_handoff
-from support.start._step_paths import derivative_root, step_path
+from support.start import _subject_outputs
+from support.start._step_paths import derivative_root, processing_path, processing_study, public_output
 from support.start._derivatives import publish as publish_derivatives
 from support.start._study import LAB, PIPELINE, existing, settings, template
 from support.start._imaging import ensure_docker_ready, limits, preview, writable_paths
@@ -87,7 +88,7 @@ def cleanup_xcpd_work(app, pair, completed, verified):
         expected = attempt.resolve() / 'work'
         mounts = [f'{attempt.resolve()}:/job']
         if app.cfg.get('work_root'):
-            if Path(app.cfg['work_root']) != app.root.parent / 'work/xcp_d':
+            if Path(app.cfg['work_root']) != processing_study(app.root) / 'work/xcp_d':
                 raise ValueError('Unexpected XCP-D work root')
             expected = work
             mounts.append(f'{work}:/job/work')
@@ -156,10 +157,10 @@ def postprocess(args, folder):
     dry_run = getattr(args, 'dry_run', False)
     events = getattr(args, 'events', None)
     rich = events is not None and events.console is not None
-    inputs = step_path(args.study, 'Step04B')
+    inputs = processing_path(args.study, 'Step04B')
     if rich:
         events.emit('start', 'Postprocess fMRIPrep outputs', study=str(args.study),
-                    original=str(inputs / 'preprocessed-pairs.json'), destination=str(folder),
+                    original=str(public_output(inputs)), destination=str(public_output(folder)),
                     batch_id=args.study.name)
     handoff = verified_handoff(inputs)
     expected = list(map(Path, handoff['pairs']))
@@ -379,8 +380,11 @@ def verify_processed(output, pairs, app, *, persist=True):
     counts = Counter()
     participants = set()
     sources = []
+    results = []
     for pair in pairs:
-        for row in verified_xcpd_rows(app, pair):
+        rows = verified_xcpd_rows(app, pair)
+        results.append((pair, rows))
+        for row in rows:
             counts[row['xcpd_status']] += 1
             participants.add(row['sub'])
             if row.get('xcpd_status') == 'success' and app.cfg.get('fmriprep_root'):
@@ -389,7 +393,7 @@ def verify_processed(output, pairs, app, *, persist=True):
                                 json.loads((attempt / 'output_manifest.json').read_text())))
     receipt = dict(config_id=app.config_id, pairs=list(map(str, pairs)))
     if sources:
-        publish_derivatives(output.parent.parent, 'xcp_d', sources, folder=output.parent, persist=persist, dataset_links={
+        publish_derivatives(processing_study(output.parent), 'xcp_d', sources, folder=output.parent, persist=persist, dataset_links={
             'preprocessed': app.cfg['fmriprep_root'], 'templateflow': app.cfg['templateflow']})
     elif app.cfg.get('fmriprep_root'):
         target = derivative_root(output.parent) / 'xcp_d'
@@ -400,6 +404,7 @@ def verify_processed(output, pairs, app, *, persist=True):
     if output.is_file():
         if json.loads(output.read_text()) != receipt:
             raise ValueError('Published inputs differ from the completed XCP-D cohort.')
-    elif persist:
+    _subject_outputs.postprocessing(output.parent, app, results, persist=persist)
+    if persist and not output.is_file():
         settings(output, receipt)
     return len(participants), counts

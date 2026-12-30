@@ -6,12 +6,12 @@ import json
 import os
 import re
 
-from support.workflow._archive_batch import add_batch, load_mapping, record_versions
-from support.workflow._archive_files import Bundle, FORMAT, INDEX, PTID, SHARED, checked, destination, digest, encoded, require
-from support.pipeline._shared import read
+from support.workflow._archive_batch import add_profiles, load_mapping, record_versions
+from support.workflow._archive_files import Bundle, PTID, SHARED, SUBJECT_FORMAT, checked, destination, digest, require
+from support.pipeline._shared import read, write
 from support.pipeline._participant_metadata import VERIFICATION, participant_source
 from support.pipeline import _scan_contract as _selection_identity
-from support.start._step_paths import derivative_root, step_path, study_folders
+from support.start._step_paths import derivative_root, processing_path, public_output, step_path, study_folders
 from support.start._study import STEP2_DIRS, STEP3_DIRS, bids_state_dir, read_handoff, study_bids
 
 OPTIONAL_BIDS_FILES = ('participants.tsv', 'task-rest_bold.json')
@@ -45,6 +45,12 @@ def tree(bundle, source, prefix, *, skip=(), include_work=False, allowed=None):
     def visit(path, name, ancestors):
         real = path.resolve(strict=True)
         require(real.is_relative_to(allowed), f'External link in archive input: {path}')
+        if bundle.meta['subject'] != SHARED:
+            # Legacy runtime trees can contain a cohort table even for one subject.
+            if 'participants.tsv' in (name.name.casefold(), real.name.casefold()):
+                return
+            for rel in (name.as_posix(), real.relative_to(allowed).as_posix()):
+                require(owner(rel) in (None, bundle.meta['subject']), f'Participant mismatch in archive path: {rel}')
         if real.is_file():
             bundle.add(name, real)
             return
@@ -118,8 +124,8 @@ def study_inputs(root, original=None, dataset=None):
 
 
 def discover(root, original=None, dataset=None):
-    legacy = (root / 'inputs/raw').is_dir() and not step_path(root, 'Step04B').exists()
-    imaging = root if legacy else step_path(root, 'Step04B')
+    legacy = (root / 'inputs/raw').is_dir() and not processing_path(root, 'Step04B').exists()
+    imaging = root if legacy else processing_path(root, 'Step04B')
     if legacy:
         require(not dataset, 'A legacy runtime already has separate per-participant BIDS roots.')
         raw = original or root / 'inputs/raw'
@@ -135,6 +141,7 @@ def discover(root, original=None, dataset=None):
         if subject not in people:
             people[subject] = Bundle(subject, layout='legacy' if legacy else 'study', pairs=[],
                                      status='unprocessed', bids_subject='', images=[], review=[])
+            people[subject].meta['format'] = SUBJECT_FORMAT
         return people[subject].meta
 
     for p in ([] if original or not raw else directories(raw)) + directories(imaging / 'results'):
@@ -193,8 +200,10 @@ def discover(root, original=None, dataset=None):
 
 
 def owner(name):
-    match = re.search(r'(?:^|/)(?:sub-)?(?:ADNI)?(\d{3}_?S_?\d{4,})(?=[_./-]|$)', name)
-    return ptid(match[1].replace('_', '')) if match else None
+    matches = re.findall(r'(?:^|/)(?:sub-)?(?:ADNI)?(\d{3}_?S_?\d{4,})(?=[_./-]|$)', name)
+    ids = {ptid(value.replace('_', '')) for value in matches}
+    require(len(ids) <= 1, f'Conflicting participant IDs in archive path: {name}')
+    return next(iter(ids), None)
 
 
 def shared_tree(people, shared, source, prefix, *, published=False):
@@ -213,6 +222,8 @@ def shared_tree(people, shared, source, prefix, *, published=False):
                 require(target.is_relative_to(source.resolve()), f'External directory link: {path}')
                 rel = path.relative_to(source).as_posix()
                 subject = owner(rel)
+                require(owner(target.relative_to(source.resolve()).as_posix()) in (None, subject),
+                        f'Participant mismatch in directory link: {path}')
                 bundle = people[subject] if subject else shared
                 if published and '/logs/reports/' in rel:
                     # A report mirror may point at the entire cohort FreeSurfer tree.
@@ -230,7 +241,11 @@ def shared_tree(people, shared, source, prefix, *, published=False):
             if subject and subject not in people:
                 require(not published, f'No matching subject for derivative: {rel}')
                 subject = None
-            require(path.resolve().is_relative_to(source.resolve()), f'External file link: {path}')
+            resolved = path.resolve()
+            require(resolved.is_relative_to(source.resolve()), f'External file link: {path}')
+            if path.is_symlink():
+                require(owner(resolved.relative_to(source.resolve()).as_posix()) in (None, subject),
+                        f'Participant mismatch in file link: {path}')
             if not subject and prefix == '03-imaging/analysis':
                 shared.add(Path('evidence') / prefix / rel, path)
             else:
@@ -256,7 +271,7 @@ def archive_binding(root, people, shared, datasets):
     from support.pipeline._bound_plans import NAMES
     from support.pipeline import _preprocessing_inputs as inputs
 
-    imaging = step_path(root, 'Step04B')
+    imaging = processing_path(root, 'Step04B')
     cohort = load(imaging / 'cohort.json')
     manifest = imaging / inputs.MANIFEST
     if manifest.is_file() and (cohort is None or Path(cohort['receipt']) == manifest):
@@ -314,6 +329,12 @@ def archive_binding(root, people, shared, datasets):
         return path
 
     keep(shared, receipt.name, dict(path=receipt, sha256=expected))
+    # A multi-participant receipt lists other people's input paths. Keep only
+    # its fingerprint alongside each person's validated selection and corrections.
+    for bundle in people.values():
+        bundle.meta['binding_sha256'] = expected
+    if len(people) == 1:
+        keep(next(iter(people.values())), receipt.name, dict(path=receipt, sha256=expected))
     for key, record in proof['outputs'].items():
         keep(shared, NAMES[key], record)
     if inputs.get('config', {}).get('path') == str(receipt.parent / 'settings.json'):
@@ -353,69 +374,139 @@ def archive_binding(root, people, shared, datasets):
     return prepared
 
 
+def add_public_records(folder, people):
+    """Require the PTID outputs and private records to describe the same completed run."""
+    from support.start._subject_outputs import verified_subjects
+    public = public_output(folder)
+    if public == folder:
+        return
+    for subject, digest_value in verified_subjects(folder).items():
+        require(subject in people, f'Unknown participant in {public}: {subject}')
+        name = f'evidence/{folder.name}/subject.json'
+        bundle = people[subject]
+        record = public / subject / 'subject.json'
+        bundle.add(name, record)
+        bundle.expected[name] = digest_value
+        if folder.name == 'Step04B':
+            decisions = {item['session']: item for item in load(record)['sessions']}
+            for row in bundle.meta['pairs']:
+                decision = decisions.get(row['bids_session_id'].removeprefix('ses-'))
+                if decision and decision['status'] in ('held', 'skipped'):
+                    row['status'] = decision['status']
+                    row['phase_qc_reason'] = decision.get('reason', '')
+
+
+def add_common_derivatives(shared, people):
+    """Keep dataset descriptors and referenced assets. Never distribute cohort logs or tables."""
+    by_tool = {}
+    for bundle in people.values():
+        for tool in {Path(name).parts[1] for name in bundle.files if name.startswith('derivatives/')}:
+            by_tool.setdefault(tool, []).append(bundle)
+    for name, (source, _) in shared.files.items():
+        path = Path(name)
+        if path.parts[:1] != ('derivatives',):
+            continue
+        relative = path.parts[2:]
+        if (relative != ('dataset_description.json',) and relative[:1] != ('atlases',)
+                and relative[:2] not in (('sourcedata', 'atlases'), ('sourcedata', 'freesurfer'))
+                and relative != ('logs', 'CITATION.md')):
+            continue
+        for bundle in by_tool.get(path.parts[1], []):
+            bundle.add(name, source)
+
+
+def add_conversion_records(people, shared, scratch):
+    """Split verified conversion rows before writing ZIPs, retaining the source checksum."""
+    name = 'evidence/original/conversion-audit.tsv'
+    if name not in shared.files:
+        return
+    audit = shared.files[name][0]
+    raw = audit.parent
+    rows = read(audit)
+    checked_audit = rows and 'audit_sha256' in rows[0]
+    if checked_audit:
+        require(hasattr(_selection_identity, 'read_step2_audit'),
+                'Use a pipeline version that supports the signed Step 2 audit.')
+        rows = _selection_identity.read_step2_audit(raw)
+    owners = {}
+    for ptid, bundle in people.items():
+        for item in bundle.meta['images']:
+            iid = image_id(item['image_id'])
+            require(owners.setdefault(iid, ptid) == ptid, 'Ambiguous conversion Image ID.')
+    selected = {}
+    for row in rows:
+        iid = image_id(row['IMAGE_ID'])
+        subject = row.get('PTID') or owners.get(iid)
+        require(subject and owners.get(iid, subject) == subject, 'Conversion audit participant mismatch.')
+        if subject in people:
+            selected.setdefault(subject, []).append(row)
+    fingerprint = digest(audit)
+    shared.expected[name] = fingerprint
+    for subject, items in selected.items():
+        bundle = people[subject]
+        bundle.meta['conversion_audit_sha256'] = fingerprint
+        path = scratch / subject / audit.name
+        path.parent.mkdir()
+        if checked_audit:
+            _selection_identity.write_step2_audit(path.parent, items)
+        else:
+            write(path, items)
+        bundle.add(name, path)
+
+
 def populate(root, info, include_work):
     people, datasets, raw, imaging, legacy = info
-    shared = Bundle(SHARED, layout='legacy' if legacy else 'study', subjects=sorted(people))
+    # Shared inputs are checked on the source host. Only participant evidence travels.
+    shared = Bundle(SHARED)
     versions = {}
     prepared = {}
     if not legacy:
-        post = step_path(root, 'Step05')
-        review = step_path(root, 'Step07')
-        exports = step_path(root, 'Step08')
+        post = processing_path(root, 'Step05')
+        for folder in (imaging, post):
+            add_public_records(folder, people)
         derivative_roots = {derivative_root(imaging), derivative_root(post)}
         for directory in sorted(derivative_roots):
             record_versions(versions, tool_versions(directory))
         prepared = archive_binding(root, people, shared, datasets)
-        metadata = study_folders(root).metadata
-        skip = set()
-        if bids_state_dir(root) == metadata and metadata.is_dir():
-            skip = {'current.json', 'nifti.json'}
-            skip.update(p.name for p in metadata.iterdir() if re.fullmatch(r'binding(?:-\d+)?', p.name))
-        tree(shared, metadata, 'evidence/metadata', skip=skip, allowed=root)
         if raw and raw.parent == root:
-            tree(shared, raw / 'sourcedata/conversion', 'evidence/original/sourcedata/conversion', allowed=raw)
-        if any((d / VERIFICATION).is_file() for d in datasets.values()):
-            if (imaging / 'cohort.json').is_file():
-                from support.pipeline._session_mapping import study_quality
-                quality = study_quality(root)
-                tree(shared, quality, 'evidence/01-selection/source-qc', allowed=quality)
-        else:
-            tree(shared, step_path(root, 'Step01'), 'evidence/01-selection', allowed=root)
-        tree(shared, study_folders(root).review, 'evidence/review', allowed=root)
-        # The archive format is independent of local folder names.
-        for directory, names in (
-                (imaging, ('resources', 'cohort.json', 'preprocessed-pairs.json',
-                           'fmriprep-publication.json', 'preprocessing.yaml')),
-                (post, ('postprocessing', 'processed-pairs.json', 'xcp_d-publication.json', 'xcpd.json')),
-                (review, ('finalization.json', 'clinical', 'inclusion'))):
-            for name in names:
-                tree(shared, directory / name, 'evidence/03-imaging/' + name, skip=('cache',), allowed=root)
-        if post != imaging:
-            tree(shared, post / 'resources', 'evidence/Step05/resources', skip=('cache',), allowed=root)
-        if review != post:
-            tree(shared, review / 'postprocessing', 'evidence/Step07/postprocessing', skip=('cache',), allowed=root)
+            legacy_source = raw / _selection_identity.EVIDENCE
+            audits = [folder / 'conversion-audit.tsv' for folder in (raw, legacy_source)
+                      if (folder / 'conversion-audit.tsv').exists() or (folder / 'conversion-audit.tsv').is_symlink()]
+            require(len(audits) <= 1, 'Conflicting Step 2 conversion audits.')
+            if audits:
+                audit, = audits
+                require(audit.is_file() and audit.resolve() == audit, 'Redirected conversion audit.')
+                shared.add('evidence/original/conversion-audit.tsv', audit)
+            prior = legacy_source / 'conversion.json'
+            if prior.is_file() or prior.is_symlink():
+                require(prior.resolve() == prior and prior.is_file(), 'Redirected conversion record.')
+                name = 'evidence/original/sourcedata/conversion/conversion.json'
+                shared.add(name, prior)
+                shared.expected[name] = digest(prior)
+                for bundle in people.values():
+                    bundle.meta['conversion_sha256'] = shared.expected[name]
+                if len(people) == 1:
+                    bundle, = people.values()
+                    bundle.add(name, prior)
+                    bundle.expected[name] = shared.expected[name]
+        for name in ('cohort.json', 'preprocessed-pairs.json', 'preprocessing.yaml'):
+            tree(shared, imaging / name, 'evidence/03-imaging/' + name, allowed=root)
         prior = 'evidence/03-imaging/analysis' if (post / 'processed-pairs.json').exists() else '03-imaging/analysis'
-        shared_tree(people, shared, exports / 'analysis', prior)
+        shared_tree(people, shared, step_path(root, 'Step08') / 'analysis', prior)
         for directory in sorted(derivative_roots):
             shared_tree(people, shared, directory, 'derivatives', published=True)
-        if datasets:
-            dataset = next(iter(datasets.values()))
-            for path in sorted(dataset.iterdir()):
-                if not path.name.startswith(('sub-', '.')) and path.name != 'dataset_description.json':
-                    prefix = 'evidence/bids' if path.name in ('sourcedata', VERIFICATION, *OPTIONAL_BIDS_FILES) else 'bids'
-                    skip = {p.name for p in path.glob('sub-*.json')} if path.name == 'sourcedata' else set()
-                    tree(shared, path, Path(prefix) / path.name, skip=skip, allowed=dataset.resolve())
+        add_common_derivatives(shared, people)
         if (post / 'processed-pairs.json').is_file():
             from support.workflow._archive_review import capture
             capture(imaging, people, shared, datasets, prepared)
+        elif (imaging / 'preprocessed-pairs.json').is_file():
+            from support.pipeline._preprocessed_pairs import verified_handoff
+            verified_handoff(imaging)
+        if include_work:
+            shared_tree(people, shared, root / 'work', 'evidence/work')
     else:
-        for name in ('status.json', 'status.html', 'timing', 'postprocessing', 'seed_policy', 'control', 'config',
-                     'validation', 'logs'):
-            path = root / name
-            if path.is_dir():
-                shared_tree(people, shared, path, 'evidence/' + name)
-            elif path.exists():
-                shared.add('evidence/' + name, path)
+        for name in ('timing', 'postprocessing', 'seed_policy', 'control', 'config', 'validation', 'logs'):
+            shared_tree(people, shared, root / name, 'evidence/' + name)
 
     for subject, bundle in sorted(people.items()):
         data = bundle.meta
@@ -477,8 +568,6 @@ def populate(root, info, include_work):
                     if record.get('exit_code') == 0 and valid.get('xcpd_status') == 'success':
                         tree(bundle, attempt / 'derivatives', 'derivatives/xcp_d', skip=('logs',), allowed=root)
         require(bundle.files or data['pairs'] or data['status'] != 'unprocessed', f'Empty participant {subject}')
-    if include_work and not legacy:
-        tree(shared, root / 'work', 'evidence/work', include_work=True, allowed=root)
     return shared
 
 
@@ -516,7 +605,8 @@ def master(directory, subjects):
     book.save(directory / 'processing_master.xlsx')
 
 
-def pack(root, output, *, include_work=False, dry_run=False, original=None, dataset=None, events=None):
+def pack(root, output, *, subjects=None, include_work=False, include_clinical=False, dry_run=False,
+         original=None, dataset=None, events=None):
     if (root.name in (*STEP2_DIRS, *STEP3_DIRS) or (root / 'dataset_description.json').is_file()
             or (root / _selection_identity.EVIDENCE / 'conversion.json').is_file()):
         if dataset is None and (root / 'dataset_description.json').is_file():
@@ -531,7 +621,8 @@ def pack(root, output, *, include_work=False, dry_run=False, original=None, data
         require(source is None or source.is_dir(), f'Missing input directory: {source}')
     with ExitStack() as locks:
         if not dry_run:
-            folders = [step_path(root, step) for step in ('Step04B', 'Step05', 'Step07', 'Step08')]
+            folders = [processing_path(root, step) for step in ('Step04B', 'Step05')]
+            folders.extend(step_path(root, step) for step in ('Step07', 'Step08'))
             active = dataset or study_bids(root)
             if not active or not (active / VERIFICATION).is_file():
                 folders.append(step_path(root, 'Step01'))
@@ -541,11 +632,16 @@ def pack(root, output, *, include_work=False, dry_run=False, original=None, data
                     file = locks.enter_context(path.open('rb'))
                     fcntl.flock(file, fcntl.LOCK_SH | fcntl.LOCK_NB)
         info = discover(root, original, dataset)
-        return pack_study(root, output, info, include_work, dry_run, events=events)
+        return pack_study(root, output, info, include_work, dry_run, include_clinical=include_clinical,
+                          subjects=subjects, events=events)
 
 
-def pack_study(root, output, info, include_work, dry_run, *, events=None):
+def pack_study(root, output, info, include_work, dry_run, *, subjects=None, include_clinical=False, events=None):
     people = info[0]
+    if subjects is not None:
+        require(subjects and len(subjects) == len(set(subjects)), 'Choose each PTID only once.')
+        require(set(subjects) <= people.keys(), 'Unknown participant. Check the PTIDs with pack --dry-run.')
+        people = {subject: people[subject] for subject in subjects}
     rich = events is not None and events.console is not None
     if rich:
         events.emit('check', f'✓ Found {len(people):,} participants')
@@ -563,16 +659,19 @@ def pack_study(root, output, info, include_work, dry_run, *, events=None):
             for subject, status, pairs in inventory:
                 print(subject, status, pairs, 'mapped pairs')
         return
-    with destination(output, [root, info[2] or root, *set(info[1].values())]) as stage:
+    with destination(output, [root, info[2] or root, *set(info[1].values())], participants=people) as stage:
         if rich:
-            events.emit('work', 'Collecting BIDS files, processing records and batch metadata')
+            events.emit('work', 'Checking participant inputs, processing records and QC evidence')
         shared = populate(root, info, include_work)
-        add_batch(stage, root, info[3], people, shared)
+        add_conversion_records(info[0], shared, stage.parent)
+        add_profiles(info[3], people, shared.meta.get('policy', {}))
         if info[1] and not info[4]:
             from support.workflow._archive_inputs import add_inputs
             add_inputs(next(iter(info[1].values())), people)
             ready = sum('step4a' in bundle.meta for bundle in people.values())
             message = f'Step 4A evidence included in {ready} of {len(people)} participant ZIPs.'
+            if ready < len(people):
+                message += ' Missing scan ages or source QC require reviewed inputs for Step 7.'
             if rich:
                 if ready < len(people):
                     events.emit('warning', message, count=len(people) - ready)
@@ -580,32 +679,32 @@ def pack_study(root, output, info, include_work, dry_run, *, events=None):
                     events.emit('check', f'✓ {message}')
             else:
                 print(message)
-        if shared.meta.get('policy') and 'evidence/01-selection/source-qc/artifact.json' in shared.files:
-            from support.pipeline._scan_age import write_scan_ages
-            ages = stage / 'scan-age.tsv'
-            write_scan_ages(root, ages)
-            shared.add('evidence/scan-age.tsv', ages)
-        entries = {}
-        bundles = [*people.values(), shared]
+        if include_clinical:
+            from support.workflow._archive_clinical import add_clinical
+            add_clinical(root, people)
+        for bundle in people.values():
+            for row in bundle.meta['pairs']:
+                row.setdefault('status', bundle.meta['status'])
         if rich:
-            events.emit('pack', 'Writing archives', completed=0, total=len(bundles))
-        for bundle in bundles:
+            events.emit('pack', 'Writing archives', completed=0, total=len(people))
+        for i, (subject, bundle) in enumerate(sorted(people.items()), 1):
+            require(all(Path(key).name.casefold() != 'participants.tsv'
+                        and source.resolve().name.casefold() != 'participants.tsv'
+                        for key, (source, _) in bundle.files.items()),
+                    'A cohort participant table cannot be packed in a participant ZIP.')
             name, record = bundle.write(stage)
-            entries[name] = record
             if rich:
-                events.emit('pack', 'Writing archives', completed=len(entries), total=len(bundles))
+                events.emit('pack', 'Writing archives', completed=i, total=len(people))
             else:
                 print(f'{name}: {record["files"]} paths, {record["unique_files"]} unique files', flush=True)
-        master(stage, [b.meta for b in people.values()])
-        for bundle in bundles:
+        for name, expected in shared.expected.items():
+            require(name in shared.files and digest(shared.files[name][0]) == expected,
+                    f'Bound input changed: {name}')
+        for bundle in [*people.values(), shared]:
             bundle.stable()
-        (stage / 'scan-age.tsv').unlink(missing_ok=True)
-        (stage / INDEX).write_bytes(encoded(dict(format=FORMAT, archives=entries,
-                                               batch_sha256=digest(stage / 'batch_metadata.json'),
-                                               workbook_sha256=digest(stage / 'processing_master.xlsx'))))
     if rich:
-        events.emit('verified', '✓ Source files checked and archive index saved', participants=len(people),
-                    archives=len(entries), pairs=sum(len(b.meta['pairs']) for b in people.values()),
-                    receipt=str(output.expanduser().resolve() / INDEX))
+        events.emit('verified', '✓ Participant ZIPs saved', participants=len(people),
+                    archives=len(people), pairs=sum(len(b.meta['pairs']) for b in people.values()),
+                    receipt=str(output.expanduser().resolve()))
     else:
         print(f'Packed {len(people)} participants into {output}')

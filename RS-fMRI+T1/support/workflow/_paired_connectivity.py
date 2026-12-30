@@ -10,7 +10,7 @@ from scipy.stats import t
 import yaml
 
 from support.pipeline._shared import read, sha, snapshot, write
-from support.start._step_paths import step_path
+from support.start._step_paths import processing_path, step_path
 from support.workflow._pairing_cohort import ARMS, bold_signature, selection_path, selection_digest
 from support.pipeline import _scan_contract as _selection_identity
 image_id = _selection_identity.image_id
@@ -66,8 +66,8 @@ def estimate(values, half_width=None):
 
 
 def verified_exports(study, inputs, planned=None):
-    folder = step_path(study, 'Step04B')
-    post = step_path(study, 'Step05')
+    folder = processing_path(study, 'Step04B')
+    post = processing_path(study, 'Step05')
     processed = post / 'processed-pairs.json'
     handoff_path = folder / 'preprocessed-pairs.json'
     if not processed.exists() and not handoff_path.exists():
@@ -232,7 +232,7 @@ def evaluate(args, out, inputs, plan, ratings):
                 require(not record or record['status'] in {'awaiting_postprocessing', 'awaiting_export'},
                         'failure_conflicts_with_export')
                 record = dict(status='failed')
-            case = step_path(args.plan / arm, 'Step04B') / 'cases' / ('I'+eid)
+            case = processing_path(args.plan / arm, 'Step04B') / 'cases' / ('I'+eid)
             row = dict(ptid=ptid, arm=arm, epi_image_id=eid, t1_image_id=p[arm],
                        status=record['status'] if record else 'unobserved',
                        registration_review=ratings.get((ptid, arm), 'unverified'), seconds=timing(case, inputs))

@@ -10,10 +10,10 @@ from types import SimpleNamespace
 import pytest
 
 from support.start._step_paths import (
-    STEP_DEFAULTS, check_conversion_output, derivative_root, imaging_path, merged_study, register_step,
-    reserve_step, step_path,
+    STEP_DEFAULTS, check_conversion_output, derivative_root, imaging_path, merged_study, processing_path,
+    processing_study, public_output, register_step, reserve_step, step_path,
 )
-from support.start._study import LAB, step_folder
+from support.start._study import LAB, processing_folder, step_folder
 
 
 def test_numbered_stage_folders_and_retry(tmp_path):
@@ -36,9 +36,72 @@ def test_numbered_stage_folders_and_retry(tmp_path):
 def test_dry_run_does_not_create_the_folder_or_select_it(tmp_path):
     for name in ('Step04B', 'Step05'):
         args = SimpleNamespace(study=tmp_path, step=name, step_dir=tmp_path / 'Preview only', dry_run=True)
-        with step_folder(args) as folder:
+        with processing_folder(args) as folder:
             assert folder == args.step_dir
         assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize('metadata', ['metadata', 'shared-metadata'])
+def test_imaging_state_is_separate_from_participant_outputs(tmp_path, metadata):
+    (tmp_path / metadata).mkdir()
+    for step in ('Step04B', 'Step05'):
+        output = tmp_path / f'Visit one {step}'
+        args = SimpleNamespace(study=tmp_path, step=step, step_dir=output)
+        state = tmp_path / metadata / 'imaging' / step
+        with processing_folder(args) as folder:
+            assert folder == state and (state / '.running.lock').is_file()
+            assert processing_study(folder) == tmp_path
+            assert public_output(folder) == step_path(tmp_path, step) == output
+            assert json.loads((state / 'output.json').read_text()) == {'step': step, 'public_folder': output.name}
+            with pytest.raises(ValueError, match='Another command'):
+                with processing_folder(args):
+                    pass
+            (output / '999_S_9999').mkdir(parents=True)
+            (state / 'cohort.json').write_text('{}')
+        args.step_dir = None
+        for args.dry_run in (True, False):
+            with processing_folder(args) as folder:
+                assert folder == processing_path(tmp_path, step) == state
+                assert (state / 'cohort.json').read_text() == '{}'
+        assert [p.name for p in output.iterdir()] == ['999_S_9999']
+    assert imaging_path(tmp_path) == tmp_path / metadata / 'imaging/Step04B'
+
+
+@pytest.mark.parametrize('conflict', ['unregistered', 'redirected', 'mixed', 'changed', 'missing'])
+def test_imaging_state_conflicts_stop_before_reuse(tmp_path, conflict):
+    args = SimpleNamespace(study=tmp_path, step='Step04B', step_dir=tmp_path / 'Prepared scans')
+    if conflict == 'unregistered':
+        state = tmp_path / 'shared-metadata/imaging/Step04B'
+        state.mkdir(parents=True)
+        (state / 'output.json').write_text(json.dumps({'step': args.step, 'public_folder': args.step_dir.name}))
+    elif conflict == 'redirected':
+        metadata = tmp_path / 'shared-metadata'
+        metadata.mkdir()
+        (metadata / 'imaging').symlink_to(tmp_path, target_is_directory=True)
+    else:
+        with processing_folder(args) as state:
+            if conflict == 'mixed':
+                args.step_dir.mkdir()
+                (args.step_dir / 'cohort.json').write_text('{}')
+            elif conflict == 'changed':
+                (state / 'output.json').write_text('{}')
+            else:
+                (state / 'output.json').rename(state / 'saved.json')
+    with pytest.raises(ValueError):
+        with processing_folder(args):
+            pass
+    assert not (args.step_dir / '.running.lock').exists()
+
+
+def test_imaging_retries_keep_existing_numbered_and_legacy_studies(tmp_path):
+    for step, name, receipt in [('Step04B', 'Earlier scans', 'cohort.json'), ('Step05', 'Old XCP-D', 'xcpd.json')]:
+        old = register_step(tmp_path, step, tmp_path / name)
+        old.mkdir()
+        (old / receipt).write_text('{}')
+        with processing_folder(SimpleNamespace(study=tmp_path, step=step, step_dir=None)) as folder:
+            assert folder == old == public_output(folder)
+            assert processing_study(folder) == tmp_path
+    assert not (tmp_path / 'shared-metadata/imaging').exists()
 
 
 def test_previous_step_names_stay_pinned_on_retry(tmp_path):

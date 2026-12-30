@@ -9,6 +9,8 @@ from support.pipeline import _preprocessing_inputs as inputs
 from support.pipeline._completed_pair import FIELDS, paths_for, verify_completed_pair
 from support.pipeline._session_mapping import archive_id, execution_session, verified_pair_dates
 from support.pipeline._shared import read_json, resident_sha, sha
+from support.start import _subject_outputs
+from support.start._step_paths import processing_study
 from support.start._derivatives import publish as publish_derivatives, raw_reference
 from support.start._imaging import case_path, cohort_inputs, intake_status
 from support.start._study import existing
@@ -144,11 +146,12 @@ def handoff_evidence(folder, *, persist=False):
                      if name.startswith('fmriprep/')}) for item in cases if item['status'] == 'published']
         completed_keys = {item['epi_key'] for item in cases if item['status'] == 'published'}
         raw = raw_reference(folder, [p for p in plans if p['epi_key'] in completed_keys], persist=persist)
-        result['fmriprep_root'] = str(publish_derivatives(folder.parent, 'fmriprep', sources, folder=folder, persist=persist,
+        result['fmriprep_root'] = str(publish_derivatives(processing_study(folder), 'fmriprep', sources, folder=folder, persist=persist,
                                       dataset_links={'raw': raw, 'templateflow': prep.get('source_templateflow')}))
     if output.exists():
         if json.loads(output.read_text()) != result:
             raise ValueError(f'Preprocessing evidence changed since completion: {output}')
+    _subject_outputs.preprocessing(folder, result, prep, persist=persist)
     return result
 
 

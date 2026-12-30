@@ -22,7 +22,7 @@ set -- "$@" --max-jobs 2
 | Option | When to use it |
 |---|---|
 | `--bids` | The Run block reads `Step03_BIDS`. Set `PREVIOUS_STEP` to the actual [Step 3 folder name](03_00_preprocess.md#input-paths). |
-| `--step-dir` | The Run block writes to `Step04B_preprocessing-fMRIPrep`. Set `STEP_NAME` for a custom output folder. |
+| `--step-dir` | The Run block writes participant folders under `Step04B_preprocessing-fMRIPrep`. Set `STEP_NAME` for a custom output folder. Only `<PTID>/` folders are placed there; receipts, logs, locks, derivatives used for execution and resource schedules stay under `$ADNI_WORK_DIR/shared-metadata/imaging/Step04B/` (older studies may use `metadata/`). |
 | `--license` | Override `$ADNI_WORK_DIR/license.txt`. |
 | `--slice-timing-correction off` | Skip slice timing correction. Default · `on`. |
 | `--epi-correction off` | Skip SyN distortion correction. Default · `on`. [Correction table](03_00_preprocess.md#correction-table) |

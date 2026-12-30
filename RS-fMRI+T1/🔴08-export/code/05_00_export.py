@@ -7,7 +7,7 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from support.start._events import run_imaging
-from support.start._step_paths import imaging_path, step_path
+from support.start._step_paths import imaging_path, processing_path, step_path
 from support.start._study import parser, step_folder
 
 
@@ -22,7 +22,7 @@ def process(args):
         imaging = imaging_path(args.study)
         merged = imaging / 'merged-review.json'
         if args.events.console:
-            source = merged if merged.is_file() else step_path(args.study, 'Step05') / 'processed-pairs.json'
+            source = merged if merged.is_file() else processing_path(args.study, 'Step05') / 'processed-pairs.json'
             args.events.emit('start', 'Export eligible runs', study=str(args.study), format=args.format,
                              original=str(review / 'finalization.json'),
                              additional_inputs=[str(review / 'inclusion/inclusion_audit.tsv'), str(source)],

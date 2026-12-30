@@ -35,7 +35,7 @@ For imaging, [install the pipeline](RS-fMRI+T1/🔴00-installation/README.md) an
 
 ## 🟩 Run the Pipeline
 
-- **Imaging** — Follow [Steps 0–9](RS-fMRI+T1/README.md#steps-and-commands) in one private study folder.
+- **Imaging** — Follow [Steps 0–9](RS-fMRI+T1/README.md#steps-and-commands) in a private study folder. Back up each participant with [Step 6](RS-fMRI+T1/🔴06-archive-merge/README.md) and combine selected ZIPs in a separate analysis workspace for Steps 7–9.
 - **Genetics** — Follow the [SNP workflow](SNP/README.md). Review each batch and submit imputation jobs to TOPMed separately. Keep genotype files, server records, scans, clinical tables, licenses and results outside this repository.
 
 [Pack, verify and merge participant archives](RS-fMRI+T1/🔴06-archive-merge/docs/06_00_archive.md)

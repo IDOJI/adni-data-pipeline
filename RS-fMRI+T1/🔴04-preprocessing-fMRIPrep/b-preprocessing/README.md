@@ -92,10 +92,10 @@ PREVIOUS_STEP="Step03_BIDS"
 
 ## 🟩 Output
 
-- Compare [published pairs](docs/03_00_preprocess.md#pair-archives) in `preprocessed-pairs.json` with the plan. Check alignment, masks and corrections in `derivatives/fmriprep/`.
-- **Step 3** · Check [image decisions](docs/03_00_preprocess.md#epi-correction) in `images/I901234.json`.
+- New runs create one `<PTID>/` folder per participant under `Step04B_preprocessing-fMRIPrep/`. Check `<PTID>/subject.json` against the plan. For a successful pair, review `sessions/<pair>/pair_metadata.json`, `mriqc/` and `fmriprep/` under that participant folder. The session HTML report is `fmriprep/sub-<id>.html`.
+- **Step 3** · Check [image decisions](docs/03_00_preprocess.md#epi-correction) in `<PTID>/images/I901234.json`.
   - Direct runs write [`<STEP_NAME>_❌fail/failed_scans.xlsx`](docs/03_00_preprocess.md#missing-metadata-report) beside the output folder only when an enabled correction lacks required metadata.
-- **Step 4A** · Check the receipt in `cohort.json` and its `05.execution-plans.json`.
+- **Step 4A** · Follow the receipt in `shared-metadata/imaging/Step04B/cohort.json` to `05.execution-plans.json`. Earlier studies may use `metadata/`.
 
 ## 🟩 Next
 

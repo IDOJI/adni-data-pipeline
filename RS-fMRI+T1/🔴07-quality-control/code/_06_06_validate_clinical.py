@@ -12,6 +12,7 @@ import re
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from support.pipeline._clinical_identity import ptid_from_sub, rid
 from support.pipeline._scan_contract import image_id as canonical_id
 from support.pipeline._shared import finish, new_output, read, snapshot, unchanged, write, sha
 
@@ -34,27 +35,6 @@ def date_value(value):
         return date.fromisoformat(str(value).strip()[:10])
     except ValueError:
         return None
-
-
-def ptid_from_sub(value):
-    match = re.fullmatch(r'(?:sub-)?(?:ADNI)?(\d{3})_?S_?(\d{4,})', value, re.IGNORECASE)
-    if not match:
-        raise ValueError('Invalid imaging subject identifier')
-    return match[1] + '_S_' + match[2]
-
-
-def rid(row):
-    participant = row.get('PTID') or row.get('Subject_ID') or row.get('ParticipantID')
-    derived = int(ptid_from_sub(participant).split('_')[-1]) if participant else None
-    raw = row.get('RID') or row.get('SUBJID')
-    if raw and not re.fullmatch(r'\d+', str(raw).strip()):
-        raise ValueError('Invalid clinical RID')
-    explicit = int(raw) if raw else None
-    if explicit is not None and derived is not None and explicit != derived:
-        raise ValueError('Clinical PTID/RID identity conflict')
-    if explicit is None and derived is None:
-        raise ValueError('Clinical table requires PTID, RID or SUBJID')
-    return derived if derived is not None else explicit
 
 
 def consensus(values, allowed=None):

@@ -45,7 +45,7 @@ Run the [publisher](../code/sessionwise_preprocessing/_03_06_publish_pairs.py) o
 python 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_06_publish_pairs.py --root "$RESULTS"
 ```
 
-The [archive](03_00_preprocess.md#pair-archives) contains `pair_metadata.json` and both derivative trees under `results/<PTID>/<pair>/`. Use a filesystem with symlinks. Keep `runs/`, work and logs for [manual postprocessing](../../../🔴05-postprocessing-XCP-D/docs/04_01_denoise_and_check_results.md).
+The standard Step 4B output contains `pair_metadata.json`, MRIQC and fMRIPrep files under `<PTID>/sessions/<pair>/`. Execution records, attempts, work and logs stay in shared metadata. Use a filesystem with symlinks. Keep those records for resume and [manual postprocessing](../../../🔴05-postprocessing-XCP-D/docs/04_01_denoise_and_check_results.md).
 
 ## Standalone configuration
 
