@@ -2,9 +2,9 @@
 
 ## 🟩 Load the postprocessing image
 
-XCP-D denoises the BOLD runs and computes connectivity. Start [Docker](step4b_docker.md) and reuse the [FreeSurfer license](step4b_freesurfer.md) from Step 4B. If you used [the full installation](00_01_software.md#load-all-three-images), the image is already available.
+XCP-D denoises the BOLD runs and computes connectivity. Start [Docker](step4b_docker.md) and reuse the [FreeSurfer license](step4b_freesurfer.md) from Step 4B.
 
-To load only XCP-D, run this from `RS-fMRI+T1/`.
+Run this from `RS-fMRI+T1/`.
 
 ```sh
 docker info &&

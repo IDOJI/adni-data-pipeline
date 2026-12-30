@@ -14,4 +14,4 @@ Use the same Docker installation for MRIQC, fMRIPrep and XCP-D.
 docker info --format '{{.OSType}} / {{.Architecture}}'
 ```
 
-Check that the server reports `linux`. See the [host requirements](../../support/docs/00_02_platform_execution.md) for file sharing and memory settings. Then [load all three images](00_01_software.md#load-all-three-images) or select [Step 4B](step4b_mriqc_fmriprep.md) or [Step 5](step5_xcpd.md).
+Check that the server reports `linux`. See the [host requirements](../../support/docs/00_02_platform_execution.md) for file sharing and memory settings. Next, [prepare the FreeSurfer license](step4b_freesurfer.md).

@@ -186,9 +186,10 @@ def test_stage_readme_is_a_complete_default_route(stage):
     if number == 0:
         for command in ('00_00_check_layout.py', 'pip install -r requirements.txt', '00_03_inspect_pipeline.py doctor'):
             assert command in run
-        software = ROOT / stage / 'docs/00_01_software.md'
-        assert software in set(local_links(ROOT / stage / 'README.md'))
-        assert '00_01_load_images.py --stage all' in software.read_text()
+        for guide, option in (('step4b_mriqc_fmriprep.md', 'step4'), ('step5_xcpd.md', 'step5')):
+            image_guide = ROOT / stage / 'docs' / guide
+            assert image_guide in set(local_links(ROOT / stage / 'README.md'))
+            assert f'00_01_load_images.py --stage {option}' in image_guide.read_text()
         assert not re.search(r'^## ', installation, re.M)
         sections = re.split(r'^( *)- \[🟩 Step (\d[AB]?)\]\(\.\./(.+)/README\.md\)\n', installation, flags=re.M)
         assert sections[2::4] == ['1', '2', '3', '4', '4A', '4B', '5', '6', '7', '8', '9']

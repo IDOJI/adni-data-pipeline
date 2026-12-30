@@ -4,7 +4,6 @@
 
 ## 🟩 Set up a study
 
-- [Install the full pipeline](00_01_software.md)
 - [Configure paths and inspect Docker commands for manual runs](00_02_manual_setup.md)
 
 ## 🟩 Selection, conversion and BIDS

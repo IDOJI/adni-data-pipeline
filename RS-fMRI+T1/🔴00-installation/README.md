@@ -64,7 +64,7 @@ The last command creates the input folders so each step can find its files at a 
 
 # 🟥 Installation
 
-[Full installation](docs/00_01_software.md) · Run the commands from `RS-fMRI+T1/` with the paths from [Run](#run).
+Follow the guides below in order. Run the commands from `RS-fMRI+T1/` with the paths from [Run](#run).
 
 - [🟩 Step 1](../🔴01-selection/README.md)
   - [Python environment](docs/step1_python.md)
