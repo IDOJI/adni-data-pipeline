@@ -40,17 +40,21 @@ Step 4A saves only repaired image JSON files under `binding/metadata/`, using th
 - `REPO` — The full path to the `adni-data-pipeline/` repository from Step 0.
 - `ADNI_WORK_DIR` — The full path to the private study folder from Step 0. After a ZIP merge, use the Step 6 output path, such as `/path/to/adni-work/Reprocess`.
 - `STEP_NAME` — The folder name for the readiness checks and records used by Step 4B. Use `Step04A_preparation` by default and keep the same name for retries.
+- `PREVIOUS_STEP` — The folder name you used for `STEP_NAME` in Step 3, usually `Step03_BIDS`. After a Step 6 ZIP merge, use `bids` for the dataset in `Reprocess/bids/`.
 
-If the study has several BIDS folders, append `--bids "$ADNI_WORK_DIR/Step03_BIDS"` with the folder you want to use. To select another Step 1 receipt, append `--selection "/path/to/07.run-manifest.json"`.
+To select another Step 1 receipt, append `--selection "/path/to/07.run-manifest.json"`.
 
 ```sh
 REPO="/path/to/adni-data-pipeline"
 ADNI_WORK_DIR="/path/to/adni-work"
 STEP_NAME="Step04A_preparation"
+PREVIOUS_STEP="Step03_BIDS"
 
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
   "$REPO/RS-fMRI+T1/🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py" \
-  "$ADNI_WORK_DIR" --step-dir "$ADNI_WORK_DIR/$STEP_NAME"
+  "$ADNI_WORK_DIR" \
+  --bids "$ADNI_WORK_DIR/$PREVIOUS_STEP" \
+  --step-dir "$ADNI_WORK_DIR/$STEP_NAME"
 ```
 
 <a id="output"></a>

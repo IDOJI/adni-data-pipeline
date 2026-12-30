@@ -155,6 +155,18 @@ def test_existing_study_keeps_its_original_outputs(tmp_path):
     assert not (tmp_path / 'Fresh review').exists()
 
 
+def test_missing_bids_does_not_reserve_preparation_folder(tmp_path):
+    study = tmp_path / 'study'
+    (study / 'Step02').mkdir(parents=True)
+    script = LAB / '🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py'
+    result = subprocess.run([sys.executable, script, study, '--step-dir', study / 'First choice'],
+                            capture_output=True, text=True)
+    assert result.returncode == 1
+    assert 'Missing BIDS directory' in result.stderr
+    assert not (study / 'First choice').exists()
+    assert step_path(study, 'Step04A', study / 'New choice') == study / 'New choice'
+
+
 @pytest.mark.parametrize('earlier', [False, True])
 def test_readme_handoff_uses_custom_selection_and_preparation_paths(tmp_path, scan_inputs, earlier):
     study = tmp_path / 'private study with spaces'
@@ -172,6 +184,8 @@ def test_readme_handoff_uses_custom_selection_and_preparation_paths(tmp_path, sc
         command = command.replace('ADNI_WORK_DIR="/path/to/adni-work"', 'ADNI_WORK_DIR=' + shlex.quote(str(study)))
         command = command.replace('"$REPO/RS-fMRI+T1/.venv/bin/python"', shlex.quote(sys.executable))
         command = command.replace(f'STEP_NAME="{default}"', 'STEP_NAME=' + shlex.quote(custom))
+        if directory.endswith('/a-preparation'):
+            command = command.replace('PREVIOUS_STEP="Step03_BIDS"', 'PREVIOUS_STEP=' + shlex.quote('BIDS copy'))
         subprocess.run(['sh', '-ec', command], cwd=tmp_path, check=True)
         assert (study / custom).is_dir() and not (study / default).exists()
     metadata = study / ('metadata' if earlier else 'shared-metadata')

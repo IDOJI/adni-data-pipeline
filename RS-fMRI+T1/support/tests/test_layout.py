@@ -156,13 +156,12 @@ def test_stage_readme_is_a_complete_default_route(stage):
 
     # Copying the sequence must retain both paths even in the next stage.
     blocks = re.findall(r'```sh\n(.*?)\n```', run, re.S)
-    expected_blocks = {'🔴06-archive-merge': 3, '🔴07-quality-control': 3, '🔴09-harmonization': 2}.get(stage, 1)
+    expected_blocks = {'🔴09-harmonization': 2}.get(stage, 1)
     assert len(blocks) == expected_blocks
     assert page.count('```sh') == len(blocks)
-    initialized = blocks if step == '6' else blocks[:1]
     assert 'BASE_DIR' not in run
     default = STEP_DEFAULTS[f'Step0{step}']
-    for command in initialized:
+    for command in blocks[:1]:
         assert command.splitlines()[:3] == [
             'REPO="/path/to/adni-data-pipeline"',
             'ADNI_WORK_DIR="/path/to/adni-work"',
@@ -178,16 +177,33 @@ def test_stage_readme_is_a_complete_default_route(stage):
         else:
             assert blocks[0].endswith('"$ADNI_WORK_DIR" "$ADNI_WORK_DIR/$STEP_NAME"')
     elif step == '6':
-        assert 'BATCH_NAME' not in run
-        assert 'pack "/path/to/study"' in blocks[0] and 'verify "$ARCHIVE_DIR"' in blocks[0]
-        assert 'ARCHIVE_DIR="$ADNI_WORK_DIR/$STEP_NAME/archives/study"' in blocks[0]
-        assert 'merge "$ARCHIVE_ROOT/study" "$ARCHIVE_ROOT/another-study"' in blocks[1]
-        assert '--step-dir "$ADNI_WORK_DIR/$STEP_NAME"' in blocks[1]
-        assert blocks[2].count('.zip"') == 2
-        assert '--reprocess --output "$ADNI_WORK_DIR/Reprocess"' in blocks[2]
+        command = blocks[0]
+        assert f'PREVIOUS_STEP="{STEP_DEFAULTS["Step05"]}"' in command.splitlines()
+        assert 'BATCH_DIR="$ADNI_WORK_DIR/$BATCH_NAME"' in command
+        assert 'RECEIPT="$BATCH_DIR/$PREVIOUS_STEP/processed-pairs.json"' in command
+        assert 'ARCHIVE_ROOT="$ADNI_WORK_DIR/$STEP_NAME/archives"' in command
+        assert 'ARCHIVE_DIR="$ARCHIVE_ROOT/$BATCH_NAME"' in command
+        active = '\n'.join(line for line in command.splitlines() if not line.lstrip().startswith('#'))
+        assert not re.search(r'--[a-z]', active)
+        assert 'pack_batch --output "$ARCHIVE_DIR" "$@"' in command
+        assert 'verify "$ARCHIVE_DIR" || exit 1' in command
+        assert 'merge "$@" --step-dir "$ADNI_WORK_DIR/$STEP_NAME"' in command
+        assert command.index('pack_batch --output') < command.index('verify "$ARCHIVE_DIR"') < command.index('merge "$@"')
+        assert '--reprocess --output "$ADNI_WORK_DIR/Reprocess"' in command
+        assert 'docs/06_00_archive.md#run-options' in run
+        assert not re.search(r'^- .*?`--', run, re.M)
+        options = set()
+        for action in ('pack', 'verify', 'merge'):
+            help_text = subprocess.check_output([sys.executable, '-B', ROOT / stage / 'code' / STAGES[stage],
+                                                 action, '--help'], text=True)
+            options.update(re.findall(r'--[a-z][a-z-]*', help_text))
+        assert options == set(re.findall(r'--[a-z][a-z-]*', command))
+        guide = (ROOT / stage / 'docs/06_00_archive.md').read_text()
+        option_table = guide.split('## 🟩 Run options')[1].split('## 🟩 Pack one study')[0]
+        assert options == set(re.findall(r'--[a-z][a-z-]*', option_table))
     else:
         for command in blocks:
-            assert command.count('--step-dir "$ADNI_WORK_DIR/$STEP_NAME"') == (2 if ' iqms ' in command else 1)
+            assert command.count('--step-dir "$ADNI_WORK_DIR/$STEP_NAME"') == 1
     for command in blocks:
         subprocess.run(['sh', '-n'], input=command, text=True, check=True)
 
@@ -277,15 +293,45 @@ def test_stage_readme_is_a_complete_default_route(stage):
     elif stage == '🔴04-preprocessing-fMRIPrep/a-preparation':
         assert blocks[0].count('/.venv/bin/python') == 1
         assert f'/{stage}/code/{STAGES[stage]}"' in blocks[0]
-        assert blocks[0].endswith('"$ADNI_WORK_DIR" --step-dir "$ADNI_WORK_DIR/$STEP_NAME"')
+        assert f'PREVIOUS_STEP="{STEP_DEFAULTS["Step03"]}"' in blocks[0].splitlines()
+        assert blocks[0].endswith('"$ADNI_WORK_DIR" \\\n'
+                                  '  --bids "$ADNI_WORK_DIR/$PREVIOUS_STEP" \\\n'
+                                  '  --step-dir "$ADNI_WORK_DIR/$STEP_NAME"')
         assert 'PREPROCESSING_READY=True' in output and '07.binding-receipt.json' in output
         assert '### 🟨 ' in output
     elif stage == '🔴07-quality-control':
-        assert '### 🟨 ' in run
-        assert ' iqms &&' in blocks[0] and blocks[0].endswith(' preview')
-        assert blocks[1].endswith(' finalize --cohort-complete') and blocks[2].endswith(' clinical')
-        assert run.index('visual_review.tsv') < run.index('cannot be undone') < run.index(blocks[1])
-        assert run.index(blocks[1]) < run.index('final_qc_status=include') < run.index(blocks[2])
+        command = blocks[0]
+        assert f'PREVIOUS_STEP="{STEP_DEFAULTS["Step06"]}"' in command.splitlines()
+        assert 'INPUT_DIR="$ADNI_WORK_DIR/$PREVIOUS_STEP/cohort"' in command
+        assert f'INPUT_DIR="$ADNI_WORK_DIR/{STEP_DEFAULTS["Step05"]}"' in command
+        assert '--input-dir "$INPUT_DIR" --step-dir "$ADNI_WORK_DIR/$STEP_NAME" "$@"' in command
+        assert re.findall(r'^review_cohort (.+)$', command, re.M) == ['iqms && review_cohort preview']
+        assert run.index('cannot be undone') < run.index(command)
+        assert command.index('visual_review.tsv') < command.index('# review_cohort preview')
+        assert command.index('# review_cohort preview') < command.index('# review_cohort finalize --cohort-complete')
+        assert command.index('# review_cohort finalize --cohort-complete') < command.index('final_qc_status=include')
+        assert command.index('final_qc_status=include') < command.index('# review_cohort clinical')
+        help_text = subprocess.check_output([sys.executable, '-B', ROOT / stage / 'code' / STAGES[stage],
+                                             '--help'], text=True)
+        options = set(re.findall(r'--[a-z][a-z-]*', help_text))
+        assert options == set(re.findall(r'--[a-z][a-z-]*', command))
+        assert options == set(re.findall(r'^- .*?`(--[a-z][a-z-]*)` — .+', run, re.M))
+    elif step == '8':
+        command = blocks[0]
+        assert f'PREVIOUS_STEP="{STEP_DEFAULTS["Step07"]}"' in command.splitlines()
+        assert '  set -- "$@" --review-dir "$ADNI_WORK_DIR/$PREVIOUS_STEP"' in command.splitlines()
+        assert '  set -- "$@" --step-dir "$ADNI_WORK_DIR/$STEP_NAME"' in command.splitlines()
+        assert '"$ADNI_WORK_DIR" "$@"' in command.splitlines()[-2]
+        active = [line for line in command.splitlines() if not line.lstrip().startswith('#')]
+        assert [line for line in active if '--format' in line] == ['  set -- "$@" --format tsv']
+        help_text = subprocess.check_output([sys.executable, '-B', ROOT / stage / 'code' / STAGES[stage],
+                                             '--help'], text=True)
+        options = set(re.findall(r'--[a-z][a-z-]*', help_text))
+        assert options == set(re.findall(r'--[a-z][a-z-]*', command))
+        assert options == set(re.findall(r'^- .*?`(--[a-z][a-z-]*)[^\n]*?` — .+', run, re.M))
+        formats = set(re.search(r'--format \{([^}]+)\}', help_text)[1].split(','))
+        assert formats == set(re.findall(r'--format (\w+)', command))
+        assert formats == set(re.findall(r'^- `--format (\w+)` — .+', run, re.M))
     elif stage == '🔴09-harmonization':
         assert '### 🟨 ' in run
         assert blocks[0].endswith(' audit') and blocks[1].endswith(' fit')
@@ -797,9 +843,11 @@ def test_numbered_markdown_and_github_stage_indexes():
         invocations = [line for line in commands.replace('\\\n', '').splitlines() if stage_script in line]
         expected = ['"$REPO/RS-fMRI+T1/.venv/bin/python"', f'"$REPO/RS-fMRI+T1/{stage_script}"', '"$ADNI_WORK_DIR"']
         if stage == '🔴06-archive-merge':
-            assert [line.split()[:3] for line in invocations] == [expected[:2] + [action]
-                                                                for action in ('pack', 'verify', 'merge', 'merge')]
-            assert invocations[0].split()[3] == '"/path/to/study"'
+            assert f'PYTHON={expected[0]}' in commands.splitlines()
+            assert f'ARCHIVE={expected[1]}' in commands.splitlines()
+            assert '"$PYTHON" "$ARCHIVE" pack "$BATCH_DIR" "$@"' in commands
+            actions = re.findall(r'^\s*# "\$PYTHON" "\$ARCHIVE" (\w+)', commands, re.M)
+            assert set(actions) == {'pack', 'verify', 'merge'}
         else:
             assert invocations and all(line.split()[:3] == expected for line in invocations), landing
 

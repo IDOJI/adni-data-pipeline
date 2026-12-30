@@ -83,9 +83,6 @@ def prepare(args):
     state = bids_state_dir(args.study)
     if args.binding_dir and args.step_dir:
         raise ValueError('Choose either --step-dir or a specific --binding-dir.')
-    parent = state
-    if not args.binding_dir and (args.step_dir or state == study_folders(args.study).metadata):
-        parent = register_step(args.study, 'Step04A', args.step_dir)
     with stage_folder(args.study, state.name):
         bids_root = args.bids or study_bids(args.study)
         previous = None
@@ -163,7 +160,14 @@ def prepare(args):
             if args.philips_nfq:
                 metadata.timing_source.verify_nfq_source(args.philips_nfq, selection)
         events.emit('check', '✓ BIDS dataset and selection evidence located')
-        bind_dir = (bind_dir or binding_folder(parent, bids_root)).expanduser()
+        # A missing or invalid input must not reserve a folder for the next attempt.
+        if not bind_dir:
+            parent = state
+            if args.step_dir or state == study_folders(args.study).metadata:
+                parent = register_step(args.study, 'Step04A', args.step_dir,
+                                       metadata_locked=state == study_folders(args.study).metadata)
+            bind_dir = binding_folder(parent, bids_root)
+        bind_dir = bind_dir.expanduser()
         if bind_dir.is_symlink():
             raise ValueError(f'Redirected binding folder: {bind_dir}')
         bind_dir = bind_dir.resolve()
@@ -215,7 +219,8 @@ def main():
     cli.add_argument('--selection', type=Path, help='Step 1 selection receipt')
     cli.add_argument('--bids', type=Path, help='Existing dataset (default: the only BIDS dataset in the study)')
     cli.add_argument('--evidence', type=Path, help='Independent conversion hash CSV or source-mapping JSON')
-    cli.add_argument('--binding-dir', type=Path, help='Fresh output folder for a revised preparation')
+    cli.add_argument('--binding-dir', type=Path,
+                     help='Fresh binding folder for revised settings. Use instead of --step-dir.')
     cli.add_argument('--mayo-qc', type=Path, help='Mayo GO/2 QC table recorded by Step 1')
     cli.add_argument('--philips-nfq', type=Path, help='Philips NFQ table recorded by Step 1')
     run_imaging(cli, prepare, step='4A', stage='04a-preparation')

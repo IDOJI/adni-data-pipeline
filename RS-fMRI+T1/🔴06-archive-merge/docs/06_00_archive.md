@@ -4,7 +4,25 @@ Use this stage after processing each batch. A single study can skip it and proce
 
 [![Pack, verify and merge](../../../.github/diagrams/06_00_code_archive.png)](../../../.github/diagrams/06_00_code_archive.mmd)
 
-The [default Run commands](../README.md#run) keep `archives/` and `cohort/` together in `Step06_archive-merge/`. The merge option `--step-dir` records that choice for Steps 7–9. For the standalone `--output` examples below, use the resulting cohort directory itself as `ADNI_WORK_DIR` after merging.
+<a id="run-options"></a>
+
+## 🟩 Run options
+
+In the [Step 6 Run block](../README.md#run), set `REPO` to the repository path and `ADNI_WORK_DIR` to the common parent of the batch studies. Set `PREVIOUS_STEP` to the Step 5 folder name and `STEP_NAME` to the Step 6 folder name. List the batch names in the loop. Before packing, `pack_batch` checks for `$BATCH_DIR/$PREVIOUS_STEP/processed-pairs.json`. If the Step 5 folder names differ, pack the studies separately.
+
+Remove the leading `#` from the lines you need. For a new cohort, enable the `pack_batch` line with `--output`, the batch `verify` command and one `merge` command. The loop stops if packing or verification fails. To reuse existing archives, enable verification and merging. Run individual ZIP commands separately using the same path settings.
+
+| Command | Option | Effect |
+|---|---|---|
+| `pack` | `--dry-run` | Preview participants and statuses without copying or hashing images. Use this line alone for a preview. |
+| `pack` | `--output` | Write each batch to a new `ARCHIVE_DIR` under `ARCHIVE_ROOT`, outside the source study. |
+| `pack` | `--original` | Specify the Step 2 participant NIfTI folder. |
+| `pack` | `--bids` | Specify the Step 3 BIDS dataset used for preprocessing. |
+| `pack` | `--include-work` | Include temporary per-case work directories. |
+| `merge` | `--step-dir` | Create `cohort/` alongside `archives/` in the Step 6 folder and register it for Steps 7–9. |
+| `merge` | `--output` | Write a standalone cohort to a new folder. Use that folder as `ADNI_WORK_DIR` for Step 7. |
+| `merge` | `--reprocess` | Restore selected participant ZIPs for Step 4A. Enable both lines of the ZIP merge command and supply a new `--output` folder. |
+| All three | `--help` | Show the selected command’s usage and exit. |
 
 ## 🟩 Pack one study per batch
 

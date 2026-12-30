@@ -12,6 +12,13 @@ from support.start._study import parser, step_folder
 
 
 def process(args):
+    if args.input_dir is not None:
+        cohort = merged_study(args.study)
+        merged = study_folders(cohort).metadata / 'archive-merge.json'
+        expected = cohort if merged.is_file() else step_path(args.study, 'Step05')
+        requested = args.input_dir.expanduser()
+        if requested.is_symlink() or not requested.is_dir() or requested.resolve() != expected:
+            raise ValueError(f'--input-dir must match the study’s Step 6 cohort or Step 5 folder: {expected}')
     review = import_module('🔴07-quality-control.code._06_11_cohort_review')
     with step_folder(args) as folder:
         if args.events.console:
@@ -36,8 +43,10 @@ def process(args):
 
 def main():
     cli = parser(__doc__, ('iqms', 'preview', 'finalize', 'clinical'), step='Step07')
+    cli.epilog = 'Run iqms once, repeat preview after edits, then finalize --cohort-complete before clinical.'
+    cli.add_argument('--input-dir', type=Path, help='Merged Step 6 cohort or single-study Step 5 folder')
     cli.add_argument('--mriqc-flags', type=Path, help='Reviewed cohort MRIQC flags')
-    cli.add_argument('--cohort-complete', action='store_true', help='Confirm the cohort is ready for final QC')
+    cli.add_argument('--cohort-complete', action='store_true', help='Required to finalize the cohort after review')
     cli.add_argument('--allow-pending', action='store_true', help='Keep pending reviews out of included runs')
     for flag, description in (
             ('final-qc', 'Final QC master'), ('tables', 'Clinical study files directory'),

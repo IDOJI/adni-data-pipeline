@@ -54,7 +54,8 @@ def main():
     cli.add_argument('nifti_dir', metavar='NIFTI_DIR', nargs='?', type=Path,
                      help=f'Step 2 output path containing participant folders (default: study/{STEP2_DIR} '
                           'or a recognized earlier layout)')
-    cli.add_argument('--bids', type=Path, help=f'BIDS destination (default: study/{STEP3_DIR} for Step 2 inputs)')
+    cli.add_argument('--bids', type=Path,
+                     help=f'New or empty BIDS folder (default: study/{STEP3_DIR} for Step 2 inputs)')
     cli.add_argument('--max-pair-days', type=int, default=source.MAX_PAIR_DAYS,
                      help='Maximum absolute EPI–T1w date gap without a verified mapping (default: 28 days)')
     args = cli.parse_intermixed_args()

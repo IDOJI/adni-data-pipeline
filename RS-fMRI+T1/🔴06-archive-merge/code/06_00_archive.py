@@ -19,7 +19,7 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     commands = cli.add_subparsers(dest='action', required=True)
     build = commands.add_parser('pack', help='Create a participant ZIP set from a study or legacy runtime')
-    build.add_argument('study', type=Path)
+    build.add_argument('study', type=Path, help='One completed batch study, outside the archive destination')
     build.add_argument('--output', type=Path, help='New archive directory')
     build.add_argument('--original', type=Path, help='External participant NIfTI root used for this study')
     build.add_argument('--bids', type=Path, help='Non-default BIDS dataset used by this study')

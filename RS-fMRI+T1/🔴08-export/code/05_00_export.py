@@ -1,4 +1,4 @@
-"""Export verified analysis tables and labelled FC matrices."""
+"""Export eligible analysis tables and FC matrices or copy the original BIDS sessions."""
 from importlib import import_module
 from pathlib import Path
 import sys
@@ -12,10 +12,14 @@ from support.start._study import parser, step_folder
 
 
 def process(args):
+    review = step_path(args.study, 'Step07')
+    if args.review_dir is not None:
+        requested = args.review_dir.expanduser()
+        if requested.is_symlink() or not requested.is_dir() or requested.resolve() != review:
+            raise ValueError(f'--review-dir must match the study’s Step 7 folder: {review}')
     tables = import_module('🔴08-export.code._05_01_analysis_tables')
     with step_folder(args) as folder:
         imaging = imaging_path(args.study)
-        review = step_path(args.study, 'Step07')
         merged = imaging / 'merged-review.json'
         if args.events.console:
             source = merged if merged.is_file() else step_path(args.study, 'Step05') / 'processed-pairs.json'
@@ -29,7 +33,9 @@ def process(args):
 def main():
     cli = parser(__doc__, step='Step08')
     cli.set_defaults(action='export')
-    cli.add_argument('--format', choices=('tsv', 'parquet', 'rds', 'bids'), default='tsv', help='Export tables or copy eligible Step 3 BIDS sessions')
+    cli.add_argument('--review-dir', type=Path, help='Step 7 QC and clinical review folder (default: recorded study folder)')
+    cli.add_argument('--format', choices=('tsv', 'parquet', 'rds', 'bids'), default='tsv',
+                     help='Table format (default: tsv). Use bids for eligible Step 3 images and sidecars.')
     run_imaging(cli, process, step=8, stage='08-export')
 
 
