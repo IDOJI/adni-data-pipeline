@@ -12,9 +12,15 @@ Use completed Step 5 studies for packing, full archive sets for cohort QC or ind
 
 ## 🟩 Run
 
+- `REPO` — The full path to the `adni-data-pipeline/` repository from Step 0.
+- `ADNI_WORK_DIR` — The full path to the common parent of the batch folders.
+- `STEP_NAME` — The folder name for the archives and merged cohort. The default is `Step06`.
+- `ARCHIVE_DIR` — The output path for one batch’s ZIP files and records. Replace `study` with the batch name in each packing command.
+- `ARCHIVE_ROOT` — The parent folder of all batch archives. The merge commands read from this folder.
+
 ### 🟨 Pack each batch
 
-Set `ADNI_WORK_DIR` to the common parent of the batches. Store archives outside the batch folders. **The ZIPs contain identifiable data and are unencrypted.**
+Replace `/path/to/study` with the full path to the batch you want to pack. Store archives outside the batch folders. **The ZIPs contain identifiable data and are unencrypted.**
 
 ```sh
 REPO="/path/to/adni-data-pipeline"

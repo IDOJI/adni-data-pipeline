@@ -12,7 +12,11 @@ The same study or batch parent used in Step 7, final imaging decisions, clinical
 
 ## 🟩 Run
 
-Use the same repository and study paths. Set `STEP_NAME` before the first run and keep it for retries.
+- `REPO` — The full path to the `adni-data-pipeline/` repository from Step 0.
+- `ADNI_WORK_DIR` — The full path to the study folder or batch parent used in Step 7.
+- `STEP_NAME` — The folder name for the exported analysis tables and connectivity matrices. Use `Step08` by default and keep the same name for retries.
+
+The command exports TSV files by default.
 
 ```sh
 REPO="/path/to/adni-data-pipeline"

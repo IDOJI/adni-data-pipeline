@@ -8,13 +8,15 @@ Prepare the study folder and install the tools for Steps 1–9 before selecting 
 
 Install [Git](https://git-scm.com/install/) and [Python 3.11 or 3.12](https://www.python.org/downloads/) with `venv` and `pip`. On Windows, use a [WSL 2 terminal](../support/docs/00_02_platform_execution.md#windows-with-wsl-2).
 
-Set `REPO` to the full path where you want to clone [IDOJI/adni-data-pipeline](https://github.com/IDOJI/adni-data-pipeline), including the folder name. For example, `REPO="$HOME/Research/adni-data-pipeline"` clones the repository into `adni-data-pipeline` under `Research`. Choose a new or empty folder, or point to an existing clone.
-
-Choose a private `ADNI_WORK_DIR` outside the repository. For Python 3.12, use `python3.12` below.
+For Python 3.12, use `python3.12` below.
 
 <a id="run"></a>
 
 ## 🟩 Run
+
+- `REPO` — The full path to the [IDOJI/adni-data-pipeline](https://github.com/IDOJI/adni-data-pipeline) repository, including the folder name. For example, `REPO="$HOME/Research/adni-data-pipeline"` clones the repository there if the folder is missing or empty. You can also use an existing clone.
+- `ADNI_WORK_DIR` — The full path to your private study folder outside the repository. This folder holds your ADNI data and pipeline results.
+- `STEP_NAME` — The name of the folder inside `ADNI_WORK_DIR` for the installation report. The default is `Step00`, so the report goes in `$ADNI_WORK_DIR/Step00/`.
 
 ```sh
 REPO="/path/to/adni-data-pipeline"
