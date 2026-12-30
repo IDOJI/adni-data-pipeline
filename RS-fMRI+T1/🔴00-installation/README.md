@@ -1,4 +1,4 @@
-# 🟥 Step 0 · Install the pipeline
+# 🟥 Step 0 · Set up the environment
 
 ## 🟩 Purpose
 
