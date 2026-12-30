@@ -1,6 +1,6 @@
 # 🟥 Run a study
 
-[Set up the study](../../🔴00-installation/README.md#run).
+[Set up the study](../../🔴00-installation/docs/00_01_environment.md#run).
 
 ## 🟩 Stage commands
 

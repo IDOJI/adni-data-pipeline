@@ -5,7 +5,7 @@
 | Need | Open |
 |---|---|
 | Install the tools or check host requirements | [Installation](../🔴00-installation/README.md) · [Platform notes](docs/00_02_platform_execution.md) |
-| Set input paths or locate an output | [Study setup](../🔴00-installation/README.md#run) · [Study folder by stage](docs/00_18_study_folder_by_stage.md) |
+| Set input paths or locate an output | [Study setup](../🔴00-installation/docs/00_01_environment.md#run) · [Study folder by stage](docs/00_18_study_folder_by_stage.md) |
 | Choose what to run next | [Eight study steps](../README.md#steps-and-commands) · [Review holds and errors](docs/00_18_study_folder_by_stage.md#error-workbook) |
 | Evaluate the choice of anatomical reference | [Pairing study design and commands](docs/00_19_pairing_study.md) |
 | Build Step 3 BIDS in a browser | [Step 3 GUI](gui/README.md) |

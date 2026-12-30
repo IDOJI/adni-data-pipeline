@@ -2,7 +2,7 @@
 
 ## 🟩 Place the license file
 
-If you need a license, request one using the [FreeSurfer registration form](https://surfer.nmr.mgh.harvard.edu/registration.html). Save the issued file as `license.txt` directly under the private `ADNI_WORK_DIR` from [Step 0](../README.md#run). Keep it outside the repository.
+If you need a license, request one using the [FreeSurfer registration form](https://surfer.nmr.mgh.harvard.edu/registration.html). Save the issued file as `license.txt` directly under the private `ADNI_WORK_DIR` from [Step 0](00_01_environment.md#run). Keep it outside the repository.
 
 ```sh
 test -s "$ADNI_WORK_DIR/license.txt" && test -r "$ADNI_WORK_DIR/license.txt"

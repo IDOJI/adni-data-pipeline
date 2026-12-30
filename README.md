@@ -16,7 +16,7 @@ Choose [resting-state fMRI and T1w](RS-fMRI+T1/README.md) to trace each function
 
 ## 🟩 Quick Start
 
-For imaging, [set up the environment](RS-fMRI+T1/🔴00-installation/README.md) and [select BOLD and T1w scans](RS-fMRI+T1/🔴01-selection/README.md).
+For imaging, [install the pipeline](RS-fMRI+T1/🔴00-installation/README.md) and [select BOLD and T1w scans](RS-fMRI+T1/🔴01-selection/README.md).
 
 [Try the SNP example](SNP/07_toy/README.md)
 
@@ -26,7 +26,7 @@ For imaging, [set up the environment](RS-fMRI+T1/🔴00-installation/README.md) 
 
 | What you have | Where to start |
 |---|---|
-| ADNI collections and source quality tables | [Set up a private study](RS-fMRI+T1/🔴00-installation/README.md#run), then [select scans](RS-fMRI+T1/🔴01-selection/README.md) |
+| ADNI collections and source quality tables | [Set up a private study](RS-fMRI+T1/🔴00-installation/docs/00_01_environment.md#run), then [select scans](RS-fMRI+T1/🔴01-selection/README.md) |
 | Selected DICOMs | [Step 2](RS-fMRI+T1/🔴02-dicom-to-nifti/README.md) with the Step 1 selection |
 | Participant NIfTI/JSON folders | [Step 3](RS-fMRI+T1/🔴03-bids/README.md) with the Step 2 folder |
 | An existing ADNI BIDS dataset | [Prepare inputs in Step 4A](RS-fMRI+T1/🔴04-preprocessing-fMRIPrep/a-preparation/docs/02_08_verify_image_pairs.md#bind-an-existing-dataset) with the selection and conversion evidence |

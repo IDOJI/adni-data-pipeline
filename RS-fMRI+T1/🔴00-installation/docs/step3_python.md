@@ -2,7 +2,7 @@
 
 ## 🟩 Check the shared environment
 
-The [Step 0 setup](../README.md#run) supplies the Python environment for [Step 3](../../🔴03-bids/README.md). The command copies NIfTI images and adds study fields to the JSON sidecars. Check that the command loads from `RS-fMRI+T1/`.
+The [Step 0 setup](00_01_environment.md#run) supplies the Python environment for [Step 3](../../🔴03-bids/README.md). The command copies NIfTI images and adds study fields to the JSON sidecars. Check that the command loads from `RS-fMRI+T1/`.
 
 ```sh
 .venv/bin/python 🔴03-bids/code/02_00_prepare_bids.py --help
