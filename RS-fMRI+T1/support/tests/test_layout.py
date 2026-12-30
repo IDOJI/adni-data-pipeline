@@ -105,7 +105,8 @@ def test_stage_readme_is_a_complete_default_route(stage):
     page = (ROOT / stage / 'README.md').read_text()
     assert page.startswith(f'# 🟥 Step {step} · ')
     body, heading, references = page.partition('\n\n# 🟥 References\n\n')
-    links = ['[Guides](docs/)', '[Code](code/)']
+    guide_target = '#installation' if step == '0' else 'docs/'
+    links = [f'[Guides]({guide_target})', '[Code](code/)']
     if number == 1:
         links.append('[Mermaid source](../../.github/diagrams/01_selection.mmd)')
     assert heading and references.strip() == ' · '.join(links)
@@ -650,6 +651,11 @@ def test_docs_folder_indexes_cover_every_guide():
     for folder in [ROOT / stage / 'docs' for stage in (*ALL_STAGES, 'support')] + [REPO / 'SNP/06_docs']:
         index = folder / 'README.md'
         guides = {p for p in tracked if p.parent == folder and p.suffix == '.md' and p != index}
+        if folder == ROOT / '🔴00-installation/docs':
+            assert not index.exists()
+            links = [path for path in local_links(folder.parent / 'README.md') if path.parent == folder]
+            assert sorted(links) == sorted(guides)
+            continue
         assert index in tracked and not index.is_symlink(), index
         if not folder.is_relative_to(ROOT):
             assert_index_table(index, '| Document | Contents |', guides)

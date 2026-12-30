@@ -66,6 +66,8 @@ The last command creates the input folders so each step can find its files at a 
 
 Follow the guides below in order. Run the commands from `RS-fMRI+T1/` with the paths from [Run](#run).
 
+For manual runs, [configure paths and inspect Docker commands](docs/00_02_manual_setup.md).
+
 - [🟩 Step 1](../🔴01-selection/README.md)
   - [Python environment](docs/step1_python.md)
 - [🟩 Step 2](../🔴02-dicom-to-nifti/README.md)
@@ -98,4 +100,4 @@ Follow the guides below in order. Run the commands from `RS-fMRI+T1/` with the p
 
 # 🟥 References
 
-[Guides](docs/) · [Code](code/)
+[Guides](#installation) · [Code](code/)
