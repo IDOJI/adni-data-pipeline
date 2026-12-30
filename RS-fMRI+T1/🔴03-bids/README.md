@@ -44,17 +44,26 @@ Fields vary by scanner and sequence. Step 3 reads the subject ID, date and Image
 
 ## 🟩 Run
 
-Set `REPO` to the full path of the repository and `ADNI_WORK_DIR` to the study folder you used in Step 2. Step 3 reads `metadata/nifti.json` in the study folder and writes to `$ADNI_WORK_DIR/$STEP_NAME`. Choose a new or empty output folder.
+Step 3 reads the NIfTI images and JSON files from the input folder you choose and writes the BIDS dataset beside it.
+
+- **`REPO`** · The full path to `adni-data-pipeline/`.
+- **`ADNI_WORK_DIR`** · The folder that contains your Step 2 results. For example, if your files are in `/path/to/adni-work/Step2/`, use `/path/to/adni-work`.
+- **`STEP_NAME`** · The output folder name. Use `Step03` or choose another name. The folder must be new or empty.
+- **`INPUT_STEP_NAME`** · The folder name you used for `STEP_NAME` in Step 2. For the path above, set `INPUT_STEP_NAME="Step2"`.
 
 ```sh
 REPO="/path/to/adni-data-pipeline"
 ADNI_WORK_DIR="/path/to/adni-work"
 STEP_NAME="Step03"
+INPUT_STEP_NAME="Step02"
 
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
   "$REPO/RS-fMRI+T1/🔴03-bids/code/02_00_prepare_bids.py" \
-  "$ADNI_WORK_DIR" --bids "$ADNI_WORK_DIR/$STEP_NAME"
+  "$ADNI_WORK_DIR" "$ADNI_WORK_DIR/$INPUT_STEP_NAME" \
+  --bids "$ADNI_WORK_DIR/$STEP_NAME"
 ```
+
+The command uses the [input folder you specify](docs/02_00_prepare_bids.md#choose-the-input). If you omit the second path, Step 3 can use the folder recorded in `metadata/nifti.json`.
 
 For a browser interface, open the [Step 3 GUI](../support/gui/README.md).
 
@@ -67,7 +76,7 @@ Each session records the study folder name as `BatchID`. To use a specific batch
 ```text
 study/
 ├── metadata/
-│   ├── nifti.json                   # When Step 2 ran in this study
+│   ├── nifti.json                   # Written by Step 2 when run in this study
 │   └── current.json                 # Active dataset and conversion record
 ├── Step02/                          # Original inputs remain here
 └── Step03/

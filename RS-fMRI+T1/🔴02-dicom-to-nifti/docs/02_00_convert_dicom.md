@@ -15,7 +15,7 @@ Relative paths start in the current working directory. Use `--selection PATH` if
 
 ## Participant folders
 
-The default output is `$ADNI_WORK_DIR/Step02/`. Step 2 records the actual output path in `metadata/nifti.json` for Step 3. Filenames retain the acquisition date and Image ID, including for repeat scans on the same day.
+The default output is `$ADNI_WORK_DIR/Step02/`. After a successful conversion, Step 2 records the output path in `metadata/nifti.json`. In the [Step 3 command](../../🔴03-bids/README.md#run), set `INPUT_STEP_NAME` to the folder name you used for `STEP_NAME` here. Step 3 uses the recorded path when you omit the input path. Filenames retain the acquisition date and Image ID, including for repeat scans on the same day.
 
 ```text
 Step02/
