@@ -18,7 +18,7 @@ from support.pipeline._preprocessed_pairs import PINNED_IMAGES, case_evidence, h
 from support.pipeline._shared import read, read_json, sha
 from support.start._study import LAB, existing, fixed_text, settings, template
 from support.start._imaging import (
-    case_path, check_bids_root, ensure_docker_ready, intake_status, limits, preview, writable_paths,
+    case_path, check_bids_root, ensure_docker_ready, intake_status, limits, preparation_receipt, preview, writable_paths,
 )
 from support.workflow import _imaging_resources as imaging_resources
 from support.workflow._imaging_scheduler import allocate_stage, run_jobs
@@ -234,11 +234,19 @@ def publish_case(plan, folder, receipt, prep, *, cleanup_work=None):
 
 
 def preprocessing_inputs(args, folder, prior, correction):
-    """A new run reads Step 3. A retry stays with the input list it started with."""
+    """Prefer verified preparation for new runs and preserve the input choice on retries."""
     bids = args.bids
-    if args.binding or prior:
-        receipt = existing(args.binding or prior['receipt'])
-        if getattr(args, 'inferred_bids', False) and bids and not bids.is_symlink():
+    direct = (folder / inputs.MANIFEST).exists()
+    if direct and args.binding and not prior:
+        raise ValueError('This run already recorded direct Step 3 inputs. Use a fresh output for --binding.')
+    binding = args.binding or prior.get('receipt')
+    if not binding and bids and not direct:
+        binding = preparation_receipt(args.study, bids)
+    if binding:
+        receipt = existing(binding)
+        if not prior and read_json(receipt).get('version') == inputs.VERSION:
+            raise ValueError('Use a Step 4A receipt for --binding, not a Step 3 input list.')
+        if prior and getattr(args, 'inferred_bids', False) and bids and not bids.is_symlink():
             bids = None
         if prior and (str(receipt) != prior['receipt'] or sha(receipt) != prior['sha256']):
             raise ValueError('Input record differs from the existing preprocessing study.')
@@ -320,6 +328,8 @@ def preprocess(args, folder):
                     destination=str(folder), batch_id=args.study.name, binding=str(receipt))
         if not record:
             events.emit('check', f'✓ Recorded inputs verified · {len(plans):,} sessions')
+    elif not record and receipt != saved:
+        print(f'Step 4A · {len(plans)} verified pairs · {receipt}')
     if recorded and record and recorded != record:
         raise ValueError('Step 3 inputs or EPI correction differ from the saved input list.')
     if record and not dry_run:

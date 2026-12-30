@@ -388,8 +388,9 @@ def test_relocated_review_checks_original_execution_and_phase(tmp_path, repaired
         put(revised / 'unrelated.json', {})
         receipt = revised / receipt.name
         raw, = (study / STEP3_DIR).glob('sub-*/ses-*/func/*.json')
-        assert json.loads(raw.read_text())['PhaseEncodingDirection'] == 'j-'
-        assert not list((revised / 'metadata').rglob('*_bold.json'))
+        assert 'PhaseEncodingDirection' not in json.loads(raw.read_text())
+        fixed = revised / 'metadata' / raw.relative_to(study / STEP3_DIR)
+        assert json.loads(fixed.read_text())['PhaseEncodingDirection'] == 'j-'
         digest = sha(raw)
     plan, = json.loads((receipt.parent / '05.execution-plans.json').read_text())
     folder = study / '03-imaging'
@@ -460,7 +461,13 @@ def test_relocated_review_checks_original_execution_and_phase(tmp_path, repaired
         assert load_workbook(dest / 'processing_master.xlsx').active['H2'].value == 'j-'
         raw_copy = dest / 'bids' / raw.relative_to(study / STEP3_DIR)
         assert sha(raw_copy) == digest
-        assert not list((dest / 'archive-records').glob('*/999_S_9999/evidence/02-bids/binding/metadata/*/*/func/*.json'))
+        archived = dest / 'archive-records/batch-0001/999_S_9999/evidence/02-bids/binding/metadata'
+        archived = archived / raw.relative_to(study / STEP3_DIR)
+        assert sha(archived) == sha(fixed)
+        archived.write_bytes(archived.read_bytes() + b' ')
+        assert 'Archived preparation evidence changed' in cli(
+            '🔴07-quality-control/code/06_00_review_cohort.py', dest, 'preview', success=False).stderr
+        archived.write_bytes(fixed.read_bytes())
         saved = raw_copy.read_bytes()
         raw_copy.write_bytes(saved + b'\n')
         assert 'changed' in cli('🔴07-quality-control/code/06_00_review_cohort.py',

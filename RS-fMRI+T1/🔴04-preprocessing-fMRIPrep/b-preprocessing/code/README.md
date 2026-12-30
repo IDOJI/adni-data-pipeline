@@ -47,7 +47,7 @@
 
 ## 🟩 [03_00_preprocess.py](03_00_preprocess.py)
 
-Read the Step 3 participant mappings and select EPI correction per session. Use `--binding` to select an existing Step 4A receipt explicitly.
+Use the matching Step 4A receipt or read Step 3 directly when no preparation exists. Use `--binding` to select a specific receipt.
 
 <a id="script-03-01"></a>
 

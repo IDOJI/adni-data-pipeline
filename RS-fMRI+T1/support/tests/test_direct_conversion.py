@@ -610,8 +610,8 @@ def test_philips_repair_is_pinned_to_mapped_epi_and_stage_one_nfq(tmp_path, use_
     assert set(evidence['repairs']) == {'200', '201'} and evidence['sha256'] == sha(nfq)
     assert not evidence['unresolved']
     assert audit['match_basis'] == ('series-uid' if use_uid else 'rid-date-series-number-time')
-    target = raw
-    held = json.loads(unsigned.read_text())
+    target = prepared / raw.relative_to(dataset)
+    held = json.loads((prepared / unsigned.relative_to(dataset)).read_text())
     assert 'PhaseEncodingDirection' not in held and held['SliceTiming'] == [0, .5, 1, 1.5]
     staged = json.loads(raw.read_text())
     assert staged['TaskName'] == 'rest' and staged['ImageID'] == '200'
@@ -622,7 +622,9 @@ def test_philips_repair_is_pinned_to_mapped_epi_and_stage_one_nfq(tmp_path, use_
     assert audit['repaired_json_sha256'] == sha(target)
     content = target.read_bytes()
     assert json.loads(content) == {**staged, 'SliceTiming': [0, .5, 1, 1.5]}
-    assert list(prepared.rglob('*')) == [prepared / 'preparation.json']
+    assert {p for p in prepared.rglob('*') if p.is_file()} == {
+        prepared / 'preparation.json', target, prepared / unsigned.relative_to(dataset)}
+    assert {p: sha(p) for p in dataset.rglob('*') if p.is_file()} == baseline
     plan, = json.loads((out / binding.NAMES['plans']).read_text())
     verified = binding.verify_plan(out / binding.NAMES['receipt'], plan['epi_key'])
     assert verified['epi_image_id'] == '200' and verified['t1_image_id'] == '100'
@@ -644,15 +646,14 @@ def test_philips_repair_is_pinned_to_mapped_epi_and_stage_one_nfq(tmp_path, use_
     assert metadata.verify_conversion(dataset, receipt) == hashes
     assert target.read_bytes() == content
     target.write_text(json.dumps({**json.loads(content), 'SliceTiming': [0, .1, .2, .3]}))
-    with pytest.raises(ValueError, match='sidecar'):
-        metadata.verify_conversion(dataset, receipt)
+    assert metadata.verify_conversion(dataset, receipt) == hashes
     with pytest.raises(ValueError, match='fingerprint changed'):
         binding.verify_plan(out / binding.NAMES['receipt'], plan['epi_key'])
     target.write_bytes(content)
     nfq_bytes = nfq.read_bytes()
     nfq.write_text(nfq.read_text().replace('10.5', '10.7'))
-    with pytest.raises(ValueError, match='Step 1 QC input'):
-        metadata.verify_conversion(dataset, receipt)
+    with pytest.raises(ValueError, match='fingerprint changed'):
+        binding.verify_plan(out / binding.NAMES['receipt'], plan['epi_key'])
     nfq.write_bytes(nfq_bytes)
     assert binding.verify_plan(out / binding.NAMES['receipt'], plan['epi_key']) == verified
     subprocess.run(args[:3], check=True)
@@ -660,7 +661,7 @@ def test_philips_repair_is_pinned_to_mapped_epi_and_stage_one_nfq(tmp_path, use_
     assert sha(original_epi) == next(r['ORIGINAL_JSON_SHA256'] for r in metadata._evidence_rows(hashes)
                                      if r['SOURCE_IMAGE_ID'] == '200')
     assert 'SliceTiming' not in json.loads(original_epi.read_text())
-    assert {p for p, digest in baseline.items() if sha(p) != digest} == {raw, unsigned, *hashes}
+    assert {p: sha(p) for p in dataset.rglob('*') if p.is_file()} == baseline
 
 
 def test_unreviewed_timing_change_fails_paired_conversion_verification(tmp_path):

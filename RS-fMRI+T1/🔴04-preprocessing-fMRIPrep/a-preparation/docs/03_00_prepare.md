@@ -16,7 +16,7 @@ Use the complete [Step 3 dataset](../../../🔴03-bids/README.md#output) or a [S
 
 ## Review the metadata
 
-Step 4A recovers a missing BOLD phase-encoding direction or [Philips slice timing](02_05_restore_philips_slice_timing.md) only when the evidence supports a unique result. It writes the verified values to the BOLD JSON in Step 3 and records the changes in `metadata/preparation.json` in the binding folder. Step 4B reads the image JSON listed in the binding plan.
+Step 4A recovers a missing BOLD phase-encoding direction or [Philips slice timing](02_05_restore_philips_slice_timing.md) only when the evidence supports a unique result. Step 4A copies each repaired JSON into `metadata/` in the binding folder, preserving its path relative to the BIDS dataset. It records both hashes in `metadata/preparation.json`. The execution plan points to the repaired copy when present and to the original Step 3 JSON otherwise.
 
 Step 4A reads the Mayo and Philips tables referenced by the Step 1 selection receipt. Missing or ambiguous evidence cannot authorize a repair. The optional `--mayo-qc PATH` and `--philips-nfq PATH` flags compare a supplied file with its saved digest. For revised settings, use `--binding-dir "$ADNI_WORK_DIR/revised-binding"` with an unused folder in place of `--step-dir`.
 

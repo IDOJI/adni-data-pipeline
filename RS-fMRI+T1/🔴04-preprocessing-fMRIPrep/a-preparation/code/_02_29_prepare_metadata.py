@@ -1,15 +1,14 @@
-"""Validate BIDS pairs and apply evidence-backed changes to their image sidecars."""
-from contextlib import ExitStack
+"""Verify the source dataset and prepare separate copies of repaired sidecars."""
 import hashlib
 from importlib import import_module
 import json
 import shutil
 from pathlib import Path
-from tempfile import NamedTemporaryFile, TemporaryDirectory
+from tempfile import TemporaryDirectory
 
 from support.pipeline import _scan_contract as conversion
-from support.pipeline._participant_metadata import (ROLES, VERIFICATION, mapping_files, paired_metadata, participant_records,
-                                                    participant_rows, participant_source, read_participant, verification_record)
+from support.pipeline._participant_metadata import (VERIFICATION, mapping_files, paired_metadata, participant_records,
+                                                    participant_rows, participant_source, verification_record)
 from support.pipeline._shared import proof_files, read, read_json, resident, sha, unchanged
 
 EVIDENCE = conversion.EVIDENCE
@@ -285,6 +284,9 @@ def verify_conversion(dataset, receipt, *, replayed=None):
                     or (not version and row['ORIGINAL_JSON_SHA256'] != row['CONVERTED_JSON_SHA256'])):
                 raise ValueError('Original acquisition or sidecar differs from the selected pair for I' + iid)
             can_restore = version and (portable or provenance is not None) and row['DICOM_MANIFEST_SHA256']
+            if can_restore and not row['SERIES_UID'] and 'SeriesInstanceUID' not in meta:
+                # Current mappings store the UID in the image JSON rather than the mapping.
+                row['SERIES_UID'] = source['SERIES_UID']
             if (not isinstance(meta, dict) or ('SeriesInstanceUID' not in meta and not can_restore)
                     or meta.get('SeriesInstanceUID', source['SERIES_UID']) != source['SERIES_UID']
                     or row['SERIES_UID'] != source['SERIES_UID']):
@@ -352,53 +354,14 @@ def _repair_sources(direction, timing, proof):
     return sources
 
 
-def _replace(path, content):
-    """Publish a complete JSON file on the same filesystem as its destination."""
-    with NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
-        pending = Path(tmp.name)
-        try:
-            tmp.write(content)
-            tmp.close()
-            pending.replace(path)
-        finally:
-            pending.unlink(missing_ok=True)
-
-
-def _publish_sidecars(dataset, hashes, staged, changes, rollback):
-    """Keep the mapping's file fingerprints in sync with the image-level JSON."""
-    updates = {}
-    for name, digests in changes.items():
-        path = dataset / name
-        updates[path] = (digests['original_json_sha256'], (staged / name).read_bytes())
-    for path in hashes:
-        data = read_participant(path)
-        touched = False
-        for session in data['Sessions']:
-            for role in ROLES:
-                scan = session[role]
-                name = scan['BIDSStem'] + '.json'
-                if name in changes:
-                    scan['BIDSJSONSHA256'] = changes[name]['repaired_json_sha256']
-                    touched = True
-        if touched:
-            updates[path] = (sha(path), (json.dumps(data, indent=2, allow_nan=False) + '\n').encode())
-    for path, (digest, content) in updates.items():
-        original = path.read_bytes()
-        if path.resolve() != path or hashlib.sha256(original).hexdigest() != digest:
-            raise ValueError(f'Changed file during metadata publication: {path}')
-        _replace(path, content)
-        rollback.callback(_replace, path, original)
-
-
 def prepare_metadata(dataset, proof, hashes, out, *, philips_nfq=None, rollback=None, replayed=None):
-    """Stage repairs, then update the image sidecars for current Step 3 datasets."""
+    """Publish only changed JSON files under the binding, preserving their BIDS paths."""
     dataset, out = Path(dataset).resolve(), Path(out).resolve()
     if out.is_relative_to(dataset) or dataset.is_relative_to(out):
         raise ValueError('Keep preparation outputs separate from the BIDS dataset.')
     evidence = _evidence_rows(hashes)
     records = [r for r in evidence if r['MODALITY'] == 'EPI']
     run = conversion_record(dataset)
-    inplace = 'participant_files' in run and not run.get('portable')
     participant_input = run.get('source_layout') in ('Copied', 'Renamed')
     enriched = participant_input and run.get('sidecar_fields_version') in (1, 2)
     staged = evidence if enriched else records
@@ -427,8 +390,10 @@ def prepare_metadata(dataset, proof, hashes, out, *, philips_nfq=None, rollback=
                 meta = read_json(copy)
                 if 'SeriesInstanceUID' not in meta:
                     uid = selected[record['BIDS_NIFTI']]['SERIES_UID']
-                    if (run['step2'] is None and not run.get('portable')) or not record['DICOM_MANIFEST_SHA256'] or record['SERIES_UID'] != uid:
+                    if ((run['step2'] is None and not run.get('portable')) or not record['DICOM_MANIFEST_SHA256']
+                            or (record['SERIES_UID'] and record['SERIES_UID'] != uid)):
                         raise ValueError('Missing independent evidence for SeriesInstanceUID.')
+                    record['SERIES_UID'] = uid
                     if not run.get('portable'):
                         _verify_dicom(_series_directory(dataset, run), record)
                     conversion.save(copy, {**meta, 'SeriesInstanceUID': uid})
@@ -450,10 +415,9 @@ def prepare_metadata(dataset, proof, hashes, out, *, philips_nfq=None, rollback=
                 continue
             if sha(stage / rel) != after or sha(dataset / rel) != before:
                 raise ValueError('Sidecar changed during preparation.')
-            if not inplace:
-                (publish / rel).parent.mkdir(parents=True, exist_ok=True)
-                (stage / rel).rename(publish / rel)
-                prepared[dataset / rel] = target / rel
+            (publish / rel).parent.mkdir(parents=True, exist_ok=True)
+            (stage / rel).rename(publish / rel)
+            prepared[dataset / rel] = target / rel
             changed[str(rel)] = dict(original_json_sha256=before, repaired_json_sha256=after)
         report = dict(bids_root=str(dataset), phase_encoding=direction, philips_nfq=timing, sidecars=dict(changed))
         if replayed:
@@ -488,10 +452,9 @@ def prepare_metadata(dataset, proof, hashes, out, *, philips_nfq=None, rollback=
         for n, (raw, updated) in enumerate(prepared.items()):
             sources[f'original_json_{n}'] = raw
             sources[f'prepared_json_{n}'] = updated
-        if inplace:
-            with ExitStack() as local:
-                _publish_sidecars(dataset, hashes, stage, changed, rollback or local)
-                local.pop_all()
-            for n, rel in enumerate(originals):
-                sources[f'original_json_{n}'] = dataset / rel
+        if replayed:
+            # Historical runs wrote repairs into Step 3. Preserve their recorded provenance.
+            for n, rel in enumerate(originals, start=len(prepared)):
+                if str(rel) in replayed['sidecars'] and dataset / rel not in prepared:
+                    sources[f'original_json_{n}'] = dataset / rel
     return prepared, sources

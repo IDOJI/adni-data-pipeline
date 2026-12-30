@@ -2,7 +2,7 @@
 
 ## Bind an existing dataset
 
-For a current Step 3 dataset, pass `--bids` with the complete folder. Step 4A reads the participant mappings from BIDS and the selected scan and QC records from the Step 1 selection receipt. By default, it looks for `Step01_selection/images/07.run-manifest.json` under the study folder. Use `--selection` when the receipt is stored elsewhere. Step 4A records verified repairs in the BOLD sidecars in place and writes the repair audit to `binding/metadata/preparation.json`.
+For a current Step 3 dataset, pass `--bids` with the complete folder. Step 4A reads the participant mappings from BIDS and the selected scan and QC records from the Step 1 selection receipt. By default, it looks for `Step01_selection/images/07.run-manifest.json` under the study folder. Use `--selection` when the receipt is stored elsewhere. Step 4A keeps the original sidecars in BIDS and writes repaired copies and `preparation.json` under `binding/metadata/`.
 
 A [Step 6 reprocessing study](../../../🔴06-archive-merge/docs/06_00_archive.md#reprocess-from-participant-zips) may include a portable verification record. The current Step 3 workflow uses the Step 1 receipt.
 

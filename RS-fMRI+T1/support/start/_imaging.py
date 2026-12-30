@@ -8,7 +8,8 @@ import subprocess
 import sys
 import time
 
-from ._study import existing
+from ._step_paths import step_path
+from ._study import bids_state_dir, existing
 from support.pipeline._shared import read, read_json, resident_sha, sha
 
 
@@ -20,6 +21,50 @@ def resource_options(cli):
     concurrency = cli.add_mutually_exclusive_group()
     concurrency.add_argument('--max-jobs', type=int, help='Cap automatic concurrency')
     return concurrency
+
+
+def preparation_receipt(study, bids):
+    """Resolve a single Step 4A receipt for a new run, including older study layouts."""
+    from support.pipeline._bound_plans import NAMES
+
+    root = str(bids.resolve())
+    matches = []
+    found = False
+    parents = {step_path(study, 'Step04A'), bids_state_dir(study), study / '02-bids'}
+    folders = {path for parent in parents for path in parent.glob('binding*')
+               if path.name == 'binding' or path.name.removeprefix('binding-').isdecimal()}
+    # A custom preparation may have written settings but no receipt yet.
+    for parent in parents | {study}:
+        folders.update(path.parent for path in parent.glob('*/' + NAMES['receipt']))
+        for config in parent.glob('*/settings.json'):
+            if config.parent in folders or config.resolve() != config or not config.is_file():
+                continue
+            candidate = read_json(config)
+            if isinstance(candidate, dict) and candidate.get('step4a'):
+                folders.add(config.parent)
+    for folder in sorted(folders):
+        config = folder / 'settings.json'
+        receipt = folder / NAMES['receipt']
+        if folder.resolve() != folder or config.is_symlink() or receipt.is_symlink():
+            raise ValueError(f'Redirected Step 4A record: {folder}')
+        if not config.is_file():
+            raise ValueError(f'Incomplete Step 4A preparation. Missing settings: {config}')
+        settings = read_json(config)
+        if not isinstance(settings, dict) or settings.get('step4a') is not True:
+            raise ValueError(f'Invalid Step 4A settings: {config}')
+        found = True
+        if settings.get('bids_roots') != [root]:
+            continue
+        if not receipt.is_file():
+            raise ValueError(f'Incomplete Step 4A preparation: {receipt}')
+        if read_json(receipt)['inputs']['config']['path'] != str(config):
+            raise ValueError(f'Step 4A receipt does not match its settings: {receipt}')
+        matches.append(receipt)
+    if len(matches) > 1:
+        raise ValueError('Multiple Step 4A receipts match this dataset. Specify --binding.')
+    if found and not matches:
+        raise ValueError(f'No Step 4A receipt matches {root}. Check --bids or specify --binding.')
+    return matches[0] if matches else None
 
 
 def check_bids_root(plans, bids):

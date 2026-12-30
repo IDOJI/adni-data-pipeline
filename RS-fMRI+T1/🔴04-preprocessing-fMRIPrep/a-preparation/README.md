@@ -31,7 +31,7 @@ Step 4A uses the Step 1 selection receipt to find the records for each scan. It 
 | `PhaseEncodingDirection` (BOLD) | `MAYO_GO2.csv` supplies the AP or PA direction. | Use `MRIQC.csv` to confirm the scan, then map AP or PA to the NIfTI voxel axis and direction. |
 | `SliceTiming` (Philips BOLD) | `NFQ.csv` supplies the acquisition time of each slice. | Match the scan using `MRIQC.csv` and check the repetition time and slice count. Convert the times to seconds from the first slice and order them by the BIDS slice direction. |
 
-For a Step 3 dataset, Step 4A updates the image JSON and its hash in the participant mapping. For a dataset rebuilt from ZIPs, it prepares a JSON copy in `binding/metadata/`. In both cases, `binding/metadata/preparation.json` records the changes.
+Step 4A saves only repaired image JSON files under `binding/metadata/`, using the same relative paths as Step 3. The Step 3 JSON files, NIfTI images and participant mappings stay intact. `binding/metadata/preparation.json` lists the original and repaired hashes.
 
 <a id="run"></a>
 
@@ -57,7 +57,19 @@ STEP_NAME="Step04A_preparation"
 
 ## 🟩 Output
 
-Keep the BIDS dataset and the entire binding folder (`Step04A_preparation/binding/` by default) in place. To restrict Step 4B to pairs approved here, append `--binding "$ADNI_WORK_DIR/Step04A_preparation/binding/07.binding-receipt.json"` to its command.
+Keep the BIDS dataset and the entire binding folder (`Step04A_preparation/binding/` by default) in place. Step 4B automatically uses the matching `07.binding-receipt.json` to select approved pairs and their JSON files.
+
+For example, if only the BOLD JSON needed a repair, Step 4B reads these files.
+
+```text
+$ADNI_WORK_DIR/
+├── Step03_BIDS/sub-999S9999/ses-EPII901234T1I902345/
+│   ├── anat/…_T1w.nii.gz
+│   ├── anat/…_T1w.json
+│   └── func/…_task-rest_bold.nii.gz
+└── Step04A_preparation/binding/metadata/
+    └── sub-999S9999/ses-EPII901234T1I902345/func/…_task-rest_bold.json
+```
 
 ### 🟨 Check pair readiness
 

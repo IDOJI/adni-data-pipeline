@@ -344,7 +344,8 @@ def archive_binding(root, people, shared, datasets):
             require(digest(raw) == after, 'Repaired sidecar differs from the binding.')
             bundle.expected['bids/' + name] = after
             continue
-        require(raw.resolve() == raw and by_path.get(str(raw)) == before and by_path.get(str(fixed)) == after,
+        require(raw.resolve() == raw and fixed.resolve() == fixed, 'Redirected prepared sidecar.')
+        require(by_path.get(str(raw)) == before and by_path.get(str(fixed)) == after,
                 'Prepared sidecar does not match the binding.')
         keep(bundle, Path('metadata') / rel, dict(path=fixed, sha256=after))
         bundle.expected['bids/' + name] = before
