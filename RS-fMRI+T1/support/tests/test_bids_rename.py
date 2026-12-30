@@ -73,6 +73,7 @@ def expected_destinations(dataset='bids'):
 
 
 @pytest.mark.parametrize('input_name, destination', [
+    ('Step02_dicom-to-nifti', 'Step03_BIDS'),
     (STEP2_DIR, STEP3_DIR), ('Step2', STEP3_DIR), ('Input with spaces', 'BIDS with spaces'),
 ])
 def test_documented_run_needs_only_bids_code_and_shared_helpers(tmp_path, input_name, destination):
@@ -94,9 +95,10 @@ def test_documented_run_needs_only_bids_code_and_shared_helpers(tmp_path, input_
     (study / destination).mkdir()
     command = documented_command().replace('REPO="/path/to/adni-data-pipeline"', 'REPO=' + shlex.quote(str(repo)))
     command = command.replace('ADNI_WORK_DIR="/path/to/adni-work"', 'ADNI_WORK_DIR=' + shlex.quote(str(study)))
-    command = command.replace('PREVIOUS_STEP="Step02"', 'PREVIOUS_STEP=' + shlex.quote(input_name))
-    if destination != STEP3_DIR:
-        command = command.replace('STEP_NAME="Step03"', 'STEP_NAME=' + shlex.quote(destination))
+    if input_name != 'Step02_dicom-to-nifti':
+        command = command.replace('PREVIOUS_STEP="Step02_dicom-to-nifti"', 'PREVIOUS_STEP=' + shlex.quote(input_name))
+    if destination != 'Step03_BIDS':
+        command = command.replace('STEP_NAME="Step03_BIDS"', 'STEP_NAME=' + shlex.quote(destination))
     result = subprocess.run(['bash', '-eu', '-c', command], cwd=tmp_path, env=dict(os.environ, PYTHONPATH=''),
                             capture_output=True, text=True)
     assert result.returncode == 0, result.stderr

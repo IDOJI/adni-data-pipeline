@@ -6,7 +6,7 @@ Convert the resting-state fMRI and T1w DICOM series selected in Step 1 to NIfTI 
 
 ## 🟩 Input
 
-[DICOMs](../🔴01-selection/README.md#output) in `LONI_download/sourcedata/`, `Step01/images/07.run-manifest.json` and [dcm2niix](../🔴00-installation/docs/step2_dcm2niix.md).
+[DICOMs](../🔴01-selection/README.md#output) in `LONI_download/sourcedata/`, `Step01_selection/images/07.run-manifest.json` and [dcm2niix](../🔴00-installation/docs/step2_dcm2niix.md).
 
 The example below shows a download with synthetic identifiers under `ADNI_raw_dcm/`.
 
@@ -24,12 +24,12 @@ The example below shows a download with synthetic identifiers under `ADNI_raw_dc
 
 - `REPO` — The full path to the `adni-data-pipeline/` repository from Step 0.
 - `ADNI_WORK_DIR` — The full path to the private study folder from Step 0. Step 2 reads the Step 1 selection and the DICOMs in `LONI_download/sourcedata/`.
-- `STEP_NAME` — The folder name for the converted NIfTI images and JSON files. The default is `Step02`.
+- `STEP_NAME` — The folder name for the converted NIfTI images and JSON files. The default is `Step02_dicom-to-nifti`.
 
 ```sh
 REPO="/path/to/adni-data-pipeline"
 ADNI_WORK_DIR="/path/to/adni-work"
-STEP_NAME="Step02"
+STEP_NAME="Step02_dicom-to-nifti"
 
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
   "$REPO/RS-fMRI+T1/🔴02-dicom-to-nifti/code/02_00_convert_dicom.py" \
@@ -44,7 +44,7 @@ STEP_NAME="Step02"
 
 ```text
 $ADNI_WORK_DIR/
-└── Step02/
+└── Step02_dicom-to-nifti/
     ├── 999_S_0001/
     │   ├── EPI/
     │   │   ├── 999_S_0001_EPI_2020-01-01_I801449.nii.gz
@@ -57,7 +57,7 @@ $ADNI_WORK_DIR/
             └── conversion-audit.tsv
 ```
 
-In [`Step02/<PTID>/`](docs/02_00_convert_dicom.md#participant-folders), each scan has a NIfTI image and a matching JSON file in `EPI/` or `T1/`. The JSON bytes remain unchanged from dcm2niix. When source QC is available, Step 2 saves the selected pairs and QC evidence in `pair-records.json` so Step 3 can run with Step 1 offline. The conversion folder also contains [other evidence files](docs/02_04_convert_dicom.md#inspect-conversion-records).
+In [`Step02_dicom-to-nifti/<PTID>/`](docs/02_00_convert_dicom.md#participant-folders), each scan has a NIfTI image and a matching JSON file in `EPI/` or `T1/`. The JSON bytes remain unchanged from dcm2niix. When source QC is available, Step 2 saves the selected pairs and QC evidence in `pair-records.json` so Step 3 can run with Step 1 offline. The conversion folder also contains [other evidence files](docs/02_04_convert_dicom.md#inspect-conversion-records).
 
 Check that every selected image is marked `converted` in `conversion-audit.tsv`. Keep `sourcedata/conversion/` with the images, and use the output folder’s name for `PREVIOUS_STEP` in Step 3.
 

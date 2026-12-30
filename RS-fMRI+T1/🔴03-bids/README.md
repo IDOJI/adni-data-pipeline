@@ -12,7 +12,7 @@ Copy each EPI–T1w pair into a BIDS session and add study details to the new JS
 
 The [Run command](#run) requires the input folder `$ADNI_WORK_DIR/$PREVIOUS_STEP/` to follow the structure shown below. Place each participant’s folder directly inside it. Each participant folder must contain `EPI/` and `T1/` subfolders with matching `.nii.gz` and `.json` files.
 
-The screenshot shows the folders for two synthetic participants in `$ADNI_WORK_DIR/Step02/`. The first filename is `999_S_0001_EPI_2020-01-01_I801449.json`.
+The screenshot shows the folders for two synthetic participants in `$ADNI_WORK_DIR/Step02_dicom-to-nifti/`. The first filename is `999_S_0001_EPI_2020-01-01_I801449.json`.
 
 - **Subject ID** · `999_S_0001` is the participant’s ADNI ID and the name of their folder.
 - **Scan type** · `EPI` denotes resting-state fMRI. The `EPI/` folder holds these scans and `T1/` holds T1-weighted anatomical scans.
@@ -51,15 +51,15 @@ The fields that `dcm2niix` writes vary by scanner and imaging sequence.
 ## 🟩 Run
 
 - `REPO` — The full path to the `adni-data-pipeline/` repository from Step 0.
-- `ADNI_WORK_DIR` — The full path to the parent of the Step 2 output folder. For `/path/to/adni-work/Step02/`, use `/path/to/adni-work`.
-- `STEP_NAME` — The name of a new or empty folder for the BIDS dataset. The default is `Step03`.
-- `PREVIOUS_STEP` — The folder name you used for `STEP_NAME` in Step 2, usually `Step02`.
+- `ADNI_WORK_DIR` — The full path to the parent of the Step 2 output folder. For `/path/to/adni-work/Step02_dicom-to-nifti/`, use `/path/to/adni-work`.
+- `STEP_NAME` — The name of a new or empty folder for the BIDS dataset. The default is `Step03_BIDS`.
+- `PREVIOUS_STEP` — The folder name you used for `STEP_NAME` in Step 2, usually `Step02_dicom-to-nifti`.
 
 ```sh
 REPO="/path/to/adni-data-pipeline"
 ADNI_WORK_DIR="/path/to/adni-work"
-STEP_NAME="Step03"
-PREVIOUS_STEP="Step02"
+STEP_NAME="Step03_BIDS"
+PREVIOUS_STEP="Step02_dicom-to-nifti"
 
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
   "$REPO/RS-fMRI+T1/🔴03-bids/code/02_00_prepare_bids.py" \
@@ -75,8 +75,8 @@ PREVIOUS_STEP="Step02"
 
 ```text
 $ADNI_WORK_DIR/
-├── Step02/                          # Original inputs remain here
-└── Step03/
+├── Step02_dicom-to-nifti/                          # Original inputs remain here
+└── Step03_BIDS/
     ├── .bidsignore                     # Excludes pipeline records from BIDS validation
     ├── dataset_description.json        # Records the dataset name, BIDS version and generator
     ├── adni_verification.json          # When verified selection and QC records are available

@@ -9,7 +9,7 @@ Use `MRIQC.csv` to identify the acquisition. Selection requires passing Mayo gra
 
 ## Read the scan record
 
-Find the Image ID in `Step01/source-qc/image_qc.tsv`. Check `QC_REASON`, `NFQ_RAW_REASON` and the source row numbers against the original ADNI Study Files.
+Find the Image ID in `Step01_selection/source-qc/image_qc.tsv`. Check `QC_REASON`, `NFQ_RAW_REASON` and the source row numbers against the original ADNI Study Files.
 
 - **MRIQC** — Check series type and scanner against the ADNI Study File. MRIQC software reports are separate.
 - **Mayo** grades 1–3 pass. Grade 4 fails, −1 falls outside the passing range and `STUDY_OVERALLPASS=0` requires review. Check the assessment dates in GO/2 exports.
@@ -22,6 +22,6 @@ Find the Image ID in `Step01/source-qc/image_qc.tsv`. Check `QC_REASON`, `NFQ_RA
 
 ## Inspect missing grades
 
-`Step01/images/10.download-for-qc-review.csv` lists identified scans eligible for separate inspection when only grade evidence is missing. These scans still need documented QC to enter a selected pair.
+`Step01_selection/images/10.download-for-qc-review.csv` lists identified scans eligible for separate inspection when only grade evidence is missing. These scans still need documented QC to enter a selected pair.
 
 [ADNI T1 grades](https://adni.loni.usc.edu/support/experts-knowledge-base/question/?QID=89) · [Chosen series](https://adni.loni.usc.edu/support/experts-knowledge-base/question/?QID=454) · [NFQ](https://adni.loni.usc.edu/support/experts-knowledge-base/question/?QID=1822) · [ADNI4 ARC](https://adni.loni.usc.edu/support/experts-knowledge-base/question/?QID=2541) · [Source evidence](../../support/docs/00_09_stage_evidence.md#stage-3-a)

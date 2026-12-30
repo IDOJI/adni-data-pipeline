@@ -14,14 +14,14 @@ Use the [Step 3 dataset](../../🔴03-bids/README.md#output) or the [BIDS datase
 
 - `REPO` — The full path to the `adni-data-pipeline/` repository from Step 0.
 - `ADNI_WORK_DIR` — The full path to the private study folder from Step 0. After a ZIP merge, use the Step 6 output path, such as `/path/to/adni-work/Reprocess`.
-- `STEP_NAME` — The folder name for the readiness checks and records used by Step 4B. Use `Step04A` by default and keep the same name for retries.
+- `STEP_NAME` — The folder name for the readiness checks and records used by Step 4B. Use `Step04A_preparation` by default and keep the same name for retries.
 
-Step 4A finds `bids/` in a merged study and checks each session against its batch records. If the study has several BIDS folders, append `--bids "$ADNI_WORK_DIR/Step03"` with the folder you want to use.
+Step 4A finds `bids/` in a merged study and checks each session against its batch records. If the study has several BIDS folders, append `--bids "$ADNI_WORK_DIR/Step03_BIDS"` with the folder you want to use.
 
 ```sh
 REPO="/path/to/adni-data-pipeline"
 ADNI_WORK_DIR="/path/to/adni-work"
-STEP_NAME="Step04A"
+STEP_NAME="Step04A_preparation"
 
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
   "$REPO/RS-fMRI+T1/🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py" \
@@ -32,7 +32,7 @@ STEP_NAME="Step04A"
 
 ## 🟩 Output
 
-Keep the BIDS dataset and the entire binding folder (`Step04A/binding/` by default) in place. Step 4B reads `07.binding-receipt.json` and rechecks the files it lists.
+Keep the BIDS dataset and the entire binding folder (`Step04A_preparation/binding/` by default) in place. Step 4B reads `07.binding-receipt.json` and rechecks the files it lists.
 
 ### 🟨 Check pair readiness
 

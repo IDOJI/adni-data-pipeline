@@ -16,7 +16,7 @@ For a merged cohort, use the joint Step 7 finalization and the original XCP-D re
 
 - `REPO` — The full path to the `adni-data-pipeline/` repository from Step 0.
 - `ADNI_WORK_DIR` — The full path to the study folder or batch parent used in Step 7.
-- `STEP_NAME` — The folder name for the scanner group audit and ComBat results. Use `Step09` by default and keep the same name for retries.
+- `STEP_NAME` — The folder name for the scanner group audit and ComBat results. Use `Step09_harmonization` by default and keep the same name for retries.
 
 Run both blocks in the same shell, pausing for review after the audit.
 
@@ -25,7 +25,7 @@ Run both blocks in the same shell, pausing for review after the audit.
 ```sh
 REPO="/path/to/adni-data-pipeline"
 ADNI_WORK_DIR="/path/to/adni-work"
-STEP_NAME="Step09"
+STEP_NAME="Step09_harmonization"
 
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
   "$REPO/RS-fMRI+T1/🔴09-harmonization/code/07_00_harmonize.py" \
@@ -34,7 +34,7 @@ STEP_NAME="Step09"
 
 ### 🟨 Fit ComBat
 
-Review `decisions.tsv` and `batch_design.tsv` in `Step09/audit/`. Fit only if `artifact.json` reports `audit_passed` and you approve the scanner groups.
+Review `decisions.tsv` and `batch_design.tsv` in `Step09_harmonization/audit/`. Fit only if `artifact.json` reports `audit_passed` and you approve the scanner groups.
 
 ```sh
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
@@ -46,7 +46,7 @@ Review `decisions.tsv` and `batch_design.tsv` in `Step09/audit/`. Fit only if `a
 
 ## 🟩 Output
 
-`Step09/fit/fc.npz` contains the original and adjusted connectivity. [Check `diagnostics.json`](docs/07_01_fit_fc_harmonization.md#outputs-and-interpretation) for changes in scanner effects and biological associations.
+`Step09_harmonization/fit/fc.npz` contains the original and adjusted connectivity. [Check `diagnostics.json`](docs/07_01_fit_fc_harmonization.md#outputs-and-interpretation) for changes in scanner effects and biological associations.
 
 ## 🟩 Next
 

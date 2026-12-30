@@ -20,7 +20,7 @@ Read both collections and the ADNI tables from the study folder. Run source QC b
 
 ## 🟩 [_01_01_audit_source_qc.py](source_qc/_01_01_audit_source_qc.py)
 
-Combine Mayo and NFQ evidence in `Step01/source-qc/image_qc.tsv`. The accompanying `artifact.json` records the source and output hashes.
+Combine Mayo and NFQ evidence in `Step01_selection/source-qc/image_qc.tsv`. The accompanying `artifact.json` records the source and output hashes.
 
 <a id="script-01-02"></a>
 

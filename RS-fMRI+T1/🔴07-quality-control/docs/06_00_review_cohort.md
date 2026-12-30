@@ -14,7 +14,7 @@ Read `review_reason` in `review-preview.tsv`. In the same folder, edit only the 
 
 Repeat only `preview` after editing. Check the pending count. Earlier versions are in `manual_review_history/`.
 
-For missing MRIQC flags, check `Step07/cohort-iqms/`. If the flags are elsewhere, pass the same `--mriqc-flags FILE` to `preview` and `finalize`.
+For missing MRIQC flags, check `Step07_quality-control/cohort-iqms/`. If the flags are elsewhere, pass the same `--mriqc-flags FILE` to `preview` and `finalize`.
 
 **Finalization closes the imaging review permanently.** Use `--allow-pending` only to leave unresolved runs out of clinical review. If the clinical command fails after finalization, correct the inputs and rerun only `clinical`.
 

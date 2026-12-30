@@ -11,14 +11,14 @@ STEP_NAME="revised NIfTI"
   "$ADNI_WORK_DIR" "$ADNI_WORK_DIR/$STEP_NAME" --dicom "/path/to/extracted/DICOMs"
 ```
 
-Relative paths start in the current working directory. Use `--selection PATH` if `Step01/images/07.run-manifest.json` is elsewhere.
+Relative paths start in the current working directory. Use `--selection PATH` if `Step01_selection/images/07.run-manifest.json` is elsewhere.
 
 ## Participant folders
 
-The default output is `$ADNI_WORK_DIR/Step02/`. In the [Step 3 command](../../🔴03-bids/README.md#run), set `PREVIOUS_STEP` to the folder name you used for `STEP_NAME` here. Filenames retain the acquisition date and Image ID, including for repeat scans on the same day.
+The [Step 2 Run command](../README.md#run) writes to `$ADNI_WORK_DIR/Step02_dicom-to-nifti/`. In the [Step 3 command](../../🔴03-bids/README.md#run), set `PREVIOUS_STEP` to the folder name you used for `STEP_NAME` here. Filenames retain the acquisition date and Image ID, including for repeat scans on the same day.
 
 ```text
-Step02/
+Step02_dicom-to-nifti/
 └── 123_S_4567/
     ├── EPI/
     │   ├── 123_S_4567_EPI_2020-01-01_I801449.nii.gz

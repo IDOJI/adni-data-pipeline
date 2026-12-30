@@ -15,7 +15,7 @@ Review imaging quality across the pooled cohort and assess clinical eligibility 
 
 - `REPO` — The full path to the `adni-data-pipeline/` repository from Step 0.
 - `ADNI_WORK_DIR` — The full path to the single study folder or, for merged batches, their common parent from Step 6.
-- `STEP_NAME` — The folder name for the QC review and clinical eligibility results. Keep the same name, `Step07` by default, throughout the review.
+- `STEP_NAME` — The folder name for the QC review and clinical eligibility results. Keep the same name, `Step07_quality-control` by default, throughout the review.
 
 Run the blocks in the same shell and pause for review before finalizing.
 
@@ -26,7 +26,7 @@ Run `iqms` once for the complete cohort.
 ```sh
 REPO="/path/to/adni-data-pipeline"
 ADNI_WORK_DIR="/path/to/adni-work"
-STEP_NAME="Step07"
+STEP_NAME="Step07_quality-control"
 
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
   "$REPO/RS-fMRI+T1/🔴07-quality-control/code/06_00_review_cohort.py" \
@@ -38,7 +38,7 @@ STEP_NAME="Step07"
 
 ### 🟨 Review flagged scans
 
-Open `Step07/postprocessing/<config-id>/review-preview.tsv`. [Resolve flagged scans](docs/06_00_review_cohort.md#review-options) in `visual_review.tsv` and repeat only `preview` until the pending count is zero.
+Open `Step07_quality-control/postprocessing/<config-id>/review-preview.tsv`. [Resolve flagged scans](docs/06_00_review_cohort.md#review-options) in `visual_review.tsv` and repeat only `preview` until the pending count is zero.
 
 ### 🟨 Finalize imaging decisions
 
@@ -52,7 +52,7 @@ Open `Step07/postprocessing/<config-id>/review-preview.tsv`. [Resolve flagged sc
 
 ### 🟨 Assess clinical eligibility
 
-Open the `final_qc_master.tsv` named by `Step07/finalization.json`. Run `clinical` only if at least one row has `final_qc_status=include`.
+Open the `final_qc_master.tsv` named by `Step07_quality-control/finalization.json`. Run `clinical` only if at least one row has `final_qc_status=include`.
 
 ```sh
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
@@ -64,7 +64,7 @@ Open the `final_qc_master.tsv` named by `Step07/finalization.json`. Run `clinica
 
 ## 🟩 Output
 
-Match EPI Image IDs to [`Step07/inclusion/inclusion_audit.tsv`](docs/06_05_audit_eligibility.md). Keep only included runs with `INCLUSION_STATUS=eligible`. The metadata audit leaves `ANALYSIS_READY=False`.
+Match EPI Image IDs to [`Step07_quality-control/inclusion/inclusion_audit.tsv`](docs/06_05_audit_eligibility.md). Keep only included runs with `INCLUSION_STATUS=eligible`. The metadata audit leaves `ANALYSIS_READY=False`.
 
 ## 🟩 Next
 

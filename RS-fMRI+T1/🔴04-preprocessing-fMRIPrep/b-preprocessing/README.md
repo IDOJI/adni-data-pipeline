@@ -14,14 +14,14 @@ Run MRIQC and fMRIPrep on BOLD–T1w pairs marked ready in Step 4A to produce qu
 
 - `REPO` — The full path to the `adni-data-pipeline/` repository from Step 0.
 - `ADNI_WORK_DIR` — The full path to the study folder used in Step 4A. Keep the BIDS dataset and Step 4A records in place.
-- `STEP_NAME` — The folder name for MRIQC and fMRIPrep results. Use `Step04B` by default and keep the same name for retries.
+- `STEP_NAME` — The folder name for MRIQC and fMRIPrep results. Use `Step04B_preprocessing-fMRIPrep` by default and keep the same name for retries.
 
 ### 🟨 Keep temporary files (default)
 
 ```sh
 REPO="/path/to/adni-data-pipeline"
 ADNI_WORK_DIR="/path/to/adni-work"
-STEP_NAME="Step04B"
+STEP_NAME="Step04B_preprocessing-fMRIPrep"
 
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
   "$REPO/RS-fMRI+T1/🔴04-preprocessing-fMRIPrep/b-preprocessing/code/03_00_preprocess.py" \
@@ -37,7 +37,7 @@ STEP_NAME="Step04B"
 ```sh
 REPO="/path/to/adni-data-pipeline"
 ADNI_WORK_DIR="/path/to/adni-work"
-STEP_NAME="Step04B"
+STEP_NAME="Step04B_preprocessing-fMRIPrep"
 
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
   "$REPO/RS-fMRI+T1/🔴04-preprocessing-fMRIPrep/b-preprocessing/code/03_00_preprocess.py" \
@@ -48,7 +48,7 @@ STEP_NAME="Step04B"
 
 ## 🟩 Output
 
-Compare `pairs` in [`Step04B/preprocessed-pairs.json`](docs/03_00_preprocess.md#pair-archives) with the selected `PREPROCESSING_READY` sessions. Check alignment and masks in the reports under `Step04B/derivatives/fmriprep/`.
+Compare `pairs` in [`Step04B_preprocessing-fMRIPrep/preprocessed-pairs.json`](docs/03_00_preprocess.md#pair-archives) with the selected `PREPROCESSING_READY` sessions. Check alignment and masks in the reports under `Step04B_preprocessing-fMRIPrep/derivatives/fmriprep/`.
 
 ## 🟩 Next
 

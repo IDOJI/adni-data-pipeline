@@ -14,7 +14,7 @@ Use completed Step 5 studies for packing, full archive sets for cohort QC or ind
 
 - `REPO` — The full path to the `adni-data-pipeline/` repository from Step 0.
 - `ADNI_WORK_DIR` — The full path to the common parent of the batch folders.
-- `STEP_NAME` — The folder name for the archives and merged cohort. The default is `Step06`.
+- `STEP_NAME` — The folder name for the archives and merged cohort. The default is `Step06_archive-merge`.
 - `ARCHIVE_DIR` — The output path for one batch’s ZIP files and records. Replace `study` with the batch name in each packing command.
 - `ARCHIVE_ROOT` — The parent folder of all batch archives. The merge commands read from this folder.
 
@@ -25,7 +25,7 @@ Replace `/path/to/study` with the full path to the batch you want to pack. Store
 ```sh
 REPO="/path/to/adni-data-pipeline"
 ADNI_WORK_DIR="/path/to/adni-work"
-STEP_NAME="Step06"
+STEP_NAME="Step06_archive-merge"
 ARCHIVE_DIR="$ADNI_WORK_DIR/$STEP_NAME/archives/study"
 
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
@@ -43,7 +43,7 @@ Keep the same `STEP_NAME` and list all verified batches. The merge requires a ne
 ```sh
 REPO="/path/to/adni-data-pipeline"
 ADNI_WORK_DIR="/path/to/adni-work"
-STEP_NAME="Step06"
+STEP_NAME="Step06_archive-merge"
 ARCHIVE_ROOT="$ADNI_WORK_DIR/$STEP_NAME/archives"
 
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
@@ -59,7 +59,7 @@ List the participant ZIPs from any batches and choose a new study folder. Each Z
 ```sh
 REPO="/path/to/adni-data-pipeline"
 ADNI_WORK_DIR="/path/to/adni-work"
-STEP_NAME="Step06"
+STEP_NAME="Step06_archive-merge"
 ARCHIVE_ROOT="$ADNI_WORK_DIR/$STEP_NAME/archives"
 
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
@@ -72,8 +72,8 @@ ARCHIVE_ROOT="$ADNI_WORK_DIR/$STEP_NAME/archives"
 
 ## 🟩 Output
 
-- Each [archive set](docs/06_00_archive.md#batch-records) in `Step06/archives/<batch>/` contains participant ZIPs, `cohort_metadata.zip`, `batch_metadata.json`, `archive-index.json` and `processing_master.xlsx`.
-- The merged cohort in `Step06/cohort/` has one `bids/sub-<id>/sub-<id>_mapping.json` per participant, the combined results and `metadata/archive-merge.json`.
+- Each [archive set](docs/06_00_archive.md#batch-records) in `Step06_archive-merge/archives/<batch>/` contains participant ZIPs, `cohort_metadata.zip`, `batch_metadata.json`, `archive-index.json` and `processing_master.xlsx`.
+- The merged cohort in `Step06_archive-merge/cohort/` has one `bids/sub-<id>/sub-<id>_mapping.json` per participant, the combined results and `metadata/archive-merge.json`.
 - `Reprocess/bids/` contains the selected sessions, participant mappings and verification records for a new run.
 
 ## 🟩 Next

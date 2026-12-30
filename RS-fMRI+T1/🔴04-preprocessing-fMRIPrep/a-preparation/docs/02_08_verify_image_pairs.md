@@ -20,7 +20,7 @@ External datasets need complete sidecars for verification.
 
 ## Locate the binding
 
-Step 4A prints the binding folder. The first run uses `Step04A/binding/` by default. Legacy studies may use `02-bids/binding/`. A new dataset gets `binding-2/`, `binding-3/` and so on. Use `--binding-dir` to choose a fresh folder for revised settings.
+Step 4A prints the binding folder. The [Step 4A Run command](../README.md#run) uses `Step04A_preparation/binding/` by default. Legacy studies may use `02-bids/binding/`. A new dataset gets `binding-2/`, `binding-3/` and so on. Use `--binding-dir` to choose a fresh folder for revised settings.
 
 The receipt records which scripts produced the plans. Later commands verify the recorded inputs, outputs and shared validation modules without opening the Step 4A scripts.
 
