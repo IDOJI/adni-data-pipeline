@@ -54,12 +54,7 @@ ptid	epi_image_id	epi_date	t1_image_id	status	age	diagnosis
 
 Review **all sessions** before listing a person as unprocessed. Check old and current studies, scheduler history, active work, failures, attempts, archives and [ADNI advisories](https://adni.loni.usc.edu/news-publications/adni-data-advisory/). Record the scope and cutoff of that review. If a volume is unavailable or evidence is incomplete, mark the person `unknown`.
 
-```tsv
-ptid	status	evidence	advisory_clear
-999_S_9999	unprocessed	synthetic-audit-01	yes
-```
-
-Supply `history.tsv` with one row per person. Only `unprocessed` with an evidence reference and `advisory_clear=yes` qualifies. Missing rows and `active`, `started`, `failed`, `completed` or `unknown` are ineligible. The source study is checked automatically. Repeat `--prior-study` for each additional study, or omit it when there are none. The local check looks for cohort membership, case records, participant directories and named logs. It can veto an entry even if only a different visit appears. A missing local record cannot prove that the person has never been processed.
+Supply `history.tsv` with one row per person and four columns in order — `ptid`, `status`, `evidence` and `advisory_clear`. Only `unprocessed` with an evidence reference and `advisory_clear=yes` qualifies. Missing rows and `active`, `started`, `failed`, `completed` or `unknown` are ineligible. The source study is checked automatically. Repeat `--prior-study` for each additional study, or omit it when there are none. The local check looks for cohort membership, case records, participant directories and named logs. It can veto an entry even if only a different visit appears. A missing local record cannot prove that the person has never been processed.
 
 ```sh
 python "$CLI" plan-paired-pilot "$ADNI_WORK_DIR" \
@@ -175,6 +170,6 @@ Review the logged seed, software revision, script hashes, receipt identities and
 
 ## 🟩 Prepare a submission
 
-Report the software contribution separately from the empirical results. Include an input-to-output trace, a reproducible synthetic example, failure handling, exact software and container versions, the policy comparison, paired results and a flow diagram accounting for all losses. Cite [the software](../../../CITATION.cff) and [the source protocol](../pipeline/CITATION.cff) separately. Retain acknowledgements and provenance for adapted methods.
+Report the software contribution separately from the empirical results. Include an input-to-output trace, failure handling, exact software and container versions, the policy comparison, paired results and a flow diagram accounting for all losses. Cite [the software](../../../CITATION.cff) and [the source protocol](../pipeline/CITATION.cff) separately. Retain acknowledgements and provenance for adapted methods.
 
-Before submitting, check the current [ADNI publication and acknowledgement guidance](https://adni.loni.usc.edu/help-faqs/faqs/), complete the applicable Data and Publications Committee review and inspect all small cells. Only share approved aggregate results and synthetic examples. Keep the person-level audit, image derivatives and private inputs outside the repository.
+Before submitting, check the current [ADNI publication and acknowledgement guidance](https://adni.loni.usc.edu/help-faqs/faqs/), complete the applicable Data and Publications Committee review and inspect all small cells. Share only approved aggregate results. Keep the person-level audit, image derivatives and private inputs outside the repository.
