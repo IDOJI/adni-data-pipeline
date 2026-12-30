@@ -12,20 +12,15 @@ Run MRIQC and fMRIPrep on BOLD–T1w pairs marked ready in Step 4A to produce qu
 
 ## 🟩 Run
 
-Keep the Step 3 dataset and Step 4A binding folder in place. Use the same `BASE_DIR`. Set `STEP_NAME` before the first run and keep it for retries. Choose one command.
+Keep the Step 3 dataset and Step 4A binding folder in place. Use the same repository and study paths. Set `STEP_NAME` before the first run and keep it for retries. Choose one command.
 
 ### 🟨 Keep temporary files (default)
 
 ```sh
-# 1. Set the common parent directory
-BASE_DIR="/path/to/parent"
-
-# 2. Set the repository, study and output folder name
-REPO="$BASE_DIR/adni-data-pipeline"
-ADNI_WORK_DIR="$BASE_DIR/adni-work"
+REPO="/path/to/adni-data-pipeline"
+ADNI_WORK_DIR="/path/to/adni-work"
 STEP_NAME="Step04B"
 
-# 3. Run MRIQC and fMRIPrep
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
   "$REPO/RS-fMRI+T1/🔴04-preprocessing-fMRIPrep/b-preprocessing/code/03_00_preprocess.py" \
   "$ADNI_WORK_DIR" --step-dir "$ADNI_WORK_DIR/$STEP_NAME"
@@ -38,15 +33,10 @@ STEP_NAME="Step04B"
 **[`--cleanup-fmriprep-work`](docs/03_00_preprocess.md#cleanup-work) permanently deletes only the session’s temporary fMRIPrep files after its published outputs pass verification.** Step 4B keeps MRIQC work, reports and preprocessed images. Repeat the option when resuming.
 
 ```sh
-# 1. Set the common parent directory
-BASE_DIR="/path/to/parent"
-
-# 2. Set the repository, study and output folder name
-REPO="$BASE_DIR/adni-data-pipeline"
-ADNI_WORK_DIR="$BASE_DIR/adni-work"
+REPO="/path/to/adni-data-pipeline"
+ADNI_WORK_DIR="/path/to/adni-work"
 STEP_NAME="Step04B"
 
-# 3. Run MRIQC and fMRIPrep
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
   "$REPO/RS-fMRI+T1/🔴04-preprocessing-fMRIPrep/b-preprocessing/code/03_00_preprocess.py" \
   "$ADNI_WORK_DIR" --step-dir "$ADNI_WORK_DIR/$STEP_NAME" --cleanup-fmriprep-work
