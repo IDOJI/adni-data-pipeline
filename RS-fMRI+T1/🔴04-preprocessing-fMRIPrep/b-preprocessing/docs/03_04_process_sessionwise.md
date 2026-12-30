@@ -24,7 +24,8 @@ Check the native HTML report, `*_desc-preproc_bold.nii.gz` and `*_desc-confounds
 |---|---|
 | `--participant-label`, `--task-id rest`, `--bids-filter-file /config/filter.json` | Select the participant and resting BOLD. The generated filter selects BOLD and T1w from the [verified pair’s execution session](03_00_preprocess.md#processing-order). |
 | `--subject-anatomical-reference sessionwise` | Align the visit’s BOLD to its own T1w reference. |
-| `--ignore fieldmaps`, `--force syn-sdc`, `--use-syn-sdc error` | Ignore field maps and require anatomy-based SyN correction for stretching or compression along the phase-encoding axis. An unavailable correction stops processing. |
+| `--ignore fieldmaps` | Ignore field maps for every session. |
+| `--force syn-sdc`, `--use-syn-sdc error` | Require anatomy-based SyN when [EPI correction](03_00_preprocess.md#epi-correction) is on and the BOLD JSON supplies a valid phase-encoding direction. If SyN was requested and fails, the session fails. |
 | `--output-spaces MNI152NLin6Asym:res-2 MNI152NLin2009cAsym fsnative fsaverage:den-10k func` | Write the 2 mm MNI152NLin6Asym grid for Step 5 plus a second MNI template, individual and standard cortical surfaces, and native functional space. |
 | `--fs-license-file /license.txt`, `--fs-subjects-dir /fsdir` | Supply the license and preserve FreeSurfer reconstructions for surface sampling and the Step 7 Euler check. |
 | `--cifti-output 91k` | Sample BOLD at about 91,000 cortical and subcortical locations in a CIFTI dense time series (`*.dtseries.nii`). |

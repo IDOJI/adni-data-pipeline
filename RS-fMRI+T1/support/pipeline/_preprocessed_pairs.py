@@ -5,6 +5,7 @@ from pathlib import Path
 import yaml
 
 from support.pipeline import _completed_pair as continuation
+from support.pipeline import _preprocessing_inputs as inputs
 from support.pipeline._completed_pair import FIELDS, paths_for, verify_completed_pair
 from support.pipeline._session_mapping import archive_id, execution_session, verified_pair_dates
 from support.pipeline._shared import read_json, resident_sha, sha
@@ -55,6 +56,11 @@ def case_evidence(folder, receipt, plan, prep, compare_runtime):
     evidence = dict(epi_key=plan['epi_key'], epi_image_id=plan['epi_image_id'], t1_image_id=plan['t1_image_id'],
                     subject=plan['subject'], session=session, ptid=plan['ptid'], date=plan['date'],
                     config_sha256=sha(cfg_path), intake_sha256=sha(intake), status='held')
+    if 'epi_correction' in prep:
+        expected_sdc = plan.get('sdc', 'syn' if prep['epi_correction'] == 'on' else 'none')
+        if runs[0].get('sdc') != expected_sdc:
+            raise ValueError(f'EPI correction differs from the input list: {cfg_path}')
+        evidence['sdc'] = expected_sdc
     if not eligible:
         if link.exists() or link.is_symlink():
             raise ValueError(f'An intake-held acquisition has a published archive: {link}')
@@ -123,6 +129,10 @@ def handoff_evidence(folder, *, persist=False):
         raise ValueError('Published archive entries differ from the bound cohort.')
     result = dict(schema=1, cohort_sha256=sha(folder / 'cohort.json'), preprocessing_sha256=sha(prep_path),
                   binding_receipt=str(receipt), binding_sha256=sha(receipt), acquisitions=cases, pairs=pairs)
+    record = read_json(receipt)
+    if record.get('version') == inputs.VERSION:
+        result['skipped'] = record['skipped']
+        result['epi_correction'] = record['epi_correction']
     if pairs and plans[0].get('session_scheme') == 'image_ids':
         sources = [('sub-' + item['subject'], 'ses-' + item['session'], Path(item['pair']) / 'fmriprep',
                     {name.removeprefix('fmriprep/'): digest for name, digest in item['artifacts_sha256'].items()

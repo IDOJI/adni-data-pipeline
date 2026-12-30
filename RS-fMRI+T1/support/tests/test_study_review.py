@@ -187,12 +187,12 @@ def test_changed_review_is_not_overwritten(cohort, monkeypatch):
     assert not pointer.exists() and visual.read_text() == 'concurrent human revision'
 
 
-def test_nondefault_binding_requires_selection_before_preprocessing(tmp_path):
+def test_preprocessing_needs_bids_or_an_explicit_binding(tmp_path):
     bindings = tmp_path / '02-bids'
     for name in ('revised-binding', 'binding'):
         receipt = bindings / name / '07.binding-receipt.json'
         receipt.parent.mkdir(parents=True)
         receipt.write_text('{}')
         result = cli('🔴04-preprocessing-fMRIPrep/b-preprocessing/code/03_00_preprocess.py', tmp_path, '--dry-run', success=False)
-        assert '--binding' in result.stderr and 'non-default' in result.stderr
+        assert '--binding' in result.stderr and '--bids' in result.stderr
         assert not (tmp_path / '03-imaging').exists()

@@ -41,7 +41,7 @@ For a Step 3 dataset, Step 4A updates the image JSON and its hash in the partici
 - `ADNI_WORK_DIR` — The full path to the private study folder from Step 0. After a ZIP merge, use the Step 6 output path, such as `/path/to/adni-work/Reprocess`.
 - `STEP_NAME` — The folder name for the readiness checks and records used by Step 4B. Use `Step04A_preparation` by default and keep the same name for retries.
 
-Step 4A finds `bids/` in a merged study and checks each session against its batch records. If the study has several BIDS folders, append `--bids "$ADNI_WORK_DIR/Step03_BIDS"` with the folder you want to use. To select another Step 1 receipt, append `--selection "/path/to/07.run-manifest.json"`.
+If the study has several BIDS folders, append `--bids "$ADNI_WORK_DIR/Step03_BIDS"` with the folder you want to use. To select another Step 1 receipt, append `--selection "/path/to/07.run-manifest.json"`.
 
 ```sh
 REPO="/path/to/adni-data-pipeline"
@@ -57,7 +57,7 @@ STEP_NAME="Step04A_preparation"
 
 ## 🟩 Output
 
-Keep the BIDS dataset and the entire binding folder (`Step04A_preparation/binding/` by default) in place. Step 4B reads `07.binding-receipt.json` and rechecks the files it lists.
+Keep the BIDS dataset and the entire binding folder (`Step04A_preparation/binding/` by default) in place. To restrict Step 4B to pairs approved here, append `--binding "$ADNI_WORK_DIR/Step04A_preparation/binding/07.binding-receipt.json"` to its command.
 
 ### 🟨 Check pair readiness
 

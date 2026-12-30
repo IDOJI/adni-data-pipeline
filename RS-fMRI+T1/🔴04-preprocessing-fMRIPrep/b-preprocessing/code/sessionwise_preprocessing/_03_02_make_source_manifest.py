@@ -64,7 +64,7 @@ def inspect(cfg):
         if (sub, ses) in seen:
             raise ValueError('Duplicate subject/session selected')
         seen.add((sub, ses))
-        if phase not in {'ADNIGO', 'ADNI2', 'ADNI3', 'ADNI4'}:
+        if phase not in {'ADNIGO', 'ADNI2', 'ADNI3', 'ADNI4'} and not (cfg.get('step3_input') and phase == 'unknown'):
             raise ValueError('Unsupported or unverified ADNI phase')
         if not str(case.get('ptid', '')).strip() or not str(case.get('bold_image_id', '')).strip():
             raise ValueError('Each selected visit requires ptid and bold_image_id')
@@ -96,7 +96,7 @@ def inspect(cfg):
         if not np.isclose(tr, func.header.get_zooms()[3], rtol=0, atol=1e-5):
             raise ValueError(f'{stem}: NIfTI and JSON repetition times differ')
         try:
-            slicedirection = scanner.slice_direction(func.header, meta)
+            slicedirection = scanner.slice_direction(func.header, meta, require_phase=case.get('sdc') != 'none')
             scanner.verify_slice_timing(func.shape, meta, slicedirection)
         except ValueError as exc:
             raise ValueError(f'{stem}: {exc}') from exc

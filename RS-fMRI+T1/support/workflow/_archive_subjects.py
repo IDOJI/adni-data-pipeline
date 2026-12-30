@@ -70,3 +70,26 @@ def validate_sidecars(participant, metadata):
                     and sidecar.get(f'Matched{other}ImageID') == session[other]['ImageID']
                     and f'Matched{role}ImageID' not in sidecar
                     and (role != 'FMRI' or sidecar.get('TaskName') == 'rest'), f'BIDS sidecar identity conflict: {name}')
+        epi, t1 = session['FMRI'], session['T1']
+        name = f"03-imaging/images/I{epi['ImageID']}.json"
+        if name in metadata:
+            from support.pipeline._preprocessing_inputs import recorded_value
+            record = metadata[name]
+            bold = metadata['bids/' + epi['BIDSStem'] + '.json']
+            require(isinstance(record, dict) and record.get('ptid') == participant['SubjectID']
+                    and record.get('batch_id') == session['BatchID']
+                    and record.get('session') == session['SessionID'][4:]
+                    and record.get('epi_image_id') == epi['ImageID'] and record.get('t1_image_id') == t1['ImageID']
+                    and record.get('date') == epi['StudyDate'] and record.get('t1_date') == t1['StudyDate']
+                    and record.get('bold_json_sha256') == epi['BIDSJSONSHA256']
+                    and record.get('slice_timing') == recorded_value(bold.get('SliceTiming'))
+                    and record.get('phase_encoding_direction') == recorded_value(bold.get('PhaseEncodingDirection')),
+                    f'Step 4B image record differs from the BIDS session: {name}')
+            require(record.get('epi_correction') in ('on', 'off'), f'Invalid EPI correction setting: {name}')
+            if record.get('decision') == 'skipped':
+                require(record.get('sdc') is None and record.get('reason'), f'Invalid skip record: {name}')
+            else:
+                correction = record['epi_correction'] == 'on' and bold.get('PhaseEncodingDirection')
+                require(record.get('decision') == 'preprocess' and bold.get('SliceTiming')
+                        and record.get('sdc') == ('syn' if correction else 'none'),
+                        f'Step 4B correction decision differs from the BOLD metadata: {name}')

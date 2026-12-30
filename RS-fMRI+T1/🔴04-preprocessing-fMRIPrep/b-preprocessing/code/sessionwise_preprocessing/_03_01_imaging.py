@@ -12,11 +12,11 @@ import sys
 
 import yaml
 
-from support.start._step_paths import derivative_root, step_path
-from support.pipeline import _bound_plans as binding
+from support.start._step_paths import derivative_root
+from support.pipeline import _preprocessing_inputs as inputs
 from support.pipeline._preprocessed_pairs import PINNED_IMAGES, case_evidence, handoff_evidence, pair_link
-from support.pipeline._shared import read, sha
-from support.start._study import LAB, bids_state_dir, existing, fixed_text, read_handoff, settings, template
+from support.pipeline._shared import read, read_json, sha
+from support.start._study import LAB, existing, fixed_text, settings, template
 from support.start._imaging import (
     case_path, check_bids_root, ensure_docker_ready, intake_status, limits, preview, writable_paths,
 )
@@ -34,7 +34,14 @@ def cohort_plans(receipt, pairs, bids=None, *, selected_keys=None):
     keys = set(existing(pairs).read_text().splitlines()) if pairs else None
     if keys is None and selected_keys is not None:
         keys = set(selected_keys)
-    _, plans = binding.verified_plans(receipt, keys)
+    record, plans = inputs.verified_plans(receipt, keys)
+    if pairs and record.get('version') == inputs.VERSION:
+        if keys != {p['epi_key'] for p in [*record['plans'], *record['skipped']]}:
+            raise ValueError('Selected EPI keys differ from the existing preprocessing study.')
+    return check_cohort(plans, bids)
+
+
+def check_cohort(plans, bids):
     if not plans:
         raise ValueError('No verified pairs for imaging.')
     if bids is None and 'BIDS_ROOT' in plans[0]['epi']:
@@ -226,46 +233,54 @@ def publish_case(plan, folder, receipt, prep, *, cleanup_work=None):
                 print(f'Warning: work cleanup incomplete for {link.name}: {exc}', file=sys.stderr, flush=True)
 
 
-def preprocessing_inputs(args, prior):
-    bids = None if getattr(args, 'inferred_bids', False) else args.bids
-    if args.binding:
-        return existing(args.binding), bids
+def preprocessing_inputs(args, folder, prior, correction):
+    """A new run reads Step 3. A retry stays with the input list it started with."""
+    bids = args.bids
+    if args.binding or prior:
+        receipt = existing(args.binding or prior['receipt'])
+        if getattr(args, 'inferred_bids', False) and bids and not bids.is_symlink():
+            bids = None
+        if prior and (str(receipt) != prior['receipt'] or sha(receipt) != prior['sha256']):
+            raise ValueError('Input record differs from the existing preprocessing study.')
+        if prior and not args.pairs:
+            plans = cohort_plans(receipt, None, bids, selected_keys=prior['epi_keys'])
+        else:
+            plans = cohort_plans(receipt, args.pairs, bids)
+        return receipt, plans, None, {}
+    if not bids:
+        raise ValueError('Choose a Step 3 BIDS directory with --bids or an existing receipt with --binding.')
+    root = bids.expanduser().resolve()
+    if folder.is_relative_to(root) or root.is_relative_to(folder):
+        raise ValueError('Keep the Step 4B output folder separate from the Step 3 dataset.')
+    keys = set(existing(args.pairs).read_text().splitlines()) if args.pairs else None
+    record, files = inputs.step3_inputs(root, keys, correction)
+    plans = check_cohort(record['plans'], root) if record['plans'] else []
+    return folder / inputs.MANIFEST, plans, record, files
 
-    if prior:
-        # A managed link can be retargeted. A separate dataset alongside a pinned cohort is unrelated.
-        if args.bids and args.bids.is_symlink():
-            bids = args.bids
-        return existing(prior['receipt']), bids
-    folder = step_path(args.study, 'Step04A')
-    if not folder.exists():
-        folder = bids_state_dir(args.study)
-    candidates = list(folder.glob('*/07.binding-receipt.json'))
-    recorded = None if candidates else read_handoff(args.study)
-    if recorded:
-        action, root, receipt = recorded
-        if action != 'bind':
-            raise ValueError(f'Run Step 4A for {root} before preprocessing.')
-        if bids and bids.expanduser().resolve() != root:
-            raise ValueError('The requested BIDS directory does not match the active Step 4A binding.')
-        return receipt, root
 
-    default = folder / 'binding/07.binding-receipt.json'
-    if len(candidates) > 1:
-        raise ValueError('Multiple Step 4A bindings including a non-default receipt. Choose one with --binding.')
-    candidate = candidates[0] if candidates else default
-    receipt = existing(candidate)
-    record = binding.read_json(receipt)
-    if (receipt != candidate or not isinstance(record, dict)
-            or not record.get('inputs') or not record.get('outputs')
-            or Path(record['outputs']['plans']['path']).parent != receipt.parent):
-        kind = 'default' if candidate == default else 'non-default'
-        raise ValueError(f'Invalid {kind} Step 4A receipt. Check the evidence or choose another --binding.')
-    pairing = Path(record['inputs']['pairing_receipt']['path'])
-    if pairing != receipt.parent / 'records/pairs.json':
-        selection = step_path(args.study, 'Step01') / 'images/07.run-manifest.json'
-        if selection.exists() and pairing != selection.resolve():
-            raise ValueError('Step 4A binding belongs to another selection. Review and choose the intended --binding.')
-    return receipt, args.bids if receipt == default else bids
+def report_selection(args, record, plans, dry_run):
+    events = getattr(args, 'events', None)
+    if record is None:
+        return
+    skipped = record['skipped']
+    for item in skipped:
+        message = f"Skipping {item['epi_key']} · {item['reason']}"
+        if events and events.console:
+            events.emit('warning', message)
+        else:
+            print(message, file=sys.stderr)
+        if not dry_run:
+            args.errors.add(item['reason'], status='Skipped', subject=item['ptid'], epi=item['epi_image_id'],
+                            t1=item['t1_image_id'], session=item['session'], evidence=item['bold_json'])
+    syn = sum(plan['sdc'] == 'syn' for plan in plans)
+    missing = sum(not plan['phase_encoding_direction'] for plan in plans)
+    message = (f"Step 3 · {len(plans)} ready · {len(skipped)} skipped · "
+               f"SyN requested for {syn} · without correction {len(plans) - syn} "
+               f"({missing} without PhaseEncodingDirection)")
+    if events and events.console:
+        events.emit('check', message)
+    else:
+        print(message)
 
 
 def report_handoff(events, folder, plans, handoff):
@@ -286,19 +301,46 @@ def report_handoff(events, folder, plans, handoff):
 def preprocess(args, folder):
     dry_run = getattr(args, 'dry_run', False)
     prior = json.loads((folder / 'cohort.json').read_text()) if (folder / 'cohort.json').is_file() else {}
-    receipt, bids = preprocessing_inputs(args, prior)
+    config = folder / 'preprocessing.yaml'
+    previous = yaml.safe_load(config.read_text()) if config.exists() else {}
+    saved = folder / inputs.MANIFEST
+    if saved.is_symlink():
+        raise ValueError(f'Redirected Step 3 input record: {saved}')
+    recorded = read_json(saved) if saved.is_file() else {}
+    default = recorded.get('epi_correction', 'on')
+    correction = getattr(args, 'epi_correction', None) or previous.get('epi_correction', default)
+    if previous and correction != previous.get('epi_correction', 'on'):
+        raise ValueError('EPI correction differs from the existing run. Use the original setting.')
+    receipt, plans, record, files = preprocessing_inputs(args, folder, prior, correction)
     events = getattr(args, 'events', None)
     rich = events is not None and events.console is not None
-    if prior and not args.pairs:
-        plans = cohort_plans(receipt, None, bids, selected_keys=prior['epi_keys'])
-    else:
-        plans = cohort_plans(receipt, args.pairs, bids)
     if rich:
-        events.emit('start', 'Preprocess pairs', study=str(args.study), original=str(plans[0]['epi']['BIDS_ROOT']),
+        original = record['bids_root'] if record else plans[0]['epi']['BIDS_ROOT']
+        events.emit('start', 'Preprocess pairs', study=str(args.study), original=original,
                     destination=str(folder), batch_id=args.study.name, binding=str(receipt))
-        events.emit('check', f'✓ Step 4A binding verified · {len(plans):,} sessions')
-    cohort = dict(receipt=str(receipt), sha256=sha(receipt), epi_keys=[p['epi_key'] for p in plans])
-    if prior and prior != cohort:
+        if not record:
+            events.emit('check', f'✓ Recorded inputs verified · {len(plans):,} sessions')
+    if recorded and record and recorded != record:
+        raise ValueError('Step 3 inputs or EPI correction differ from the saved input list.')
+    if record and not dry_run:
+        directory = folder / inputs.IMAGE_DIR
+        if directory.resolve() != directory:
+            raise ValueError(f'Redirected Step 4B image directory: {directory}')
+        directory.mkdir(exist_ok=True)
+        for name, content in files.items():
+            path = directory / name
+            if path.is_symlink():
+                raise ValueError(f'Redirected Step 4B image record: {path}')
+            fixed_text(path, content)
+        inputs.image_records(folder, record)
+        settings(receipt, record)
+    report_selection(args, record, plans, dry_run)
+    if record and not plans:
+        if rich:
+            events.emit('plan' if dry_run else 'warning', 'All selected sessions skipped')
+        return
+    keys = [p['epi_key'] for p in plans]
+    if prior and prior['epi_keys'] != keys:
         raise ValueError('Bound cohort differs from the existing preprocessing study.')
     pending = pending_preprocessing(folder, plans)
     if (folder / 'preprocessed-pairs.json').is_file() or (not pending and prior):
@@ -311,8 +353,6 @@ def preprocess(args, folder):
         else:
             report_handoff(events, folder, plans, handoff)
         return
-    config = folder / 'preprocessing.yaml'
-    previous = yaml.safe_load(config.read_text()) if config.exists() else {}
     license_file = existing(args.license or previous.get('freesurfer_license') or args.study / 'license.txt')
     if not dry_run:
         if rich:
@@ -339,6 +379,8 @@ def preprocess(args, folder):
         return
     prep = batch['preprocessing_template']
     prep['freesurfer_license'] = str(license_file)
+    if not previous or 'epi_correction' in previous:
+        prep['epi_correction'] = correction
     if plans[0].get('session_scheme') == 'image_ids':
         prep['work_root'] = str(args.study / 'work')
     if config.exists():
@@ -349,7 +391,7 @@ def preprocess(args, folder):
         if gate.backend().image_record(prep['images'][stage])['resolved'] != expected:
             raise ValueError(f'Load the pinned {stage} image from the installation guide.')
     fixed_text(config, yaml.safe_dump(prep))
-    settings(folder / 'cohort.json', cohort)
+    settings(folder / 'cohort.json', dict(receipt=str(receipt), sha256=sha(receipt), epi_keys=keys))
     errors = getattr(args, 'errors', None)
 
     def worker(plan):

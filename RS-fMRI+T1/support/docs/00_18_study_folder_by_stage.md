@@ -113,14 +113,16 @@ $ADNI_WORK_DIR/Step04A_preparation/binding/
 ├── 03.file-audit.csv
 ├── 04.epi-execution-manifest.csv
 ├── 05.execution-plans.json
-├── 07.binding-receipt.json              # Input to preprocessing
+├── 07.binding-receipt.json              # Optional input with --binding
 └── metadata/
     └── preparation.json                 # Evidence for prepared sidecars
 ```
 
 <a id="stage-04b"></a>
 
-## 🟩 Step 4B · Preprocess each ready pair
+## 🟩 Step 4B · Preprocess Step 3 pairs
+
+Step 4B reads the Step 3 participant mappings and BOLD sidecars directly. The [preprocessing guide](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_00_preprocess.md#epi-correction) explains the slice timing checks and EPI correction setting.
 
 The participant report in `Step04B_preprocessing-fMRIPrep/derivatives/fmriprep/` links to the individual session reports. Step 4B retains the per-pair MRIQC results and validation records under `Step04B_preprocessing-fMRIPrep/cases/`.
 
@@ -128,6 +130,8 @@ The participant report in `Step04B_preprocessing-fMRIPrep/derivatives/fmriprep/`
 $ADNI_WORK_DIR/
 ├── work/fmriprep/
 └── Step04B_preprocessing-fMRIPrep/
+    ├── images/I901234.json              # One decision per selected BOLD image
+    ├── step3-inputs.json                # Scheduled pairs, skips and image record hashes
     ├── preprocessed-pairs.json
     └── derivatives/fmriprep/
         ├── dataset_description.json
@@ -171,6 +175,7 @@ $ADNI_WORK_DIR/
     └── cohort/
         ├── bids/sub-<id>/sub-<id>_mapping.json
         ├── metadata/archive-merge.json
+        ├── 03-imaging/images/I901234.json
         └── 03-imaging/merged-review.json
 ```
 

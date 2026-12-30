@@ -241,6 +241,43 @@ def test_multiple_visits_share_one_t1_and_restore_report_links(tmp_path):
     assert (link / 'test.txt').read_text() == '9999'
 
 
+def test_step4b_image_decisions_follow_each_participant_across_batches(tmp_path):
+    packages, originals = [], {}
+    for iid in ('200', '201'):
+        study = tmp_path / ('batch ' + iid)
+        original = study / STEP2_DIR
+        make_existing_original(tmp_path / ('fixture' + iid), original)
+        for path in original.glob('*/EPI/*'):
+            path.rename(path.with_name(path.name.replace('I200', 'I' + iid)))
+        bold, = original.glob('*/EPI/*.json')
+        meta = json.loads(bold.read_text())
+        del meta['SliceTiming']
+        meta['SeriesInstanceUID'] = '1.2.' + iid
+        bold.write_text(json.dumps(meta))
+        cli('🔴03-bids/code/02_00_prepare_bids.py', study)
+        cli('🔴04-preprocessing-fMRIPrep/b-preprocessing/code/03_00_preprocess.py', study)
+        name = f'I{iid}.json'
+        decision = study / 'Step04B_preprocessing-fMRIPrep/images' / name
+        originals[name] = decision.read_bytes()
+        package = tmp_path / ('zip' + iid)
+        archive('pack', study, '--output', package)
+        archive('verify', package)
+        with zipfile.ZipFile(package / '999_S_9999.zip') as z:
+            assert z.read('03-imaging/images/' + name) == originals[name]
+        packages.append(package)
+
+    merged = tmp_path / 'merged'
+    archive('merge', *packages, '--output', merged)
+    receipt = json.loads((merged / 'metadata/archive-merge.json').read_text())
+    for name, content in originals.items():
+        path = merged / '03-imaging/images' / name
+        assert path.read_bytes() == content
+        assert receipt['files'][path.relative_to(merged).as_posix()] == sha(path)
+    assert len(list((merged / '03-imaging/images').glob('*.json'))) == 2
+    decision.write_text('{}')
+    assert 'image record changed' in archive('pack', study, '--output', tmp_path / 'invalid', fail=True)
+
+
 def test_real_study_entrypoints_archive(tmp_path):
     study = tmp_path / 'study'
     study_inputs(study)

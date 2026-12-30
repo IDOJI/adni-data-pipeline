@@ -1,4 +1,4 @@
-"""Run intake, MRIQC and fMRIPrep for verified pairs."""
+"""Run intake, MRIQC and fMRIPrep on the BOLD–T1w pairs in Step 3."""
 from importlib import import_module
 from pathlib import Path
 import sys
@@ -20,9 +20,11 @@ def process(args):
 def main():
     cli = parser(__doc__, step='Step04B')
     cli.set_defaults(action='preprocess')
-    cli.add_argument('--binding', type=Path, help='Step 4A receipt (default: the only Step 4A binding)')
-    cli.add_argument('--bids', type=Path, help='Check the binding against this BIDS directory')
-    cli.add_argument('--pairs', type=Path, help='One verified EPI key per line')
+    cli.add_argument('--bids', type=Path, help='Step 3 BIDS directory (default: the only dataset in the study)')
+    cli.add_argument('--binding', type=Path, help='Use an existing Step 4A receipt explicitly')
+    cli.add_argument('--pairs', type=Path, help='One EPI key per line')
+    cli.add_argument('--epi-correction', choices=('on', 'off'),
+                     help='SyN distortion correction when PhaseEncodingDirection is present (default: on for new runs)')
     resource_options(cli).add_argument('--jobs', type=int, metavar='N', help='Run N pairs concurrently')
     cleanup = cli.add_mutually_exclusive_group()
     cleanup.add_argument('--cleanup-fmriprep-work', dest='cleanup_work', action='store_const', const='fmriprep',

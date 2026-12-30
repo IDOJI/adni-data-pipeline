@@ -1157,6 +1157,142 @@ def mayo_phase_row(iid, direction):
                 study_overallpass='1', series_comments='', study_comments='', fMRI_phase_direction=direction)
 
 
+def test_step4b_metadata_record_values():
+    from support.pipeline._preprocessing_inputs import recorded_value
+
+    assert recorded_value([0, 0.5]) == [0, 0.5]
+    assert recorded_value('j-') == 'j-'
+    for value in (float('nan'), float('inf'), -float('inf')):
+        assert recorded_value([0, value]) is None
+
+
+@pytest.mark.parametrize('option,expected', [([], ['syn', 'none']), (['--epi-correction', 'off'], ['none', 'none'])])
+def test_preprocess_step3_only(tmp_path, imaging, monkeypatch, capsys, option, expected):
+    import nibabel as nib
+    import numpy as np
+
+    study = tmp_path / 'study with spaces'
+    original = tmp_path / 'original'
+    make_existing_original(tmp_path, original)
+    bold, = original.glob('*/EPI/*.json')
+    meta = json.loads(bold.read_text())
+    meta.update(RepetitionTime=3., PercentPhaseFOV=100, SliceTiming=[i * .05 for i in range(56)])
+    for iid, missing in [('200', None), ('201', 'PhaseEncodingDirection'), ('202', 'SliceTiming')]:
+        path = bold.with_name(bold.name.replace('I200', 'I' + iid))
+        fields = dict(meta, SeriesInstanceUID='1.2.' + iid)
+        if missing:
+            del fields[missing]
+        path.write_text(json.dumps(fields))
+        image = nib.Nifti1Image(np.zeros((4, 4, 56, 160), dtype=np.float32), np.eye(4))
+        image.header.set_xyzt_units('mm', 'sec')
+        image.header.set_dim_info(slice=2)
+        image.header.set_zooms((1, 1, 3, 3))
+        nib.save(image, path.with_suffix('.nii.gz'))
+    study.mkdir()
+    dataset = study / STEP3_DIR
+    cli('🔴03-bids/code/02_00_prepare_bids.py', study, original, '--bids', dataset)
+    original.rename(tmp_path / 'offline')
+    baseline = {p: sha(p) for p in dataset.rglob('*') if p.is_file()}
+    (study / 'license.txt').touch()
+    entry = LAB / '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/03_00_preprocess.py'
+    folder = study / 'Step04B_preprocessing-fMRIPrep'
+    batch = imaging.template('local_batch.seeded.example.json')
+    images = dict(zip(batch['preprocessing_template']['images'].values(), batch['pinned_images'].values()))
+    monkeypatch.setattr(imaging, 'ensure_docker_ready', lambda: None)
+    monkeypatch.setattr(imaging, 'allocate_stage', lambda *a, **kw: dict(
+        memory_gib_per_job=8, cpus_per_job=2, concurrent_jobs=1))
+    backend = imaging.gate.backend()
+    monkeypatch.setattr(backend, 'image_record', lambda tag: dict(resolved=images[tag]))
+    monkeypatch.setattr(imaging.gate, 'backend', lambda: backend)
+    # Exercise the real acquisition checks without requiring a deployed Git revision or Docker.
+    monkeypatch.setitem(backend.intake.__globals__, 'inspect_protocol', lambda root: {'upstream_commit': 'synthetic'})
+    commands = []
+
+    def schedule(stage, root, plans, allocation, worker, **kwargs):
+        for plan in plans:
+            case = common.case_path(root, plan)
+            config = imaging.gate.prepare(root / 'step3-inputs.json', plan['epi_key'], case / 'pair',
+                                          root / 'preprocessing.yaml')
+            cfg = yaml.safe_load(config.read_text())
+            run, = cfg['runs']
+            assert run['phase'] == 'unknown'
+            assert sha(backend.paths_for(cfg, run)['bold_json']) == baseline[Path(plan['epi']['BIDS_JSON_PATH'])]
+            backend.intake(cfg)
+            eligible, decisions = common.intake_status(case, plan, run['session'])
+            assert eligible and read(decisions)[0]['strict_upstream_eligible'] == 'False'
+            commands.append(backend.command(cfg, 'fmriprep', run, batch['pinned_images']['fmriprep'])[0])
+
+    monkeypatch.setattr(imaging, 'run_jobs', schedule)
+    monkeypatch.setattr(imaging, 'verified_handoff', lambda folder: {'pairs': []})
+    monkeypatch.setattr(sys, 'argv', [str(entry), str(study), *option])
+    runpy.run_path(str(entry), run_name='__main__')
+    assert 'Missing SliceTiming' in capsys.readouterr().err
+    record = json.loads((folder / 'step3-inputs.json').read_text())
+    assert [p['epi_image_id'] for p in record['plans']] == ['200', '201']
+    assert [p['sdc'] for p in record['plans']] == expected
+    assert [p['epi_image_id'] for p in record['skipped']] == ['202']
+    images = folder / 'images'
+    assert {p.name: sha(p) for p in images.glob('*.json')} == record['image_records']
+    first, second, skipped = [json.loads((images / f'I{iid}.json').read_text()) for iid in (200, 201, 202)]
+    assert [first['sdc'], second['sdc']] == expected
+    assert first['batch_id'] == study.name and first['t1_image_id'] == '100'
+    assert first['slice_timing'] == meta['SliceTiming'] and first['phase_encoding_direction'] == 'j'
+    assert second['reason'] == ('EPI correction disabled' if option else 'Missing PhaseEncodingDirection')
+    assert skipped['decision'] == 'skipped' and skipped['reason'] == 'Missing SliceTiming'
+    assert skipped['sdc'] is None and skipped['slice_timing'] is None
+    assert not (folder / 'cases/I202').exists()
+    assert not (study / 'Step04A_preparation').exists()
+    assert all(sha(p) == digest for p, digest in baseline.items())
+    assert len(commands) == 2
+    for cmd, method in zip(commands, expected):
+        assert cmd[cmd.index('--ignore') + 1] == 'fieldmaps'
+        assert ('--use-syn-sdc' in cmd) == ('syn-sdc' in cmd) == (method == 'syn')
+    assert len(common.cohort_inputs(folder)[1]) == 2
+    assert common.phase_checks(folder, {folder: ('sub-999S9999', 'ses-EPII201T1I100')})[
+        'sub-999S9999', 'ses-EPII201T1I100'][2]['phase_qc_status'] == 'not_comparable'
+    config_path = folder / 'cases/I201/pair/verified-config.yaml'
+    config = yaml.safe_load(config_path.read_text())
+    config['runs'][0]['sdc'] = 'syn'
+    config_path.write_text(yaml.safe_dump(config))
+    with pytest.raises(ValueError, match='Runtime EPI correction differs'):
+        imaging.gate.dispatch(config_path, 'check')
+    opposite = 'on' if option else 'off'
+    monkeypatch.setattr(sys, 'argv', [str(entry), str(study), '--epi-correction', opposite, '--dry-run'])
+    with pytest.raises(SystemExit):
+        runpy.run_path(str(entry), run_name='__main__')
+    assert 'EPI correction differs' in capsys.readouterr().err
+    image = images / 'I201.json'
+    content = image.read_bytes()
+    image.write_text('{}')
+    with pytest.raises(ValueError, match='image record changed'):
+        common.cohort_inputs(folder)
+    image.write_bytes(content)
+    sidecar = Path(record['plans'][0]['epi']['BIDS_JSON_PATH'])
+    sidecar.write_text('{}')
+    with pytest.raises(ValueError, match='changed after binding'):
+        common.cohort_inputs(folder)
+
+
+def test_all_missing_slice_timing_skips_before_docker(tmp_path):
+    study = tmp_path / 'study'
+    original = study / STEP2_DIR
+    make_existing_original(tmp_path, original)
+    bold, = original.glob('*/EPI/*.json')
+    meta = json.loads(bold.read_text())
+    del meta['SliceTiming']
+    bold.write_text(json.dumps(meta))
+    cli('🔴03-bids/code/02_00_prepare_bids.py', study)
+    command = '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/03_00_preprocess.py'
+    folder = study / 'Step04B_preprocessing-fMRIPrep'
+    preview = cli(command, study / STEP3_DIR, '--dry-run')
+    assert 'Missing SliceTiming' in preview.stderr and not folder.exists()
+    result = cli(command, study)
+    assert '0 ready' in result.stdout and '1 skipped' in result.stdout
+    assert not (folder / 'cohort.json').exists() and not (folder / 'cases').exists()
+    assert json.loads((folder / 'step3-inputs.json').read_text())['skipped'][0]['reason'] == 'Missing SliceTiming'
+    assert json.loads((folder / 'images/I200.json').read_text())['decision'] == 'skipped'
+
+
 @pytest.mark.parametrize('invalid', [False, True])
 def test_only_epi_lacks_direction_no_preprocessing_plan(tmp_path, invalid):
     from openpyxl import load_workbook
@@ -1251,7 +1387,7 @@ def test_bind_reports_unsigned_epi_and_restores_matched_mayo_direction(tmp_path,
     published = json.loads(bold.read_text())
     assert published == {**expected, 'PhaseEncodingDirection': 'j'}
     assert json.loads(effective.read_text()) == {**expected, 'PhaseEncodingDirection': 'j'}
-    assert imaging.binding.verify_plan(study / '02-bids/binding/07.binding-receipt.json', plans[0]['epi_key']) == plans[0]
+    assert imaging.inputs.verify_plan(study / '02-bids/binding/07.binding-receipt.json', plans[0]['epi_key']) == plans[0]
     from openpyxl import load_workbook
     sheet = load_workbook(study / 'metadata/pipeline_errors.xlsx')['Errors']
     headers, *rows = sheet.values
@@ -1410,10 +1546,11 @@ def test_revised_bids_and_binding_follow_the_study(tmp_path, imaging, monkeypatc
     assert not (study / '02-bids/current.json').exists()
     local = study / '02-bids/revised-binding'
     cli(prepare, study, '--bids', dataset, '--binding-dir', local)
-    assert '--binding' in preview(success=False)
+    # A new Step 4B run uses Step 3 even when there are multiple previous bindings.
+    preview()
     default.rename(default.with_suffix('.saved'))
     preview('--binding', local / receipt.name)
-    assert seen == [1, 1, 1, 1]
+    assert seen == [1, 1, 1, 1, 1]
     assert not (study / '03-imaging').exists()
     plan, = imaging.cohort_plans(receipt, None)
     folder = study / '03-imaging'
@@ -1422,8 +1559,8 @@ def test_revised_bids_and_binding_follow_the_study(tmp_path, imaging, monkeypatc
     preview()
     assert 'differs' in preview('--binding', local / receipt.name, success=False)
     Path(plan['epi']['BIDS_JSON_PATH']).write_text('{}')
-    assert 'Verified source BIDS changed after binding' in preview(success=False)
-    assert seen == [1, 1, 1, 1, 1]
+    assert 'inputs evidence fingerprint changed' in preview(success=False)
+    assert seen == [1, 1, 1, 1, 1, 1]
     assert not (folder / 'preprocessing.yaml').exists()
 
 

@@ -155,7 +155,7 @@ The image JSON holds acquisition metadata, including the series UID when availab
 
 ## 🟩 Next
 
-[Step 4A](../🔴04-preprocessing-fMRIPrep/a-preparation/README.md)
+[Step 4A](../🔴04-preprocessing-fMRIPrep/a-preparation/README.md) (optional metadata recovery) · [Step 4B](../🔴04-preprocessing-fMRIPrep/b-preprocessing/README.md) (direct preprocessing)
 
 # 🟥 References
 

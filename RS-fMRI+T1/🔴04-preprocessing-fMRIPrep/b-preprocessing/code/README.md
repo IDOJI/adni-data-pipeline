@@ -2,7 +2,7 @@
 
 | Origin<br>🟢 statMIND<br>🟡 Project | Script | Use | Role |
 |:---:|---|---|---|
-| 🟡 | [03_00_preprocess.py](03_00_preprocess.py) | **Default** · entry point | [Run MRIQC and fMRIPrep on verified BOLD–T1w pairs.](#script-03-00) |
+| 🟡 | [03_00_preprocess.py](03_00_preprocess.py) | **Default** · entry point | [Run MRIQC and fMRIPrep on Step 3 BOLD–T1w pairs.](#script-03-00) |
 | 🟡 | [_03_01_imaging.py](sessionwise_preprocessing/_03_01_imaging.py) | **Default** | [Schedule verified pairs and publish Step 4B outputs.](#script-03-01) |
 | 🟡 | [_02_21_prepare_pair.py](bids_identity/_02_21_prepare_pair.py) | **Default** · Pair preparation | [Prepare one isolated pair.](#script-02-21) |
 | 🟡 | [_02_22_prepare_seeded_pair.py](bids_identity/_02_22_prepare_seeded_pair.py) | **Default** · Pair preparation | [Apply fixed-seed settings.](#script-02-22) |
@@ -47,7 +47,7 @@
 
 ## 🟩 [03_00_preprocess.py](03_00_preprocess.py)
 
-Binding and BIDS → Native derivatives and handoff.
+Read the Step 3 participant mappings and select EPI correction per session. Use `--binding` to select an existing Step 4A receipt explicitly.
 
 <a id="script-03-01"></a>
 
@@ -59,7 +59,7 @@ Run intake, MRIQC and fMRIPrep for each eligible pair. Verify the outputs and wr
 
 ## 🟩 [_02_21_prepare_pair.py](bids_identity/_02_21_prepare_pair.py)
 
-Recheck the binding plan and stage the verified BOLD and T1w files with their prepared sidecars in a private BIDS folder.
+Copy one BOLD and T1w pair with its original sidecar bytes into a private BIDS folder.
 
 <a id="script-02-22"></a>
 

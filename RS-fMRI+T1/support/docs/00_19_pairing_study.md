@@ -116,6 +116,7 @@ for arm in reference alternative
 do
   study="$EXP/pilot/$arm"
   python 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/03_00_preprocess.py "$study" \
+    --binding "$study/Step04A_preparation/binding/07.binding-receipt.json" \
     --pairs "$EXP/inputs/matched_keys.txt" --license "$LICENSE_FILE" --jobs 1 --dry-run
 done
 ```

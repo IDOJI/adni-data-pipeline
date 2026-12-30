@@ -5,7 +5,7 @@ from pathlib import Path
 import json
 
 from support.start._step_paths import step_path
-from support.pipeline._shared import proof_files, sha
+from support.pipeline._shared import proof_files, read_json, sha
 from support.pipeline import _scan_contract as _selection_identity
 image_id = _selection_identity.image_id
 scan_date = _selection_identity.scan_date
@@ -18,8 +18,10 @@ def study_selection(study):
         receipt = Path(record['receipt'])
         if sha(receipt) != record['sha256']:
             raise ValueError('The cohort binding receipt changed')
-        bound = proof_files(receipt)
-        return Path(bound['inputs']['pairing_receipt']['path'])
+        from support.pipeline._preprocessing_inputs import VERSION
+        if read_json(receipt).get('version') != VERSION:
+            bound = proof_files(receipt)
+            return Path(bound['inputs']['pairing_receipt']['path'])
     return step_path(study, 'Step01') / 'images/07.run-manifest.json'
 
 
@@ -36,6 +38,15 @@ def session_index(study, sessions):
     if (not (study / 'metadata/bids_session_mapping.tsv').exists()
             and not any(s.removeprefix('ses-').startswith('EPII') for s in sessions)):
         return None  # Historical analysis archives can be read independently.
+    cohort = step_path(study, 'Step04B') / 'cohort.json'
+    if cohort.is_file():
+        from support.pipeline._preprocessing_inputs import VERSION
+        from support.start._imaging import cohort_inputs
+        if read_json(read_json(cohort)['receipt']).get('version') == VERSION:
+            _, plans = cohort_inputs(cohort.parent)
+            return {('sub-' + p['subject'], 'ses-' + p['session']): dict(
+                subject_id=p['ptid'], epi_image_id='I' + p['epi_image_id'], t1_image_id='I' + p['t1_image_id'],
+                epi_date=p['date'], t1_date=p['t1_date']) for p in plans}
     receipt = study_selection(study)
     if not receipt.is_file():
         return None

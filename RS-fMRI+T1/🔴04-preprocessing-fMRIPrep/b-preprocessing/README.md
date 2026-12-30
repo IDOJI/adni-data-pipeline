@@ -2,21 +2,32 @@
 
 ## 🟩 Purpose
 
-Run MRIQC and fMRIPrep on BOLD–T1w pairs marked ready in Step 4A to produce quality measures, preprocessed images and confounds.
+Run MRIQC and fMRIPrep on Step 3 BOLD–T1w pairs with usable slice timing to produce quality measures, preprocessed images and confounds.
 
 ## 🟩 Input
 
-[Step 4A binding receipt and verified inputs](docs/03_00_preprocess.md#input-paths), [FreeSurfer license](../../🔴00-installation/docs/step4b_freesurfer.md) at `$ADNI_WORK_DIR/license.txt` and the [MRIQC and fMRIPrep images](../../🔴00-installation/docs/step4b_mriqc_fmriprep.md). Both tools use the TemplateFlow defaults in their own images.
+Use the [Step 3 BIDS dataset](../../🔴03-bids/README.md#output) with its participant mappings, NIfTI images and JSON sidecars. Step 4B reads the recorded values as they are. Step 4A is optional and runs separately if you choose to recover missing metadata.
+
+Keep the [FreeSurfer license](../../🔴00-installation/docs/step4b_freesurfer.md) at `$ADNI_WORK_DIR/license.txt` and install the [MRIQC and fMRIPrep images](../../🔴00-installation/docs/step4b_mriqc_fmriprep.md).
 
 <a id="run"></a>
 
 ## 🟩 Run
 
 - `REPO` — The full path to the `adni-data-pipeline/` repository from Step 0.
-- `ADNI_WORK_DIR` — The full path to the study folder used in Step 4A. Keep the BIDS dataset and Step 4A records in place.
+- `ADNI_WORK_DIR` — The study folder containing `Step03_BIDS/`. For multiple datasets, append `--bids "$ADNI_WORK_DIR/Step03_BIDS"` with the folder you want to use.
 - `STEP_NAME` — The folder name for MRIQC and fMRIPrep results. Use `Step04B_preprocessing-fMRIPrep` by default and keep the same name for retries.
 
-### 🟨 Keep temporary files (default)
+### 🟨 Choose EPI distortion correction
+
+Step 4B skips the entire pair before MRIQC if BOLD `SliceTiming` is missing, empty or invalid. For the remaining pairs, choose the [SyN correction setting](docs/03_00_preprocess.md#epi-correction).
+
+| Option | With valid `PhaseEncodingDirection` | Without `PhaseEncodingDirection` |
+|---|---|---|
+| `--epi-correction on` (default) | Request SyN correction | Skip correction and continue preprocessing |
+| `--epi-correction off` | Skip correction | Skip correction |
+
+Append `--dry-run` to preview the counts before starting jobs.
 
 ```sh
 REPO="/path/to/adni-data-pipeline"
@@ -48,7 +59,9 @@ STEP_NAME="Step04B_preprocessing-fMRIPrep"
 
 ## 🟩 Output
 
-Compare `pairs` in [`Step04B_preprocessing-fMRIPrep/preprocessed-pairs.json`](docs/03_00_preprocess.md#pair-archives) with the selected `PREPROCESSING_READY` sessions. Check alignment and masks in the reports under `Step04B_preprocessing-fMRIPrep/derivatives/fmriprep/`.
+Open `Step04B_preprocessing-fMRIPrep/images/I901234.json` for BOLD image I901234. Each [image record](docs/03_00_preprocess.md#epi-correction) lists its batch, paired T1w, timing, phase-encoding direction and correction decision. Skipped images have their own records even when every session is skipped.
+
+Compare the published `pairs` in [`preprocessed-pairs.json`](docs/03_00_preprocess.md#pair-archives) with the planned sessions. Check the correction method, alignment and masks in the reports under `Step04B_preprocessing-fMRIPrep/derivatives/fmriprep/`.
 
 ## 🟩 Next
 

@@ -138,18 +138,25 @@ def intake_status(case, plan, session):
     rows = read(path, ('sub', 'ses', 'strict_upstream_eligible'))
     if len(rows) != 1 or (rows[0]['sub'], rows[0]['ses']) != ('sub-' + plan['subject'], 'ses-' + session):
         raise ValueError(f'Intake identity mismatch: {path}')
-    eligible = rows[0]['strict_upstream_eligible'].lower()
+    eligible = rows[0].get('preprocessing_eligible', rows[0]['strict_upstream_eligible']).lower()
     if eligible not in ('true', 'false'):
         raise ValueError(f'Invalid intake decision: {path}')
     return eligible == 'true', path
 
 
 def cohort_inputs(folder):
+    from support.pipeline import _preprocessing_inputs as inputs
+
     cohort = json.loads(existing(folder / 'cohort.json').read_text())
     receipt = existing(cohort['receipt'])
     if sha(receipt) != cohort['sha256']:
         raise ValueError('Preprocessing binding receipt changed.')
     proof = read_json(receipt)
+    if proof.get('version') == inputs.VERSION:
+        _, plans = inputs.verified_plans(receipt)
+        if [plan['epi_key'] for plan in plans] != cohort['epi_keys']:
+            raise ValueError('Preprocessing cohort differs from the Step 3 input list.')
+        return receipt, plans
     for name, item in proof.get('inputs', {}).items():
         if name.startswith(('original_json_', 'prepared_json_', 'step2_json_', 'archived_json_', 'dicom_', 'preparation_')):
             path = Path(item['path'])
@@ -189,6 +196,7 @@ def phase_checks(folder, identities):
     """Read the original Step 4A binding for the published subset of the Step 4B cohort."""
     from support.pipeline._scan_contract import EVIDENCE
     from support.pipeline import _bound_plans as binding
+    from support.pipeline import _preprocessing_inputs as preprocessing
     from support.pipeline._phase_evidence import compare_directions
 
     if not (folder / 'cohort.json').is_file():
@@ -200,6 +208,9 @@ def phase_checks(folder, identities):
     plans = [p for p in plans if ('sub-' + p['subject'], 'ses-' + p['session']) in wanted]
     if len(plans) != len(wanted):
         raise ValueError('Published sessions differ from the bound phase QC cohort.')
+    record = read_json(receipt)
+    if record.get('version') == preprocessing.VERSION:
+        return compare_directions(plans, record, {})
     inputs = binding.proof_files(receipt)['inputs']
     proof = binding.proof_files(inputs['pairing_receipt']['path'])
     repairs = {}

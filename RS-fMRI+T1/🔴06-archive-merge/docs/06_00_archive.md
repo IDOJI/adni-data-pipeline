@@ -32,7 +32,7 @@ Pass the study folder to pack the BIDS dataset and downstream results. A complet
 - **One `cohort_metadata.zip` per batch** keeps batch configuration and QC evidence. Each participant ZIP holds the participant’s BIDS mapping and any available original JSON files.
 - **Keep `archive-index.json`, `batch_metadata.json` and `processing_master.xlsx`** with all ZIPs. The index verifies the set. The batch record stores software versions, processing settings, seeds, atlases and dates when available. The workbook includes held and failed participants.
 
-The participant mapping records sessions, IDs, relative original and BIDS stems, hashes and BatchID. Resume unfinished work in the original study.
+The participant mapping records sessions, IDs, relative original and BIDS stems, hashes and BatchID. Each participant ZIP also includes the [Step 4B decisions](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_00_preprocess.md#epi-correction) for its BOLD images under `03-imaging/images/`, including skipped images. Resume unfinished work in the original study.
 
 ## 🟩 Verify before and after transfer
 
@@ -69,5 +69,7 @@ For two independent machines use
 The command rechecks the complete set before writing the cohort. It combines sessions by participant and the EPI–T1w Image ID pair. Different EPI scans on the same date remain distinct. Identical visits appear once, with both batch records retained. A conflicting pairing, file hash, processing policy or shared path stops the merge.
 
 Compare the restored `original/<PTID>/`, `bids/sub-…/` and `derivatives/` files with the source before deleting working files. Batch records are under `archive-records/`. Output directories must be new.
+
+Look up a BOLD image across batches by opening `03-imaging/images/I901234.json` in the merged cohort. The file retains its original batch ID and correction decision. The merge checks these files against the participant mapping and BOLD JSON and records their hashes in `metadata/archive-merge.json`. A conflicting record for the same Image ID stops the merge.
 
 For complete current Image ID study sets, check for `pending_review` in `metadata/archive-merge.json`. Set `ADNI_WORK_DIR="$COHORT_DIR"` and run [Step 7](../../🔴07-quality-control/README.md#run) starting at `iqms`. The combined review uses the source execution evidence and phase check recorded at packing. New archive sets carry merged age and source QC evidence; older archives require reviewed `--scan-links` and `--source-qc` as needed. Place private `DXSUM.csv`, `PTDEMOG.csv` and reviewed slice-timing absence evidence in the merged study root before clinical review. Historical runtimes, incomplete sets and individual ZIP imports are marked `storage_only`. They do not receive new execution receipts. Step 8 exports only runs with final imaging inclusion and clinical eligibility.
