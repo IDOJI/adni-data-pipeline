@@ -127,7 +127,8 @@ def test_duplicate_visit_coalesces_and_conflicting_t1_fails(tmp_path, monkeypatc
     two = json.loads((second / rel_member).read_text())
     visit = one['Sessions'][0]
     visit.update(BatchID='first', T1={'ImageID': '800', 'StudyDate': '2020-01-02'})
-    copied = dict(visit, BatchID='second')
+    visit['Source'] = dict(Step2Root='Step02', SelectionReceipt='/first/selection.json', SelectionSHA256='a' * 64)
+    copied = dict(visit, BatchID='second', Source=dict(visit['Source'], Step2Root='Nifti', SelectionReceipt='/second/selection.json'))
     two['Sessions'].append(copied)
     (first / rel_member).write_text(json.dumps(one))
     (second / rel_member).write_text(json.dumps(two))

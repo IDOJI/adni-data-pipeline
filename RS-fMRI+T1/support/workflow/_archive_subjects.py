@@ -36,7 +36,7 @@ def validate_archive_participant(data, participant, batch, hashes):
         interval = date.fromisoformat(row['t1_date']) - date.fromisoformat(row['epi_date'])
         require(row.get('interval_days', '') in ('', str(interval.days)), f'Acquisition interval conflict: {ses}')
     actual_bids = {name for name in hashes if name.startswith(f'bids/{sub}/')
-                   and name.endswith(('.nii.gz', '.nii', '.json'))}
+                   and name != f'bids/{sub}/{sub}_mapping.json' and name.endswith(('.nii.gz', '.nii', '.json'))}
     require(actual_bids == expected_bids, 'Unexpected BIDS images or sidecars in participant ZIP.')
     for name in hashes:
         parts = Path(name).parts

@@ -38,7 +38,9 @@ def study_bids(study):
     """Use a single BIDS dataset, including one with a custom Step 3 folder name."""
     candidates = [path for path in study.iterdir() if not path.name.startswith('.')
                   and (path / 'dataset_description.json').is_file()
-                  and (path.name in (*STEP3_DIRS, 'bids') or any(path.glob('sub-*/sub-*_mapping.json')))]
+                  and (path.name in (*STEP3_DIRS, 'bids')
+                       or (path / 'sourcedata/conversion/conversion.json').is_file()
+                       or any(path.glob('sub-*/sub-*_mapping.json')))]
     if len(candidates) > 1:
         raise ValueError('Multiple BIDS datasets found. Choose one with --bids.')
     if candidates:

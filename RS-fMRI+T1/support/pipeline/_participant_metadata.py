@@ -35,6 +35,14 @@ def is_mapping(path):
             or (folder.startswith('sub-') and name == f'{folder}_mapping.json'))
 
 
+def session_identity(session):
+    """Compare visits across batches while retaining selection and scan hashes."""
+    identity = {key: value for key, value in session.items() if key != 'BatchID'}
+    if 'Source' in session:
+        identity['Source'] = {'SelectionSHA256': session['Source']['SelectionSHA256']}
+    return identity
+
+
 def paired_metadata(raw, row, matched_id):
     """Add the counterpart for this session to a fresh copy of the converter fields."""
     meta = bids_metadata(raw, row)

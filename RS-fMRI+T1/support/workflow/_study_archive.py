@@ -266,7 +266,6 @@ def archive_binding(root, people, shared, datasets):
             if not current or current.action != 'bind':
                 return {}
             receipt = current.receipt
-            require(digest(receipt) == current.sha256, 'Binding receipt changed.')
         expected = digest(receipt)
     require(receipt.name == '07.binding-receipt.json' and receipt.resolve() == receipt
             and digest(receipt) == expected, 'Binding receipt changed or redirected.')

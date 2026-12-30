@@ -3,7 +3,7 @@ from collections import defaultdict
 from pathlib import Path
 import json
 
-from support.pipeline._participant_metadata import is_mapping, validate_participant
+from support.pipeline._participant_metadata import is_mapping, session_identity, validate_participant
 from support.pipeline._scan_contract import image_id, scan_date, selected_rows, pair_mapping
 from support.pipeline._session_mapping import study_selection, mapped_scan
 from support.pipeline._shared import finish, read, sha, snapshot, unchanged, verify_bundle
@@ -90,7 +90,7 @@ def merged_inputs(study, folder, *, need_age=True, need_qc=True):
                 identity = (data['SubjectID'], image_id(fmri['ImageID']), scan_date(fmri['StudyDate']))
                 if approved['subject_id'] != identity[0]:
                     raise ValueError('Conflicting batch membership for clinical scan.')
-                session = {key: value for key, value in item.items() if key != 'BatchID'}
+                session = session_identity(item)
                 if pair in seen_pairs and seen_pairs[pair] != session:
                     raise ValueError('Conflicting batch membership for clinical scan.')
                 seen_pairs[pair] = session
