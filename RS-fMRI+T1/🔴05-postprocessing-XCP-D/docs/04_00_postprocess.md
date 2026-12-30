@@ -58,7 +58,9 @@ Use these limits independently or together for a new run. Each limit applies to 
 - `--max-memory-gib 32` limits the total memory budget to 32 GiB.
 - `--max-jobs 2` lets the scheduler run up to two jobs concurrently.
 
-The scheduler divides the available CPU budget among planned workers, reserves memory headroom and rechecks CPU, memory and free space before admitting another job. Each process uses one computational thread under the fixed-seed profile.
+For a new run, leave `--max-cpus` and `--max-memory-gib` commented to share the available CPUs and RAM across XCP-D jobs. The scheduler respects host, Docker, cgroup and Slurm limits, reserves 25% of memory for overhead and accounts for other workloads. It rechecks CPU, memory and disk space before starting each job.
+
+For example, with 32 CPUs, 96 GiB of RAM and two pending pairs, the scheduler can allocate 16 CPUs and 36 GiB per container. The first pair runs alone to measure resource use. Retries reuse the saved per-job allocation. Each process uses one computational thread under the fixed-seed profile.
 
 ## Preview the run
 
