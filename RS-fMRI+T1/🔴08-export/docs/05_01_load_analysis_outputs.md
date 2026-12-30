@@ -12,7 +12,7 @@ The files retain their original Step 3 bytes. Step 4A corrections and processed 
 
 ## Choose a table format
 
-TSV is the default. For [Parquet](../../🔴00-installation/docs/step8_pyarrow.md) or [RDS](../../🔴00-installation/docs/step8_rds.md), add `--format parquet` or `--format rds`. Use a PyArrow release compatible with your NumPy version.
+TSV is the default. For `--format parquet`, install [PyArrow](../../🔴00-installation/docs/step8_pyarrow.md). For `--format rds`, reuse [Rscript from Step 7](../../🔴00-installation/docs/step7_r.md). Step 8 uses base R to write and verify `analysis.rds`.
 
 Each bundle lives under `Step08_export/analysis/<config-id>/<format>/<participant>/<pair>/`. Rerunning the command verifies the existing bundle. Changed sources or files stop the export and leave the bundle intact.
 

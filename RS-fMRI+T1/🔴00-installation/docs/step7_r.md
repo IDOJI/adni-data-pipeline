@@ -2,7 +2,7 @@
 
 ## 🟩 Install R
 
-Install R for cohort MRIQC flags. The same `Rscript` executable handles [RDS exports](step8_rds.md).
+Install R for cohort MRIQC flags. [Step 8 RDS exports](../../🔴08-export/docs/05_01_load_analysis_outputs.md#choose-a-table-format) use the same `Rscript` executable.
 
 - macOS — use the [CRAN installer](https://cran.r-project.org/bin/macosx/) for your processor.
 - Ubuntu or Debian — run `sudo apt update && sudo apt install r-base r-base-dev` in the study terminal.

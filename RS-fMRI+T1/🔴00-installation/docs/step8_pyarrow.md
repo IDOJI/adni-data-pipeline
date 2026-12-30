@@ -13,4 +13,4 @@ For an environment created with uv, use `uv pip install --python .venv/bin/pytho
 
 ## 🟩 Choose an export format
 
-Check for `20.0.0` before using [Parquet export](../../🔴08-export/docs/05_01_load_analysis_outputs.md). TSV and BIDS use the shared Python environment. For RDS, see [Rscript](step8_rds.md).
+Check for `20.0.0` before using [Parquet export](../../🔴08-export/docs/05_01_load_analysis_outputs.md). TSV and BIDS use the shared Python environment. For RDS, reuse [Rscript from Step 7](step7_r.md).
