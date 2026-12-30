@@ -641,10 +641,21 @@ def test_docs_folder_indexes_cover_every_guide():
             continue
         page = index.read_text()
         stage = folder.parent.relative_to(ROOT).as_posix()
-        if stage in ALL_STAGES:
-            assert f'[Run Step {STEP_LABELS[stage]}](../README.md#run)' in page and '[Scripts](../code/)' in page
         assert '\n## ' in page and '\n|' not in page, index
-        tasks = re.findall(r'^- \[([^\]]+)\]\(([^)]+)\)$', page, re.MULTILINE)
+        if stage == '🔴03-bids':
+            title, *sections = page.strip().split('\n\n## 🟩 ')
+            assert title == '# 🟥 Step 3 · BIDS guides'
+            tasks = []
+            for section in sections:
+                link, description = section.split('\n\n')
+                assert re.fullmatch(r'[^\n]+\.', description)
+                task = re.fullmatch(r'\[([^\]]+)\]\(([^)]+)\)', link)
+                assert task, link
+                tasks.append(task.groups())
+        else:
+            if stage in ALL_STAGES:
+                assert f'[Run Step {STEP_LABELS[stage]}](../README.md#run)' in page and '[Scripts](../code/)' in page
+            tasks = re.findall(r'^- \[([^\]]+)\]\(([^)]+)\)$', page, re.MULTILINE)
         assert all('.md' not in label for label, _ in tasks), index
         assert sorted(folder / name for _, name in tasks) == sorted(guides), index
 

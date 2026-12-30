@@ -44,7 +44,7 @@ This reference includes manual portal tasks, optional analyses and historical me
 | 3 | Inventory downloaded DICOMs | Inventory CSV and subject list | [DICOM inventory](../../🔴02-dicom-to-nifti/docs/02_02_download_images.md#inventory-a-batch) |
 | 3.A | Check source QC, NFQ and image identity | image_qc.tsv | [Source QC](../../🔴01-selection/docs/01_02_check_source_quality.md) |
 | 3.B | Select unique QC-qualified EPI–T1 pairs using both acquisition dates | Approved pairs, Image ID session mapping, deduplicated download list and held candidates | [Scan selection](../../🔴01-selection/docs/01_03_pair_epi_t1w.md) |
-| 4 | Convert DICOM to NIfTI/JSON and copy the pairs into BIDS sessions. | BIDS dataset and path mapping | [Step 2 · Convert DICOM](../../🔴02-dicom-to-nifti/docs/02_00_convert_dicom.md) · [Step 3 · Build BIDS](../../🔴03-bids/docs/02_00_prepare_bids.md) |
+| 4 | Convert DICOM to NIfTI/JSON and copy the pairs into BIDS sessions. | BIDS dataset and path mapping | [Step 2 · Convert DICOM](../../🔴02-dicom-to-nifti/docs/02_00_convert_dicom.md) · [Step 3 · Build BIDS](../../🔴03-bids/README.md) |
 | 4.B | Fill verified Philips SliceTiming | Prepared sidecars and repair evidence | [Philips slice timing](../../🔴04-preprocessing-fMRIPrep/a-preparation/docs/02_05_restore_philips_slice_timing.md) |
 | 5 · historical | Clinica conversion review retained for reference | Historical mastersheet and conversion heuristics | [Archived Clinica conversion review](../../legacy/clinica/docs/02_06_review_clinica_conversion.md) |
 | 5.C | Audit source eligibility and generate session lists | Subject/session CSVs | [Handoff audit](../../🔴04-preprocessing-fMRIPrep/a-preparation/docs/02_07_validate_session_lists.md) |

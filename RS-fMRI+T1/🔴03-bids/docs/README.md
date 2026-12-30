@@ -1,7 +1,13 @@
 # 🟥 Step 3 · BIDS guides
 
-[Run Step 3](../README.md#run) · [Scripts](../code/)
+## 🟩 [EPI–T1w pairing rules](02_00_prepare_bids.md)
 
-## 🟩 Organize participant NIfTI files
+See how Step 3 pairs scans by acquisition date and when it stops because a match is ambiguous.
 
-- [Choose the input folder, review pairing rules and set the BIDS destination](02_00_prepare_bids.md)
+## 🟩 [Restore the original files](02_01_restore_originals.md)
+
+Use the participant’s mapping to recover a missing Step 2 image or its original JSON file.
+
+## 🟩 [Change the BIDS output folder](02_02_change_bids_destination.md)
+
+Run Step 3 again with the same input files and a new output folder.
