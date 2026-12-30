@@ -21,11 +21,11 @@ The default output is `$ADNI_WORK_DIR/Step02/`. Step 2 records the actual output
 Step02/
 └── 123_S_4567/
     ├── EPI/
-    │   ├── 123_S_4567_EPI_2020-01-01_I801.nii.gz
-    │   └── 123_S_4567_EPI_2020-01-01_I801.json
+    │   ├── 123_S_4567_EPI_2020-01-01_I801449.nii.gz
+    │   └── 123_S_4567_EPI_2020-01-01_I801449.json
     └── T1/
-        ├── 123_S_4567_T1_2020-01-04_I902.nii.gz
-        └── 123_S_4567_T1_2020-01-04_I902.json
+        ├── 123_S_4567_T1_2020-01-04_I902451.nii.gz
+        └── 123_S_4567_T1_2020-01-04_I902451.json
 ```
 
 ## Check the conversion before continuing

@@ -12,6 +12,6 @@ In `Step01/images/`, look up the EPI Image ID in `03.epi-t1-candidates.csv`. Eac
 
 ## Read the session mapping
 
-In `metadata/bids_session_mapping.tsv`, `ses-EPII801T1I902` identifies EPI I801 and T1w I902. For the synthetic scans on January 1 and January 4, `interval_days` is 3. It is zero for same-day pairs and negative when T1w comes first. The original visit labels remain separate.
+In `metadata/bids_session_mapping.tsv`, `ses-EPII801449T1I902451` identifies EPI I801449 and T1w I902451. For the synthetic scans on January 1 and January 4, `interval_days` is 3. It is zero for same-day pairs and negative when T1w comes first. The original visit labels remain separate.
 
 [ADNI visit codes](https://adni.loni.usc.edu/support/experts-knowledge-base/question/?QID=2126) · [T1w selection](https://adni.loni.usc.edu/support/experts-knowledge-base/question/?QID=434) · [Pairing evidence](../../support/docs/00_09_stage_evidence.md#stage-3-b)
