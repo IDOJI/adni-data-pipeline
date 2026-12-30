@@ -1,6 +1,6 @@
 # Evidence for the volume pilot
 
-The October 28, 2026 review found a direct ADNI3/ADNI4 analysis using GRETNA. It did not confirm a paper documenting fMRIPrep use in an actual ADNI4 cohort. The [volume-only aCompCor pilot](03_07_volume_profile_methods.md) adapts methods from earlier studies. These findings do not establish the validity of the separate 36P/LINC workflow.
+The October 28, 2026 review identified ADNI4 analysis with GRETNA. ADNI4 fMRIPrep use remained unconfirmed. The [aCompCor pilot](03_07_volume_profile_methods.md) and 36P/LINC workflow require separate validation.
 
 ## Compare the ADNI studies
 
@@ -12,7 +12,7 @@ The October 28, 2026 review found a direct ADNI3/ADNI4 analysis using GRETNA. It
 | [Billaud & Yu (2025)](https://direct.mit.edu/netn/article-pdf/doi/10.1162/netn_a_00461/2513016/netn_a_00461.pdf), Network Neuroscience, DOI 10.1162/netn_a_00461 | ADNI3. *Structure–function coupling using fixel-based analysis and functional magnetic resonance imaging in Alzheimer’s disease and mild cognitive impairment*. fMRIPrep 20.2.5, AFNI slice timing, MCFLIRT, FreeSurfer bbregister with nine degrees of freedom and MNI transformation. Nilearn modeled six motion parameters, WM/CSF/global signal, derivatives and cosines. | Used global signal regression, 5 mm smoothing and 0.1 Hz low-pass. Excluded runs when over 20% of volumes had relative RMS above 0.25. The pilot uses Power FD. |
 | [Arani et al. (2024)](https://alz-journals.onlinelibrary.wiley.com/doi/full/10.1002/alz.14162), DOI 10.1002/alz.14162 | *Design and validation of the ADNI MR protocol*. Basic BOLD TR 1.5 s, advanced 0.6 s and legacy scanners 3 s. Duration fell from 10 minutes in ADNI3 to five minutes in ADNI4. | Check TR and duration against each sidecar and NIfTI. Acquisition specifications alone cannot validate cohort processing. |
 
-The [Rutherford preprint](https://pubmed.ncbi.nlm.nih.gov/42926671/), *A Pipeline for ADNI Resting-State Functional MRI Processing and Quality Control*, describes the [source workflow](03_12_script_reference.md#script-origins). Find its example settings and final QC instructions in `config/config_adni.yaml` and `s8_final_qc/README.md` in the original repository.
+[Rutherford preprint](https://pubmed.ncbi.nlm.nih.gov/42926671/) · [Source workflow](03_12_script_reference.md#script-origins) · Example settings in `config/config_adni.yaml` and QC in `s8_final_qc/README.md`.
 
 ## Interpret the ADNI4 evidence
 
@@ -38,7 +38,7 @@ The [Rutherford preprint](https://pubmed.ncbi.nlm.nih.gov/42926671/), *A Pipelin
 | 0.01–0.08 Hz Butterworth filter, order parameter 2, 6 mm smoothing | The pilot pins the [XCP-D LINC settings](https://xcp-d.readthedocs.io/en/26.2.0/workflows.html) and changes the default FD threshold from 0 to 0.5 mm. |
 | Preserve acquisition TR | Handle temporal resolution per scan. Down’s downsampling to TR 3 s does not apply. |
 
-[fMRIPrep](https://fmriprep.org/en/latest/) estimates motion and confounds, registers images and normalizes them. XCP-D performs the pilot’s nuisance regression, temporal filtering and smoothing.
+[fMRIPrep](https://fmriprep.org/en/latest/) handles spatial preprocessing and confounds. XCP-D handles regression, filtering and smoothing.
 
 ## Review scope
 

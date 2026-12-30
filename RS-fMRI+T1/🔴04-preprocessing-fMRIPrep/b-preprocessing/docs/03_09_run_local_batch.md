@@ -1,8 +1,8 @@
 # Managed local batches
 
-Use this [Mac controller](../../../support/docs/00_02_platform_execution.md) for a verified handoff with **one BOLD–T1w pair per participant per runtime**. It runs MRIQC, fMRIPrep and XCP-D. Review clinical and research eligibility separately.
+The [Mac controller](../../../support/docs/00_02_platform_execution.md) runs MRIQC, fMRIPrep and XCP-D for **one verified pair per participant per runtime**.
 
-For new [Step 1 selections](../../../🔴01-selection/docs/01_03_pair_epi_t1w.md), [verify all proposed pairs](../../a-preparation/docs/02_08_verify_image_pairs.md) and use [Step 4B](../README.md#run). This controller cannot read a selection CSV directly. Keep each repeated acquisition in a separate guarded runtime if using the controller. Never collapse rows by `VISCODE` or overwrite an earlier pair.
+For [Step 1 selections](../../../🔴01-selection/docs/01_03_pair_epi_t1w.md), [verify pairs](../../a-preparation/docs/02_08_verify_image_pairs.md) and use [Step 4B](../README.md#run). The controller requires a handoff. Separate repeated acquisitions by runtime and preserve each pair.
 
 ## Prepare the configuration
 
@@ -24,7 +24,7 @@ In `batch.json`, set `root` to the absolute value of `$ROOT` and `xcpd_template`
 
 ## Check and start the batch
 
-Preparation verifies inputs and freezes the configuration and allocation in `$ROOT/config/batch.json`. Check registration counts and holds before starting imaging.
+Preparation saves the verified configuration and allocation in `$ROOT/config/batch.json`. Check counts and holds before imaging.
 
 ```sh
 python support/workflow/00_04_local_batch_seeded.py --config "$CONFIG/batch.json" prepare &&

@@ -1,10 +1,10 @@
 # MRIQC reports and cohort outliers
 
-[Step 4B](../README.md#run) runs MRIQC automatically. Use the commands below for a separate manual pair. MRIQC produces T1w and BOLD image quality metrics (IQMs) and HTML reports.
+[Step 4B](../README.md#run) runs MRIQC automatically. For a manual pair, use the commands below to generate T1w and BOLD metrics (IQMs) and HTML reports.
 
 ## Prepare one verified pair
 
-Set the [manual paths](../../../🔴00-installation/docs/00_02_manual_setup.md#paths-for-a-manual-run) and work from `RS-fMRI+T1/`. This manual example uses an existing [Step 4A binding receipt](../../a-preparation/docs/02_08_verify_image_pairs.md). Copy an eligible `EPI_KEY` from `04.epi-execution-manifest.csv`. Use a fresh `$RESULTS` outside the BIDS tree. Skip preparation if you already have the matching `$CFG` and intake decision.
+From `RS-fMRI+T1/`, set the [manual paths](../../../🔴00-installation/docs/00_02_manual_setup.md#paths-for-a-manual-run). Use a [Step 4A receipt](../../a-preparation/docs/02_08_verify_image_pairs.md), an eligible `EPI_KEY` from `04.epi-execution-manifest.csv` and a fresh `$RESULTS` outside BIDS. Reuse an existing matching `$CFG` and intake decision if available.
 
 ```sh
 RECEIPT="$ADNI_WORK_DIR/Step04A_preparation/binding/07.binding-receipt.json"
@@ -22,7 +22,7 @@ with (out / "preprocessing.yaml").open("x") as stream:
 PY
 ```
 
-The [pair runner](../code/bids_identity/_02_22_prepare_seeded_pair.py) verifies the source hashes, isolates the pair and writes `$RESULTS/pair/verified-config.yaml`. Confirm `CFG` points to that file and `CASE` to `$RESULTS/pair/processing`.
+The [pair runner](../code/bids_identity/_02_22_prepare_seeded_pair.py) checks hashes and isolates the pair. Set `CFG` to `$RESULTS/pair/verified-config.yaml` and `CASE` to `$RESULTS/pair/processing`.
 
 ```sh
 python 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/bids_identity/_02_22_prepare_seeded_pair.py prepare \
@@ -45,7 +45,7 @@ python 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/bids_identity/_02_22_p
 python 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/bids_identity/_02_22_prepare_seeded_pair.py run --stage mriqc --config "$CFG"
 ```
 
-Open the reports under `$CASE/derivatives/mriqc/`. Before [running fMRIPrep](03_04_process_sessionwise.md), check the latest MRIQC `run.json` under `$CASE/logs/` for `execution_completed_QC_required`, `exit_code: 0` and `input_unchanged: true`. A separately maintained YAML uses the [standalone runner](03_04_process_sessionwise.md#standalone-configuration).
+Before [fMRIPrep](03_04_process_sessionwise.md), review `$CASE/derivatives/mriqc/` and verify the latest `run.json` under `$CASE/logs/` shows `execution_completed_QC_required`, `exit_code: 0` and `input_unchanged: true`. For a separate YAML, use the [standalone runner](03_04_process_sessionwise.md#standalone-configuration).
 
 ## Fit cohort IQM thresholds
 
@@ -64,6 +64,6 @@ Preserve every observed `sub`/`ses` row, including incomplete modalities, for [S
 | `FALSE` | `included` | All required metrics and fitted thresholds are finite and the metrics fall within bounds. |
 | `NA` | `missing` | Keep unresolved. Inspect `qc_metrics_complete`, `qc_missing_metrics` and `qc_invalid_thresholds`. |
 
-Synthetic R checks use fixed thresholds for `NA`, `NaN`, both infinities, invalid thresholds, missing T1 rows and failures alongside missing metrics. They leave real-cohort SHASH estimation and research inclusion unverified.
+Synthetic checks cover missing or invalid values, thresholds and T1 rows. Real-cohort SHASH fitting and inclusion require separate review.
 
 [Esteban et al. (2017)](https://doi.org/10.1371/journal.pone.0184661) · [Rutherford et al. (2026), preprint](https://doi.org/10.21203/rs.3.rs-11132707/v1) · [Evidence and project policy](../../../support/docs/00_09_stage_evidence.md#stage-6)

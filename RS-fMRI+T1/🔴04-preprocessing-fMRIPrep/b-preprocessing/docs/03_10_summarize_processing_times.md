@@ -2,13 +2,13 @@
 
 ## Summarize execution records
 
-From `RS-fMRI+T1/`, set `RESULTS` to the [manual results folder](../../../🔴00-installation/docs/00_02_manual_setup.md#paths-for-a-manual-run) or batch root. Export MRIQC, fMRIPrep and optional postprocessing times to `timing/attempts.tsv`, `cases.tsv`, `summary.json` and human-readable `*.display.tsv` tables.
+From `RS-fMRI+T1/`, set `RESULTS` to the [manual results folder](../../../🔴00-installation/docs/00_02_manual_setup.md#paths-for-a-manual-run) or batch root. Outputs under `timing/` include `attempts.tsv`, `cases.tsv`, `summary.json` and `*.display.tsv`.
 
 ```sh
 python 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/diagnostics/03_19_export_processing_times.py --root "$RESULTS"
 ```
 
-Add `--archive-root "$DATA/archive"` to include archived receipts or `--watch --interval 30` to refresh. The sessionwise and XCP-D runners refresh these reports automatically. Preprocessing sums MRIQC and fMRIPrep attempts, including retries. Postprocessing records XCP-D separately. Wall span includes waiting. Missing measurements remain incomplete.
+Use `--archive-root "$DATA/archive"` for archived receipts or `--watch --interval 30` to refresh. Sessionwise and XCP-D runners refresh automatically. Preprocessing sums MRIQC and fMRIPrep retries. XCP-D has a separate total. Wall time includes waiting.
 
 <a id="automatic-processing-durations"></a><a id="stage-7d--processing-time-summary"></a><a id="evidence-and-limits"></a>
 
@@ -23,7 +23,7 @@ python support/workflow/00_11_processing_timing.py --root "$ADNI_RUNTIME" watch
 
 ## Interpret elapsed time
 
-Docker start and finish timestamps define elapsed container time. The observer subtracts the union of known pause and macOS sleep intervals and records coverage. Container setup, I/O and scheduling count toward elapsed time. Failed and successful attempts are reported separately. The fMRIPrep-plus-XCP-D total includes retries, with MRIQC in its own column. Missing stages retain null totals and intentional QC skips retain their status.
+The observer subtracts overlapping pauses and macOS sleep once from Docker elapsed time. It reports coverage, failures and successes separately. The fMRIPrep + XCP-D total includes retries. MRIQC has its own column. Missing stages stay null and QC skips retain their status.
 
 ## Find the observer reports
 
@@ -44,6 +44,6 @@ $ADNI_RUNTIME/continuous5/timing/
 
 ## Check event coverage
 
-The observer writes terminal events immediately and refreshes subject summaries on the next cycle. On macOS, sleep coverage uses `kern.sleeptime` and `kern.waketime` when available. Reconnects replay available events. A container named `adni-timing-selftest-*` with the label `adni.processing_timing.selftest=true` tests event delivery separately from subject totals. Timing measures execution costs and leaves image QC to reviewers.
+The observer writes terminal events immediately and refreshes summaries on the next cycle. macOS uses `kern.sleeptime` and `kern.waketime` when available. Reconnects replay events. `adni-timing-selftest-*` containers labeled `adni.processing_timing.selftest=true` test delivery separately.
 
 [Timing tests](../../../support/tests/) · [fMRIPrep methods](https://doi.org/10.1038/s41592-018-0235-4) · [XCP-D methods](https://doi.org/10.1162/imag_a_00257) · [Timing evidence](../../../support/docs/00_09_stage_evidence.md#stage-7-d)

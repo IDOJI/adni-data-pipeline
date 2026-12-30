@@ -1,6 +1,6 @@
 # Fixed seeds and thread limits
 
-New local runs use `fixed-seed-v1`, master seed `1123` and one OpenMP thread per process. Parallel workflow tasks can still run together. Historical and Slurm runners require separate verification.
+Local runs use `fixed-seed-v1`, seed `1123` and one OpenMP thread per process. Verify historical and Slurm runs separately.
 
 ## Check the effective settings
 
@@ -30,6 +30,6 @@ resources:
 
 ## Compare runs
 
-The runtime’s `seed_policy/` folder preserves the policy and implementation. Check stage logs and cache signatures for the actual command. Use a new runtime when changing the seed or implementation. Floating-point results may differ across machines even with identical seeds.
+Check `seed_policy/`, logs and cache signatures. Change seeds or implementations in a new runtime. Results can vary by machine.
 
-The [thread comparison experiment](../../../support/docs/00_21_compare_thread_settings.md) varies OpenMP and ITK limits in isolated runtimes while keeping BLAS at one thread. It measures preprocessing and XCP-D wall time and compares derivatives with frozen ranges from repeat runs of each case. Assess scientific equivalence separately.
+The [thread experiment](../../../support/docs/00_21_compare_thread_settings.md) compares OpenMP and ITK limits with BLAS fixed at one thread. It measures runtime and derivative variation, with scientific equivalence assessed separately.
