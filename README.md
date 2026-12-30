@@ -40,15 +40,10 @@ For imaging, [set up the environment](RS-fMRI+T1/🔴00-installation/README.md) 
 
 [Pack, verify and merge participant archives](RS-fMRI+T1/🔴06-archive-merge/docs/06_00_archive.md)
 
-<a id="how-the-rs-fmri-study-folder-grows"></a>
-
 ## 🟩 Example Outputs
 
 | Question | Where to look |
 |---|---|
-| Which BOLD and T1w scans belong together? | [Session mapping with both Image IDs and dates](RS-fMRI+T1/support/docs/00_18_study_folder_by_stage.md#stage-01) |
-| Where is each run’s connectivity matrix? | [Follow `scans.tsv` to `fc.tsv`](RS-fMRI+T1/🔴08-export/README.md#output) |
-| Why is a scan on hold? | [Review decisions](RS-fMRI+T1/🔴07-quality-control/README.md#output) and [error workbook](RS-fMRI+T1/support/docs/00_18_study_folder_by_stage.md#error-workbook) |
 | Did the synthetic SNP run match the reference? | [Compare genotype and decision signatures](SNP/07_toy/README.md#verify) |
 
 <a id="validation-and-benchmarks"></a>
