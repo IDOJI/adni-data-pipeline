@@ -147,7 +147,7 @@ def test_stage_readme_is_a_complete_default_route(stage):
     assert page.count('```sh') == len(blocks)
     initialized = blocks if stage in cleanup or step == '6' else blocks[:1]
     for command in initialized:
-        if step == '3':
+        if step in ('0', '3'):
             assert 'BASE_DIR' not in command
             assert 'REPO="/path/to/adni-data-pipeline"' in command
             assert 'ADNI_WORK_DIR="/path/to/adni-work"' in command

@@ -8,24 +8,17 @@ Prepare the study folder and install the tools for Steps 1–9 before selecting 
 
 Install [Git](https://git-scm.com/install/) and [Python 3.11 or 3.12](https://www.python.org/downloads/) with `venv` and `pip`. On Windows, use a [WSL 2 terminal](../support/docs/00_02_platform_execution.md#windows-with-wsl-2).
 
-Set `BASE_DIR` to the parent of the repository and the private study folder. For Python 3.12, use `python3.12` below.
+Set `REPO` to the repository path. The command clones the repository if needed. Choose a private `ADNI_WORK_DIR` outside the checkout. For Python 3.12, use `python3.12` below.
 
 <a id="run"></a>
 
 ## 🟩 Run
 
-Create the shared Python environment first. Keep this terminal open for the [installation guides](#installation) below.
-
 ```sh
-# 1. Set the common parent directory
-BASE_DIR="/path/to/parent"
-
-# 2. Set the repository, study and output folder name
-REPO="$BASE_DIR/adni-data-pipeline"
-ADNI_WORK_DIR="$BASE_DIR/adni-work"
+REPO="/path/to/adni-data-pipeline"
+ADNI_WORK_DIR="/path/to/adni-work"
 STEP_NAME="Step00"
 
-# 3. Install the environment and check the study layout
 (
   test -d "$REPO/RS-fMRI+T1" || git clone https://github.com/IDOJI/adni-data-pipeline.git "$REPO"
 ) &&
@@ -50,67 +43,46 @@ Check for `RS-fMRI+T1 study directories verified.` and a `Step00/doctor-<commit>
 
 # 🟥 Installation
 
-For a full study, follow the [complete setup](docs/00_01_software.md) now. For a shorter workflow, use the guides below through your last step. Run their commands from `RS-fMRI+T1/` with the paths from [Run](#run).
+[Full installation](docs/00_01_software.md) · Run the commands from `RS-fMRI+T1/` with the paths from [Run](#run).
 
 ## 🟩 Step 1
 
-- [Select resting-state fMRI and T1w scans](../🔴01-selection/README.md)
-- Scan selection reads IDA and QC tables with the shared Python environment.
-  - [Python environment](docs/step1_python.md) · Installed above.
+[README](../🔴01-selection/README.md) · [Python environment](docs/step1_python.md)
 
 ## 🟩 Step 2
 
-- [Convert DICOM to NIfTI](../🔴02-dicom-to-nifti/README.md)
-- Install the converter that writes NIfTI images and JSON sidecars.
-  - [dcm2niix](docs/step2_dcm2niix.md)
+[README](../🔴02-dicom-to-nifti/README.md) · [dcm2niix](docs/step2_dcm2niix.md)
 
 ## 🟩 Step 3
 
-- [Build BIDS](../🔴03-bids/README.md)
-- The shared Python environment copies images and adds study metadata.
-  - [Python and optional Rich terminal output](docs/step3_python.md)
+[README](../🔴03-bids/README.md) · [Python and optional Rich output](docs/step3_python.md)
 
 ## 🟩 Step 4
 
-- [Preprocess fMRI](../🔴04-preprocessing-fMRIPrep/README.md)
-- [Step 4A · Prepare inputs](../🔴04-preprocessing-fMRIPrep/a-preparation/README.md) uses the shared Python packages to check image pairs.
-  - [NiBabel and NumPy](docs/step4a_python.md) · Installed above.
-- [Step 4B · Run MRIQC and fMRIPrep](../🔴04-preprocessing-fMRIPrep/b-preprocessing/README.md) needs Docker, a license file and two images.
-  - [Docker](docs/step4b_docker.md)
-  - [FreeSurfer license](docs/step4b_freesurfer.md)
-  - [MRIQC and fMRIPrep images](docs/step4b_mriqc_fmriprep.md)
+[README](../🔴04-preprocessing-fMRIPrep/README.md)
+
+- [Step 4A](../🔴04-preprocessing-fMRIPrep/a-preparation/README.md) · [NiBabel and NumPy](docs/step4a_python.md)
+- [Step 4B](../🔴04-preprocessing-fMRIPrep/b-preprocessing/README.md) · [Docker](docs/step4b_docker.md) · [FreeSurfer license](docs/step4b_freesurfer.md) · [MRIQC and fMRIPrep images](docs/step4b_mriqc_fmriprep.md)
 
 ## 🟩 Step 5
 
-- [Denoise fMRI and compute connectivity](../🔴05-postprocessing-XCP-D/README.md)
-- Reuse Docker and the FreeSurfer license from Step 4B. Load the postprocessing image.
-  - [XCP-D](docs/step5_xcpd.md)
+[README](../🔴05-postprocessing-XCP-D/README.md) · [XCP-D](docs/step5_xcpd.md)
 
 ## 🟩 Step 6
 
-- [Archive and merge batches](../🔴06-archive-merge/README.md)
-- The shared Python environment handles participant ZIPs and the processing workbook.
-  - [Python and openpyxl](docs/step6_python.md) · Installed above.
+[README](../🔴06-archive-merge/README.md) · [Python and openpyxl](docs/step6_python.md)
 
 ## 🟩 Step 7
 
-- [Review imaging and clinical eligibility](../🔴07-quality-control/README.md)
-- Install R and its packages to calculate cohort MRIQC flags.
-  - [R and Rscript](docs/step7_r.md)
-  - [tidyverse, ggrain, shadowtext, patchwork and rrobot](docs/step7_r_packages.md)
+[README](../🔴07-quality-control/README.md) · [R and Rscript](docs/step7_r.md) · [R packages](docs/step7_r_packages.md)
 
 ## 🟩 Step 8
 
-- [Export eligible scans and results](../🔴08-export/README.md)
-- The shared Python environment handles TSV and BIDS exports. Choose extra tools by format.
-  - [PyArrow for Parquet](docs/step8_pyarrow.md) · Optional.
-  - [Rscript for RDS](docs/step8_rds.md) · Reuse R from Step 7.
+[README](../🔴08-export/README.md) · [PyArrow for Parquet](docs/step8_pyarrow.md) · [Rscript for RDS](docs/step8_rds.md)
 
 ## 🟩 Step 9
 
-- [Harmonize connectivity with ComBat](../🔴09-harmonization/README.md)
-- The shared Python environment includes the pinned packages for scanner adjustment.
-  - [neuroCombat](docs/step9_neurocombat.md) · Installed above.
+[README](../🔴09-harmonization/README.md) · [neuroCombat](docs/step9_neurocombat.md)
 
 ## 🟩 Next
 
