@@ -2,9 +2,30 @@
 
 [Run Step 7](../README.md#run) · [Scripts](../code/)
 
+<a id="run-options"></a>
+
+## Choose the input and output folders
+
+In the [Run block](../README.md#run), set `REPO` to the absolute repository path. For a merged cohort, set `ADNI_WORK_DIR` to the common batch parent and `PREVIOUS_STEP` to the Step 6 folder name. For a single batch, use its study folder as `ADNI_WORK_DIR`. Keep clinical tables and review files under that folder.
+
+Step 7 looks up the recorded Step 6 cohort or Step 5 output automatically. To set paths explicitly, remove the leading `#` from the corresponding line in `review_cohort`.
+
+- `--input-dir` checks the selected path against the study records before creating the output folder. For a merged cohort, use `INPUT_DIR="$ADNI_WORK_DIR/$PREVIOUS_STEP/cohort"`. For a single batch, replace that assignment with its Step 5 folder.
+- `--step-dir` selects the output folder directly inside the study. New reviews use `Step07_quality-control` by default. To choose another name, edit `STEP_NAME` and uncomment this option. Use the same folder for all four commands.
+- `--help` prints command usage and exits.
+
+## Run the review in order
+
+1. Run `iqms` once to compute MRIQC flags. The README command starts `preview` after `iqms` succeeds.
+2. Read `review-preview.tsv`, edit `visual_review.tsv` and repeat `preview` after each edit. See [review decisions](#review-options).
+3. When the full cohort has been reviewed, run one [finalization command](#review-options).
+4. If the finalized master includes at least one run, run `clinical` with the [clinical inputs](#clinical-inputs).
+
+To use reviewed external flags, uncomment `--mriqc-flags` in the `preview|finalize` section and set the table path. Comment out `review_cohort iqms && review_cohort preview` and run `review_cohort preview` alone. The function passes the same file to both `preview` and `finalize`.
+
 ## Review options
 
-Read `review_reason` in `review-preview.tsv`. In the same folder, edit only the review fields of `visual_review.tsv`. Keep the identity columns intact. Enter `pass`, `fail` or `pending`, a reason, `reviewer` and `review_date`.
+Open `$ADNI_WORK_DIR/$STEP_NAME/postprocessing/<config-id>/review-preview.tsv` and read `review_reason`. In the same folder, edit only the review fields of `visual_review.tsv`. Keep the identity columns intact. Enter `pass`, `fail` or `pending`, a reason, `reviewer` and `review_date`.
 
 | Flag | Inspect | Status and reason fields |
 |---|---|---|
@@ -14,9 +35,24 @@ Read `review_reason` in `review-preview.tsv`. In the same folder, edit only the 
 
 Repeat only `preview` after editing. Check the pending count. Earlier versions are in `manual_review_history/`.
 
-For missing MRIQC flags, check `Step07_quality-control/cohort-iqms/`. If the flags are elsewhere, pass the same `--mriqc-flags FILE` to `preview` and `finalize`.
+The local flag table is `cohort-iqms/all_IQMs_with_QC_flags_clean.tsv` under the Step 7 output folder.
 
-**Finalization closes the imaging review permanently.** Use `--allow-pending` only to leave unresolved runs out of clinical review. If the clinical command fails after finalization, correct the inputs and rerun only `clinical`.
+**Finalization closes the imaging review permanently.** The required `--cohort-complete` option confirms review of the full cohort. Use `finalize --cohort-complete` when all decisions are complete. Add `--allow-pending` only to leave unresolved runs out of clinical review. Open `finalization.json` in the Step 7 folder and follow its `final_qc` path to `final_qc_master.tsv`. Run `clinical` only if at least one row has `final_qc_status=include`. If the clinical command fails after finalization, correct the inputs and rerun only `clinical`.
+
+<a id="clinical-inputs"></a>
+
+## Clinical inputs
+
+Uncomment any combination of the following options in the `clinical` section of the Run block. They apply only to `review_cohort clinical`.
+
+| Option | Input |
+|---|---|
+| `--final-qc` | A cohort-finalized `final_qc_master.tsv` with its companion `summary.json`, `final_included_runs.tsv` and scan links. By default Step 7 reads the master from `finalization.json`. |
+| `--tables` | Directory containing `DXSUM.csv` and `PTDEMOG.csv`. The default is `shared-clindata/`. |
+| `--st-absence` | Reviewed CSV of [confirmed slice-timing absences](#slice-timing-evidence). The default is `shared-review/confirmed-st-absence.csv`. |
+| `--source-qc` | Verified source QC directory when the study or archive lacks the required evidence. |
+| `--scan-links` | Audited scan links with age at acquisition. Use these when archived scan ages are missing. |
+| `--conversion-failures` | CSV of reviewed conversion exclusions to include in the eligibility audit. |
 
 ## Slice timing evidence
 

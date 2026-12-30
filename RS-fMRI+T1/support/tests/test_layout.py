@@ -304,7 +304,11 @@ def test_stage_readme_is_a_complete_default_route(stage):
         assert f'PREVIOUS_STEP="{STEP_DEFAULTS["Step06"]}"' in command.splitlines()
         assert 'INPUT_DIR="$ADNI_WORK_DIR/$PREVIOUS_STEP/cohort"' in command
         assert f'INPUT_DIR="$ADNI_WORK_DIR/{STEP_DEFAULTS["Step05"]}"' in command
-        assert '--input-dir "$INPUT_DIR" --step-dir "$ADNI_WORK_DIR/$STEP_NAME" "$@"' in command
+        assert '  # set -- "$@" --input-dir "$INPUT_DIR"' in command.splitlines()
+        assert '  # set -- "$@" --step-dir "$ADNI_WORK_DIR/$STEP_NAME"' in command.splitlines()
+        assert '"$ADNI_WORK_DIR" "$@"' in command
+        assert 'docs/06_00_review_cohort.md#run-options' in run
+        assert 'docs/06_00_review_cohort.md#clinical-inputs' in run
         assert re.findall(r'^review_cohort (.+)$', command, re.M) == ['iqms && review_cohort preview']
         assert run.index('cannot be undone') < run.index(command)
         assert command.index('visual_review.tsv') < command.index('# review_cohort preview')
@@ -315,7 +319,11 @@ def test_stage_readme_is_a_complete_default_route(stage):
                                              '--help'], text=True)
         options = set(re.findall(r'--[a-z][a-z-]*', help_text))
         assert options == set(re.findall(r'--[a-z][a-z-]*', command))
-        assert options == set(re.findall(r'^- .*?`(--[a-z][a-z-]*)` — .+', run, re.M))
+        guide = (ROOT / stage / 'docs/06_00_review_cohort.md').read_text()
+        assert options == set(re.findall(r'--[a-z][a-z-]*', guide))
+        assert not re.search(r'^- .*?`--', run, re.M)
+        active = '\n'.join(line for line in command.splitlines() if not line.lstrip().startswith('#'))
+        assert not re.search(r'--[a-z]', active)
     elif step == '8':
         command = blocks[0]
         assert f'PREVIOUS_STEP="{STEP_DEFAULTS["Step07"]}"' in command.splitlines()
