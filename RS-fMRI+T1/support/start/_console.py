@@ -35,12 +35,12 @@ def terminal(*, step=3):
         BarColumn(bar_width=None, style='stamp', complete_style='running', finished_style='success'),
         TextColumn('{task.completed:,.0f}/{task.total:,.0f} {task.description} ({task.fields[percent]}%)',
                    style='body', markup=False),
-        *([TextColumn('{task.fields[details]}', style='body', markup=False)] if step == '4B' else []),
+        *([TextColumn('{task.fields[details]}', style='body', markup=False)] if step in ('4B', 5) else []),
         TextColumn('{task.fields[elapsed]}', style='stamp', markup=False),
         console=console,
     )
     return {1: SelectionTerminal, 2: DicomTerminal, 3: BidsTerminal,
-            '4A': PreparationTerminal, '4B': PreprocessingTerminal}[step](console, progress)
+            '4A': PreparationTerminal, '4B': PreprocessingTerminal, 5: PostprocessingTerminal}[step](console, progress)
 
 
 class Terminal:
@@ -90,7 +90,7 @@ class Terminal:
             self.task = self.progress.add_task(unit, total=total, **status)
             self.progress.start()
         else:
-            self.progress.update(self.task, **status)
+            self.progress.update(self.task, refresh=self.step == '05', **status)
         if completed == total:
             self.stop_progress()
             self.phase_completed(event, clock)
@@ -150,11 +150,14 @@ class ImagingTerminal(Terminal):
         if event['kind'] == 'verified':
             self.participants = event['participants']
             self.log(clock, event['message'], 'success')
-            self.console.print(f" 🗂️ {self.result_label:<12} {event['accepted']:,}  ·  Held {event['held']:,}",
-                               style='body')
+            self.result(event)
             self.console.print(f" 📄 Receipt      {event['receipt']}", style='body', soft_wrap=True)
         else:
             self.log(clock, event['message'], 'running' if event['kind'] == 'work' else 'success')
+
+    def result(self, event):
+        self.console.print(f" 🗂️ {self.result_label:<12} {event['accepted']:,}  ·  Held {event['held']:,}",
+                           style='body')
 
 
 class PreparationTerminal(ImagingTerminal):
@@ -168,20 +171,9 @@ class PreparationTerminal(ImagingTerminal):
         self.log(clock, '✓ EPI readiness checks completed', 'success')
 
 
-class PreprocessingTerminal(ImagingTerminal):
-    step = '4B'
-    title = 'MRIQC and fMRIPrep'
-    operation = 'Preprocessing'
+class ProcessingTerminal(ImagingTerminal):
     result_label = 'Published'
     published = None
-    phases = {'process': ('Running intake, MRIQC and fMRIPrep', 'sessions')}
-
-    def show_progress(self, event, clock):
-        event['details'] = f"Active {event['active']} · Published {event['published']} · Held {event['held']}"
-        super().show_progress(event, clock)
-
-    def phase_completed(self, event, clock):
-        self.log(clock, 'Checking published results and intake decisions', 'running')
 
     def milestone(self, event, clock):
         if event['kind'] == 'plan':
@@ -194,9 +186,46 @@ class PreprocessingTerminal(ImagingTerminal):
 
     def finish(self, elapsed_seconds):
         if self.published == 0:
-            self.summary('⚠️ All sessions held by intake', elapsed_seconds, 'running')
+            self.summary(self.empty_status, elapsed_seconds, 'running')
         elif self.published:
             super().finish(elapsed_seconds)
+
+
+class PreprocessingTerminal(ProcessingTerminal):
+    step = '4B'
+    title = 'MRIQC and fMRIPrep'
+    operation = 'Preprocessing'
+    phases = {'process': ('Running intake, MRIQC and fMRIPrep', 'sessions')}
+    empty_status = '⚠️ All sessions held by intake'
+
+    def show_progress(self, event, clock):
+        event['details'] = f"Active {event['active']} · Published {event['published']} · Held {event['held']}"
+        super().show_progress(event, clock)
+
+    def phase_completed(self, event, clock):
+        self.log(clock, 'Checking published results and intake decisions', 'running')
+
+
+class PostprocessingTerminal(ProcessingTerminal):
+    step = '05'
+    title = 'XCP-D Denoising and Connectivity'
+    operation = 'XCP-D postprocessing'
+    phases = {'process': ('Running XCP-D', 'runs')}
+    empty_status = '⚠️ All runs skipped · No derivatives published'
+
+    def show_progress(self, event, clock):
+        event['details'] = f"Active {event['active']} · Validated {event['validated']} · Skipped {event['skipped']}"
+        super().show_progress(event, clock)
+
+    def phase_completed(self, event, clock):
+        self.log(clock, 'Checking XCP-D outputs and QC records', 'running')
+
+    def result(self, event):
+        self.console.print(f" 🗂️ Completed    {event['accepted']:,}  ·  Pre-QC held {event['held']:,}  ·  "
+                           f"Insufficient time {event['skipped']:,}", style='body')
+        self.console.print(f" 📄 Review       {event['review']}", style='body', soft_wrap=True)
+        if event['derivatives']:
+            self.console.print(f" 📂 Derivatives  {event['derivatives']}", style='body', soft_wrap=True)
 
 
 class SelectionTerminal(Terminal):

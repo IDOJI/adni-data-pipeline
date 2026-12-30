@@ -1,4 +1,5 @@
 """Exercise the beginner terminal entry points using private temporary synthetic studies."""
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from importlib import import_module
 import json
@@ -160,7 +161,7 @@ def test_imaging_split_keeps_independent_resource_settings(imaging, postprocessi
     monkeypatch.setattr(xcpd, 'Pipeline', lambda cfg: app)
     commands = []
     monkeypatch.setattr(postprocessing.subprocess, 'run', lambda argv, **kw: commands.append(argv[-1]))
-    monkeypatch.setattr(postprocessing, 'verify_processed', lambda *a: None)
+    monkeypatch.setattr(postprocessing, 'verify_processed', lambda *a: (1, Counter(success=3)))
     args.max_cpus, args.max_memory_gib = 4, 12
     args.templateflow = cache if custom_cache else None
     args.dry_run = True
@@ -487,11 +488,19 @@ def test_xcpd_cleanup_requires_explicit_option(tmp_path, monkeypatch, capsys, fl
     assert not (tmp_path / '03-imaging').exists()
 
 
-@pytest.mark.parametrize('scenario', [
-    'keep', 'clean', 'legacy', 'dry-run', 'redirected', 'mount-mismatch', 'linked-output', 'corrupt',
-    'failed', 'partial', 'skipped_insufficient_time', 'existing-work', 'prepared', 'running', 'different-attempt',
+@pytest.mark.parametrize('scenario,rich', [
+    ('keep', True), ('dry-run', True), ('skipped_insufficient_time', True),
+    ('corrupt', True), ('all-held', True),
+    *[(scenario, False) for scenario in (
+        'keep', 'clean', 'legacy', 'dry-run', 'redirected', 'mount-mismatch', 'linked-output', 'corrupt',
+        'failed', 'partial', 'skipped_insufficient_time', 'existing-work', 'prepared', 'running', 'different-attempt',
+    )],
 ])
-def test_xcpd_work_cleanup_cli(postprocessing, tmp_path, monkeypatch, capsys, scenario):
+def test_xcpd_work_cleanup_cli(postprocessing, tmp_path, monkeypatch, capsys, scenario, rich):
+    if rich:
+        pytest.importorskip('rich')
+        monkeypatch.setattr(sys.stdout, 'isatty', lambda: True)
+        monkeypatch.setenv('TERM', 'xterm-256color')
     xcpd = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_01_seeded_xcpd')
     folder = tmp_path / '03-imaging'
     folder.mkdir()
@@ -522,6 +531,9 @@ def test_xcpd_work_cleanup_cli(postprocessing, tmp_path, monkeypatch, capsys, sc
         row = dict.fromkeys(xcpd.KEYS, '')
         row.update(candidate=True, pre_xcpd_qc_status='pass', config_id=app.config_id, source_pair=str(pair),
                    sub='sub-999S9999', ses='ses-' + pair.name, task='task-rest')
+        if scenario == 'all-held':
+            row.update(candidate=False, pre_xcpd_qc_status='fail', pre_xcpd_reason='synthetic hold',
+                       ptid='999_S_9999', epi_image_id=pair.name[4:7], mt1_image_id='101')
         xcpd.save(app.stage_dir(pair) / 'pre_qc.json', dict(config_id=app.config_id, rows=[row]))
         if scenario in ('existing-work', 'prepared', 'running'):
             attempt, _ = app.plan_attempt(row)
@@ -579,9 +591,19 @@ def test_xcpd_work_cleanup_cli(postprocessing, tmp_path, monkeypatch, capsys, sc
 
     monkeypatch.setattr(postprocessing, 'verified_handoff', lambda *a, **kw: handoff)
     monkeypatch.setattr(postprocessing, 'ensure_docker_ready', lambda: None)
-    monkeypatch.setattr(postprocessing, 'allocate_stage', lambda *a, **kw: dict(memory_gib_per_job=8, cpus_per_job=2))
-    monkeypatch.setattr(postprocessing, 'subprocess', SimpleNamespace(run=lambda *a, **kw: None))
-    monkeypatch.setattr(postprocessing, 'run_jobs', lambda stage, root, items, plan, worker, **kw: list(map(worker, items)))
+    monkeypatch.setattr(postprocessing, 'allocate_stage', lambda *a, **kw: dict(
+        memory_gib_per_job=8, cpus_per_job=2, concurrent_jobs=1))
+    monkeypatch.setattr(postprocessing, 'subprocess', SimpleNamespace(run=lambda *a, **kw: None, DEVNULL=subprocess.DEVNULL))
+
+    def dispatch(stage, root, items, plan, worker, *, progress, **kw):
+        if progress:
+            progress(0, len(items), 0, 0, 1)
+        results = list(map(worker, items))
+        if progress:
+            progress(len(items), len(items), results.count('success'), results.count('skipped_insufficient_time'), 0)
+        return results
+
+    monkeypatch.setattr(postprocessing, 'run_jobs', dispatch)
     monkeypatch.setattr(xcpd._backend, 'inspect_protocol', lambda root: dict(repository_commit='synthetic'))
     monkeypatch.setattr(xcpd.Pipeline, 'prepare', prepare)
     monkeypatch.setattr(xcpd.Pipeline, 'run_one', execute)
@@ -601,12 +623,34 @@ def test_xcpd_work_cleanup_cli(postprocessing, tmp_path, monkeypatch, capsys, sc
     if scenario == 'corrupt':
         with pytest.raises(SystemExit) as exc:
             runpy.run_path(str(entry), run_name='__main__')
-        assert exc.value.code == 1 and 'Final output missing or changed' in capsys.readouterr().err
+        result = capsys.readouterr()
+        assert exc.value.code == 1 and 'Final output missing or changed' in result.err + result.out
+        if rich:
+            assert 'Failed' in result.out and 'Success' not in result.out and 'Saved to' not in result.out
         assert (work[0] / 'scratch').is_file() and not (folder / 'processed-pairs.json').exists()
         return
     runpy.run_path(str(entry), run_name='__main__')
     assert all(marker.is_file() for marker in keep)
+    if rich:
+        text = capsys.readouterr().out
+        assert 'ADNI Pipeline | Step 05' in text
+        if scenario in ('dry-run', 'all-held'):
+            assert 'Success' not in text and 'Saved to' not in text
+        else:
+            assert text.index('1/2 runs (50%)') < text.index('2/2 runs (100%)') < text.index('QC records verified')
+            assert text.index('QC records verified') < text.index('Success')
+            assert 'visual_review.tsv' in text and 'processed-pairs.json' in text
+            assert str(tmp_path / 'derivatives/xcp_d') in text
+            if scenario == 'skipped_insufficient_time':
+                assert 'Insufficient time 1' in text and 'Completed    1' in text
+    if scenario == 'all-held':
+        assert 'Pre-QC held 2' in text and 'All runs skipped' in text
+        assert 'Derivatives' not in text
+        assert not work and not (tmp_path / 'derivatives/xcp_d').exists()
+        return
     if scenario == 'dry-run':
+        if rich:
+            assert 'Resource plan only' in text
         assert not work and not (folder / 'xcpd.json').exists()
         return
     assert len(work) == 2
@@ -622,6 +666,9 @@ def test_xcpd_work_cleanup_cli(postprocessing, tmp_path, monkeypatch, capsys, sc
     # Resuming with the flag verifies the completed cohort without retroactive cleanup.
     monkeypatch.setattr(sys, 'argv', [str(entry), str(tmp_path), '--cleanup-xcpd-work'])
     runpy.run_path(str(entry), run_name='__main__')
+    if rich:
+        text = capsys.readouterr().out
+        assert 'QC records verified' in text and 'Success' in text and 'Running XCP-D' not in text
     assert [path.exists() for path in work] == expected_work
 
 
