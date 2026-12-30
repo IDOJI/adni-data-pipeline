@@ -14,7 +14,7 @@ Completed Step 5 studies under `adni-work/Batch_001/` and `adni-work/Batch_002/`
 
 ### 🟨 Pack each batch
 
-Set `ADNI_WORK_DIR` to the common parent of the batches. Run once per batch, changing `BATCH_NAME` each time. Store archives outside the batch folders.
+Set `ADNI_WORK_DIR` to the common parent of the batches. Run once per batch, replacing `Batch_001` in both paths with the existing batch folder name each time. Store archives outside the batch folders. **The ZIPs contain identifiable data and are unencrypted.**
 
 ```sh
 # 1. Set the common parent directory
@@ -24,13 +24,12 @@ BASE_DIR="/path/to/parent"
 REPO="$BASE_DIR/adni-data-pipeline"
 ADNI_WORK_DIR="$BASE_DIR/adni-work"
 STEP_NAME="Step06"
-BATCH_NAME="Batch_001"
-ARCHIVE_DIR="$ADNI_WORK_DIR/$STEP_NAME/archives/$BATCH_NAME"
+ARCHIVE_DIR="$ADNI_WORK_DIR/$STEP_NAME/archives/Batch_001"
 
 # 3. Pack and verify this batch
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
   "$REPO/RS-fMRI+T1/🔴06-archive-merge/code/06_00_archive.py" \
-  pack "$ADNI_WORK_DIR/$BATCH_NAME" --output "$ARCHIVE_DIR" &&
+  pack "$ADNI_WORK_DIR/Batch_001" --output "$ARCHIVE_DIR" &&
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
   "$REPO/RS-fMRI+T1/🔴06-archive-merge/code/06_00_archive.py" \
   verify "$ARCHIVE_DIR"
