@@ -14,7 +14,8 @@ from support.pipeline._scan_contract import (
     AUDIT_FIELDS, EVIDENCE, ORIGINAL_HASH_FIELDS, PARTICIPANT, HeldSeries,
     image_id, original_stem, save, scan_date, selected_rows, validate_image, write_evidence,
 )
-from support.pipeline._shared import new_output, proof_files, read, sha
+from support.pipeline._shared import new_output, proof_files, read, read_json, sha
+from support.start._events import ExecutionEvents
 from support.start._study import selection_receipt
 
 HEADER_TAGS = ['SeriesInstanceUID', 'SOPInstanceUID', 'Modality', 'PatientID', 'StudyDate',
@@ -141,7 +142,9 @@ def convert_one(exe, src, row, work, logs, dataset, stem):
                 NIFTI_SHA256=sha(output), CONVERTED_JSON_SHA256=sha(json_output), DICOM_MANIFEST_SHA256=sha(source_record))
 
 
-def convert(receipt, dicom, destination):
+def convert(receipt, dicom, destination, *, events=None):
+    if events is None:
+        events = ExecutionEvents()
     selection_hash = sha(receipt)
     proof = proof_files(receipt)
     rows = selected_rows(proof)
@@ -154,6 +157,9 @@ def convert(receipt, dicom, destination):
     if not match:
         raise ValueError('Could not identify the installed dcm2niix version.')
     locations = source_index(dicom, {r['IMAGE_ID'] for r in rows})
+    epi = sum(row['MODALITY'] == 'EPI' for row in rows)
+    events.emit('discovery', 'Selected DICOM series', participants=len({row['PTID'] for row in rows}),
+                epi=epi, t1=len(rows) - epi, version=match.group())
     uids = Counter(r['SERIES_UID'] for r in rows)
     audit_fields = [*AUDIT_FIELDS[:-1], 'original_nifti', 'dicom_source_dirs']
     evidence, audits = [], []
@@ -162,6 +168,7 @@ def convert(receipt, dicom, destination):
         dataset = Path(tmp) / 'dataset'
         logs = dataset / EVIDENCE / 'series'
         logs.mkdir(parents=True)
+        events.emit('convert', 'Converting DICOM series', completed=0, total=len(rows), converted=0)
         for row in rows:
             iid = row['IMAGE_ID']
             report = {key: row[key] for key in AUDIT_FIELDS[:5]}
@@ -183,9 +190,11 @@ def convert(receipt, dicom, destination):
                     record = convert_one(exe, src, row, Path(work), logs, dataset, original_stem(row))
             except HeldSeries as exc:
                 report['reason'] = str(exc)
-                continue
-            evidence.append(record)
-            report.update(status='converted', original_nifti=record['ORIGINAL_NIFTI'])
+            else:
+                evidence.append(record)
+                report.update(status='converted', original_nifti=record['ORIGINAL_NIFTI'])
+            events.emit('convert', 'Converting DICOM series', completed=len(audits), total=len(rows),
+                        converted=len(evidence))
         records_hash = None
         if 'epi' in proof['outputs'] and 'source_qc_receipt' in proof['inputs']:
             from support.pipeline._participant_metadata import selection_records
@@ -200,19 +209,35 @@ def convert(receipt, dicom, destination):
         proof_files(receipt)
         if sha(receipt) != selection_hash or destination.exists():
             raise ValueError('Selection changed or output already exists. Use a fresh conversion directory.')
+        events.emit('publish', 'Publish NIfTI images and JSON sidecars')
         dataset.rename(destination)
     return len(evidence), len(rows)
 
 
 def convert_images(args, destination, selection):
-    receipt, _ = selection_receipt(args.study, selection)
     dicom = (args.dicom or args.study / 'LONI_download/sourcedata').expanduser().resolve()
-    done, total = convert(receipt, dicom, destination)
+    events = args.events
+    events.emit('start', 'Convert DICOM to NIfTI', study=str(args.study), original=str(dicom),
+                destination=str(destination), batch_id=args.study.name, selection=str(selection))
+    receipt, _ = selection_receipt(args.study, selection)
+    done, total = convert(receipt, dicom, destination, events=events)
     audit = destination / EVIDENCE / 'conversion-audit.tsv'
-    for row in read(audit):
+    rows = read(audit, ('IMAGE_ID', 'MODALITY', 'PTID', 'status', 'reason'))
+    if sha(audit) != read_json(audit.with_name('conversion.json'))['audit_sha256']:
+        raise ValueError('Published conversion audit differs from the recorded checksum.')
+    counts = Counter(row['status'] for row in rows)
+    if (len(rows) != total or counts['converted'] != done
+            or counts['held'] + counts['missing_dicom'] != total - done):
+        raise ValueError('Conversion audit does not match the selected and converted Image IDs.')
+    for row in rows:
         if row['status'] != 'converted':
             image = {'epi' if row['MODALITY'] == 'EPI' else 't1': row['IMAGE_ID']}
             args.errors.add(row['reason'], status='Held', subject=row['PTID'], evidence=audit, **image)
-    print(f'Converted {done}/{total} Image IDs. See {audit}')
+    if events.console is None:
+        print(f'Converted {done}/{total} Image IDs. See {audit}')
+    events.emit('audit', 'Conversion audit', audit=str(audit))
     if done != total:
+        events.emit('warning', f"Held {counts['held']:,}  ·  Missing DICOM {counts['missing_dicom']:,}",
+                    count=total - done)
         raise ValueError('Some images are held or missing. Review the conversion audit.')
+    events.emit('verified', 'Conversion audit verified')

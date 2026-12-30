@@ -1,6 +1,7 @@
 """Exercise the Step 2 command with only its own code and the shared utilities."""
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -20,6 +21,7 @@ def step2_command(tmp_path):
     workspace = tmp_path / 'repo' / root.name
     stage = Path('🔴02-dicom-to-nifti/code')
     files = [stage / '02_00_convert_dicom.py', stage / '_02_03_convert_dicom.py',
+             Path('support/start/_console.py'), Path('support/start/_events.py'),
              Path('support/start/_study.py'), Path('support/start/_step_paths.py'), Path('support/start/_error_log.py'),
              Path('support/pipeline/_scan_contract.py'), Path('support/pipeline/_shared.py')]
     for path in files:
@@ -58,7 +60,7 @@ def synthetic_selection(study, modality, folder_date):
     return dicom
 
 
-def run_conversion(tmp_path, modality, payload, folder_date='2020-01-01'):
+def prepare_conversion(tmp_path, modality, payload, folder_date):
     study = tmp_path / 'study'
     dicom = synthetic_selection(study, modality, folder_date)
     converter = tmp_path / 'dcm2niix'
@@ -78,6 +80,11 @@ else:
     shape = (2, 2, 2, 3) if modality == 'EPI' else (2, 2, 2)
     nib.save(nib.Nifti1Image(np.zeros(shape, dtype=np.int16), np.eye(4)), tmp_path / '1.2.100.nii.gz')
     (tmp_path / '1.2.100.json').write_bytes(payload)
+    return study, dicom
+
+
+def run_conversion(tmp_path, modality, payload, folder_date='2020-01-01'):
+    study, dicom = prepare_conversion(tmp_path, modality, payload, folder_date)
     command = step2_command(tmp_path)
     result = subprocess.run([sys.executable, '-I', '-B', command, study], cwd=tmp_path,
                             env={'PATH': str(tmp_path)}, capture_output=True, text=True)
@@ -108,6 +115,56 @@ def test_step2_preserves_sidecar_and_provenance(tmp_path, modality, payload):
     receipt = json.loads((evidence / 'conversion.json').read_text())
     assert receipt['evidence_sha256'] == sha(evidence / 'conversion-hashes.csv')
     assert receipt['audit_sha256'] == sha(evidence / 'conversion-audit.tsv')
+    assert result.stdout == f'Converted 1/1 Image IDs. See {evidence}/conversion-audit.tsv\n'
+
+
+@pytest.mark.parametrize('scenario', ['converted', 'held', 'altered audit'])
+def test_step2_terminal_distinguishes_checked_from_converted(tmp_path, monkeypatch, capsys, scenario):
+    pytest.importorskip('rich')
+    from importlib import import_module
+    cli = import_module('🔴02-dicom-to-nifti.code.02_00_convert_dicom')
+    payload = b'{"RepetitionTime": 0}' if scenario == 'held' else b'{"RepetitionTime": 2}'
+    study, _ = prepare_conversion(tmp_path, 'EPI', payload, '2020-01-01')
+    output = study / STEP2_DIR
+    audit = output / 'sourcedata/conversion/conversion-audit.tsv'
+    monkeypatch.setenv('PATH', str(tmp_path))
+    monkeypatch.setenv('TERM', 'xterm-256color')
+    monkeypatch.setattr(sys.stdout, 'isatty', lambda: True)
+    monkeypatch.setattr(sys, 'argv', [cli.__file__, str(study), str(output)])
+    if scenario == 'altered audit':
+        source = import_module('🔴02-dicom-to-nifti.code._02_03_convert_dicom')
+        convert = source.convert
+
+        def change_id_after_publication(*args, **kwargs):
+            counts = convert(*args, **kwargs)
+            audit.write_bytes(audit.read_bytes().replace(b'100\t', b'101\t', 1))
+            return counts
+
+        monkeypatch.setattr(source, 'convert', change_id_after_publication)
+    if scenario == 'converted':
+        cli.main()
+    else:
+        with pytest.raises(SystemExit) as exc:
+            cli.main()
+        assert exc.value.code == 1
+    result = capsys.readouterr()
+    text = result.out
+    assert 'ADNI Pipeline | Step 02' in text and 'DICOM to NIfTI' in text
+    assert '1/1 Image IDs (100%)' in text
+    assert re.search(r'Participants +1\b', text) and re.search(r'Acquisitions +1\b', text)
+    if scenario == 'converted':
+        assert text.index('1/1 Image IDs (100%)') < text.index('Conversion audit verified') < text.index('Success')
+        assert 'Saved to' in text and re.search(r'Errors +0\b', text)
+    else:
+        assert 'Failed' in text and 'Conversion audit verified' not in text
+        assert 'Success' not in text and 'Saved to' not in text
+    if scenario == 'held':
+        assert 'Converted 0/1' in text and 'Held 1' in text
+        assert 'held or missing' in result.err
+    if scenario == 'altered audit':
+        assert 'recorded checksum' in result.err
+    else:
+        assert str(audit) in text
 
 
 @pytest.mark.parametrize('payload,folder_date,reason', [
