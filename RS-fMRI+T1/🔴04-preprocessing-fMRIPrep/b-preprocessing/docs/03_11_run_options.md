@@ -1,22 +1,22 @@
 # 🟥 Step 4B · Run options
 
-In the [Run block](../README.md#run), remove `#` from each option you want and edit its value. Run the whole block.
+In the [Run block](../README.md#run), set the two absolute paths. For each optional setting, remove the leading `#` and edit the value. Paste the whole block into Terminal. The lines beginning with `set -- "$@"` add options to the Python command at the end.
 
 ## 🟩 Preview up to two concurrent pairs
 
-Enable both lines. Check the selected pairs and memory per job. Comment out only `--dry-run` to start processing.
+Enable both lines in the Run block. Check the selected pairs and memory per job. The limit applies to concurrent pairs across the full selection. Comment out only `--dry-run` and rerun the block to start processing.
 
 ```sh
-set -- "$@" --max-jobs 2
 set -- "$@" --dry-run
+set -- "$@" --max-jobs 2
 ```
 
 ## 🟩 Options
 
 | Option | When to use it |
 |---|---|
-| `--bids` | Set `PREVIOUS_STEP` to select a [Step 3 dataset](03_00_preprocess.md#input-paths). Default · the only dataset in the study. |
-| `--step-dir` | Set `STEP_NAME` for a custom output folder. Default · `Step04B_preprocessing-fMRIPrep`. |
+| `--bids` | The Run block reads `Step03_BIDS`. Set `PREVIOUS_STEP` to the actual [Step 3 folder name](03_00_preprocess.md#input-paths). |
+| `--step-dir` | The Run block writes to `Step04B_preprocessing-fMRIPrep`. Set `STEP_NAME` for a custom output folder. |
 | `--binding` | Pick a matching Step 4A `07.binding-receipt.json`. |
 | `--pairs` | Select a subset on the first run. Put one EPI key per line in `keys.txt`, e.g. `999_S_9999:2020-01-01:I901234`. |
 | `--license` | Override `$ADNI_WORK_DIR/license.txt`. |
