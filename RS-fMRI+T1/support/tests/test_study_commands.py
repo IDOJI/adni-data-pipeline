@@ -918,6 +918,13 @@ for ext in ('.nii.gz', '.json'):
     assert all('SeriesInstanceUID' not in json.loads(data) for data in originals.values())
     if not external_bids:
         assert not (study / 'nifti_from_dicom').exists()
+        (study / 'Step01').rename(tmp_path / 'offline selection')
+        records = nifti / 'sourcedata/conversion/pair-records.json'
+        saved = records.read_bytes()
+        records.write_text(json.dumps(dict(json.loads(saved), quality=[])))
+        failed = cli('🔴03-bids/code/02_00_prepare_bids.py', study, nifti, success=False)
+        assert 'Step 2 pair records changed' in failed.stderr and not managed.exists()
+        records.write_bytes(saved)
     cli('🔴03-bids/code/02_00_prepare_bids.py', study, nifti, *bids_args)
     assert len(list(nifti.glob('999_S_9999/*/*'))) == 4
     if external_bids:
@@ -936,6 +943,9 @@ for ext in ('.nii.gz', '.json'):
         assert record['DICOM_MANIFEST_SHA256'] == sha(nifti / f'sourcedata/conversion/series/I{iid}.json')
     assert {r['SOURCE_IMAGE_ID']: r['NIFTI_SHA256'] for r in recorded} == {
         r['SOURCE_IMAGE_ID'].lstrip('I'): r['NIFTI_SHA256'] for r in read(tmp_path / 'hashes.csv')}
+    if not external_bids:
+        # No selection, original JSON or DICOM series files are available to Steps 4–7.
+        nifti.rename(tmp_path / 'offline conversion')
     assert 'Verified pairs: 1' in cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study, *bids_args).stdout
     assert 'Verified pairs: 1' in cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', managed).stdout
     receipt = study / '02-bids/binding/07.binding-receipt.json'
@@ -1158,7 +1168,7 @@ def test_bind_reports_unsigned_epi_and_restores_matched_mayo_direction(tmp_path,
             common.phase_checks(folder, {folder: key})
     if unresolved == '':
         for path in (bold, effective, metadata / 'preparation.json',
-                     tables / 'MAYO_GO2.csv', tables / 'MRIQC.csv'):
+                     study / 'bids/adni_verification.json', metadata.parent / 'records/epi.csv'):
             saved = path.read_bytes()
             path.write_bytes(saved + b'\n')
             with pytest.raises(ValueError, match='changed'):
@@ -1204,9 +1214,9 @@ def test_new_bids_destination_keeps_previous_binding(tmp_path):
         evidence = json.loads(receipt.read_text())['inputs']
         for role in ('FMRI', 'T1'):
             scan = session[role]
-            record = evidence['step2_json_' + scan['ImageID']]
-            assert Path(record['path']) == source_root / (scan['OriginalStem'] + '.json')
-            assert record['sha256'] == scan['OriginalJSONSHA256']
+            assert sha(dataset / (scan['BIDSStem'] + '.json')) == scan['BIDSJSONSHA256']
+        assert all(Path(item['path']).is_relative_to(dataset) or Path(item['path']).is_relative_to(output)
+                   for item in evidence.values())
         assert not (folder / 'current.json').exists()
         assert any(item['path'] == str(mapping) for item in evidence.values())
         saved[receipt] = sha(receipt)
@@ -1464,11 +1474,13 @@ def test_standalone_original_without_stage_one(tmp_path):
         source_json = original / (scan['OriginalStem'] + '.json')
         assert sha(source_json) == scan['OriginalJSONSHA256'] == source_hashes[source_json]
     prepare = '🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py'
-    assert '07.run-manifest.json' in cli(prepare, study, success=False).stderr
+    assert 'Missing Step 3 verification records' in cli(prepare, study, success=False).stderr
     assert not (study / '02-bids/binding').exists()
     study_inputs(study)
     cli('🔴01-selection/code/01_00_select_scans.py', study)
-    assert 'Verified pairs: 1' in cli(prepare, study).stdout
+    assert 'Missing Step 3 verification records' in cli(prepare, study, success=False).stderr
+    cli('🔴03-bids/code/02_00_prepare_bids.py', study, '--bids', study / 'verified')
+    assert 'Verified pairs: 1' in cli(prepare, study, '--bids', study / 'verified').stdout
 
 
 def test_historical_original_requires_independent_evidence(tmp_path):

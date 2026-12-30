@@ -335,6 +335,13 @@ def bold_signature(plan):
     return epi['NIFTI_SHA256'], digest, epi['SERIES_UID']
 
 
+def selection_digest(bound):
+    receipt = bound['inputs']['pairing_receipt']
+    if 'verification' not in json.loads(Path(receipt['path']).read_text()).get('inputs', {}):
+        return receipt['sha256']
+    return proof_files(receipt['path'])['selection_sha256']
+
+
 def verify_inputs(root, out, inputs, plan):
     """Check the original two study bindings before allocating imaging resources."""
     expected = {f"{p['ptid']}:{p['epi_date']}:I{p['epi_image_id']}": p for p in plan}
@@ -347,7 +354,7 @@ def verify_inputs(root, out, inputs, plan):
             raise ValueError('Use a pilot with one unambiguous Step 4A binding per arm.')
         inputs.update(snapshot([receipt]))
         proof = proof_files(receipt)
-        if proof['inputs']['pairing_receipt']['sha256'] != sha(selection_path(study)):
+        if selection_digest(proof) != sha(selection_path(study)):
             raise ValueError('Different pilot selection in Step 4A binding.')
         for entry in json.loads(Path(proof['outputs']['plans']['path']).read_text()):
             key = entry['epi_key']

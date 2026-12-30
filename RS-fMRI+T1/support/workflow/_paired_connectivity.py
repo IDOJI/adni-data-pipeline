@@ -11,7 +11,7 @@ import yaml
 
 from support.pipeline._shared import read, sha, snapshot, write
 from support.start._step_paths import step_path
-from support.workflow._pairing_cohort import ARMS, RECEIPT, bold_signature, selection_path
+from support.workflow._pairing_cohort import ARMS, RECEIPT, bold_signature, selection_path, selection_digest
 from support.pipeline import _scan_contract as _selection_identity
 image_id = _selection_identity.image_id
 pair_session_id = _selection_identity.pair_session_id
@@ -78,7 +78,7 @@ def verified_exports(study, inputs, planned=None):
     bound = Path(handoff['binding_receipt'])
     inputs.update(snapshot([bound]))
     proof = binding.proof_files(bound)
-    require(proof['inputs']['pairing_receipt']['sha256'] == sha(selection_path(study)),
+    require(selection_digest(proof) == sha(selection_path(study)),
             'different_experimental_selection')
     exports, published = {}, []
     seen = set()

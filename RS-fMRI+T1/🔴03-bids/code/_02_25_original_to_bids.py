@@ -8,7 +8,7 @@ import re
 import shutil
 
 from support.pipeline import _scan_contract as conversion
-from support.pipeline._participant_metadata import (MAPPING_IGNORE, mapping_path, paired_metadata,
+from support.pipeline._participant_metadata import (MAPPING_IGNORE, VERIFICATION, selection_records, mapping_path, paired_metadata,
                                                     participant_records, read_participant)
 from support.pipeline._shared import REPO, new_output, read, read_json, resident, sha, write
 from support.start._events import ExecutionEvents
@@ -91,6 +91,45 @@ def validate_dicom_record(original, row, rec, relative, nifti_hash, json_hash):
     source = json.loads(record_data)
     if source['image_id'] != iid or source['series_uid'] != row['SERIES_UID'] or not source['instances']:
         raise ValueError(f'Original DICOM identity differs for I{iid}')
+    return record_path, record_data
+
+
+def verified_selection(study, original, step2):
+    from support.start._step_paths import step_path
+
+    records = original / EVIDENCE / 'pair-records.json'
+    if step2 and (step2.get('pair_records_sha256') or records.exists() or records.is_symlink()):
+        if records.resolve() != records or not records.is_file():
+            raise ValueError('Missing or redirected Step 2 pair records.')
+        content = records.read_bytes()
+        if hashlib.sha256(content).hexdigest() != step2.get('pair_records_sha256'):
+            raise ValueError('Step 2 pair records changed.')
+        verified = json.loads(content)
+    else:
+        receipt = (Path(step2['selection']) if step2 and step2.get('selection') else
+                   step_path(study, 'Step01') / 'images/07.run-manifest.json')
+        if not receipt.is_file():
+            return None
+        try:
+            verified = selection_records(receipt)
+        except json.JSONDecodeError:
+            if step2:
+                raise
+            return None  # An unreadable selection cannot verify a standalone import.
+    if verified and step2 and verified['selection_sha256'] != step2['selection_sha256']:
+        raise ValueError('Selection differs from the verified conversion.')
+    return verified
+
+
+def recorded_pairs(rows, verified):
+    by_id = {row['IMAGE_ID']: row for row in rows}
+    expected = {r['IMAGE_ID']: r for r in verified['images']}
+    fields = ('PTID', 'MODALITY', 'MRI_STUDY_DATE')
+    if by_id.keys() != expected.keys() or any(
+            r[k] != expected[iid][k] for iid, r in by_id.items() for k in fields):
+        raise ValueError('Files differ from the verified selection.')
+    return [(by_id[conversion.image_id(pair['epi_image_id'])], by_id[conversion.image_id(pair['t1_image_id'])])
+            for pair in verified['pairs']]
 
 
 def filename_pairs(rows):
@@ -189,7 +228,7 @@ def copy_verified(source, target, digest, events):
         raise ValueError(f'Copy differs from the original file: {source}')
 
 
-def prepare_layout(original, dataset, pairs, sources, sidecars, step2, batch_id, events):
+def prepare_layout(original, dataset, pairs, sources, sidecars, step2, batch_id, events, verified):
     """Build each session from the verified Step 2 images and metadata."""
     scans = defaultdict(list)
     records = []
@@ -217,6 +256,12 @@ def prepare_layout(original, dataset, pairs, sources, sidecars, step2, batch_id,
     participants = participant_records(records, batch_id, source=source)
     for sub, data in participants.items():
         conversion.save(dataset / mapping_path(sub), data)
+    if verified:
+        mappings = {sub: sha(dataset / mapping_path(sub)) for sub in participants}
+        conversion.save(dataset / VERIFICATION, dict(version=1, mappings=mappings, **verified))
+        description = dataset / 'dataset_description.json'
+        conversion.save(description, dict(read_json(description), ADNIVerificationSHA256=sha(dataset / VERIFICATION)))
+        (dataset / '.bidsignore').write_text(MAPPING_IGNORE + VERIFICATION + '\n')
     return participants
 
 
@@ -267,10 +312,9 @@ def copy_to_bids(study, original, destination, *, batch_id=None, events=None):
     if destination.resolve() != destination or destination.is_symlink():
         raise ValueError('Use a new BIDS destination without symbolic links')
     rows = discover_rows(original, events)
-    pairs = list(filename_pairs(rows))
     epi = sum(row['MODALITY'] == 'EPI' for row in rows)
     events.emit('discovery', 'Found original images', participants=len({row['PTID'] for row in rows}),
-                sessions=len(pairs), epi=epi, t1=len(rows) - epi, images=0, completed=0, total=len(rows))
+                sessions=epi, epi=epi, t1=len(rows) - epi, images=0, completed=0, total=len(rows))
     empty_folder = destination.parent == study and destination.name != 'bids' and destination.is_dir()
     new_output(destination, {original / row['PTID'] for row in rows} if original == study else [original],
                allow_empty=empty_folder)
@@ -279,6 +323,8 @@ def copy_to_bids(study, original, destination, *, batch_id=None, events=None):
         dataset = Path(tmp) / 'dataset'
         dataset.mkdir(mode=0o700)
         files, sources, sidecars, step2 = source_files(original, rows, events)
-        participants = prepare_layout(original, dataset, pairs, sources, sidecars, step2, batch_id, events)
+        verified = verified_selection(study, original, step2)
+        pairs = recorded_pairs(rows, verified) if verified else list(filename_pairs(rows))
+        participants = prepare_layout(original, dataset, pairs, sources, sidecars, step2, batch_id, events, verified)
         publish_layout(dataset, destination, files, participants, empty_folder=empty_folder, events=events)
     return len(rows), destination

@@ -230,6 +230,9 @@ def preprocessing_inputs(args, prior):
         return existing(args.binding), bids
 
     if prior:
+        # A managed link can be retargeted. A separate dataset alongside a pinned cohort is unrelated.
+        if args.bids and args.bids.is_symlink():
+            bids = args.bids
         return existing(prior['receipt']), bids
     folder = step_path(args.study, 'Step04A')
     if not folder.exists():
@@ -255,9 +258,11 @@ def preprocessing_inputs(args, prior):
             or Path(record['outputs']['plans']['path']).parent != receipt.parent):
         kind = 'default' if candidate == default else 'non-default'
         raise ValueError(f'Invalid {kind} Step 4A receipt. Check the evidence or choose another --binding.')
-    selection = step_path(args.study, 'Step01') / 'images/07.run-manifest.json'
-    if selection.exists() and Path(record['inputs']['pairing_receipt']['path']) != selection.resolve():
-        raise ValueError('Step 4A binding belongs to another selection. Review and choose the intended --binding.')
+    pairing = Path(record['inputs']['pairing_receipt']['path'])
+    if pairing != receipt.parent / 'records/pairs.json':
+        selection = step_path(args.study, 'Step01') / 'images/07.run-manifest.json'
+        if selection.exists() and pairing != selection.resolve():
+            raise ValueError('Step 4A binding belongs to another selection. Review and choose the intended --binding.')
     return receipt, args.bids if receipt == default else bids
 
 

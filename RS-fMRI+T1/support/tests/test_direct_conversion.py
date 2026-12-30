@@ -306,6 +306,20 @@ def test_partial_and_split_conversion_keeps_only_verified_outputs(tmp_path, monk
         metadata.verify_conversion(dataset, receipt)
 
 
+def test_recorded_pairs_preserve_cross_date_selection():
+    from importlib import import_module
+    bids = import_module('🔴03-bids.code._02_25_original_to_bids')
+    rows = [dict(PTID='999_S_9999', MODALITY=kind, IMAGE_ID=iid, MRI_STUDY_DATE='2020-01-' + day)
+            for kind, iid, day in [('EPI', '200', '01'), ('EPI', '201', '02'),
+                                   ('T1', '100', '03'), ('T1', '101', '04')]]
+    selected = dict(images=rows, pairs=[dict(epi_image_id='I200', t1_image_id='I101'),
+                                        dict(epi_image_id='I201', t1_image_id='I100')])
+    pairs = bids.recorded_pairs(rows, selected)
+    assert [(e['IMAGE_ID'], t['IMAGE_ID']) for e, t in pairs] == [('200', '101'), ('201', '100')]
+    with pytest.raises(ValueError, match='differ from the verified selection'):
+        bids.recorded_pairs(rows[:-1], selected)
+
+
 def mapped_selection(base):
     from support.pipeline._scan_contract import pair_session_id
     receipt = setup_selection(base)
@@ -572,8 +586,8 @@ def test_philips_repair_is_pinned_to_mapped_epi_and_stage_one_nfq(tmp_path, use_
     nfq.write_text(nfq.read_text().replace('10.5', '10.7'))
     with pytest.raises(ValueError, match='Step 1 QC input'):
         metadata.prepare_metadata(dataset, proof, hashes, out, philips_nfq=source)
-    with pytest.raises(ValueError, match='fingerprint changed'):
-        binding.verify_plan(out / binding.NAMES['receipt'], plan['epi_key'])
+    assert binding.verify_plan(out / binding.NAMES['receipt'], plan['epi_key']) == verified
+    subprocess.run(args[:3], check=True)
     original_epi, = original.glob('*/EPI/*I200.json')
     assert sha(original_epi) == next(r['ORIGINAL_JSON_SHA256'] for r in metadata._evidence_rows(hashes)
                                      if r['SOURCE_IMAGE_ID'] == '200')

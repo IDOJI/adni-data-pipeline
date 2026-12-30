@@ -23,6 +23,15 @@ def study_selection(study):
     return step_path(study, 'Step01') / 'images/07.run-manifest.json'
 
 
+def study_quality(study):
+    receipt = study_selection(study)
+    if receipt.is_file():
+        proof = proof_files(receipt)
+        if 'verification' in proof['inputs']:
+            return Path(proof['outputs']['quality_receipt']['path']).parent
+    return step_path(study, 'Step01') / 'source-qc'
+
+
 def session_index(study, sessions):
     if (not (study / 'metadata/bids_session_mapping.tsv').exists()
             and not any(s.removeprefix('ses-').startswith('EPII') for s in sessions)):

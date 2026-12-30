@@ -85,8 +85,7 @@ def prepare(args):
     parent = state
     if not args.binding_dir and (args.step_dir or state.name == 'metadata'):
         parent = register_step(args.study, 'Step04A', args.step_dir)
-    with stage_folder(args.study, state.name) as folder:
-        selection_path = args.selection or step_path(args.study, 'Step01') / 'images/07.run-manifest.json'
+    with stage_folder(args.study, state.name):
         bids_root = args.bids or study_bids(args.study)
         previous = None
         if not bids_root:
@@ -104,39 +103,49 @@ def prepare(args):
         description = bids_root / 'dataset_description.json'
         generators = binding.read_json(description).get('GeneratedBy', []) if description.is_file() else []
         manifest = bids_root / EVIDENCE / 'conversion.json'
-        conversion = metadata.conversion_record(bids_root)
-        upstream = conversion.get('step2') or conversion
-        if not args.selection and not selection_path.is_file() and upstream.get('selection'):
-            selection_path = existing(upstream['selection'])
-        receipt, selection = selection_receipt(args.study, selection_path)
-        outputs = selection['outputs']
-        if conversion.get('source_layout') == 'Original' and conversion['selection_sha256'] is None:
-            if not args.evidence or existing(args.evidence).is_relative_to(bids_root):
-                raise ValueError('Binding a standalone NIfTI import requires independent --evidence from outside BIDS.')
-            evidence = existing(args.evidence)
-        elif 'participant_files' in conversion:
-            if args.evidence:
-                raise ValueError('Use the participant records in the selected BIDS dataset.')
-            evidence = conversion['participant_files']
-        elif any(g.get('Name') == GENERATOR for g in generators) or manifest.is_file():
-            if conversion.get('session_scheme') == 'image_ids' and selection.get('kind') == SELECTION_VERSION:
-                evidence = existing(manifest.parent / 'conversion-hashes.csv')  # Replayed by the paired binder.
-            else:
-                evidence = metadata.verify_conversion(bids_root, receipt)
-            if args.evidence and existing(args.evidence) != evidence:
-                raise ValueError('Use the conversion evidence recorded with this BIDS dataset.')
+        portable = any(bids_root.glob('sub-*/sub-*_mapping.json')) or (bids_root / metadata.VERIFICATION).exists()
+        if portable:
+            if args.selection or args.evidence or manifest.exists():
+                raise ValueError('Use only the verification records in the selected Step 3 dataset.')
+            data = metadata.verification_record(bids_root)
+            evidence = metadata.mapping_files(bids_root)
+            paired = True
+            receipt = bids_root / metadata.VERIFICATION
+            if args.mayo_qc and binding.sha(args.mayo_qc) != data['phase_sources'].get('GO2_QC', {}).get('sha256'):
+                raise ValueError('Expected the Mayo GO/2 QC table recorded by Step 1.')
+            if args.philips_nfq and binding.sha(args.philips_nfq) not in data['timing_sources'].values():
+                raise ValueError('Philips timing table differs from the Step 1 QC input.')
         else:
-            captured = state / 'conversion-hashes.csv'  # Historical external conversion receipts.
-            fallback = captured if captured.exists() else args.study / 'review/conversion-hashes.csv'
-            evidence = existing(args.evidence or fallback)
-        paired = conversion.get('session_scheme') == 'image_ids' and selection.get('kind') == SELECTION_VERSION
-        if (args.mayo_qc or args.philips_nfq) and not paired:
-            raise ValueError('Metadata recovery requires a paired Step 3 conversion.')
-        # Explicit paths must agree with Step 1 before we persist any settings.
-        if args.mayo_qc:
-            metadata.phase.verify_mayo_source(args.mayo_qc, selection)
-        if args.philips_nfq:
-            metadata.timing_source.verify_nfq_source(args.philips_nfq, selection)
+            selection_path = args.selection or step_path(args.study, 'Step01') / 'images/07.run-manifest.json'
+            conversion = metadata.conversion_record(bids_root)
+            upstream = conversion.get('step2') or conversion
+            if not args.selection and not selection_path.is_file() and upstream.get('selection'):
+                selection_path = existing(upstream['selection'])
+            receipt, selection = selection_receipt(args.study, selection_path)
+            outputs = selection['outputs']
+            if conversion.get('source_layout') == 'Original' and conversion['selection_sha256'] is None:
+                if not args.evidence or existing(args.evidence).is_relative_to(bids_root):
+                    raise ValueError('Binding a standalone NIfTI import requires independent --evidence from outside BIDS.')
+                evidence = existing(args.evidence)
+            elif any(g.get('Name') == GENERATOR for g in generators) or manifest.is_file():
+                if conversion.get('session_scheme') == 'image_ids' and selection.get('kind') == SELECTION_VERSION:
+                    evidence = existing(manifest.parent / 'conversion-hashes.csv')  # Replayed by the paired binder.
+                else:
+                    evidence = metadata.verify_conversion(bids_root, receipt)
+                if args.evidence and existing(args.evidence) != evidence:
+                    raise ValueError('Use the conversion evidence recorded with this BIDS dataset.')
+            else:
+                captured = state / 'conversion-hashes.csv'  # Historical external conversion receipts.
+                fallback = captured if captured.exists() else args.study / 'review/conversion-hashes.csv'
+                evidence = existing(args.evidence or fallback)
+            paired = conversion.get('session_scheme') == 'image_ids' and selection.get('kind') == SELECTION_VERSION
+            if (args.mayo_qc or args.philips_nfq) and not paired:
+                raise ValueError('Metadata recovery requires a paired Step 3 conversion.')
+            # Explicit paths must agree with Step 1 before we persist any settings.
+            if args.mayo_qc:
+                metadata.phase.verify_mayo_source(args.mayo_qc, selection)
+            if args.philips_nfq:
+                metadata.timing_source.verify_nfq_source(args.philips_nfq, selection)
         bind_dir = (bind_dir or binding_folder(parent, bids_root)).expanduser()
         if bind_dir.is_symlink():
             raise ValueError(f'Redirected binding folder: {bind_dir}')
@@ -146,6 +155,9 @@ def prepare(args):
         if not bound.is_file() and not (bind_dir / 'settings.json').is_file():
             new_output(bind_dir, [bids_root, receipt, *evidence_files])
             bind_dir.mkdir(parents=True)
+        if portable:
+            receipt, selection = metadata.local_receipt(bids_root, bind_dir, data)
+            outputs = selection['outputs']
         config = settings(bind_dir / 'settings.json', dict(
             step4a=True, prepare_metadata=paired,
             images=outputs['candidates']['path'], epi_manifest=outputs['epi']['path'],

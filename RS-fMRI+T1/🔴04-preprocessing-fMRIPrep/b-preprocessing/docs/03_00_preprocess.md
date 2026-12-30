@@ -53,7 +53,7 @@ In `Step04B/preprocessed-pairs.json`, `acquisitions` records held and published 
 
 In `Step04B/derivatives/fmriprep/`, open the participant HTML index for each session’s original report and figures. Find functional data and T1w reconstructions under `sub-999S9999/ses-EPII901T1I902/{func,anat}/` and [FreeSurfer outputs](https://github.com/nipreps/fmriprep/blob/25.2.7/fmriprep/workflows/base.py) under `sourcedata/freesurfer/sub-999S9999_ses-EPII901T1I902/`.
 
-The intake code uses the execution label in its internal `VISCODE` column. Its `identity_map.tsv` calls this a “BIDS date session”. For clinical joins, use the EPI Image ID and date in `metadata/bids_session_mapping.tsv` with Step 1 visit evidence. Clinical codes such as `bl` or `m24` come from study records.
+The intake code uses the execution label in its internal `VISCODE` column. Its `identity_map.tsv` calls this a “BIDS date session”. For clinical joins, use the EPI Image ID and date in the verified Step 4A `records/mapping.tsv` file. Clinical codes such as `bl` or `m24` come from study records.
 
 <a id="cleanup-work"></a>
 

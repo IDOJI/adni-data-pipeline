@@ -8,9 +8,9 @@
 
 ## Prepare the study
 
-Step 4A reads the last successful [BIDS conversion](../../../🔴03-bids/README.md) and the [Step 1 QC records](../../../🔴01-selection/docs/01_02_check_source_quality.md). For an [existing dataset](02_08_verify_image_pairs.md#bind-an-existing-dataset), supply the BIDS path and conversion evidence.
+Use the complete [Step 3 dataset](../../../🔴03-bids/README.md#output). For [external BIDS imports](02_08_verify_image_pairs.md#bind-an-existing-dataset), follow the separate evidence requirements.
 
-1. Step 4A reads the original JSON files from the Step 2 folder recorded in each participant’s mapping, checks their hashes and reproduces the added fields. It restores a missing series UID in a working copy only when Step 1 and the Step 2 DICOM evidence agree.
+1. Check `adni_verification.json` against the hash in `dataset_description.json` and verify each participant mapping. Step 4A restores a missing series UID in a working copy only when the verified selection and the DICOM series identity recorded in the mapping agree.
 2. Verify each BOLD–T1w pair against the selected Image IDs, acquisition dates, series UIDs and file hashes. Record the verified inputs in a binding receipt.
 3. [Read the decision](02_08_verify_image_pairs.md#read-the-decision) for each pair. Step 4B uses only pairs marked `PREPROCESSING_READY`.
 
@@ -18,7 +18,7 @@ Step 4A reads the last successful [BIDS conversion](../../../🔴03-bids/README.
 
 Step 4A recovers a missing BOLD phase-encoding direction or [Philips slice timing](02_05_restore_philips_slice_timing.md) only when the evidence supports a unique result. Check `metadata/preparation.json` in the binding folder. Step 4B uses the prepared BOLD or T1w sidecar copies from `metadata/` when available. The BIDS files stay intact.
 
-Step 4A finds the source tables automatically. To check specific source paths, append `--mayo-qc PATH` or `--philips-nfq PATH` to the [Step 4A command](../README.md#run). Each file must match the Step 1 record. All recorded NFQ exports are checked for conflicting matches. Use a fresh `--binding-dir` when changing the settings of an existing preparation.
+Step 4A reads the Mayo and Philips evidence saved in Step 3. Missing or ambiguous evidence cannot authorize a repair. The optional `--mayo-qc PATH` and `--philips-nfq PATH` flags compare a supplied file with its saved digest. For revised settings, use `--binding-dir "$ADNI_WORK_DIR/revised-binding"` with an unused folder in place of `--step-dir`.
 
 ## Restore a missing phase-encoding direction
 

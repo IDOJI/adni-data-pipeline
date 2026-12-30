@@ -2,7 +2,7 @@
 
 ## 🟩 [EPI–T1w pairing rules](02_00_prepare_bids.md)
 
-See how Step 3 pairs scans by acquisition date and when it stops because a match is ambiguous.
+See how Step 3 checks the selected pairs and when it can use acquisition dates to organize scans.
 
 ## 🟩 [Restore the original files](02_01_restore_originals.md)
 

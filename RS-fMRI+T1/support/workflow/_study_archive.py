@@ -9,7 +9,7 @@ import re
 from support.workflow._archive_batch import add_batch, load_mapping, record_versions
 from support.workflow._archive_files import Bundle, FORMAT, INDEX, PTID, SHARED, checked, destination, digest, encoded, require
 from support.pipeline._shared import read
-from support.pipeline._participant_metadata import participant_source
+from support.pipeline._participant_metadata import VERIFICATION, participant_source
 from support.pipeline import _scan_contract as _selection_identity
 from support.start._step_paths import derivative_root, step_path
 from support.start._study import STEP2_DIRS, STEP3_DIRS, bids_state_dir, read_handoff, study_bids
@@ -92,6 +92,17 @@ def study_inputs(root, original=None, dataset=None):
         receipt = bids / _selection_identity.EVIDENCE / 'conversion.json'
         require(receipt.resolve() == receipt, 'Redirected BIDS conversion record.')
         conversion = load(receipt, {})
+        if (bids / VERIFICATION).is_file():
+            # Original acquisitions are optional for a relocated Step 3 study.
+            paths = sorted(bids.glob('sub-*/sub-*_mapping.json'))
+            if not paths:
+                raise ValueError('Missing participant mappings.')
+            from support.pipeline._participant_metadata import read_participant
+            source = bids.parent / read_participant(paths[0])['Sessions'][0]['Source']['Step2Root']
+            if (source != root and source.parent != root) or not source.is_dir():
+                return None, bids
+            if source == root and not any((root / read_participant(path)['SubjectID']).is_dir() for path in paths):
+                return None, bids
         if not conversion:
             source = participant_source(bids)
             if source:
@@ -102,7 +113,7 @@ def study_inputs(root, original=None, dataset=None):
                     'External or moved Step 2 inputs: specify --original explicitly.')
             raw = source
     if not raw:
-        raw = next((root / name for name in STEP2_DIRS if (root / name).is_dir()), None)
+        raw = next((root / name for name in (*STEP2_DIRS, 'nifti_from_dicom') if (root / name).is_dir()), None)
     return raw, bids
 
 
@@ -114,8 +125,7 @@ def discover(root, original=None, dataset=None):
         raw = original or root / 'inputs/raw'
         bids = None
     else:
-        default_raw, default_bids = study_inputs(root, original, dataset)
-        raw = default_raw or root / 'nifti_from_dicom'
+        raw, default_bids = study_inputs(root, original, dataset)
         bids = default_bids or root / 'bids'
     status = load(root / 'status.json', {}) if legacy else {}
     require(not status.get('active_subjects'), 'The source still has active participants.')
@@ -127,7 +137,7 @@ def discover(root, original=None, dataset=None):
                                      status='unprocessed', bids_subject='', images=[], review=[])
         return people[subject].meta
 
-    for p in ([] if original else directories(raw)) + directories(imaging / 'results'):
+    for p in ([] if original or not raw else directories(raw)) + directories(imaging / 'results'):
         if PTID.fullmatch(p.name):
             person(p.name)
     if legacy:
@@ -148,7 +158,7 @@ def discover(root, original=None, dataset=None):
                 data.update(bids_subject=p.name, status='BIDS')
                 datasets[data['subject']] = bids
         mapping = root / 'metadata/bids_session_mapping.tsv'
-        if mapping.is_file():
+        if mapping.is_file() and not (bids / VERIFICATION).is_file():
             for row in read(mapping, MAPPING_FIELDS[:7]):
                 data = person(row['subject_id'])
                 check_pair(row, data['subject'], data['bids_subject'] or row['bids_subject_id'])
@@ -161,7 +171,7 @@ def discover(root, original=None, dataset=None):
             subs = [p.name for p in directories(datasets[subject]) if p.name.startswith('sub-')]
             require(len(subs) == 1 and ptid(subs[0]) == subject, 'Legacy BIDS subject mismatch.')
             data['bids_subject'] = subs[0]
-        for path in sorted((raw / subject).glob('*/*.json')):
+        for path in sorted((raw / subject).glob('*/*.json')) if raw else []:
             found = re.search(r'_(\d{4}-\d\d-\d\d)_I(\d+)\.json$', path.name)
             if found:
                 require(path.name.startswith(subject + '_'), 'Original file belongs to a different subject.')
@@ -177,7 +187,7 @@ def discover(root, original=None, dataset=None):
                 data['pairs'].append(row)
             if not legacy:
                 data['status'] = 'preprocessed'
-        if not legacy and (raw / subject).is_dir() and not data['bids_subject'] and not data['pairs']:
+        if not legacy and raw and (raw / subject).is_dir() and not data['bids_subject'] and not data['pairs']:
             data['status'] = 'original_only'
     return people, datasets, raw, imaging, legacy
 
@@ -271,6 +281,10 @@ def archive_binding(root, people, shared, datasets):
             and digest(receipt) == expected, 'Binding receipt changed or redirected.')
     proof = load(receipt)
     inputs = proof['inputs']
+    if any((d / VERIFICATION).is_file() for d in datasets.values()):
+        from support.pipeline._shared import proof_files
+        proof_files(receipt)
+        proof_files(inputs['pairing_receipt']['path'])
     prefix = Path('evidence/02-bids/binding')
 
     def keep(bundle, relative, record):
@@ -333,9 +347,15 @@ def populate(root, info, include_work):
             skip = {'current.json', 'nifti.json'}
             skip.update(p.name for p in metadata.iterdir() if re.fullmatch(r'binding(?:-\d+)?', p.name))
         tree(shared, metadata, 'evidence/metadata', skip=skip, allowed=root)
-        if raw.parent == root:
+        if raw and raw.parent == root:
             tree(shared, raw / 'sourcedata/conversion', 'evidence/original/sourcedata/conversion', allowed=raw)
-        tree(shared, step_path(root, 'Step01'), 'evidence/01-selection', allowed=root)
+        if any((d / VERIFICATION).is_file() for d in datasets.values()):
+            if (imaging / 'cohort.json').is_file():
+                from support.pipeline._session_mapping import study_quality
+                quality = study_quality(root)
+                tree(shared, quality, 'evidence/01-selection/source-qc', allowed=quality)
+        else:
+            tree(shared, step_path(root, 'Step01'), 'evidence/01-selection', allowed=root)
         tree(shared, root / 'review', 'evidence/review', allowed=root)
         # The archive format is independent of local folder names.
         for directory, names in (
@@ -357,7 +377,7 @@ def populate(root, info, include_work):
             dataset = next(iter(datasets.values()))
             for path in sorted(dataset.iterdir()):
                 if not path.name.startswith(('sub-', '.')) and path.name != 'dataset_description.json':
-                    prefix = 'evidence/bids' if path.name in ('sourcedata', *OPTIONAL_BIDS_FILES) else 'bids'
+                    prefix = 'evidence/bids' if path.name in ('sourcedata', VERIFICATION, *OPTIONAL_BIDS_FILES) else 'bids'
                     skip = {p.name for p in path.glob('sub-*.json')} if path.name == 'sourcedata' else set()
                     tree(shared, path, Path(prefix) / path.name, skip=skip, allowed=dataset.resolve())
         if (post / 'processed-pairs.json').is_file():
@@ -376,7 +396,10 @@ def populate(root, info, include_work):
         data = bundle.meta
         data['versions'] = dict(versions)
         sub = data['bids_subject']
-        tree(bundle, raw / subject, 'original/' + subject, allowed=raw.resolve())
+        if sub and (datasets[subject] / VERIFICATION).is_file() and not raw:
+            data['bids_only'] = True
+        elif raw:
+            tree(bundle, raw / subject, 'original/' + subject, allowed=raw.resolve())
         if sub:
             dataset = datasets[subject]
             bundle.add('bids/dataset_description.json', dataset / 'dataset_description.json')
@@ -476,14 +499,17 @@ def pack(root, output, *, include_work=False, dry_run=False, original=None, data
         if original is None and root.name in STEP2_DIRS:
             original = root
         raw, bids = study_inputs(root.parent, original, dataset)
-        if raw and bids and (bids / 'dataset_description.json').is_file():
+        if bids and (raw or (bids / VERIFICATION).is_file()) and (bids / 'dataset_description.json').is_file():
             require(root in (raw, bids), 'This is not the active input. Specify the study, --original and --bids.')
             root = root.parent
     for source in (original, dataset):
         require(source is None or source.is_dir(), f'Missing input directory: {source}')
     with ExitStack() as locks:
         if not dry_run:
-            folders = [step_path(root, step) for step in ('Step01', 'Step04B', 'Step05', 'Step07', 'Step08')]
+            folders = [step_path(root, step) for step in ('Step04B', 'Step05', 'Step07', 'Step08')]
+            active = dataset or study_bids(root)
+            if not active or not (active / VERIFICATION).is_file():
+                folders.append(step_path(root, 'Step01'))
             for folder in dict.fromkeys([*folders, bids_state_dir(root)]):
                 path = folder / '.running.lock'
                 if path.is_file():
@@ -500,10 +526,10 @@ def pack_study(root, output, info, include_work, dry_run):
         for subject, bundle in sorted(people.items()):
             print(subject, bundle.meta['status'], len(bundle.meta['pairs']), 'mapped pairs')
         return
-    with destination(output, [root, info[2], *set(info[1].values())]) as stage:
+    with destination(output, [root, info[2] or root, *set(info[1].values())]) as stage:
         shared = populate(root, info, include_work)
         add_batch(stage, root, info[3], people, shared)
-        if shared.meta.get('policy') and (step_path(root, 'Step01') / 'source-qc/artifact.json').is_file():
+        if shared.meta.get('policy') and 'evidence/01-selection/source-qc/artifact.json' in shared.files:
             from support.pipeline._scan_age import write_scan_ages
             ages = stage / 'scan-age.tsv'
             write_scan_ages(root, ages)

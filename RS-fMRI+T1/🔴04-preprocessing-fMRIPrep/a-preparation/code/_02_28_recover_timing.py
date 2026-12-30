@@ -1,8 +1,7 @@
 """Verify Step 1 NFQ evidence and restore missing Philips SliceTiming in the Step 4A copy."""
-from collections import Counter, defaultdict
+from collections import defaultdict
 from hashlib import sha256
 from importlib import import_module
-import csv
 import json
 import math
 from pathlib import Path
@@ -10,10 +9,10 @@ from pathlib import Path
 import nibabel as nib
 import numpy as np
 
-from support.pipeline._shared import read, sha, unchanged
+from support.pipeline._shared import sha, unchanged
 
 from support.pipeline import _qc_tables as qc
-from support.pipeline import _qc_tables as nfq
+from support.pipeline._qc_tables import timing_index as _index, timing_sources as _sources
 timing = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code._02_04_insert_philips_slicetiming')
 binding = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_26_bind_pairs')
 
@@ -21,103 +20,10 @@ UID_FIELDS = ('SeriesInstanceUID', 'SERIESINSTANCEUID', 'SERIES_UID')
 DATE_FIELDS = ('StudyDate', 'STUDYDATE', 'SERIESDATE', 'SCANDATE', 'MRI_STUDY_DATE', 'Scan_Date')
 
 
-def _sources(proof, requested):
-    receipt = proof['inputs'].get('source_qc_receipt')
-    if not receipt:
-        if requested:
-            raise ValueError('Philips timing requires a Step 1 QC input.')
-        return {}, None, None, {}
-    path = Path(receipt['path'])
-    raw = path.read_bytes()
-    if sha256(raw).hexdigest() != receipt['sha256']:
-        raise ValueError('Step 1 QC receipt changed.')
-    artifact = json.loads(raw)
-    if artifact['kind'] != 'source_qc_v1':
-        raise ValueError('Unexpected Step 1 QC receipt.')
-    inputs = dict(artifact['inputs_sha256'])
-    outputs = artifact.get('outputs_sha256', {})
-    registry = path.with_name('qc_registry_summary.json')
-    audit = path.with_name('nfq_raw_audit.tsv')
-    hashes = {path: receipt['sha256']}
-    for table in (registry, audit, path.with_name('image_qc.tsv')):
-        if table.name in outputs:
-            hashes[table] = outputs[table.name]
-    unchanged(hashes)
-
-    # Step 1 records the non-NFQ inputs by role. The remaining pinned paths
-    # are the NFQ exports, regardless of their filenames or argument order.
-    mriqc = None
-    if registry in hashes:
-        sources = binding.read_json(registry)['sources']
-        for role, source in sources.items():
-            name = str(Path(source['path']).resolve())
-            if inputs.pop(name, None) != source['sha256']:
-                raise ValueError(f'{role} differs from the Step 1 QC input.')
-            if role == 'MRIQC':
-                mriqc = name
-                hashes[name] = source['sha256']
-    elif len(inputs) != 1:
-        # Older receipts can identify one explicitly pinned UID table only.
-        inputs = {}
-    if requested and requested not in inputs:
-        raise ValueError('Philips timing table differs from the Step 1 QC input.')
-    return inputs, mriqc, audit if audit in hashes else None, hashes
-
-
 def verify_nfq_source(path, proof):
     path = str(Path(path).expanduser().resolve())
     inputs, _, _, _ = _sources(proof, path)
     unchanged({path: inputs[path]})
-
-
-def _audit_groups(rows):
-    # Step 1 binds source labels and paths separately. Replay every export
-    # as a whole so a row number in another file cannot establish identity.
-    groups = defaultdict(list)
-    for row in rows:
-        groups[row['NFQ_SOURCE']].append(tuple(sorted((k, str(v)) for k, v in row.items() if k != 'NFQ_SOURCE')))
-    return Counter(tuple(group) for group in groups.values())
-
-
-def _index(paths, mriqc, audit, records):
-    for path in (*paths, mriqc):
-        if not path:
-            continue
-        with Path(path).open(newline='', encoding='utf-8-sig') as stream:
-            fields = next(csv.reader(stream), [])
-        if len(set(fields)) != len(fields):
-            raise ValueError('Duplicate columns in Step 1 timing source.')
-    raw = {path: qc.read_source(path)[0] for path in paths}
-    candidates = defaultdict(dict)
-    spine, holds = {}, {}
-    if mriqc:
-        registry = [row for _, row in qc.read_source(mriqc)[0]]
-        spine, evidence, holds, replay = nfq.map_raw_nfq(registry, raw)
-        if audit and _audit_groups(read(audit)) != _audit_groups(replay):
-            raise ValueError('Step 1 NFQ raw audit differs from the source tables.')
-        if audit:
-            for iid, matches in evidence.items():
-                for match in matches:
-                    candidates[iid][match['source'], match['row']] = match['method']
-
-    by_uid = defaultdict(set)
-    for record in records:
-        if record['MODALITY'] == 'EPI':
-            by_uid[record['SERIES_UID']].add(record['SOURCE_IMAGE_ID'])
-    for ids in by_uid.values():
-        if len(ids) > 1:
-            for iid in ids:
-                holds[iid] = ['Duplicate BOLD series UID.']
-    rows = {}
-    for path, table in raw.items():
-        for number, row in table:
-            key = path, number
-            rows[key] = row
-            for field in UID_FIELDS:
-                uid = qc.text(row.get(field))
-                for iid in by_uid.get(uid, ()):
-                    candidates[iid][key] = 'series-uid'
-    return spine, candidates, holds, rows
 
 
 def _match(record, meta, index):
@@ -153,11 +59,11 @@ def _match(record, meta, index):
     if len({series, sidecar_number, item['number'] if item else ''} - {''}) > 1:
         raise ValueError('NFQ and BOLD series numbers disagree.')
     clock = timing.identity_value(row, ('SeriesTime', 'SERIESTIME'))
-    seconds = nfq.seconds(clock)
+    seconds = qc.seconds(clock)
     if clock and item and (seconds is None or item['time'] is None or abs(seconds - item['time']) > 1):
         raise ValueError('NFQ and MRIQC series times disagree.')
     if meta.get('SeriesTime') and clock:
-        sidecar_time = nfq.seconds(meta['SeriesTime'])
+        sidecar_time = qc.seconds(meta['SeriesTime'])
         if seconds is None or sidecar_time is None or abs(seconds - sidecar_time) > 1:
             raise ValueError('NFQ and BOLD series times disagree.')
     if not series_uid and (method != 'rid-date-series-number-time' or not series or seconds is None):
@@ -241,7 +147,12 @@ def philips_repairs(dataset, proof, records, nfq_path, *, recorded=None, images_
         return None
 
     requested = str(Path(nfq_path).expanduser().resolve()) if nfq_path else None
-    paths, mriqc, audit, hashes = _sources(proof, requested)
+    verification = proof['inputs'].get('verification')
+    if verification:
+        data = binding.read_json(verification['path'])
+        paths, hashes = data['timing_sources'], {}
+    else:
+        paths, mriqc, audit, hashes = _sources(proof, requested)
     primary = requested or min(paths, default=None)
     result = dict(path=primary, sha256=paths.get(primary), repairs={})
     if not legacy:
@@ -249,7 +160,17 @@ def philips_repairs(dataset, proof, records, nfq_path, *, recorded=None, images_
         if len(paths) > 1:
             result['sources'] = paths
     index = None
-    if paths:
+    if verification:
+        spine, candidates, holds, rows = {}, defaultdict(dict), {}, {}
+        for iid, item in data['timing'].items():
+            if item['spine']:
+                spine[iid] = item['spine']
+            holds[iid] = item['held']
+            for path, number, method, row in item['matches']:
+                candidates[iid][path, number] = method
+                rows[path, number] = row
+        index = spine, candidates, holds, rows
+    elif paths:
         hashes.update(paths)
         available = True
         for path, digest in hashes.items():

@@ -6,8 +6,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from support.pipeline import _scan_contract as conversion
-from support.pipeline._participant_metadata import (mapping_files, paired_metadata, participant_records, participant_rows,
-                                                    participant_source)
+from support.pipeline._participant_metadata import (VERIFICATION, mapping_files, paired_metadata, participant_records, participant_rows,
+                                                    participant_source, verification_record)
 from support.pipeline._shared import proof_files, read, read_json, resident, sha, unchanged
 
 EVIDENCE = conversion.EVIDENCE
@@ -99,6 +99,50 @@ def _verify_dicom(directory, row):
         raise ValueError('DICOM source identity differs for I' + iid)
 
 
+def local_receipt(dataset, out, data):
+    """Index portable records for the same pair, scanner and cohort checks used downstream."""
+    from support.pipeline._shared import write
+    from support.pipeline._scan_age import AGE_FIELDS
+    from support.start._study import settings
+
+    folder = out / 'records'
+    receipt = folder / 'pairs.json'
+    if folder.resolve() != folder or receipt.is_symlink():
+        raise ValueError('Redirected Step 4A records.')
+    if receipt.is_file():
+        prior = proof_files(receipt)
+        if prior['inputs']['verification']['path'] != str(dataset / VERIFICATION):
+            raise ValueError('Step 3 input changed. Use a fresh preparation folder.')
+        return receipt, prior
+    if folder.exists():
+        raise ValueError('Incomplete Step 4A records. Use a fresh preparation folder.')
+    with TemporaryDirectory(dir=out, prefix='.records-') as tmp:
+        stage = Path(tmp) / 'records'
+        stage.mkdir()
+        files = {'candidates': 'images.csv', 'epi': 'epi.csv', 'mapping': 'mapping.tsv',
+                 'download': 'selected.txt', 'ages': 'ages.tsv'}
+        for key, field in [('candidates', 'images'), ('epi', 'epi'), ('mapping', 'pairs')]:
+            write(stage / files[key], data[field])
+        write(stage / files['ages'], data['ages'], AGE_FIELDS)
+        (stage / files['download']).write_text(''.join('I' + r['IMAGE_ID'] + '\n' for r in data['images']))
+        qc = stage / 'source-qc'
+        qc.mkdir()
+        write(qc / 'image_qc.tsv', data['quality'])
+        settings(qc / 'artifact.json', dict(
+            kind='source_qc_v1', inputs_sha256={str(dataset / VERIFICATION): sha(dataset / VERIFICATION)},
+            outputs_sha256={'image_qc.tsv': sha(qc / 'image_qc.tsv')}))
+        files.update(quality='source-qc/image_qc.tsv', quality_receipt='source-qc/artifact.json')
+        inputs = {key: dict(path=str(dataset / name), sha256=sha(dataset / name))
+                  for key, name in [('verification', VERIFICATION), ('description', 'dataset_description.json')]}
+        outputs = {k: dict(path=str(folder / name), sha256=sha(stage / name)) for k, name in files.items()}
+        settings(stage / receipt.name, dict(kind=conversion.VERSION, selection_sha256=data['selection_sha256'],
+                                          inputs=inputs, outputs=outputs))
+        if verification_record(dataset) != data:
+            raise ValueError('Step 3 records changed during preparation.')
+        stage.rename(folder)
+    return receipt, proof_files(receipt)
+
+
 def conversion_record(dataset):
     """Read older conversion records or resolve the current inputs from participant JSON files."""
     record = dataset / EVIDENCE / 'conversion.json'
@@ -107,6 +151,10 @@ def conversion_record(dataset):
         if 'participant_files' in legacy or any(dataset.glob('sub-*/sub-*_mapping.json')):
             raise ValueError('Conflicting conversion evidence and participant mappings.')
         return legacy
+    if (dataset / VERIFICATION).is_file():
+        paths = mapping_files(dataset)
+        return dict(source_layout='Copied', session_scheme='image_ids', sidecar_fields_version=2,
+                    step2=None, selection=None, selection_sha256=None, participant_files=paths, portable=True)
     source = participant_source(dataset)
     if not source:
         return {}
@@ -143,6 +191,12 @@ def verify_conversion(dataset, receipt):
             or (version != 2 and 'participant_hashes' in run)):
         raise ValueError('Unsupported Step 3 sidecar fields version.')
     provenance = run['step2'] if participant_input else run
+    portable = run.get('portable') and 'participant_files' in run
+    if portable:
+        data = verification_record(dataset)
+        if receipt is None or (sha(receipt) != data['selection_sha256']
+                               and read_json(receipt).get('selection_sha256') != data['selection_sha256']):
+            raise ValueError('Step 3 verification and selection disagree.')
     if participant_input and receipt is None:
         raise ValueError('Step 3 images require a current Step 1 selection receipt.')
     if provenance is not None and sha(receipt) != provenance['selection_sha256']:
@@ -185,12 +239,15 @@ def verify_conversion(dataset, receipt):
                     or row['ORIGINAL_NIFTI'] != str(conversion.original_stem(source).with_suffix('.nii.gz'))
                     or (not version and row['ORIGINAL_JSON_SHA256'] != row['CONVERTED_JSON_SHA256'])):
                 raise ValueError('Original acquisition or sidecar differs from the selected pair for I' + iid)
-            can_restore = version and provenance is not None and row['DICOM_MANIFEST_SHA256']
+            can_restore = version and (portable or provenance is not None) and row['DICOM_MANIFEST_SHA256']
             if (not isinstance(meta, dict) or ('SeriesInstanceUID' not in meta and not can_restore)
                     or meta.get('SeriesInstanceUID', source['SERIES_UID']) != source['SERIES_UID']
                     or row['SERIES_UID'] != source['SERIES_UID']):
                 raise ValueError('Missing or conflicting SeriesInstanceUID for I' + iid)
-            if version:
+            if portable:
+                if paired_metadata(meta, source, source['matched_id']) != meta:
+                    raise ValueError('Step 3 sidecar identity changed for I' + iid)
+            elif version:
                 _verify_enrichment(directory, run, row, source, meta, version)
             if 'participant_files' in run and not row['DICOM_MANIFEST_SHA256'] and provenance is not None:
                 raise ValueError('Missing Step 2 DICOM evidence for I' + iid)
@@ -200,7 +257,7 @@ def verify_conversion(dataset, receipt):
                 signature += (row['CONVERTED_JSON_SHA256'],)
             if signatures.setdefault(iid, signature) != signature:
                 raise ValueError('Conflicting copies of the same acquisition for I' + iid)
-            conversion.bids_sidecar(output, meta, source, external=provenance is None)
+            conversion.bids_sidecar(output, meta, source, external=provenance is None and not can_restore)
         elif meta.get('ImageID') != iid or meta.get('SeriesInstanceUID', '') != row['SERIES_UID']:
             raise ValueError('Image ID or series UID changed at the recorded BIDS path for I' + iid)
         if run.get('session_scheme') == 'image_ids':
@@ -211,7 +268,7 @@ def verify_conversion(dataset, receipt):
                 raise ValueError('Original-to-BIDS image changed for I' + iid)
             if not row['DICOM_MANIFEST_SHA256']:
                 continue  # An externally prepared Original pair has no DICOM instance manifest.
-        if participant_input and provenance is None and not row['DICOM_MANIFEST_SHA256']:
+        if portable or (participant_input and provenance is None and not row['DICOM_MANIFEST_SHA256']):
             continue
         _verify_dicom(_series_directory(dataset, run), row)
     return hashes
@@ -227,6 +284,8 @@ def _check_files(folder, expected):
 
 def _repair_sources(direction, timing, proof):
     """Pin only sources used for a repair. Unavailable optional inputs can leave a pair on hold."""
+    if 'verification' in proof['inputs']:
+        return {}
     sources = {}
     if direction and direction['repairs']:
         sources.update({item['path']: item['sha256'] for item in direction['sources'].values()})
@@ -277,9 +336,10 @@ def prepare_metadata(dataset, proof, hashes, out, *, philips_nfq=None):
                 meta = read_json(copy)
                 if 'SeriesInstanceUID' not in meta:
                     uid = selected[record['BIDS_NIFTI']]['SERIES_UID']
-                    if run['step2'] is None or not record['DICOM_MANIFEST_SHA256'] or record['SERIES_UID'] != uid:
+                    if (run['step2'] is None and not run.get('portable')) or not record['DICOM_MANIFEST_SHA256'] or record['SERIES_UID'] != uid:
                         raise ValueError('Missing independent evidence for SeriesInstanceUID.')
-                    _verify_dicom(_series_directory(dataset, run), record)
+                    if not run.get('portable'):
+                        _verify_dicom(_series_directory(dataset, run), record)
                     conversion.save(copy, {**meta, 'SeriesInstanceUID': uid})
                     record['CONVERTED_JSON_SHA256'] = sha(copy)
             elif participant_input:
@@ -311,7 +371,7 @@ def prepare_metadata(dataset, proof, hashes, out, *, philips_nfq=None):
             publish.rename(target)
         _check_files(target, expected)
         sources = {'preparation_0': target / 'preparation.json'}
-        if participant_input:
+        if participant_input and not run.get('portable'):
             for row in evidence:
                 iid = row['SOURCE_IMAGE_ID']
                 if enriched:

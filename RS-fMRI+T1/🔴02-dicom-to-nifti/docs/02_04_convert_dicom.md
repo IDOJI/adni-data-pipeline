@@ -20,6 +20,7 @@ Look under `sourcedata/conversion/`. If a series failed before dcm2niix ran, onl
 | `series/I<number>.log` | dcm2niix output, available if the converter ran for this series. |
 | `series/I<number>.json` | The source folder, series UID, converter options and individual DICOM instance hashes for a successful conversion. |
 | `conversion-hashes.csv` | The source Image ID and hashes of the converted image, JSON and DICOM record. |
-| `conversion.json` | The selection receipt, converter version and hashes of the audit and conversion tables. |
+| `conversion.json` | The selection receipt, converter version and hashes of the audit, conversion tables and available pair records. |
+| `pair-records.json` | Verified selection, scan ages and QC evidence for Step 3 when the selection includes source QC. |
 
 [dcm2niix](https://github.com/rordenlab/dcm2niix) · [BIDS MRI specification](https://bids-specification.readthedocs.io/en/stable/modality-specific-files/magnetic-resonance-imaging-data.html) · [Stage evidence](../../support/docs/00_09_stage_evidence.md#stage-4)

@@ -7,7 +7,7 @@ Review imaging quality across the pooled cohort and assess clinical eligibility 
 ## 🟩 Input
 
 - Imaging — MRIQC measures, XCP-D results, the pair mapping, [phase-encoding evidence](docs/06_00_review_cohort.md#phase-encoding-review) and [R packages](../🔴00-installation/docs/step7_r_packages.md).
-- Clinical review — merged age and source QC evidence for new archive sets, `DXSUM.csv` and `PTDEMOG.csv` in `LONI_download/clindata/`, and [`review/confirmed-st-absence.csv`](docs/06_00_review_cohort.md#slice-timing-evidence). For older archives, supply reviewed `--scan-links` and `--source-qc` as needed.
+- Clinical review — age and source QC evidence from the Step 4A records or the merged archives, `DXSUM.csv` and `PTDEMOG.csv` in `LONI_download/clindata/`, and [`review/confirmed-st-absence.csv`](docs/06_00_review_cohort.md#slice-timing-evidence). For older archives, supply reviewed `--scan-links` and `--source-qc` as needed.
 
 <a id="run"></a>
 

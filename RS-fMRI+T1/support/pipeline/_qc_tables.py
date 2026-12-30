@@ -1,10 +1,14 @@
 """Shared source QC table parsing and NFQ identity matching."""
 import csv
+import json
 import math
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import datetime
+from hashlib import sha256
 from pathlib import Path
+
+from support.pipeline._shared import read, read_json, unchanged
 
 
 def text(value):
@@ -233,3 +237,96 @@ def map_raw_nfq(spine_rows, raw_sources):
                               NFQ_OVERALLQC=quality, NFQ_MATCH_METHOD=method,
                               CANDIDATE_IMAGE_IDS=';'.join(targets), NFQ_MATCH_STATUS=reason))
     return spine, evidence, holds, audit
+
+
+def timing_sources(proof, requested):
+    receipt = proof['inputs'].get('source_qc_receipt')
+    if not receipt:
+        if requested:
+            raise ValueError('Philips timing requires a Step 1 QC input.')
+        return {}, None, None, {}
+    path = Path(receipt['path'])
+    raw = path.read_bytes()
+    if sha256(raw).hexdigest() != receipt['sha256']:
+        raise ValueError('Step 1 QC receipt changed.')
+    artifact = json.loads(raw)
+    if artifact['kind'] != 'source_qc_v1':
+        raise ValueError('Unexpected Step 1 QC receipt.')
+    inputs = dict(artifact['inputs_sha256'])
+    outputs = artifact.get('outputs_sha256', {})
+    registry = path.with_name('qc_registry_summary.json')
+    audit = path.with_name('nfq_raw_audit.tsv')
+    hashes = {path: receipt['sha256']}
+    for table in (registry, audit, path.with_name('image_qc.tsv')):
+        if table.name in outputs:
+            hashes[table] = outputs[table.name]
+    unchanged(hashes)
+
+    # Step 1 records the non-NFQ inputs by role. The remaining pinned paths
+    # are the NFQ exports, regardless of their filenames or argument order.
+    mriqc = None
+    if registry in hashes:
+        sources = read_json(registry)['sources']
+        for role, source in sources.items():
+            name = str(Path(source['path']).resolve())
+            if inputs.pop(name, None) != source['sha256']:
+                raise ValueError(f'{role} differs from the Step 1 QC input.')
+            if role == 'MRIQC':
+                mriqc = name
+                hashes[name] = source['sha256']
+    elif len(inputs) != 1:
+        # Older receipts can identify one explicitly pinned UID table only.
+        inputs = {}
+    if requested and requested not in inputs:
+        raise ValueError('Philips timing table differs from the Step 1 QC input.')
+    return inputs, mriqc, audit if audit in hashes else None, hashes
+
+
+def _audit_groups(rows):
+    # Step 1 binds source labels and paths separately. Replay every export
+    # as a whole so a row number in another file cannot establish identity.
+    groups = defaultdict(list)
+    for row in rows:
+        groups[row['NFQ_SOURCE']].append(tuple(sorted((k, str(v)) for k, v in row.items() if k != 'NFQ_SOURCE')))
+    return Counter(tuple(group) for group in groups.values())
+
+
+def timing_index(paths, mriqc, audit, records):
+    for path in (*paths, mriqc):
+        if not path:
+            continue
+        with Path(path).open(newline='', encoding='utf-8-sig') as stream:
+            fields = next(csv.reader(stream), [])
+        if len(set(fields)) != len(fields):
+            raise ValueError('Duplicate columns in Step 1 timing source.')
+    raw = {path: read_source(path)[0] for path in paths}
+    candidates = defaultdict(dict)
+    spine, holds = {}, {}
+    if mriqc:
+        registry = [row for _, row in read_source(mriqc)[0]]
+        spine, evidence, holds, replay = map_raw_nfq(registry, raw)
+        if audit and _audit_groups(read(audit)) != _audit_groups(replay):
+            raise ValueError('Step 1 NFQ raw audit differs from the source tables.')
+        if audit:
+            for iid, matches in evidence.items():
+                for match in matches:
+                    candidates[iid][match['source'], match['row']] = match['method']
+
+    by_uid = defaultdict(set)
+    for record in records:
+        if record['MODALITY'] == 'EPI':
+            by_uid[record['SERIES_UID']].add(record['SOURCE_IMAGE_ID'])
+    for ids in by_uid.values():
+        if len(ids) > 1:
+            for iid in ids:
+                holds[iid] = ['Duplicate BOLD series UID.']
+    rows = {}
+    for path, table in raw.items():
+        for number, row in table:
+            key = path, number
+            rows[key] = row
+            for field in ('SeriesInstanceUID', 'SERIESINSTANCEUID', 'SERIES_UID'):
+                uid = text(row.get(field))
+                for iid in by_uid.get(uid, ()):
+                    candidates[iid][key] = 'series-uid'
+    return spine, candidates, holds, rows

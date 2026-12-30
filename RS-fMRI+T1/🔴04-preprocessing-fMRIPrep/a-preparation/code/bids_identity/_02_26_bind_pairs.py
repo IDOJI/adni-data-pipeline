@@ -103,7 +103,9 @@ def bind_pairs(proof, images, epis, roots, expected, *, prepared=None):
     seen_epi, seen_keys = set(), set()
     for epi in epis:
         key, eid = epi['EPI_KEY'], epi['EPI_IMAGE_ID']
-        if eid in seen_epi or key in seen_keys or eid not in by_id:
+        # A held EPI has a decision row but no acquisition in the Step 3 dataset.
+        held = 'verification' in proof.get('inputs', {}) and eid not in mapping
+        if eid in seen_epi or key in seen_keys or (eid not in by_id and not held):
             raise ValueError('EPI manifest/source identity conflict')
         seen_epi.add(eid)
         seen_keys.add(key)

@@ -83,7 +83,8 @@ def clinical_qc(args, folder):
             if mapping is not None or clinical.link_session(scan).startswith('ses-EPII'):
                 mapped_scan(mapping, 'sub-' + clinical.link_subject(scan).replace('_', ''),
                             clinical.link_session(scan), clinical.image_id(scan), scan['Scan_Date'])
-    source = (args.source_qc or merged_source or step_path(args.study, 'Step01') / 'source-qc').expanduser().resolve()
+    from support.pipeline._session_mapping import study_quality
+    source = (args.source_qc or merged_source or study_quality(args.study)).expanduser().resolve()
     dxsum, demog = existing(tables / 'DXSUM.csv'), existing(tables / 'PTDEMOG.csv')
     absence = existing(args.st_absence or args.study / 'review/confirmed-st-absence.csv')
     failures = existing(args.conversion_failures) if args.conversion_failures else None

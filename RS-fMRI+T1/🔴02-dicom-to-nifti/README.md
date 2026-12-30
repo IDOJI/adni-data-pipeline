@@ -60,7 +60,7 @@ $ADNI_WORK_DIR/
             └── conversion-audit.tsv
 ```
 
-In [`Step02/<PTID>/`](docs/02_00_convert_dicom.md#participant-folders), each scan has a NIfTI image and a matching JSON file in `EPI/` or `T1/`. The JSON bytes remain unchanged from dcm2niix. The conversion folder also contains [other evidence files](docs/02_04_convert_dicom.md#inspect-conversion-records).
+In [`Step02/<PTID>/`](docs/02_00_convert_dicom.md#participant-folders), each scan has a NIfTI image and a matching JSON file in `EPI/` or `T1/`. The JSON bytes remain unchanged from dcm2niix. When source QC is available, Step 2 saves the selected pairs and QC evidence in `pair-records.json` so Step 3 can run with Step 1 offline. The conversion folder also contains [other evidence files](docs/02_04_convert_dicom.md#inspect-conversion-records).
 
 Check that every selected image is marked `converted` in `conversion-audit.tsv`. Keep `sourcedata/conversion/` with the images, and use the output folder’s name for `PREVIOUS_STEP` in Step 3.
 

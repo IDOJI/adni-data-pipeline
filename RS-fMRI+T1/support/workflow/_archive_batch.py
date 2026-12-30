@@ -4,7 +4,7 @@ import json
 
 import yaml
 
-from support.pipeline._participant_metadata import mapping_files, mapping_path, read_participant
+from support.pipeline._participant_metadata import VERIFICATION, mapping_files, mapping_path, read_participant, verification_record
 from support.workflow._archive_files import digest, encoded, require
 from support.workflow._archive_subjects import validate_archive_participant, validate_sidecars
 
@@ -15,6 +15,10 @@ def load_mapping(dataset, people):
     receipt = folder / 'conversion/conversion.json'
     conversion = json.loads(receipt.read_text()) if receipt.is_file() else {}
     signed = conversion.get('participant_hashes', {})
+    description = dataset / 'dataset_description.json'
+    if (dataset / VERIFICATION).is_file() or (description.is_file() and
+            'ADNIVerificationSHA256' in json.loads(description.read_text())):
+        signed = verification_record(dataset)['mappings']
     paths = {path.stem.removesuffix('_mapping'): path for path in mapping_files(dataset)}
     subjects = {b.meta['bids_subject']: b for b in people.values() if b.meta['bids_subject']}
     if signed or conversion.get('sidecar_fields_version') == 2:
@@ -42,7 +46,7 @@ def load_mapping(dataset, people):
                     epi_image_id='I' + epi['ImageID'], t1_image_id='I' + t1['ImageID'],
                     epi_date=epi['StudyDate'], t1_date=t1['StudyDate'], interval_days=str(delta.days),
                     epi_visit='', t1_visit=''))
-        if signed:
+        if conversion.get('participant_hashes'):
             require(all(s['BatchID'] == conversion['batch_id'] for s in participant['Sessions']),
                     'Step 3 batch identity changed.')
 
@@ -55,6 +59,8 @@ def bind_files(bundle, participant, batch):
             scan = session[role]
             for prefix, stem, field in [('original/', 'OriginalStem', 'OriginalJSONSHA256'),
                                         ('bids/', 'BIDSStem', 'BIDSJSONSHA256')]:
+                if prefix == 'original/' and bundle.meta.get('bids_only'):
+                    continue
                 base = prefix + scan[stem]
                 for extension, key in [('.json', field), ('.nii.gz', 'NiftiSHA256')]:
                     name = base + extension

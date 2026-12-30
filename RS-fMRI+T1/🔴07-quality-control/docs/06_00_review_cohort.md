@@ -28,7 +28,7 @@ IMAGE_ID,PTID,MRI_STUDY_DATE,ST_STATUS,EVIDENCE_REF
 
 ## Phase-encoding review
 
-Both `preview` and `finalize` check each published Image ID pair against the binding used for preprocessing. The check reads the verified BOLD JSON and the Step 1 Mayo GO/2 and MRIQC sources recorded during input preparation. Keep these files at their recorded paths. A changed fingerprint stops the review.
+Both `preview` and `finalize` check each published Image ID pair against the binding used for preprocessing. For a single study, the check reads the verified BOLD JSON and the Mayo GO/2 and MRIQC evidence saved in the Step 3 verification record. Keep the dataset and Step 4A records at their bound paths. For a merged cohort, Step 7 reads the phase comparison saved in the archive and checks the transferred evidence. A changed fingerprint stops the review.
 
 The check matches acquisition identities and uses the NIfTI orientation to express Mayo AP or PA in the same signed voxel coordinates as `PhaseEncodingDirection`. Read `phase_json_direction`, `phase_mayo_direction`, `phase_expected_direction`, the source row numbers and `phase_qc_reason` in `review-preview.tsv`. The final master retains these fields.
 
@@ -43,7 +43,7 @@ A documented `pass` clears the mismatch hold. A `fail` excludes the run. An inco
 
 ## Review a merged study
 
-For a [merged study](../../README.md#archive-commands), the archive retains the phase comparison and original configuration IDs for each binding. Verify the transferred raw inputs, IQMs and processing evidence. Recompute cohort IQM flags and decisions together. Supply the combined source QC registry (`--source-qc`) and reviewed scan links with age (`--scan-links`) for clinical review.
+For a [merged study](../../README.md#archive-commands), the archive retains the phase comparison and original configuration IDs for each binding. Verify the transferred raw inputs, IQMs and processing evidence. Recompute cohort IQM flags and decisions together. Clinical review uses the archived source QC and scan ages. For earlier archives missing this evidence, supply a combined source QC registry (`--source-qc`) and reviewed scan links with age (`--scan-links`) as needed.
 
 ## Code relationships
 
