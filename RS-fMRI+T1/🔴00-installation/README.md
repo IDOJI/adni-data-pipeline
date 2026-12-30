@@ -10,7 +10,7 @@ Then install the tools for the stages you plan to run. Step 2 requires dcm2niix.
 <a id="output"></a>
 
 - [🟩 Step 0 · Set up the environment](docs/00_01_environment.md)
-  - [Configure paths and inspect Docker commands for manual runs](docs/00_02_manual_setup.md)
+  - [Configure paths and inspect Docker commands for manual runs](docs/00_02_manual_setup.md) (optional)
 
 <a id="stage-guides"></a>
 
