@@ -43,7 +43,26 @@ STEP_NAME="Step02"
 
 ## 🟩 Output
 
-Each scan in [`Step02/<PTID>/`](docs/02_00_convert_dicom.md#participant-folders) has a NIfTI image and a matching JSON file in `EPI/` or `T1/`. The JSON bytes remain unchanged from dcm2niix. Check that every selected image is marked `converted` in `sourcedata/conversion/conversion-audit.tsv` inside the output folder. Use this folder’s name for `PREVIOUS_STEP` in Step 3.
+### 🟨 Folder Tree
+
+```text
+$ADNI_WORK_DIR/
+└── Step02/
+    ├── 999_S_0001/
+    │   ├── EPI/
+    │   │   ├── 999_S_0001_EPI_2020-01-01_I801449.nii.gz
+    │   │   └── 999_S_0001_EPI_2020-01-01_I801449.json
+    │   └── T1/
+    │       ├── 999_S_0001_T1_2020-01-01_I902451.nii.gz
+    │       └── 999_S_0001_T1_2020-01-01_I902451.json
+    └── sourcedata/
+        └── conversion/
+            └── conversion-audit.tsv
+```
+
+In [`Step02/<PTID>/`](docs/02_00_convert_dicom.md#participant-folders), each scan has a NIfTI image and a matching JSON file in `EPI/` or `T1/`. The JSON bytes remain unchanged from dcm2niix. The conversion folder also contains [other evidence files](docs/02_04_convert_dicom.md#inspect-conversion-records).
+
+Check that every selected image is marked `converted` in `conversion-audit.tsv`. Keep `sourcedata/conversion/` with the images, and use the output folder’s name for `PREVIOUS_STEP` in Step 3.
 
 ## 🟩 Next
 
