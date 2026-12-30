@@ -83,7 +83,7 @@ PREVIOUS_STEP="Step03_BIDS"
 - `--slice-timing-correction off` skips slice timing correction.
 - `--epi-correction off` skips SyN distortion correction. You can turn either correction off independently. [Correction settings and Excel table](docs/03_00_preprocess.md#correction-table)
 - `--max-cpus 8` limits all jobs together to eight CPUs.
-- `--max-memory-gib 32` limits all jobs together to 32 GiB of RAM. Leave both limits commented for [automatic allocation](docs/03_12_script_reference.md#resource-limits).
+- `--max-memory-gib 32` limits all jobs together to 32 GiB of RAM. Leave both limits commented to [share all available CPUs and the memory budget](docs/03_12_script_reference.md#resource-limits) across jobs.
 - `--max-jobs 2` lets the scheduler run up to two pairs at once.
 - `--jobs 2` requests two concurrent pairs from the first batch.
 - `--cleanup-fmriprep-work` deletes only fMRIPrep work files.
