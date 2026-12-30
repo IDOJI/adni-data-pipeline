@@ -58,7 +58,7 @@ def clinical_key_agrees(row, qc):
     return True
 
 
-def assemble(clinical, qc_rows, maps, config_id, inputs, *, sources=None):
+def assemble(clinical, qc_rows, maps, config_id, inputs, *, sources=None, progress=None):
     qc = records_by_id(qc_rows, 'epi_image_id')
     scanners = records_by_id(maps, 'image_id')
     audit, candidates, clinical_ids = [], [], Counter()
@@ -67,9 +67,10 @@ def assemble(clinical, qc_rows, maps, config_id, inputs, *, sources=None):
             clinical_ids[image_id(row['IMAGE_ID'])] += 1
         except ValueError:
             pass
-    for row in clinical:
-        if row['SOURCE_MODALITY'] != 'EPI' and row.get('MODALITY') != 'EPI':
-            continue
+    epi_rows = [row for row in clinical if row['SOURCE_MODALITY'] == 'EPI' or row.get('MODALITY') == 'EPI']
+    if progress and epi_rows:
+        progress(0, len(epi_rows))
+    for row in epi_rows:
         item = dict.fromkeys(FIELDS, '')
         item.update(ptid=row['PTID'], image_id=row['IMAGE_ID'], date=row['MRI_STUDY_DATE'],
                     age=row.get('MRI_AGE_YEARS', ''), sex=row.get('BIOLOGICAL_SEX', ''),
@@ -125,6 +126,8 @@ def assemble(clinical, qc_rows, maps, config_id, inputs, *, sources=None):
             candidates.append((item, labels, edges, profile))
         except (ValueError, OSError, KeyError, TypeError) as exc:
             item['reason'] = str(exc)
+        if progress:
+            progress(len(audit), len(epi_rows))
     # Keep final QC runs visible even when the Step 7 inclusion table has no matching EPI.
     epi_ids = {r['image_id'] for r in audit}
     for iid in sorted(qc.keys() - epi_ids):
@@ -160,7 +163,7 @@ def earliest(candidates):
     return selected
 
 
-def run(config, audit_only=False):
+def run(config, audit_only=False, *, events=None):
     from support.workflow._protocol_source import inspect_protocol
     source = inspect_protocol()
     config = Path(config).expanduser().resolve()
@@ -209,12 +212,22 @@ def run(config, audit_only=False):
         require(qrows, 'Missing merged QC master.')
         sources = _connectome.verified_merged_sources(study, paths['final_qc'].resolve(), qrows, cid, inputs)
     mrows = table('scanner_map', SCANNER)
+    rich = events is not None and events.console is not None
+    if rich:
+        events.emit('check', '✓ Clinical inclusion records checked')
+        events.emit('work', 'Checking archived XCP-D results against the reviewed scanner map')
     # Keep outputs separate even when the configured archive moved to another drive.
     pair_dirs = {r[k] for rows, k in ((qrows, 'source_pair'), (mrows, 'pair_dir'))
                  for r in rows if known(r.get(k))}
     new_output(out, pair_dirs)
-    audit, candidates = assemble(clinical, qrows, mrows, cid, inputs, sources=sources)
+    def progress(completed, total):
+        events.emit('scan', 'Checking EPI records', completed=completed, total=total)
+
+    audit, candidates = assemble(clinical, qrows, mrows, cid, inputs, sources=sources,
+                                 progress=progress if rich else None)
     selected = earliest(candidates)
+    if rich:
+        events.emit('work', 'Checking scanner group sizes, covariates and edge variance')
     cohort = [e[0] for e in selected]
     frame, terms, matrix, problems = design(cohort, minimum)
     problems = missing + problems
@@ -260,17 +273,28 @@ def run(config, audit_only=False):
         write(stage / 'batch_design.tsv', design_rows,
               ('batch', 'sex', 'diagnosis', 'participants', 'min_age', 'max_age'))
         if status == 'fitted':
+            if rich:
+                events.emit('check', f'✓ Design verified · {len(selected):,} participants · {len(UPPER[0]):,} edges')
+                events.emit('fit', 'Fitting ComBat', completed=0, total=3)
             try:
-                adjusted, diagnostic = fit(z, frame, matrix, terms, stage)
+                adjusted, diagnostic = fit(z, frame, matrix, terms, stage, quiet=rich)
             except (FloatingPointError, np.linalg.LinAlgError) as exc:
                 raise ValueError('ComBat numerical failure: ' + str(exc)) from exc
             summary['package_versions']['neuroCombat'] = version('neuroCombat')
+            if rich:
+                events.emit('fit', 'Writing connectivity and diagnostics', completed=1, total=3)
             labels = selected[0][1]
             write(stage / 'edges.tsv', (dict(index=n, roi_i=labels[i], roi_j=labels[j])
                                         for n, (i, j) in enumerate(zip(*UPPER))), ('index', 'roi_i', 'roi_j'))
             np.savez_compressed(stage / 'fc.npz', raw_r=raw, raw_z=z, adjusted_z=adjusted, adjusted_r=np.tanh(adjusted))
             s10.save(stage / 'diagnostics.json', diagnostic)
+            if rich:
+                events.emit('fit', 'Verifying output hashes', completed=2, total=3)
         result = finish(stage, 'cross_sectional_fc_combat_v1', inputs, summary)
+        if rich:
+            verify_bundle(stage, 'cross_sectional_fc_combat_v1')
         require(not out.exists(), 'Output already exists')
         stage.rename(out)
+    if rich and status == 'fitted':
+        events.emit('fit', 'ComBat outputs verified', completed=3, total=3)
     return result['summary']

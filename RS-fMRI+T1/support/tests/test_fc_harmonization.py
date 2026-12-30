@@ -3,6 +3,7 @@ from importlib import import_module
 from collections import Counter
 from pathlib import Path
 import json
+import runpy
 import subprocess
 import sys
 
@@ -105,6 +106,48 @@ def config(tmp_path, records):
 def cli(cfg, *opts):
     return subprocess.run([sys.executable, ROOT / 'support/workflow/00_03_inspect_pipeline.py', 'harmonize-fc',
                            '--config', cfg, *opts], text=True, capture_output=True)
+
+
+@pytest.mark.parametrize('count', [1, 16])
+def test_step9_terminal_distinguishes_blocked_audit_and_fit(tmp_path, monkeypatch, capsys, count):
+    pytest.importorskip('rich')
+    if count == 16:
+        pytest.importorskip('neuroCombat')
+    cfg = profile()
+    records = [archive(tmp_path, cfg, i) for i in range(count)]
+    inputs = s10.load(config(tmp_path, records))
+    script = ROOT / '🔴09-harmonization/code/07_00_harmonize.py'
+    folder = tmp_path / 'Custom harmonization'
+    args = [str(script), str(tmp_path), '--step-dir', str(folder), '--inclusion', inputs['inclusion_dir'],
+            '--final-qc', inputs['final_qc'], '--scanners', inputs['scanner_map']]
+    monkeypatch.setattr(sys.stdout, 'isatty', lambda: True)
+    monkeypatch.setenv('TERM', 'xterm-256color')
+    monkeypatch.setattr(sys, 'argv', [*args, 'audit'])
+    if count == 1:
+        with pytest.raises(SystemExit, match='1'):
+            runpy.run_path(str(script), run_name='__main__')
+        text = capsys.readouterr().out
+        assert 'Blocked' in text and 'undersized_batch' in text and 'Failed' in text
+        assert 'Success' not in text and 'Saved to' not in text
+        assert s10.load(folder / 'audit/artifact.json')['summary']['status'] == 'blocked'
+        assert not (folder / 'audit/fc.npz').exists()
+        return
+    runpy.run_path(str(script), run_name='__main__')
+    text = capsys.readouterr().out
+    assert 'ADNI Pipeline | Step 09' in text and '16/16 EPIs (100%)' in text
+    assert 'Scanner groups 2' in text and 'Selected 16' in text
+    assert 'Review scanner groups before fitting' in text and 'batch_design.tsv' in text
+    assert 'fc.npz' not in text and not (folder / 'audit/fc.npz').exists()
+    monkeypatch.setattr(sys, 'argv', [*args, 'fit'])
+    runpy.run_path(str(script), run_name='__main__')
+    text = capsys.readouterr().out
+    assert text.index('3/3 steps (100%)') < text.index('ComBat fit and diagnostics saved') < text.index('Success')
+    assert str(folder / 'fit/fc.npz') in text and 'diagnostics.json' in text
+    assert (folder / 'fit/fc.npz').is_file()
+    with pytest.raises(SystemExit, match='1'):
+        runpy.run_path(str(script), run_name='__main__')
+    text = capsys.readouterr().out
+    assert 'Failed' in text and 'Success' not in text and 'Saved to' not in text
 
 
 def test_full_cli_and_upstream_agreement(tmp_path):
