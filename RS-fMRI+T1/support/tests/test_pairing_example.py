@@ -23,7 +23,7 @@ def test_pairing_guide_checks_a_tie_and_two_distinct_sessions(tmp_path):
     report = json.loads((root / 'verification.json').read_text())
     assert report['status'] == 'PASS' and report['analysis_ready'] == 0
     assert report['sessions'] == ['ses-EPII200T1I100', 'ses-EPII201T1I101']
-    with (root / 'Step01/images/03.epi-t1-candidates.csv').open(newline='') as stream:
+    with (root / 'Step01_selection/images/03.epi-t1-candidates.csv').open(newline='') as stream:
         candidates = list(csv.DictReader(stream))
     assert sorted((r['T1_IMAGE_ID'], r['SIGNED_T1_MINUS_EPI_DAYS']) for r in candidates
                   if r['EPI_IMAGE_ID'] == '200' and r['REFERENCE_ELIGIBLE'] == 'True') == [('100', '0'), ('101', '10')]
@@ -44,7 +44,7 @@ def test_pairing_guide_checks_a_tie_and_two_distinct_sessions(tmp_path):
             assert json.loads(target.with_suffix('.json').read_text())['ImageID'] == scan['ImageID']
     assert len(list(bids_root.glob('sub-*/ses-*/func/*.nii.gz'))) == 2
     assert len(list(bids_root.glob('sub-*/ses-*/anat/*_T1w.nii.gz'))) == 2
-    assert (root / 'Step04A/binding/07.binding-receipt.json').is_file()
+    assert (root / 'Step04A_preparation/binding/07.binding-receipt.json').is_file()
 
     before = {p: p.stat().st_mtime_ns for p in root.rglob('*') if p.is_file()}
     assert run(root).returncode != 0

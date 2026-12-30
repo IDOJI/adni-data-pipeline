@@ -8,8 +8,8 @@ import sys
 from tempfile import NamedTemporaryFile
 from types import SimpleNamespace
 
-from support.start._step_paths import check_conversion_output
-from support.start._study import LAB, STEP2_DIR, STEP3_DIR, locate_study
+from support.start._step_paths import check_conversion_output, default_folder
+from support.start._study import LAB, STEP2_DIR, STEP2_DIRS, STEP3_DIR, locate_study
 
 SCRIPT = LAB / '🔴03-bids/code/02_00_prepare_bids.py'
 SETTINGS = Path.home() / '.config/adni-pipeline/step3.json'
@@ -30,6 +30,13 @@ def study_path(value):
     return root
 
 
+def previous_folder(root):
+    candidates = [name for name in STEP2_DIRS if (root / name).is_dir()]
+    if len(candidates) > 1:
+        raise ValueError('Multiple Step 2 folders found. Choose one under Previous step.')
+    return candidates[0] if candidates else STEP2_DIR
+
+
 @dataclass(frozen=True)
 class Project:
     study: Path
@@ -38,8 +45,10 @@ class Project:
     previous_step: str = STEP2_DIR
 
     @classmethod
-    def parse(cls, study, output, batch, previous_step=STEP2_DIR):
+    def parse(cls, study, output, batch, previous_step=None):
         root = study_path(study)
+        if previous_step is None:
+            previous_step = previous_folder(root)
         for label, field in (('Previous step', previous_step), ('Output folder', output)):
             if (not field.strip() or field in ('.', '..') or '/' in field or '\\' in field
                     or any(ord(c) < 32 for c in field)):
@@ -87,7 +96,7 @@ def load_settings():
     if SETTINGS.exists():
         data = json.loads(SETTINGS.read_text(encoding='utf-8'))
         if isinstance(data, dict):
-            data.setdefault('previous_step', STEP2_DIR)
+            data.setdefault('previous_step', 'Step02')
         if not isinstance(data, dict) or any(not isinstance(data.get(k), str) for k in values):
             raise ValueError('Saved settings could not be read. Save the current form to replace them.')
         values.update({key: data[key] for key in values})
@@ -97,8 +106,16 @@ def load_settings():
 
 def initial_settings():
     if os.environ.get('ADNI_WORK_DIR'):
-        return dict(study=os.environ['ADNI_WORK_DIR'], output=os.getenv('STEP_NAME', STEP3_DIR), batch='',
-                    previous_step=os.getenv('PREVIOUS_STEP', STEP2_DIR))
+        study = os.environ['ADNI_WORK_DIR']
+        values = dict(study=study, output=os.getenv('STEP_NAME', STEP3_DIR), batch='',
+                      previous_step=os.getenv('PREVIOUS_STEP', STEP2_DIR))
+        if 'PREVIOUS_STEP' not in os.environ or 'STEP_NAME' not in os.environ:
+            root = study_path(study)
+            if 'PREVIOUS_STEP' not in os.environ:
+                values['previous_step'] = previous_folder(root)
+            if 'STEP_NAME' not in os.environ:
+                values['output'] = default_folder(root, 'Step03').name
+        return values
     return load_settings()
 
 

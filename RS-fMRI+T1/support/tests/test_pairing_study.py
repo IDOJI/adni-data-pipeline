@@ -105,7 +105,7 @@ def test_previous_session_disqualifies_a_whole_participant(study, tmp_path):
 
 
 def test_two_real_bindings_and_incomplete_report(study, tmp_path):
-    base = sha(study / cohort.RECEIPT)
+    base = sha(cohort.selection_path(study))
     pilot = tmp_path / 'pilot'
     comparison = tmp_path / 'comparison'
     run('compare-pairing', study, comparison)
@@ -164,12 +164,12 @@ def test_two_real_bindings_and_incomplete_report(study, tmp_path):
                 expected['MatchedFMRIImageID'] = '200'
             assert json.loads(sidecar.read_text()) == expected
         subprocess.run([sys.executable, prepare, root], check=True)
-        receipt = root / 'Step04A/binding/07.binding-receipt.json'
+        receipt = root / 'Step04A_preparation/binding/07.binding-receipt.json'
         bound = fc.binding.verify_plan(receipt, PERSON + ':2020-01-01:I200')
         assert bound['t1_image_id'] == plan[arm]
         hashes.add((bound['epi']['NIFTI_SHA256'], bound['epi']['JSON_SHA256']))
     assert len(hashes) == 2 and len({nifti for nifti, _ in hashes}) == 1
-    assert sha(study / cohort.RECEIPT) == base
+    assert sha(cohort.selection_path(study)) == base
     check = tmp_path / 'inputs'
     assert run('verify-paired-inputs', pilot, check)['matched'] == 1
     assert (check / 'matched_keys.txt').read_text().splitlines() == [PERSON + ':2020-01-01:I200']

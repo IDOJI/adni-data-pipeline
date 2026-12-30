@@ -29,7 +29,7 @@ python "$CLI" plan-paired-pilot "$TOY_ROOT" --history "$EXP/history.tsv" --out "
 python support/reproducibility/00_24_run_pairing_example.py --root "$TOY_ROOT" --pilot-inputs "$EXP/pilot"
 for arm in reference alternative
 do
-  python 🔴03-bids/code/02_00_prepare_bids.py "$EXP/pilot/$arm" "$EXP/pilot/$arm/Step02" &&
+  python 🔴03-bids/code/02_00_prepare_bids.py "$EXP/pilot/$arm" "$EXP/pilot/$arm/Step02_dicom-to-nifti" &&
   python 🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py "$EXP/pilot/$arm"
 done
 python "$CLI" verify-paired-inputs "$EXP/pilot" --out "$EXP/inputs"
@@ -60,7 +60,7 @@ python "$CLI" compare-pairing "$ADNI_WORK_DIR" \
   --observations "$EXP/observations.tsv" --out "$EXP/comparison"
 ```
 
-Omit `--observations` for a metadata-only replay. A current `Step01/images/07.run-manifest.json` must reproduce the approved mapping before the command varies the T1w pool. Freeze the ADNI download date, collection queries, quality inputs and confirmed exclusions. Rebuild Step 1 separately for an older selection format. Never rewrite a historical receipt.
+Omit `--observations` for a metadata-only replay. A current `Step01_selection/images/07.run-manifest.json` must reproduce the approved mapping before the command varies the T1w pool. Freeze the ADNI download date, collection queries, quality inputs and confirmed exclusions. Rebuild Step 1 separately for an older selection format. Never rewrite a historical receipt.
 
 ### 🟨 How to record existing results
 
@@ -107,7 +107,7 @@ Choose one route. Keep anatomy-dependent derivatives separate. Use the same sour
 for arm in reference alternative
 do
   study="$EXP/pilot/$arm"
-  python 🔴03-bids/code/02_00_prepare_bids.py "$study" "$study/Step02"
+  python 🔴03-bids/code/02_00_prepare_bids.py "$study" "$study/Step02_dicom-to-nifti"
 done
 ```
 
@@ -118,7 +118,7 @@ DICOM="/path/to/downloads"
 for arm in reference alternative
 do
   study="$EXP/pilot/$arm"
-  NIFTI_DIR="$study/Step02"
+  NIFTI_DIR="$study/Step02_dicom-to-nifti"
   python 🔴02-dicom-to-nifti/code/02_00_convert_dicom.py "$study" "$NIFTI_DIR" --dicom "$DICOM" &&
   python 🔴03-bids/code/02_00_prepare_bids.py "$study" "$NIFTI_DIR"
 done

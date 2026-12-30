@@ -8,14 +8,14 @@ if not __package__:
 
 from support.start._console import terminal
 from support.start._events import ExecutionEvents
-from support.start._step_paths import check_conversion_output, step_path
+from support.start._step_paths import check_conversion_output, default_folder, step_path
 from support.start._study import STEP2_DIR, bids_state_dir, parser, run, stage_folder
 
 convert_images = import_module('🔴02-dicom-to-nifti.code._02_03_convert_dicom').convert_images
 
 
 def participant_folders(args):
-    output = (args.nifti_dir or args.study / STEP2_DIR).expanduser().absolute()
+    output = (args.nifti_dir or default_folder(args.study, 'Step02')).expanduser().absolute()
     state = bids_state_dir(args.study, output=output)
     with stage_folder(args.study, state.name):
         check_conversion_output(args.study, 'Step02', output)

@@ -303,7 +303,7 @@ def test_relocated_review_checks_original_execution_and_phase(tmp_path, repaired
     cli('🔴01-selection/code/01_00_select_scans.py', study)
     cli('🔴03-bids/code/02_00_prepare_bids.py', study)
     cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study)
-    receipt = study / 'Step04A/binding/07.binding-receipt.json'
+    receipt = study / 'Step04A_preparation/binding/07.binding-receipt.json'
     if repaired:
         revised = tmp_path / 'revised binding'
         cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study, '--binding-dir', revised)

@@ -40,8 +40,8 @@ def make_batch(tmp, iid, *, separate=False):
     cli(prepare, study)
     if separate:
         cli(prepare, study)
-        assert not (study / 'Step01').exists() and not (study / STEP2_DIR).exists()
-    receipt = study / 'Step04A/binding/07.binding-receipt.json'
+        assert not (study / 'Step01_selection').exists() and not (study / STEP2_DIR).exists()
+    receipt = study / 'Step04A_preparation/binding/07.binding-receipt.json'
     plan, = json.loads((receipt.parent / '05.execution-plans.json').read_text())
     if separate:
         imaging = register_step(study, 'Step04B', study / 'Preprocessed scans')
@@ -136,8 +136,8 @@ def test_merged_export_is_limited_to_eligible_runs(tmp_path, workspace):
     assert record['sources']['200']['selection_sha256'] != record['sources']['201']['selection_sha256']
     prepare = '🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py'
     for _ in range(2):
-        cli(prepare, fresh, '--step-dir', fresh / 'Step04A')
-    plans = json.loads((fresh / 'Step04A/binding/05.execution-plans.json').read_text())
+        cli(prepare, fresh, '--step-dir', fresh / 'Step04A_preparation')
+    plans = json.loads((fresh / 'Step04A_preparation/binding/05.execution-plans.json').read_text())
     assert {(p['epi_image_id'], p['t1_image_id']) for p in plans} == {('200', '100'), ('201', '100')}
     assert all(Path(p['epi']['BIDS_ROOT']) == bids for p in plans)
     out = dest / 'Approved exports'
@@ -185,7 +185,7 @@ def test_single_study_bids_export_uses_the_frozen_participant_record(tmp_path):
     saved = record.read_bytes()
     record.write_bytes(saved + b'\n')
     assert export(study, '--format', 'bids').returncode != 0
-    assert not list((study / 'Step08/analysis').glob('*/bids'))
+    assert not list((study / 'Step08_export/analysis').glob('*/bids'))
     record.write_bytes(saved)
     receipt, = (study / '03-imaging/cases').glob('*/results/*/*/s10/*/archive_ready.json')
     before = receipt.read_bytes()
@@ -195,6 +195,6 @@ def test_single_study_bids_export_uses_the_frozen_participant_record(tmp_path):
         proof['runs'][0].update(fields)
         put(receipt, proof)
         assert export(study, '--format', 'bids').returncode != 0
-        assert not list((study / 'Step08/analysis').glob('*/bids'))
+        assert not list((study / 'Step08_export/analysis').glob('*/bids'))
     receipt.write_bytes(before)
     verify_bids_subset(study, source)

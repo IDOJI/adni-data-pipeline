@@ -239,7 +239,9 @@ def main():
     sub = p.add_subparsers(dest='action', required=True)
     check = sub.add_parser('doctor')
     check.add_argument('--study', type=Path, help='Write an installation report in a private study')
-    check.add_argument('--step-dir', type=Path, help='Installation report directory (default: Step00)')
+    from support.start._step_paths import STEP_DEFAULTS
+    check.add_argument('--step-dir', type=Path,
+                       help=f"Installation report directory (default: recorded folder or {STEP_DEFAULTS['Step00']})")
     r = sub.add_parser('prepare-config')
     r.add_argument('--lab-config', required=True)
     r.add_argument('--output-dir', required=True)

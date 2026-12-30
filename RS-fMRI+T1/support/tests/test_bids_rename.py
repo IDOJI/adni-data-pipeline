@@ -73,7 +73,7 @@ def expected_destinations(dataset='bids'):
 
 
 @pytest.mark.parametrize('input_name, destination', [
-    ('Step02_dicom-to-nifti', 'Step03_BIDS'),
+    ('Step02', 'Step03'),
     (STEP2_DIR, STEP3_DIR), ('Step2', STEP3_DIR), ('Input with spaces', 'BIDS with spaces'),
 ])
 def test_documented_run_needs_only_bids_code_and_shared_helpers(tmp_path, input_name, destination):
@@ -95,10 +95,10 @@ def test_documented_run_needs_only_bids_code_and_shared_helpers(tmp_path, input_
     (study / destination).mkdir()
     command = documented_command().replace('REPO="/path/to/adni-data-pipeline"', 'REPO=' + shlex.quote(str(repo)))
     command = command.replace('ADNI_WORK_DIR="/path/to/adni-work"', 'ADNI_WORK_DIR=' + shlex.quote(str(study)))
-    if input_name != 'Step02_dicom-to-nifti':
-        command = command.replace('PREVIOUS_STEP="Step02_dicom-to-nifti"', 'PREVIOUS_STEP=' + shlex.quote(input_name))
-    if destination != 'Step03_BIDS':
-        command = command.replace('STEP_NAME="Step03_BIDS"', 'STEP_NAME=' + shlex.quote(destination))
+    if input_name != STEP2_DIR:
+        command = command.replace(f'PREVIOUS_STEP="{STEP2_DIR}"', 'PREVIOUS_STEP=' + shlex.quote(input_name))
+    if destination != STEP3_DIR:
+        command = command.replace(f'STEP_NAME="{STEP3_DIR}"', 'STEP_NAME=' + shlex.quote(destination))
     result = subprocess.run(['bash', '-eu', '-c', command], cwd=tmp_path, env=dict(os.environ, PYTHONPATH=''),
                             capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
@@ -110,6 +110,20 @@ def test_documented_run_needs_only_bids_code_and_shared_helpers(tmp_path, input_
     assert not (study / 'metadata/current.json').exists()
     assert not (study / destination / 'sourcedata').exists()
     assert not (study / destination / STEP3_DIR).exists()
+
+
+def test_older_numbered_folders_are_used_without_creating_parallel_outputs(tmp_path):
+    study = tmp_path / 'study'
+    make_inputs(study / 'Step02', nested=False)
+    (study / 'Step03').mkdir()
+    result = run_step(study)
+    assert result.returncode == 0, result.stderr
+    assert (study / 'Step03/sub-999S0001/sub-999S0001_mapping.json').is_file()
+    assert not (study / STEP3_DIR).exists()
+    make_inputs(study / STEP2_DIR, nested=False)
+    result = run_step(study)
+    assert result.returncode != 0 and 'multiple input locations' in result.stderr
+    assert not (study / STEP3_DIR).exists()
 
 
 @pytest.mark.parametrize('nested', [False, True], ids=['direct', 'nifti-from-dicom'])

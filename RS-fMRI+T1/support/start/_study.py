@@ -11,15 +11,15 @@ import tempfile
 from typing import NamedTuple
 
 from ._error_log import StudyErrors
-from ._step_paths import register_step, step_path
+from ._step_paths import STEP_DEFAULTS, register_step, step_path
 
 LAB = Path(__file__).resolve().parents[2]
 PIPELINE = LAB / 'support/pipeline'
-STEP2_DIR = 'Step02'
-STEP3_DIR = 'Step03'
+STEP2_DIR = STEP_DEFAULTS['Step02']
+STEP3_DIR = STEP_DEFAULTS['Step03']
 # Recognize earlier study folders when locating existing inputs.
-STEP2_DIRS = (STEP2_DIR, 'Step2_dcm to nifti')
-STEP3_DIRS = (STEP3_DIR, 'Step3_bids')
+STEP2_DIRS = (STEP2_DIR, 'Step02', 'Step2_dcm to nifti')
+STEP3_DIRS = (STEP3_DIR, 'Step03', 'Step3_bids')
 
 
 def parser(description, actions=(), *, step=None):
@@ -28,7 +28,8 @@ def parser(description, actions=(), *, step=None):
                      help=f'Study folder, its {STEP2_DIR} input or its {STEP3_DIR} dataset')
     if step:
         cli.set_defaults(step=step)
-        cli.add_argument('--step-dir', type=Path, help=f'Output folder directly inside the study (default: {step})')
+        cli.add_argument('--step-dir', type=Path,
+                         help=f'Folder directly inside the study (default: recorded folder or {STEP_DEFAULTS[step]})')
     if actions:
         cli.add_argument('action', choices=actions)
     return cli
@@ -135,7 +136,8 @@ def locate_study(args):
                 raise ValueError('The two Step 2 input paths disagree.')
             args.nifti_dir = path.resolve()
         path = path.resolve().parent
-    study_markers = ('collections', 'LONI_download', 'metadata', 'Step01', '01-selection', '02-bids', '03-imaging', 'bids',
+    study_markers = ('collections', 'LONI_download', 'metadata', 'Step01', STEP_DEFAULTS['Step01'],
+                     '01-selection', '02-bids', '03-imaging', 'bids',
                      *STEP2_DIRS, *STEP3_DIRS)
     marked_study = any((path / marker).is_dir() for marker in study_markers)
     legacy = path.parts[-2:] == ('02-bids', 'rawdata')

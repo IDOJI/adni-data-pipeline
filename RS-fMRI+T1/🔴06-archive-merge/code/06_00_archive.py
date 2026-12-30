@@ -8,7 +8,7 @@ from zipfile import BadZipFile
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from support.start._step_paths import reserve_step
+from support.start._step_paths import STEP_DEFAULTS, reserve_step
 from support.workflow._archive_files import ROOT
 from support.workflow._study_archive import pack
 
@@ -32,7 +32,9 @@ def main():
                                  help='Build a fresh Step 4A study from participant ZIPs with --output.')
             dest = command.add_mutually_exclusive_group(required=True)
             dest.add_argument('--output', type=Path, help='New standalone cohort directory')
-            dest.add_argument('--step-dir', type=Path, help='Study output folder for archives/ and cohort/')
+            dest.add_argument('--step-dir', type=Path,
+                              help=f"Step folder under the batch parent, e.g. {STEP_DEFAULTS['Step06']}. "
+                                   "Register its cohort/ for Step 7.")
     args = cli.parse_args()
     try:
         if args.action == 'pack':
@@ -54,7 +56,8 @@ def main():
                 if (not study.is_dir() or study.is_relative_to(ROOT) or ROOT.is_relative_to(study)
                         or any(study.is_relative_to(src) for src in inputs)
                         or any((study / marker).exists() for marker in (
-                            'metadata/archive-merge.json', 'metadata/current.json', '03-imaging', 'Step01'))):
+                            'metadata/archive-merge.json', 'metadata/current.json', '03-imaging',
+                            'Step01', STEP_DEFAULTS['Step01']))):
                     raise ValueError('Use a separate workspace for merged cohorts, outside each batch and the repository.')
                 with reserve_step(study, 'Step06', folder) as target:
                     process(inputs, target / 'cohort')

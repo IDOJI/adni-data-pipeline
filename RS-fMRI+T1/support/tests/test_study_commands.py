@@ -891,7 +891,7 @@ def test_scan_deletions_are_optional_and_study_exclusions_are_separate(tmp_path)
                 options = ['--deleted', path]
         result = cli(script, study, *options)
         assert 'has no DELMRSCANS.csv' not in result.stdout
-        ids = (study / 'Step01/images/09.download-candidates.txt').read_text().split()
+        ids = (study / 'Step01_selection/images/09.download-candidates.txt').read_text().split()
         assert set(ids) == ({'I100', 'I200'} if variant == 'absent' else set())
 
 
@@ -902,7 +902,7 @@ def test_study_select_convert_bind_clinical(tmp_path, imaging, external_bids):
     managed = study / 'bids'
     for location in (study, managed):
         cli('🔴01-selection/code/01_00_select_scans.py', location)
-    assert set((study / 'Step01/images/09.download-candidates.txt').read_text().split()) == {'I100', 'I200'}
+    assert set((study / 'Step01_selection/images/09.download-candidates.txt').read_text().split()) == {'I100', 'I200'}
     _, _, _, _, bids = make_bids(tmp_path)
     # Simulate anonymized converter sidecars without series UIDs.
     for sidecar in bids.glob('sub-*/ses-*/*/*.json'):
@@ -940,7 +940,7 @@ for ext in ('.nii.gz', '.json'):
     if external_bids:
         external_receipts = tmp_path / 'separate receipts'
         external_receipts.mkdir()
-        moved = (study / 'Step01/images/07.run-manifest.json').rename(external_receipts / 'other.json')
+        moved = (study / 'Step01_selection/images/07.run-manifest.json').rename(external_receipts / 'other.json')
         selection_args = ['--selection', moved]
     cli('🔴02-dicom-to-nifti/code/02_00_convert_dicom.py', study, nifti, *selection_args, env=env)
     assert len(list(nifti.glob('999_S_9999/*/*.nii.gz'))) == 2
@@ -949,7 +949,7 @@ for ext in ('.nii.gz', '.json'):
     assert all('SeriesInstanceUID' not in json.loads(data) for data in originals.values())
     if not external_bids:
         assert not (study / 'nifti_from_dicom').exists()
-        (study / 'Step01').rename(tmp_path / 'offline selection')
+        (study / 'Step01_selection').rename(tmp_path / 'offline selection')
         records = nifti / 'sourcedata/conversion/pair-records.json'
         saved = records.read_bytes()
         records.write_text(json.dumps(dict(json.loads(saved), quality=[])))
@@ -1456,7 +1456,7 @@ def test_named_dataset_only_uses_per_scan_metadata(tmp_path, imaging):
         file.write_text('ignored dataset-level file')
     prepare = '🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py'
     cli(prepare, dataset)
-    receipt = study / 'Step04A/binding/07.binding-receipt.json'
+    receipt = study / 'Step04A_preparation/binding/07.binding-receipt.json'
     proof = json.loads(receipt.read_text())
     assert 'task_metadata' not in proof['inputs']
     assert not (study / '02-bids').exists()
@@ -1546,7 +1546,7 @@ def test_harmonize_existing_finalization_audit_and_fit(tmp_path):
     args = ['--inclusion', cfg['inclusion_dir'], '--final-qc', final / 'final_qc_master.tsv', '--scanners', cfg['scanner_map']]
     assert 'audit_passed' in cli('🔴09-harmonization/code/07_00_harmonize.py', tmp_path, 'audit', *args).stdout
     assert 'fitted' in cli('🔴09-harmonization/code/07_00_harmonize.py', tmp_path, 'fit', *args).stdout
-    assert (tmp_path / 'Step09/fit/fc.npz').is_file()
+    assert (tmp_path / 'Step09_harmonization/fit/fc.npz').is_file()
     table = final / 'final_qc_master.tsv'
     rows = read(table)
     rows[0]['config_id'] = 'different'

@@ -4,7 +4,9 @@
 
 Each **Run** block sets `ADNI_WORK_DIR` to the private study and `STEP_NAME` to a folder directly inside it. Set `REPO` and `ADNI_WORK_DIR` to their full paths. Choose a name before the first run. Keep it when resuming and leave the saved folders in place.
 
-`metadata/step-folders.json` tracks folders chosen with `--step-dir`. Pass the [Step 2](../../🔴02-dicom-to-nifti/README.md#run) output folder to [Step 3](../../🔴03-bids/README.md#run) using `PREVIOUS_STEP`. Each Step 3 participant folder contains its own mapping. For an earlier study with existing outputs, omit `--step-dir` to resume its recorded layout.
+The CLI uses the Run examples’ folder names for a new study. For an existing study, omit `--step-dir` to use the folders recorded in `metadata/step-folders.json`. Keep the original names when setting `STEP_NAME` explicitly.
+
+Pass the [Step 2](../../🔴02-dicom-to-nifti/README.md#run) output folder to [Step 3](../../🔴03-bids/README.md#run) using `PREVIOUS_STEP`. The CLI and [Step 3 interface](../gui/README.md) also recognize earlier `Step02` and `Step03` folders. If more than one input exists, specify the exact folder. Each Step 3 participant folder contains its own mapping.
 
 [Step 0](../../🔴00-installation/README.md) keeps the Python environment in the checkout and saves a report for each checked revision under `Step00_installation/`. The examples below use the default folder names.
 

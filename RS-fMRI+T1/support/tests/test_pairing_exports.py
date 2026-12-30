@@ -28,7 +28,7 @@ def export_fixture(study, monkeypatch, hashed):
     sidecar = study / 'bold.json'
     xcpd.save(sidecar, dict(MatchedT1ImageID='100', TaskName='rest'))
     plan['epi'].update(BIDS_JSON_PATH=str(sidecar), JSON_SHA256=sha(sidecar))
-    selection = study / paired.RECEIPT
+    selection = paired.selection_path(study)
     bound = study / '02-bids/binding/07.binding-receipt.json'
     xcpd.save(selection, {})
     xcpd.save(bound, dict(inputs=dict(pairing_receipt=dict(path=str(selection), sha256=sha(selection))), outputs={}))
