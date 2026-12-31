@@ -2,16 +2,16 @@
 
 ## 🟩 Purpose
 
-Match each eligible resting-state fMRI scan (EPI) to one T1w scan and list the Image IDs to download.
+Match each eligible resting-state fMRI scan (BOLD EPI) to one T1w scan and list the Image IDs to download.
 
 ## 🟩 Input
 
 Under `$ADNI_WORK_DIR`, save the [IDA exports](docs/01_01_request_adni_access.md#export-the-collections) and [quality tables](docs/01_02_check_source_quality.md).
 
-- `01-collections/` — `EPI.csv` and `T1.csv`.
+- `01-collections/` — `EPI.csv` lists resting-state BOLD scans acquired with echo-planar imaging (EPI). `T1.csv` lists T1-weighted structural scans (T1w).
 - `shared-clindata/` — `MRIQC.csv`, `NFQ.csv` and the relevant Mayo grades (`MAYO_GO2.csv` for GO/2, `MAYO_ADNI3.csv` for ADNI3).
 
-[![IDA collections and ADNI quality tables determine which EPI–T1w pairs enter the download list.](../../.github/diagrams/01_selection.png)](../../.github/diagrams/01_selection.png)
+[![IDA collections and ADNI quality tables determine which BOLD–T1w pairs enter the download list.](../../.github/diagrams/01_selection.png)](../../.github/diagrams/01_selection.png)
 
 <a id="run"></a>
 

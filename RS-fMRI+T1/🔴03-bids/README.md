@@ -2,7 +2,7 @@
 
 ## 🟩 Purpose
 
-Copy each EPI–T1w pair into a BIDS session and add study details to the new JSON files.
+Copy each BOLD–T1w pair into a BIDS session and add study details to the new JSON files.
 
 ## 🟩 Input
 
@@ -10,7 +10,7 @@ Copy each EPI–T1w pair into a BIDS session and add study details to the new JS
 
 ### 🟨 Folder Tree
 
-[Input folders, scan filenames and EPI–T1w pairing](docs/02_04_bids_input.md)
+[Input folders, scan filenames and BOLD–T1w pairing](docs/02_04_bids_input.md)
 
 ![Step02_dicom-to-nifti/ folders for synthetic participants 999_S_0001 and 999_S_0002. Each EPI and T1 folder contains a NIfTI image and a JSON file with the same base name.](../../.github/images/step-3-bids-input.png)
 
@@ -18,7 +18,7 @@ Copy each EPI–T1w pair into a BIDS session and add study details to the new JS
 
 ### 🟨 JSON
 
-The example below shows five fields from the Step 2 JSON file for EPI scan `I801449`.
+The example below shows five fields from the Step 2 JSON file for BOLD scan `I801449` in the Step 2 `EPI/` folder.
 
 ```json
 {
@@ -65,12 +65,12 @@ PREVIOUS_STEP="Step02_dicom-to-nifti"
 
 ### 🟨 Folder Tree
 
-`Step03_BIDS/` contains one folder per participant. Each `_mapping.json` links the original scans to their BIDS sessions. Each session holds a BOLD scan in `func/` and a T1w scan in `anat/`.
+`Step03_BIDS/` contains one folder per participant. Each `_mapping.json` links the original scans to their BIDS sessions. Step 3 copies the BOLD image from `EPI/` to `func/` as `*_bold.nii.gz` and the T1w image from `T1/` to `anat/` as `*_T1w.nii.gz`.
 
 ```text
 $ADNI_WORK_DIR/
 ├── Step02_dicom-to-nifti/                          # Original inputs remain here
-├── Step03_BIDS_❌fail/                            # Only for unmatched EPIs
+├── Step03_BIDS_❌fail/                            # Only for unmatched BOLD scans
 │   └── failed_scans.xlsx
 └── Step03_BIDS/
     ├── .bidsignore                     # Excludes pipeline records from BIDS validation

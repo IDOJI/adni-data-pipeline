@@ -2,7 +2,7 @@
 
 ## 🟩 Purpose
 
-Use XCP-D to denoise eligible BOLD runs and compute regional measures and functional connectivity.
+Use XCP-D to denoise eligible preprocessed BOLD runs from Step 4B and compute regional measures and functional connectivity.
 
 ## 🟩 Input
 

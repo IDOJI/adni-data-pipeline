@@ -2,7 +2,7 @@
 
 ## 🟩 Purpose
 
-In this step, you'll turn the DICOM files for each scan you selected in Step 1 into a single NIfTI image (`.nii.gz`) and a JSON file (`.json`) that describes how the scan was taken.
+Convert the DICOM files for each BOLD EPI or T1w scan selected in Step 1 into one NIfTI image (`.nii.gz`) and a JSON file (`.json`) with acquisition details.
 
 ## 🟩 Input
 
@@ -49,6 +49,8 @@ STEP_NAME="Step02_dicom-to-nifti"
 
 ### 🟨 Folder Tree
 
+`EPI/` contains resting-state BOLD fMRI images acquired using echo-planar imaging (EPI). `T1/` contains T1-weighted structural images (T1w).
+
 This example uses `STEP_NAME="Step02"`. Step 2 creates a failure folder beside `Step02/` only when a scan is `held` or `missing_dicom`.
 
 ```text
@@ -66,7 +68,7 @@ $ADNI_WORK_DIR/
     └── failed_scans.xlsx
 ```
 
-With the default name in the Run block, each [participant folder](docs/02_00_convert_dicom.md#participant-folders) is under `Step02_dicom-to-nifti/<PTID>/`. Replace `<PTID>` with the Subject ID. Look in `EPI/` for resting-state fMRI scans and in `T1/` for structural scans (T1w).
+With the default name in the Run block, each [participant folder](docs/02_00_convert_dicom.md#participant-folders) is under `Step02_dicom-to-nifti/<PTID>/`. Replace `<PTID>` with the Subject ID.
 
 Look for `I801449` in `EPI/`. From the four DICOM files in the screenshot, you get one NIfTI image and a matching JSON file. Both filenames start with `999_S_0001_EPI_2020-01-01_I801449`. Step 2 keeps the JSON unchanged, exactly as dcm2niix wrote it.
 
@@ -85,7 +87,7 @@ If a scan fails, Step 2 keeps the successful conversions and prints the path to 
 - With `STEP_NAME="Step02"` as shown above, open `Step02_❌fail/failed_scans.xlsx`.
 - With the default name in the Run block, open `Step02_dicom-to-nifti_❌fail/failed_scans.xlsx`.
 
-Open the **Errors** sheet. Each row shows an affected EPI–T1 pair. The first word in **Error Message** tells you which scan to check. These examples use fictional IDs.
+Open the **Errors** sheet. Each row identifies a BOLD–T1w pair by its `EPI Image ID` and `T1 Image ID`. The first word in **Error Message** tells you which scan to check. These examples use fictional IDs.
 
 | Subject ID | EPI Image ID | T1 Image ID | Error Message |
 |---|---|---|---|
