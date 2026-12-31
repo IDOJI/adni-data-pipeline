@@ -2,19 +2,23 @@
 
 ## 🟩 Purpose
 
-Export only the sessions that passed both imaging QC and clinical review.
+Export analysis tables or original BIDS images for eligible runs.
 
 ## 🟩 Input
 
-Use the same analysis workspace as Step 7. Step 8 reads the final imaging decisions and clinical inclusion audit from Step 7 and the XCP-D results and session mapping from the merged cohort. For direct review after Step 5, use the original study folder.
+- [Step 7 review](../🔴07-quality-control/README.md#output). Each exported run needs `final_qc_status=include` and `INCLUSION_STATUS=eligible`.
+- XCP-D results and pair mappings from the Step 6 cohort or original Step 5 study.
 
 <a id="run"></a>
 
 ## 🟩 Run 💝
 
-[Run options](docs/05_01_load_analysis_outputs.md#run-options) · [Export formats](docs/05_01_load_analysis_outputs.md#choose-a-table-format) · [Eligible BIDS images](docs/05_01_load_analysis_outputs.md#eligible-bids-images) · [Check exported files](docs/05_01_load_analysis_outputs.md#find-a-successful-run)
+- [Run options](docs/05_01_load_analysis_outputs.md#run-options)
+- [Export formats](docs/05_01_load_analysis_outputs.md#choose-a-table-format)
+- [Eligible BIDS images](docs/05_01_load_analysis_outputs.md#eligible-bids-images)
+- [Check exported files](docs/05_01_load_analysis_outputs.md#find-a-successful-run)
 
-Set `REPO` and `ADNI_WORK_DIR`. The default export uses TSV. Uncomment the path options for custom folders and choose at most one format per run.
+Set `REPO` and reuse Step 7’s `ADNI_WORK_DIR`. Uncomment path options for custom folders. For TSV, run as shown. For another format, uncomment one line.
 
 ```sh
 REPO="/path/to/adni-data-pipeline"
@@ -66,9 +70,7 @@ $ADNI_WORK_DIR/
                 └── func/
 ```
 
-Each run with `final_qc_status=include` and `INCLUSION_STATUS=eligible` has [analysis tables and FC matrices](docs/05_01_load_analysis_outputs.md) under `Step08_export/analysis/<config-id>/tsv/<PTID>/<pair>/`.
-
-The [BIDS export](docs/05_01_load_analysis_outputs.md#eligible-bids-images) writes eligible image pairs to `Step08_export/analysis/<config-id>/bids/`.
+Check [analysis files](docs/05_01_load_analysis_outputs.md#find-a-successful-run) or [BIDS scan lists](docs/05_01_load_analysis_outputs.md#eligible-bids-images) against Step 7. Reruns verify existing exports.
 
 ## 🟩 Next
 
