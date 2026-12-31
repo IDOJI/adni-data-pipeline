@@ -46,6 +46,7 @@ def main():
     (job / 'container_preflight.json').write_text(json.dumps({'selected_bold': selected, 'anatomy': data,
          'atlases': atlas, 'selection_verified': True}, indent=2, default=str) + '\n')
     if 'duration_settings' in expected:
+        import xcp_d
         from xcp_d.utils.modified_data import flag_bad_run
         from xcp_d.utils.confounds import _infer_dummy_scans
         cfg=expected['duration_settings']
@@ -61,7 +62,8 @@ def main():
             gate={'remaining_duration_sec':float(duration),'n_remaining_volumes':retained,
                   'n_original_volumes':n,'n_removed_dummy_volumes':dummy,'n_censored_volumes':n-dummy-retained,
                   'censoring_proportion':(n-dummy-retained)/(n-dummy),'tr':expected['tr'],
-                  'fd_threshold':cfg['fd_threshold'],'metric_source':'XCP-D 26.2.0 flag_bad_run; no denoising executed'}
+                  'fd_threshold':cfg['fd_threshold'], 'xcpd_version':getattr(xcp_d, '__version__', None),
+                  'metric_source':'XCP-D flag_bad_run; no denoising executed'}
             (job/'duration_gate.json').write_text(json.dumps(gate,indent=2)+'\n')
             raise SystemExit(42)
     os.execvp('xcp_d', ['xcp_d', *sys.argv[1:]])

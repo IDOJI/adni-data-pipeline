@@ -206,6 +206,7 @@ def test_valid_output(tmp_path,cfg):
     r,_=fixture_outputs(tmp_path,cfg)
     q=p.validate_outputs(tmp_path,r,cfg,0)
     assert q['xcpd_status']=='success',q
+    assert q['xcpd_version'] == '26.2.0'
     assert q['remaining_duration_sec']==270 and q['functional_outputs_valid']
 
 
@@ -393,6 +394,36 @@ def test_xcpd_does_not_consume_s6_s7_slots(tmp_path,cfg):
     _,name=app.plan_attempt(r)
     assert name.startswith('CoNISM-ADNI-xcpd-' + r['sub'].removeprefix('sub-') + '-')
     assert len(name.rsplit('-', 1)[1]) == 12
+
+def test_xcpd_records_launch_image_and_docker_on_first_start(tmp_path, cfg, monkeypatch):
+    app = object.__new__(p.Pipeline)
+    app.root = app.hub = tmp_path
+    app.cfg, app.config_id = cfg, 'test'
+    attempt = tmp_path / 'attempt'
+    attempt.mkdir()
+    run = row()
+    record = dict(status='prepared', config_id='test', container='fixture', command=['docker', 'create'])
+    monkeypatch.setattr(app, 'latest', lambda _: (attempt, record))
+    docker = dict(desktop='4.90.0', engine='29.7.2', cli='29.6.0')
+    monkeypatch.setattr(p._imaging_resources, 'docker_versions', lambda: docker)
+    monkeypatch.setattr(p.subprocess, 'run', lambda *a, **kw: SimpleNamespace(returncode=1))
+    image_id = 'sha256:' + 'b' * 64
+    image = dict(RepoTags=['pennlinc/xcp_d:26.2.0'], RepoDigests=[cfg['image']], Id=image_id)
+    info = dict(Image=image_id, Config={'Labels': {'adni.config_id': 'test', 'adni.run_key': p.run_key(run)}},
+                State={'Status': 'running'})
+    monkeypatch.setattr(p, 'load_json_command', lambda cmd: [image if cmd[1] == 'image' else info])
+    monkeypatch.setattr(p.subprocess, 'check_output', lambda *a, **kw: 'synthetic-container')
+    monkeypatch.setattr(app, 'wait_container', lambda *a: (_ for _ in ()).throw(RuntimeError('pause')))
+    with pytest.raises(RuntimeError, match='pause'):
+        app.run_one(run)
+    saved = p.load(attempt / 'execution.json')
+    assert saved['docker'] == docker and saved['image']['resolved'] == cfg['image']
+    assert saved['image']['tag'] == 'pennlinc/xcp_d:26.2.0' and saved['image']['image_id'] == image_id
+    info['Image'] = 'sha256:' + 'c' * 64
+    monkeypatch.setattr(p.subprocess, 'run', lambda *a, **kw: SimpleNamespace(returncode=0, stdout=json.dumps([info])))
+    with pytest.raises(ValueError, match='container image differs'):
+        app.run_one(run)
+
 
 def test_reconnect_running_container_without_relaunch(tmp_path,cfg,monkeypatch):
     cfg.pop('_config_id');cfg['root']=str(tmp_path);cp=tmp_path/'cfg.json';p.save(cp,cfg);app=p.Pipeline(cp)

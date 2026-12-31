@@ -110,6 +110,7 @@ $ADNI_WORK_DIR/
 ```
 
 - `archives/` contains [one ZIP per PTID](docs/06_00_archive.md#batch-records). Compare the verified participant count with your intended selection. Existing names are protected.
+- Find each participant's software records in `evidence/Step04B/<PTID>_preprocessing.json` and `evidence/Step05/<PTID>_postprocessing.json` inside the ZIP. A cohort merge preserves these files under the participant's source folder in `archive-records/`. Earlier records may lack version details.
 - Both merge modes create one `bids/dataset_description.json` for the restored BIDS dataset. Source descriptions stay with the participant records.
 - `cohort/` contains the merged BIDS data, results, `processing_master.xlsx` and `archive-merge.json`. Check for `pending_review` before Step 7.
 - `Reprocess/bids/` holds the selected scans and evidence for a fresh run when you use the reprocessing option.

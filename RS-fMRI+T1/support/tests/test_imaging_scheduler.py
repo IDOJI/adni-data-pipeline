@@ -82,6 +82,18 @@ def test_step4b_sizes_first_reservation_from_live_ram(runtime, monkeypatch, init
     assert not scheduler.inspect_leases()
 
 
+@pytest.mark.parametrize('platform,desktop', [('Docker Desktop 4.90.0 (12345)', '4.90.0'),
+                                             ('Docker Engine - Community', None)])
+def test_docker_versions_from_active_engine_and_client(monkeypatch, platform, desktop):
+    def version(args, **kwargs):
+        assert args == ['docker', 'version', '--format', '{{json .}}']
+        return json.dumps({'Client': {'Version': '29.1.0'},
+                           'Server': {'Version': '29.7.2', 'Platform': {'Name': platform}}})
+
+    monkeypatch.setattr(probe.subprocess, 'check_output', version)
+    assert probe.docker_versions() == dict(desktop=desktop, engine='29.7.2', cli='29.1.0')
+
+
 def test_engine_stats_and_reserved_resources(monkeypatch):
     def docker(args, **kwargs):
         if args[1] == 'stats':

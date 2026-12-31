@@ -121,7 +121,12 @@ def _publish(folder, sessions, files, options, *, persist):
             _verify_files(target, record, manifest)
             settings(manifest, record)
         else:
-            require(read_json(manifest) == record, f'Participant record changed: {manifest}')
+            saved = read_json(manifest)
+            # A sealed record from before software capture must remain readable and byte-identical.
+            if not any('software' in row for row in saved['sessions']):
+                for row in record['sessions']:
+                    row.pop('software', None)
+            require(saved == record, f'Participant record changed: {manifest}')
             _verify_files(target, record, manifest)
         subjects[ptid] = resident_sha(manifest)
     if not scoped:
@@ -148,6 +153,51 @@ def _pair_identity(pair):
     return subject, session
 
 
+def _software(execution, version):
+    """Keep only portable evidence, without the command, mounts, license or host paths."""
+    image = execution.get('image', {})
+    digest = image.get('resolved', '').partition('@sha256:')[2]
+    details = dict(tag=image.get('tag'), sha256=digest or None, image_id=image.get('image_id'))
+    if 'tags' in image:
+        details['tags'] = image['tags']
+    docker = execution.get('docker', {})
+    return dict(version=version, image=details, docker={k: docker.get(k) for k in ('desktop', 'engine', 'cli')})
+
+
+def _generated_version(path, tool):
+    if not path.is_file():
+        return None
+    versions = {g.get('Version') for g in read_json(path).get('GeneratedBy', [])
+                if g.get('Name', '').lower().replace('_', '-') == tool}
+    require(len(versions) <= 1, f'Conflicting {tool} versions in {path}')
+    return next(iter(versions), None)
+
+
+def _preprocessing_software(case, pair):
+    software = {}
+    for tool in ('fmriprep', 'mriqc'):
+        proof = case['executions'][tool]
+        path = Path(proof['record'])
+        require(resident_sha(path) == proof['sha256'], f'Changed {tool} execution record: {path}')
+        execution = read_json(path)
+        version = _generated_version(pair / tool / 'dataset_description.json', tool)
+        if tool == 'mriqc':
+            versions = {read_json(p).get('provenance', {}).get('version')
+                        for p in (pair / tool).glob('sub-*/**/func/*_bold.json')}
+            versions.discard(None)
+            require(len(versions) <= 1 and (not version or not versions or version in versions),
+                    f'Conflicting MRIQC versions in {pair}')
+            version = next(iter(versions), version)
+        software[tool] = _software(execution, version)
+    stem = f"sub-{case['subject']}_ses-{case['session']}"
+    stamp = pair / 'fmriprep/sourcedata/freesurfer' / stem / 'scripts/build-stamp.txt'
+    build = stamp.read_text().strip() if stamp.is_file() else None
+    match = re.search(r'-(\d+\.\d+\.\d+)(?:-|$)', build or '')
+    software['freesurfer'] = dict(software['fmriprep'], version=match.group(1) if match else None,
+                                  build_stamp=build, bundled_in='fmriprep')
+    return software
+
+
 def preprocessing(folder, handoff, prep, *, persist):
     if public_output(folder) == folder:
         return
@@ -164,6 +214,8 @@ def preprocessing(folder, handoff, prep, *, persist):
             pair = Path(case['pair'])
             require(pair.parent.name == ptid, 'Preprocessing participant mismatch.')
             require(_pair_identity(pair) == (case['subject'], name), 'Preprocessing session mismatch.')
+            if 'executions' in case:
+                row['software'] = _preprocessing_software(case, pair)
             for rel, digest in {**case['artifacts_sha256'], 'pair_metadata.json': case['metadata_sha256']}.items():
                 files[ptid][f'sessions/{name}/{checked(rel)}'] = pair / rel, digest
     if (folder / MANIFEST).is_file():
@@ -177,6 +229,20 @@ def preprocessing(folder, handoff, prep, *, persist):
     _publish(folder, sessions, files, options, persist=persist)
 
 
+def _input_software(app, ptid, session):
+    """Use the verified Step 4B session, including its original launch environment."""
+    if not app.cfg.get('preprocessing_root'):
+        return {}
+    root = public_output(Path(app.cfg['preprocessing_root']))
+    path = subject_path(root / ptid, 'Step04B')
+    if not path.is_file():
+        return {}
+    record = read_json(path)
+    matches = [row for row in record['sessions'] if row['session'] == session and row['status'] == 'published']
+    require(record['subject'] == ptid and len(matches) == 1, 'Inconsistent Step 4B software evidence.')
+    return matches[0].get('software', {})
+
+
 def postprocessing(folder, app, results, *, persist):
     if public_output(folder) == folder:
         return
@@ -188,14 +254,31 @@ def postprocessing(folder, app, results, *, persist):
         subject, name = _pair_identity(pair)
         base = f'sessions/{name}/'
         stage = app.stage_dir(pair)
+        inputs = _input_software(app, ptid, name)
         for item in ('archive_ready.json', 'pre_qc.json'):
             files[ptid][base + item] = stage / item, resident_sha(stage / item)
         for row in rows:
             run = run_key(row)
             require(row['sub'] == 'sub-' + subject and row['ses'] == 'ses-' + name
                     and re.fullmatch(r'[A-Za-z0-9_-]+', run), 'XCP-D participant or session mismatch.')
-            sessions[ptid].append(dict(session=name, run=run, status=row['xcpd_status'],
-                                       epi_image_id=row['epi_image_id'], t1_image_id=row['mt1_image_id']))
+            result = dict(session=name, run=run, status=row['xcpd_status'],
+                          epi_image_id=row['epi_image_id'], t1_image_id=row['mt1_image_id'])
+            sessions[ptid].append(result)
+            software = dict(inputs)
+            for tool in ('fmriprep', 'mriqc', 'freesurfer'):
+                value = row.get(tool + '_version')
+                if tool not in software and value and value != 'NA':
+                    software[tool] = _software({}, value)
+            if row['xcpd_status'] in ('success', 'skipped_insufficient_time') and row.get('xcpd_attempt'):
+                attempt = Path(row['xcpd_attempt'])
+                receipt = attempt / 'execution.json'
+                if receipt.is_file():
+                    execution = read_json(receipt)
+                    version = row.get('xcpd_version') or _generated_version(
+                        attempt / 'derivatives/dataset_description.json', 'xcp-d')
+                    software['xcpd'] = _software(execution, version)
+            if software:
+                result['software'] = software
             if row['xcpd_status'] == 'success':
                 attempt = Path(row['xcpd_attempt'])
                 for rel, digest in read_json(attempt / 'output_manifest.json').items():

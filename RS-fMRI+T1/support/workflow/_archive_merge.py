@@ -143,7 +143,8 @@ class Cohort:
                       or (name.startswith(('evidence/Step04B/', 'evidence/Step05/')) and name.endswith('.json'))
                       or (data['format'] in SUBJECT_FORMATS and name.startswith('03-imaging/results/')
                           and '/s10/' in name
-                          and name.endswith(('/archive_ready.json', '/configuration.json', '/output_manifest.json')))
+                          and name.endswith(('/archive_ready.json', '/configuration.json', '/output_manifest.json',
+                                             '/execution.json', '/output_validation.json')))
                       or (name.startswith(('bids/sourcedata/', 'bids/sub-', '03-imaging/images/'))
                           and name.endswith('.json'))]
         if json_names:
