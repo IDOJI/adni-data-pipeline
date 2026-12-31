@@ -71,7 +71,7 @@
         "source": "slurm_task.py",
         "source_group": "s10_xcpd_integrated_qc",
         "source_sha256": "5288953f6aa0e2b154a1aa98bfe90a379d29ffcad10da59a86bf01bcdd7fde90",
-        "destination": "🔴05-postprocessing-XCP-D/slurm/04_04_slurm_task.py"
+        "destination": "🔴05-postprocessing-XCP-D/code/slurm/04_04_slurm_task.py"
       },
       {
         "source": "offload_completed.py",

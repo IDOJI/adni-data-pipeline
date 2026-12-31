@@ -856,7 +856,7 @@ def main():
             if args.action == 'slurm':
                 # Export only; never submit jobs automatically.
                 s = p.cfg['slurm']
-                script = ['#!/bin/bash', f'#SBATCH --partition={s["partition"]}', f'#SBATCH --cpus-per-task={s["cpus"]}', f'#SBATCH --mem={s["mem_gb"]}G', f'#SBATCH --time={s["time"]}', f'#SBATCH --array=0-{max(0, len(commands)-1)}', 'set -euo pipefail', '# Review paths and the Apptainer image on the target cluster before submission.', 'python3 ' + shlex.quote(str((Path(__file__).resolve().parents[3] / 'slurm/04_04_slurm_task.py').resolve(strict=True))) + ' ' + shlex.quote(str(p.config_path)) + ' "$SLURM_ARRAY_TASK_ID"']
+                script = ['#!/bin/bash', f'#SBATCH --partition={s["partition"]}', f'#SBATCH --cpus-per-task={s["cpus"]}', f'#SBATCH --mem={s["mem_gb"]}G', f'#SBATCH --time={s["time"]}', f'#SBATCH --array=0-{max(0, len(commands)-1)}', 'set -euo pipefail', '# Review paths and the Apptainer image on the target cluster before submission.', 'python3 ' + shlex.quote(str((Path(__file__).resolve().parents[2] / 'slurm/04_04_slurm_task.py').resolve(strict=True))) + ' ' + shlex.quote(str(p.config_path)) + ' "$SLURM_ARRAY_TASK_ID"']
                 (p.hub / 'xcpd_array.slurm').write_text('\n'.join(script) + '\n')
             print(json.dumps({'candidates': len(commands), 'mapping': str(p.hub / 'dry_run.json')})); return
         while True:
