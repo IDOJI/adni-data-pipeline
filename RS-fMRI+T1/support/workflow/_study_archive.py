@@ -8,8 +8,8 @@ import re
 
 from support.workflow._archive_batch import add_profiles, load_mapping, record_versions
 from support.workflow._archive_files import Bundle, PTID, SHARED, SUBJECT_FORMAT, checked, destination, digest, require
-from support.pipeline._shared import read, write
-from support.pipeline._participant_metadata import VERIFICATION, mapping_path, participant_source
+from support.pipeline._shared import archiving_step3, read, write
+from support.pipeline._participant_metadata import VERIFICATION, mapping_path, read_participant, step3_subject
 from support.pipeline import _scan_contract as _selection_identity
 from support.start._step_paths import (derivative_root, postprocessing_pair, processing_path, processing_subject,
                                        processing_subjects, public_output, step_path, study_folders)
@@ -95,52 +95,33 @@ def study_inputs(root, original=None, dataset=None, *, selected=None):
         require(current.root.parent == root, 'External BIDS dataset: specify --bids explicitly.')
         bids = current.root
     raw = original
+    if bids == root:
+        return raw, bids
     if bids and not raw:
-        receipt = bids / _selection_identity.EVIDENCE / 'conversion.json'
-        require(receipt.resolve() == receipt, 'Redirected BIDS conversion record.')
-        conversion = load(receipt, {})
-        if (bids / VERIFICATION).is_file() or any(bids.glob('sub-*/subject.json')):
-            # A relocated Step 3 study can supply a BIDS-only backup. Never
-            # substitute an unrelated Step 2 folder for its missing originals.
-            paths = sorted(bids.glob('sub-*/sub-*_mapping.json'))
+        paths = sorted(bids.glob('sub-*/sub-*_mapping.json'))
+        if paths or (bids / VERIFICATION).is_file() or any(bids.glob('sub-*/subject.json')):
             if selected:
-                paths = [p for p in paths if ptid(p.parent.name) in selected]
-            if not paths:
-                raise ValueError('Missing participant mappings.')
-            from support.pipeline._participant_metadata import read_participant
+                labels = {'sub-' + subject.replace('_', '') for subject in selected}
+                paths = [p for p in paths if p.parent.name in labels]
+            require(paths, 'Missing participant mappings.')
+            require(all(path.resolve() == path for path in paths), 'Redirected participant mapping.')
             mappings = [read_participant(path) for path in paths]
             sources = {bids.parent / session['Source']['Step2Root'] for mapping in mappings
                        for session in mapping['Sessions'] if 'Source' in session}
-            if (bids / VERIFICATION).is_file():
-                # A merged dataset can refer to several source studies.
-                source = bids.parent / mappings[0]['Sessions'][0]['Source']['Step2Root']
-                if (source != root and source.parent != root) or not source.is_dir():
-                    return None, bids
-                if source == root and not any((root / mapping['SubjectID']).is_dir() for mapping in mappings):
-                    return None, bids
-            elif len(sources) == 1:
-                source, = sources
-                require(source.resolve() == source, 'Redirected Step 2 source.')
-                if (not source.exists() or (source == root and not any(
-                        (root / mapping['SubjectID']).exists() for mapping in mappings))):
-                    return None, bids
-        if not conversion and selected:
-            from support.pipeline._participant_metadata import read_participant
-
-            sources = set()
-            for subject in selected:
-                sub = 'sub-' + subject.replace('_', '')
-                path = bids / sub / (sub + '_mapping.json')
-                if path.is_file():
-                    sources.update(s['Source']['Step2Root'] for s in read_participant(path)['Sessions']
-                                   if 'Source' in s)
-            require(len(sources) <= 1, 'Selected participants refer to different Step 2 inputs.')
-            if sources:
-                conversion = dict(original=str(bids.parent / sources.pop()), source_layout='Copied')
-        elif not conversion:
-            source = participant_source(bids)
-            if source:
-                conversion = dict(source, source_layout='Copied')
+            # A copied participant is a complete input. Never follow its original
+            # host's paths or substitute files from a different conversion.
+            if len(sources) != 1:
+                return None, bids
+            source, = sources
+            if source != root and source.parent != root:
+                return None, bids
+            require(source.resolve() == source, 'Redirected Step 2 source.')
+            if not any((source / mapping['SubjectID']).is_dir() for mapping in mappings):
+                return None, bids
+            return source, bids
+        receipt = bids / _selection_identity.EVIDENCE / 'conversion.json'
+        require(receipt.resolve() == receipt, 'Redirected BIDS conversion record.')
+        conversion = load(receipt, {})
         if conversion.get('source_layout') == 'Copied':
             source = Path(conversion['original'])
             require(source.resolve() == source and (source.parent == root or source == root),
@@ -190,14 +171,18 @@ def discover(root, original=None, dataset=None, *, selected=None):
             if path.is_dir():
                 datasets.setdefault(subject, path)
     else:
-        for p in directories(bids):
-            if p.name.startswith('sub-') and (not selected or ptid(p.name) in selected):
+        labels = {prefix + subject.replace('_', '') for subject in selected or ()
+                  for prefix in ('sub-', 'sub-ADNI')}
+        folders = [bids / name for name in sorted(labels) if (bids / name).is_dir()] if labels else directories(bids)
+        for p in folders:
+            if p.name.startswith('sub-'):
                 data = person(p.name)
                 require(not data['bids_subject'], 'Duplicate subject labels.')
                 data.update(bids_subject=p.name, status='BIDS')
                 datasets[data['subject']] = bids
         from support.pipeline._session_mapping import merge_mapping
-        portable = (bids / VERIFICATION).is_file() or any(bids.glob('sub-*/subject.json'))
+        portable = ((bids / VERIFICATION).is_file() or any(bids.glob('sub-*/subject.json'))
+                    or any(bids.glob('sub-*/sub-*_mapping.json')))
         mapping = None if portable else merge_mapping(root)
         if mapping and mapping.is_file():
             for row in read(mapping, MAPPING_FIELDS[:7]):
@@ -206,7 +191,12 @@ def discover(root, original=None, dataset=None, *, selected=None):
                 data = person(row['subject_id'])
                 check_pair(row, data['subject'], data['bids_subject'] or row['bids_subject_id'])
                 data['pairs'].append(row)
-        load_mapping(bids, people, selected=bool(selected))
+        load_mapping(bids, people, selected=bool(selected), isolated=bids == root and bool(selected))
+        if not original:
+            for subject, folder in datasets.items():
+                sub = people[subject].meta['bids_subject']
+                if (not raw or not (raw / subject).exists()) and (folder / mapping_path(sub)).is_file():
+                    people[subject].meta['bids_only'] = True
     if selected:
         require(selected <= people.keys(), 'Unknown participant. Check the PTIDs with pack --dry-run.')
     require(people, 'No ADNI participants found in this study or legacy runtime.')
@@ -564,26 +554,16 @@ def populate(root, info, include_work, *, selected=False):
         data = bundle.meta
         data['versions'] = dict(versions)
         sub = data['bids_subject']
-        if sub and not raw and ((datasets[subject] / VERIFICATION).is_file()
-                                or (datasets[subject] / sub / 'subject.json').is_file()):
-            data['bids_only'] = True
-        elif raw:
+        if raw and not data.get('bids_only'):
             tree(bundle, raw / subject, 'original/' + subject, allowed=raw.resolve())
         if sub:
             dataset = datasets[subject]
-            description = dataset / 'dataset_description.json'
-            require(description.is_file() and description.resolve() == description,
-                    f'Full BIDS archives require the dataset description. Use the complete Step 3 folder: {description}')
-            bundle.add('bids/dataset_description.json', description)
             tree(bundle, dataset / sub, 'bids/' + sub, allowed=dataset.resolve(), skip=('subject.json',))
             subject_record = dataset / sub / 'subject.json'
             if subject_record.exists() or subject_record.is_symlink():
-                from support.pipeline._participant_metadata import read_subject
-
-                evidence = read_subject(subject_record.parent, 'Step03', subject)
-                require(evidence['mapping_sha256'] == bundle.expected['bids/' + str(mapping_path(sub))]
-                        and evidence['sessions'] == load(dataset / mapping_path(sub))['Sessions'],
-                        'Changed Step 3 participant record.')
+                path = dataset / mapping_path(sub)
+                require(path.is_file(), f'Missing Step 3 participant mapping: {path}')
+                step3_subject(path, read_participant(path))
                 bundle.add('evidence/Step03/subject.json', subject_record)
                 bundle.expected['evidence/Step03/subject.json'] = digest(subject_record)
             if legacy:
@@ -677,15 +657,31 @@ def master(directory, subjects):
 
 def pack(root, output, *, subjects=None, include_work=False, include_clinical=False, dry_run=False,
          original=None, dataset=None, events=None):
-    if (root.name in (*STEP2_DIRS, *STEP3_DIRS) or (root / 'dataset_description.json').is_file()
-            or (root / _selection_identity.EVIDENCE / 'conversion.json').is_file()):
+    participant = dataset or root
+    if participant.name.startswith('sub-'):
+        subject = ptid(participant.name)
+        require((participant / (participant.name + '_mapping.json')).is_file(), 'Missing participant mapping.')
+        require(subjects is None or list(subjects) == [subject], 'Subject selection differs from the input folder.')
+        subjects = [subject]
+        dataset = participant.parent
+        if root == participant:
+            root = dataset
+    elif any(root.glob('sub-*/sub-*_mapping.json')):
+        require(dataset is None or dataset == root, 'Conflicting BIDS inputs.')
+        dataset = root
+        # Preserve the full study backup when an existing Step 3 entry point
+        # has matching originals or processing outputs alongside it.
+        raw, _ = study_inputs(root.parent, original, dataset, selected=subjects)
+        if raw or any(step_path(root.parent, step).is_dir() for step in ('Step04A', 'Step04B', 'Step05')):
+            root = root.parent
+    elif (root.name in (*STEP2_DIRS, *STEP3_DIRS) or (root / 'dataset_description.json').is_file()
+          or (root / _selection_identity.EVIDENCE / 'conversion.json').is_file()):
         if dataset is None and (root / 'dataset_description.json').is_file():
             dataset = root
         if original is None and root.name in STEP2_DIRS:
             original = root
-        raw, bids = study_inputs(root.parent, original, dataset)
-        if (bids and (raw or (bids / VERIFICATION).is_file() or any(bids.glob('sub-*/subject.json')))
-                and (bids / 'dataset_description.json').is_file()):
+        raw, bids = study_inputs(root.parent, original, dataset, selected=subjects)
+        if bids and (raw or (bids / VERIFICATION).is_file() or any(bids.glob('sub-*/subject.json'))):
             require(root in (raw, bids), 'This is not the active input. Specify the study, --original and --bids.')
             root = root.parent
     for source in (original, dataset):
@@ -732,8 +728,12 @@ def pack(root, output, *, subjects=None, include_work=False, include_clinical=Fa
         else:
             groups = None
             info = discover(root, original, dataset, selected=set(subjects) if subjects else None)
-        return pack_study(root, output, info, include_work, dry_run, include_clinical=include_clinical,
-                          subjects=subjects, events=events, groups=groups)
+        mapped = {folder for subject, folder in info[1].items()
+                  if 'bids/' + mapping_path(info[0][subject].meta['bids_subject']).as_posix()
+                  in info[0][subject].expected}
+        with archiving_step3(mapped):
+            return pack_study(root, output, info, include_work, dry_run, include_clinical=include_clinical,
+                              subjects=subjects, events=events, groups=groups)
 
 
 def pack_study(root, output, info, include_work, dry_run, *, subjects=None, include_clinical=False, events=None,
@@ -778,7 +778,8 @@ def pack_study(root, output, info, include_work, dry_run, *, subjects=None, incl
             inventories.append(shared)
         if info[1] and not info[4]:
             from support.workflow._archive_inputs import add_inputs
-            add_inputs(next(iter(info[1].values())), people, selected=bool(subjects))
+            dataset = next(iter(info[1].values()))
+            add_inputs(dataset, people, selected=bool(subjects), isolated=dataset == root and bool(subjects))
             ready = sum('step4a' in bundle.meta for bundle in people.values())
             message = f'Step 4A evidence included in {ready} of {len(people)} participant ZIPs.'
             if ready < len(people):

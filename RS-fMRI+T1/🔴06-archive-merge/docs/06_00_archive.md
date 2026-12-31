@@ -8,7 +8,7 @@ Keep the source study until a restored ZIP has passed verification. The ZIPs con
 
 ## 🟩 Run options
 
-The [Step 6 Run block](../README.md#run) defines `SOURCE_STUDY` for packing and `ADNI_WORK_DIR` for analysis. These folders can have unrelated names and locations. `PREVIOUS_STEP` is the Step 5 folder inside the source study. Start with verification if you already have ZIPs.
+The [Step 6 Run block](../README.md#run) defines `SOURCE_STUDY` for packing and `ADNI_WORK_DIR` for analysis. These folders can have unrelated names and locations. The optional Step 5 folder check uses `PREVIOUS_STEP`. Start with verification if you already have ZIPs.
 
 | Command | Option | Effect |
 |---|---|---|
@@ -40,7 +40,14 @@ Repeat with another study to add new participants. To add one person from a larg
 
 For an input-only backup, the command also accepts a verified Step 3 dataset, earlier studies and legacy runtimes with `inputs/raw/`, `sources/`, `runs/` and `results/`. Use `--original` for a custom Step 2 folder and `--bids` for an external BIDS dataset. A backup of unprocessed images cannot supply completed processing evidence.
 
-For a full BIDS archive, use the Step 3 folder containing `dataset_description.json` and the participant folders. Each ZIP includes the dataset description for verification and merging.
+For an input-only backup, pass a copied folder containing one or more `sub-*` directories or name one participant directly. Passing the original Step 3 dataset can also include matching Step 2 and processing outputs in its parent study. Keep each participant's mapping, session files and `subject.json` together. The following example produces `999_S_0001.zip` without reading the parent study's processing results.
+
+```sh
+"$PYTHON" "$ARCHIVE" pack "$SOURCE_STUDY/Step03_BIDS/sub-999S0001" --output "$ARCHIVE_DIR"
+"$PYTHON" "$ARCHIVE" verify "$ARCHIVE_DIR/999_S_0001.zip"
+```
+
+A participant ZIP (v3) omits the raw BIDS root `dataset_description.json`. The original description is preserved in `evidence/Step03/subject.json` under `dataset_description` when Step 3 recorded it. Earlier folders with only a mapping and its scans can be backed up and checked against that mapping. Without verified selection evidence, the ZIP supports storage and restore only. Keep the study root as the input when you want to include Step 4B and Step 5 results.
 
 <a id="batch-records"></a>
 
@@ -90,6 +97,10 @@ Alternatively, select files directly. This example combines visits from two copi
 ```sh
 "$PYTHON" "$ARCHIVE" merge "$ARCHIVE_DIR/999_S_9999.zip" "/private/other-visits/999_S_9999.zip" "$ARCHIVE_DIR/999_S_9998.zip" --output "$ADNI_WORK_DIR/Cohort"
 ```
+
+Both merge modes create one new `bids/dataset_description.json` for the selected participants. If every participant has the required evidence, the description includes the SHA-256 of the newly generated `adni_verification.json`. Earlier v2 ZIPs retain their own description checks and can be combined with v3 ZIPs. Source-specific links and verification hashes never become the new dataset's metadata.
+
+When the mapping is unchanged, the restored participant folder keeps its original mapping bytes and `subject.json`. When several visits require a new mapping, Step 6 builds a matching participant snapshot from the verified scan records. The individual source snapshots remain in `archive-records/<PTID>/source-…/evidence/Step03/`.
 
 The merge uses the PTID and BOLD–T1w Image IDs. Different BOLD scans on the same date remain distinct. Matching visits appear once. Conflicting identities, hashes, processing settings or QC policies stop the merge. The combined `processing_master.xlsx` and `archive-merge.json` are created here. Original records are kept under `archive-records/<PTID>/source-…/`. Look up a BOLD decision by Image ID in `03-imaging/images/I901234.json`.
 

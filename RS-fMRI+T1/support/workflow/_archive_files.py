@@ -12,7 +12,8 @@ import unicodedata
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED, ZIP_STORED
 
 FORMAT = 'adni-rsfmri-archive-v1'
-SUBJECT_FORMAT = 'adni-rsfmri-subject-v2'
+SUBJECT_FORMAT = 'adni-rsfmri-subject-v3'
+SUBJECT_FORMATS = ('adni-rsfmri-subject-v2', SUBJECT_FORMAT)
 INDEX = 'archive-index.json'
 SHARED = 'cohort_metadata'
 PTID = re.compile(r'\d{3}_S_\d{4,}')
@@ -177,7 +178,7 @@ def unpack(path, install=None):
         raw = z.read('manifest.json')
         require(sha256(raw).hexdigest().encode() == z.comment, 'Manifest checksum mismatch.')
         manifest = json.loads(raw)
-        require(raw == encoded(manifest) and manifest['format'] in (FORMAT, SUBJECT_FORMAT), 'Unsupported archive format.')
+        require(raw == encoded(manifest) and manifest['format'] in (FORMAT, *SUBJECT_FORMATS), 'Unsupported archive format.')
         subject = manifest['subject']
         require(((subject == SHARED and manifest['format'] == FORMAT) or PTID.fullmatch(subject))
                 and path.name == subject + '.zip',

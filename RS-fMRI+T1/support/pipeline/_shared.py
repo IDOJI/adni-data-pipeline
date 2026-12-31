@@ -1,4 +1,6 @@
 """Read-only source handling and external, versioned validation artifacts."""
+from contextlib import contextmanager
+from contextvars import ContextVar
 import csv
 import hashlib
 import json
@@ -46,6 +48,26 @@ def true(v):
     return str(v).lower() in ('true', '1', 'yes')
 
 
+_archive_descriptions = ContextVar('archive_descriptions', default=frozenset())
+
+
+@contextmanager
+def archiving_step3(datasets):
+    """Limit the missing-root exception to Step 6's mapped participant inputs."""
+    token = _archive_descriptions.set(frozenset(dataset / 'dataset_description.json' for dataset in datasets))
+    try:
+        yield
+    finally:
+        _archive_descriptions.reset(token)
+
+
+def omitted_description(name, path):
+    # Older Step 4 receipts pinned this optional file. Step 6 independently
+    # validates the participant mapping, scan hashes and any checksummed snapshot.
+    return (name == 'description' and path in _archive_descriptions.get()
+            and path.resolve() == path and not path.exists() and not path.is_symlink())
+
+
 def proof_files(receipt):
     x = read_json(receipt)
     for kind in ('inputs', 'outputs'):
@@ -53,6 +75,8 @@ def proof_files(receipt):
             # Older Step 4A receipts also listed the redundant dataset-level task file.
             if (kind == 'inputs' and name == 'task_metadata' and x.get('version') == 'bids-image-pair-v4'
                     and Path(meta['path']).name == 'task-rest_bold.json'):
+                continue
+            if kind == 'inputs' and omitted_description(name, Path(meta['path'])):
                 continue
             if resident_sha(meta['path']) != meta['sha256']:
                 raise ValueError(f'{kind} evidence fingerprint changed: {meta["path"]}')

@@ -9,14 +9,15 @@ from pathlib import Path
 from support.start._step_paths import merge_receipt
 from support.pipeline._shared import write
 from support.pipeline._participant_metadata import (MAPPING_IGNORE, VERIFICATION, mapping_path, session_identity,
-                                                    validate_participant)
+                                                    step3_inventory, step3_selection, validate_participant,
+                                                    write_subject)
 from support.pipeline._scan_contract import MAPPING_FIELDS, image_id
 from support.start._derivatives import report_index
 from support.workflow._archive_batch import check_preprocessing
 from support.workflow._archive_clinical import ClinicalInputs
-from support.workflow._archive_inputs import merged_inputs, validate_inputs
-from support.workflow._archive_files import (INDEX, SHARED, SUBJECT_FORMAT, archives, checked, destination, digest, encoded,
-                                             key, require, stream, unpack)
+from support.workflow._archive_inputs import merged_inputs, participant_inputs, validate_inputs
+from support.workflow._archive_files import (INDEX, SHARED, SUBJECT_FORMAT, SUBJECT_FORMATS, archives, checked,
+                                             destination, digest, encoded, key, require, stream, unpack)
 from support.workflow._archive_subjects import validate_archive_participant, validate_sidecars
 from support.workflow._study_archive import OPTIONAL_BIDS_FILES, check_pair, master, owner, ptid
 
@@ -27,7 +28,7 @@ DESCRIPTION = 'bids/dataset_description.json'
 
 
 def records_root(batch, data):
-    if data['format'] == SUBJECT_FORMAT:
+    if data['format'] in SUBJECT_FORMATS:
         return Path('archive-records') / data['subject'] / batch.replace('batch-', 'source-')
     return Path('archive-records') / batch / data['subject']
 
@@ -87,6 +88,7 @@ class Cohort:
         self.images = {}
         self.epis = {}
         self.participants = {}
+        self.source_records = {}
         self.batches = []
         self.metadata = {}
         self.paths = {}
@@ -138,7 +140,7 @@ class Cohort:
         json_names = [name for name in names if name in (
                           PARTICIPANT_BATCH, SHARED_BATCH, DESCRIPTION, VERIFICATION_RECORD,
                           'evidence/Step03/subject.json', 'evidence/Step04B/subject.json', 'evidence/Step05/subject.json')
-                      or (data['format'] == SUBJECT_FORMAT and name.startswith('03-imaging/results/')
+                      or (data['format'] in SUBJECT_FORMATS and name.startswith('03-imaging/results/')
                           and '/s10/' in name
                           and name.endswith(('/archive_ready.json', '/configuration.json', '/output_manifest.json')))
                       or (name.startswith(('bids/sourcedata/', 'bids/sub-', '03-imaging/images/'))
@@ -152,7 +154,7 @@ class Cohort:
             src = BytesIO(raw)
         for name in names:
             rel = target(batch, data, name)
-            if self.reprocess and not name.startswith('bids/'):
+            if self.reprocess and not name.startswith('bids/') and name != 'evidence/Step03/subject.json':
                 continue
             if not self.reprocess and (name in self.report_records or (name, expected) in self.report_copies):
                 rel = records_root(batch, data) / name
@@ -177,8 +179,21 @@ class Cohort:
                 require(stream(source, output) == expected, f'Copy failed: {other}')
         return actual
 
+    def check_description(self, rel, description):
+        def identity(info):
+            return (info.get('DatasetType'), info['BIDSVersion'],
+                    [(g['Name'], g.get('Version')) for g in info.get('GeneratedBy', [])])
+
+        require(isinstance(description, dict) and description.get('Name') and description.get('BIDSVersion'),
+                f'Incomplete description: {rel}')
+        previous = self.descriptions.setdefault(rel, description)
+        require(identity(description) == identity(previous), f'Incompatible BIDS versions or generators: {rel}')
+
     def register(self, batch, data):
         subject = data['subject']
+        if DESCRIPTION in self.metadata:
+            require(data['format'] != SUBJECT_FORMAT, 'Unexpected dataset description in participant archive.')
+            self.check_description(DESCRIPTION, self.metadata[DESCRIPTION])
         if self.reprocess:
             require(subject != SHARED and data.get('step4a'),
                     f'Missing Step 4A evidence for {subject}. Pack the source batch again.')
@@ -196,15 +211,9 @@ class Cohort:
             path.write_bytes(encoded(data))
             for rel in data['files']:
                 parts = Path(rel).parts
-                if rel == DESCRIPTION or (not self.reprocess and
-                        len(parts) == 3 and parts[0] == 'derivatives' and parts[-1] == 'dataset_description.json'):
-                    desc = json.loads((path.parent / rel).read_text())
-                    require(desc.get('Name') and desc.get('BIDSVersion'), f'Incomplete description: {rel}')
-                    previous = self.descriptions.setdefault(rel, desc)
-                    def identity(info):
-                        return (info.get('DatasetType'), info['BIDSVersion'],
-                                [(g['Name'], g.get('Version')) for g in info.get('GeneratedBy', [])])
-                    require(identity(desc) == identity(previous), f'Incompatible BIDS versions or generators: {rel}')
+                if (not self.reprocess and len(parts) == 3 and parts[0] == 'derivatives'
+                        and parts[-1] == 'dataset_description.json'):
+                    self.check_description(rel, json.loads((path.parent / rel).read_text()))
         if subject == SHARED:
             if SHARED_BATCH in self.metadata:
                 info = self.metadata[SHARED_BATCH]
@@ -212,7 +221,8 @@ class Cohort:
             return
         sub = data['bids_subject']
         if sub:
-            require(sub.startswith('sub-') and ptid(sub) == subject and 'bids/dataset_description.json' in data['files']
+            require(sub.startswith('sub-') and ptid(sub) == subject
+                    and (data['format'] == SUBJECT_FORMAT or DESCRIPTION in data['files'])
                     and any(p.startswith('bids/' + sub + '/') for p in data['files']), 'Incomplete BIDS subject.')
         mapping_name = 'bids/' + mapping_path(sub).as_posix()
         legacy_name = f'bids/sourcedata/{sub}.json'
@@ -221,7 +231,7 @@ class Cohort:
         if mapping_name not in self.metadata:
             mapping_name = legacy_name
         mapped = mapping_name in self.metadata
-        standalone = data['format'] == SUBJECT_FORMAT
+        standalone = data['format'] in SUBJECT_FORMATS
         if standalone:
             from support.workflow._archive_review import held_participant, participant_policy
             require(PARTICIPANT_BATCH not in self.metadata and 'processing' in data,
@@ -238,6 +248,8 @@ class Cohort:
             require(isinstance(info, dict) and isinstance(info.get('BatchID'), str) and info['BatchID'].strip(),
                     'Missing participant BatchID.')
             self.batches.append(info)
+        if 'evidence/Step03/subject.json' in self.metadata:
+            require(mapped, 'Missing mapping for Step 3 participant evidence.')
         if mapped:
             require(standalone or PARTICIPANT_BATCH in self.metadata, 'Incomplete participant and batch metadata.')
             participant = self.metadata[mapping_name]
@@ -250,9 +262,17 @@ class Cohort:
                 evidence = dict(self.metadata['evidence/Step03/subject.json'])
                 require(evidence.pop('record_sha256', None) == selection_digest(evidence)
                         and evidence['subject'] == subject and evidence['step'] == 'Step03'
-                        and evidence['sessions'] == participant['Sessions']
-                        and evidence['mapping_sha256'] == hashes[mapping_name],
-                        'Invalid Step 3 participant evidence.')
+                        and evidence['version'] == 1, 'Invalid Step 3 participant evidence.')
+                selection = step3_selection(evidence, participant, hashes[mapping_name])
+                if selection and data['format'] == SUBJECT_FORMAT:
+                    saved = data.get('step4a', {})
+                    # Merge can re-key timing sources. The participant's scan
+                    # identities, QC and ages must still match the source.
+                    fields = ('ages', 'quality', 'images', 'epi', 'pairs') if saved.get('version') == 2 else selection
+                    require(all(saved.get(k) == selection[k] for k in fields),
+                            'Step 4A evidence differs from the Step 3 participant record.')
+                if self.output:
+                    self.source_records.setdefault(subject, (records_root(batch, data), mapping_name))
             if 'step4a' in data:
                 validate_inputs(data['step4a'], participant, hashes[mapping_name], self.metadata)
                 self.inputs.append((data['step4a'], tuple(participant['Sessions'])))
@@ -352,7 +372,7 @@ class Cohort:
                 self.report_records = None
                 data = unpack(path, lambda m, names, h, src: self.install(batch, m, names, h, src))
                 self.register(batch, data)
-                standalone.append(data['format'] == SUBJECT_FORMAT)
+                standalone.append(data['format'] in SUBJECT_FORMATS)
                 if data['subject'] == SHARED:
                     shared = data
                     shared_info = data['files'].get(SHARED_BATCH, {}).get('sha256')
@@ -362,14 +382,14 @@ class Cohort:
                     batch_info[data['subject']] = data['files'].get(PARTICIPANT_BATCH, {}).get('sha256')
                     sub = data['bids_subject']
                     if sub:
-                        description = self.metadata[DESCRIPTION]
-                        require(isinstance(description, dict), 'Invalid BIDS description.')
+                        description = self.metadata.get(DESCRIPTION, {})
                         descriptions[sub] = description.get('ADNIVerificationSHA256')
                         mapping = 'bids/' + mapping_path(sub).as_posix()
                         if mapping in data['files']:
                             mappings[sub] = data['files'][mapping]['sha256']
                     if data.get('bids_only'):
-                        require(sub in mappings and (descriptions[sub] or 'evidence/Step03/subject.json' in self.metadata),
+                        require(sub in mappings and (data['format'] == SUBJECT_FORMAT or descriptions[sub]
+                                                     or 'evidence/Step03/subject.json' in self.metadata),
                                 'Missing verification for BIDS-only archive.')
                     if 'step4a' in data and descriptions.get(sub):
                         require(data['step4a'].get('verification_sha256') == descriptions[sub],
@@ -426,28 +446,20 @@ class Cohort:
         subjects = [self.subjects[k] for k in sorted(self.subjects)]
         bids_count = sum(bool(data['bids_subject']) for data in subjects)
         for rel, info in self.descriptions.items():
+            if rel == DESCRIPTION:
+                continue  # Pre-v3 archives keep their source description only as provenance.
             path = root / rel
             path.parent.mkdir(parents=True, exist_ok=True)
-            info = dict(info, Name='Merged ADNI study' if rel.startswith('bids/') else info['Name'])
+            info = dict(info, DatasetType='derivative')
             info.pop('DatasetLinks', None)
             info.pop('ADNIVerificationSHA256', None)
-            if rel.startswith('derivatives/'):
-                info['DatasetType'] = 'derivative'
-                if bids_count:
-                    info['DatasetLinks'] = {'raw': '../../bids'}
-                    if path.parent.name == 'xcp_d' and (root / 'derivatives/fmriprep').is_dir():
-                        info['DatasetLinks']['preprocessed'] = '../fmriprep'
+            if bids_count:
+                info['DatasetLinks'] = {'raw': '../../bids'}
+                if path.parent.name == 'xcp_d' and (root / 'derivatives/fmriprep').is_dir():
+                    info['DatasetLinks']['preprocessed'] = '../fmriprep'
             path.write_bytes(encoded(info))
-        mappings = {}
-        for participant in self.participants.values():
-            rel = Path('bids') / mapping_path(participant['BIDSSubjectID'])
-            path = root / rel
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(encoded(participant))
-            mappings[participant['BIDSSubjectID']] = digest(path)
-            self.paths[key(rel.as_posix())] = rel, mappings[participant['BIDSSubjectID']]
-        if self.participants:
-            self.publish_bids(mappings)
+        if bids_count:
+            self.publish_bids()
         if self.reprocess:
             return
         rows = [{k: row.get(k, '') for k in MAPPING_FIELDS} for data in subjects for row in data['pairs']]
@@ -482,20 +494,62 @@ class Cohort:
         else:
             print(f'{bids_count} BIDS participants, {len(rows)} mapped pairs. Imaging review: {review}')
 
-    def publish_bids(self, mappings):
+    def publish_bids(self):
         dataset = self.output / 'bids'
+        dataset.mkdir(parents=True, exist_ok=True)
+        mappings = {}
         ignore = MAPPING_IGNORE
+        for subject, participant in self.participants.items():
+            sub = participant['BIDSSubjectID']
+            rel = Path('bids') / mapping_path(sub)
+            path = self.output / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            content = encoded(participant)
+            if subject in self.source_records:
+                records, name = self.source_records[subject]
+                source = self.output / records
+                original = (source / name).read_bytes()
+                # A participant snapshot pins the exact mapping bytes. A union of
+                # visits has a new mapping and keeps every source in archive-records.
+                if json.loads(original) == participant:
+                    content = original
+                    snapshot = rel.parent / 'subject.json'
+                    (self.output / snapshot).write_bytes((source / 'evidence/Step03/subject.json').read_bytes())
+                    self.paths[key(snapshot.as_posix())] = snapshot, digest(self.output / snapshot)
+                    ignore = MAPPING_IGNORE + 'sub-*/subject.json\n'
+            path.write_bytes(content)
+            mappings[sub] = digest(path)
+            self.paths[key(rel.as_posix())] = rel, mappings[sub]
+        info = dict(Name='Merged ADNI study', BIDSVersion='1.10.0', DatasetType='raw',
+                    GeneratedBy=[{'Name': 'ADNI participant archive merge'}])
         if self.complete_inputs and self.inputs and (not self.shared_sets or self.profiles):
             record = dataset / VERIFICATION
-            record.write_bytes(encoded(merged_inputs(self.inputs, mappings)))
-            description = dataset / 'dataset_description.json'
-            info = json.loads(description.read_text())
+            merged = merged_inputs(self.inputs, mappings)
+            record.write_bytes(encoded(merged))
             fingerprint = digest(record)
-            description.write_bytes(encoded(dict(info, ADNIVerificationSHA256=fingerprint)))
+            info['ADNIVerificationSHA256'] = fingerprint
+            # Combined visits need a new participant snapshot so they can be
+            # backed up again without any root files or the original ZIPs.
+            for subject, participant in self.participants.items():
+                sub = participant['BIDSSubjectID']
+                snapshot = Path('bids') / sub / 'subject.json'
+                if (self.output / snapshot).exists():
+                    continue
+                selection = dict(version=2, **participant_inputs(merged, participant))
+                write_subject(dataset / sub, 'Step03', subject, mapping_sha256=mappings[sub],
+                              sessions=participant['Sessions'], selection=selection, dataset_description=info,
+                              files_sha256=step3_inventory(participant, mappings[sub]))
+                self.paths[key(snapshot.as_posix())] = snapshot, digest(self.output / snapshot)
+                ignore = MAPPING_IGNORE + 'sub-*/subject.json\n'
             ignore += VERIFICATION + '\n'
             self.paths[key('bids/' + VERIFICATION)] = Path('bids') / VERIFICATION, fingerprint
         elif self.reprocess:
             raise ValueError('Missing participant records for reprocessing.')
+        description = self.output / DESCRIPTION
+        description.write_bytes(encoded(info))
+        self.paths[key(DESCRIPTION)] = Path(DESCRIPTION), digest(description)
+        if not mappings:
+            return
         (dataset / '.bidsignore').write_text(ignore)
         self.paths[key('bids/.bidsignore')] = Path('bids/.bidsignore'), digest(dataset / '.bidsignore')
         readme = dataset / 'README'

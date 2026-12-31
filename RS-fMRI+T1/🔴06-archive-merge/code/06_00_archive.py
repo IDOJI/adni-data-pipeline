@@ -28,14 +28,15 @@ def has_processing_outputs(study):
     for step in ('Step02', 'Step03', 'Step04A', 'Step04B', 'Step05'):
         if (study / STEP_DEFAULTS[step]).exists() or (study / step).exists():
             return True
-    return any((p / 'dataset_description.json').is_file() for p in study.iterdir() if p.is_dir())
+    return any((p / 'dataset_description.json').is_file() or any(p.glob('sub-*/sub-*_mapping.json'))
+               for p in study.iterdir() if p.is_dir())
 
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     commands = cli.add_subparsers(dest='action', required=True)
     build = commands.add_parser('pack', help='Create one independent ZIP per participant')
-    build.add_argument('study', type=Path, help='Source study or legacy runtime')
+    build.add_argument('study', type=Path, help='Study, Step 3 dataset, one sub-* folder or legacy runtime')
     build.add_argument('--output', type=Path, help='New or existing participant ZIP directory outside the source study')
     build.add_argument('--subject', metavar='PTID', action='append',
                        help='Pack only this participant. Repeat for more PTIDs. Defaults to all.')

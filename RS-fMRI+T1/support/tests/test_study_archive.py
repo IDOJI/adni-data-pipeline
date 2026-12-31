@@ -320,6 +320,7 @@ def test_step4b_image_decisions_follow_each_participant_across_batches(tmp_path)
         name = f'I{iid}.json'
         decision = study / 'Step04B_preprocessing-fMRIPrep/999_S_9999/images' / name
         originals[name] = decision.read_bytes()
+        (study / STEP3_DIR / 'dataset_description.json').unlink()
         package = tmp_path / ('zip' + iid)
         archive('pack', study, '--output', package)
         archive('verify', package)
@@ -355,6 +356,22 @@ def test_pack_uses_verified_participant_evidence_without_step1_inputs(tmp_path):
         assert saved['ages'][0]['Age'] == '70'
         assert saved['quality'][0]['SOURCE_QC_STATUS'] == 'pass'
 
+    # An updated manifest checksum cannot legitimize a changed age that
+    # disagrees with the source participant's independently stored selection.
+    from support.workflow._archive_files import encoded
+    altered = tmp_path / 'altered/999_S_9999.zip'
+    altered.parent.mkdir()
+    with zipfile.ZipFile(target / altered.name) as source, zipfile.ZipFile(altered, 'w') as dest:
+        for name in source.namelist():
+            content = source.read(name)
+            if name == 'manifest.json':
+                manifest = json.loads(content)
+                manifest['step4a']['ages'][0]['Age'] = '71'
+                content = encoded(manifest)
+                dest.comment = sha256(content).hexdigest().encode()
+            dest.writestr(name, content)
+    assert 'differs from the Step 3 participant record' in archive('verify', altered, fail=True)
+
     subject = study / STEP3_DIR / 'sub-999S9999'
     for path in (subject / 'subject.json', subject / 'sub-999S9999_mapping.json'):
         content = path.read_bytes()
@@ -383,6 +400,8 @@ def test_real_study_entrypoints_archive(tmp_path):
     cli('🔴01-selection/code/01_00_select_scans.py', study)
     cli('🔴03-bids/code/02_00_prepare_bids.py', study)
     cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study)
+    # The binding was created before the dataset-level file was removed.
+    (study / STEP3_DIR / 'dataset_description.json').unlink()
     put(study / 'metadata/binding-2/unrelated.json', {})
     put(study / 'metadata/nifti.json', {})
     put(study / STEP2_DIR / 'sourcedata/conversion/conversion.json', {'source': 'Step 2'})
@@ -716,3 +735,198 @@ def test_merge_accepts_installation_scaffold_and_rejects_selection(tmp_path):
     (selection / '2.selected-data').mkdir()
     assert 'separate workspace' in archive('merge', archives, '--step-dir', step, fail=True)
     assert not step.exists()
+
+
+def test_step3_participant_only_archives_merge_offline_and_reprocess(tmp_path):
+    import shutil
+
+    studies = [tmp_path / 'study A', tmp_path / 'study B']
+    participants = [('9999', '200', '100', 0), ('9998', '201', '101', 0),
+                    ('9997', '202', '102', 1)]
+    expected, descriptions = {}, {}
+    for number, epi, t1, index in participants:
+        build = tmp_path / ('build-' + number)
+        study_inputs(build)
+        original = build / STEP2_DIR
+        make_existing_original(tmp_path / ('fixture-' + number), original)
+        replacements = [('9999', number), ('200', epi), ('100', t1)]
+        for path in [*build.rglob('*.csv'), *original.rglob('*.json')]:
+            content = path.read_text()
+            for before, after in replacements:
+                content = content.replace(before, after)
+            path.write_text(content)
+        for path in sorted(original.rglob('*'), key=lambda p: len(p.parts), reverse=True):
+            name = path.name
+            for before, after in replacements:
+                name = name.replace(before, after)
+            if name != path.name:
+                path.rename(path.with_name(name))
+        cli('🔴01-selection/code/01_00_select_scans.py', build)
+        cli('🔴03-bids/code/02_00_prepare_bids.py', build)
+        sub = 'sub-999S' + number
+        source = build / STEP3_DIR / sub
+        descriptions[sub] = json.loads((source.parent / 'dataset_description.json').read_text())
+        destination = studies[index] / STEP3_DIR / sub
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(source, destination)
+        expected[sub] = {p.relative_to(destination).as_posix(): sha(p)
+                         for p in destination.glob('ses-*/*/*') if p.is_file()}
+        build.rename(tmp_path / ('offline-build-' + number))
+
+    packages = tmp_path / 'packages'
+    first, second, third = ('999_S_' + number for number, *_ in participants)
+    for study in studies:
+        assert [p.name for p in study.iterdir()] == [STEP3_DIR]
+        assert not (study / STEP3_DIR / 'dataset_description.json').exists()
+    inputs = studies[0] / STEP3_DIR
+    standalone = tmp_path / 'standalone'
+    # This explicit participant backup must not inspect another folder or
+    # a stale study-wide mapping layout beside it.
+    invalid = put(inputs / 'sub-abandoned/sub-abandoned_mapping.json', '{')
+    stale = put(inputs / 'sourcedata/sub-000S0001.json', '{')
+    archive('pack', inputs / 'sub-999S9999', '--output', standalone)
+    invalid.unlink()
+    invalid.parent.rmdir()
+    stale.unlink()
+    assert [path.name for path in standalone.iterdir()] == [first + '.zip']
+    assert 'Verified 1 participants' in archive('verify', standalone)
+    archive('pack', inputs, '--output', tmp_path / 'mixed-sources')
+    assert 'Verified 2 participants' in archive('verify', tmp_path / 'mixed-sources')
+    archive('pack', studies[0], '--subject', first, '--output', packages)
+    assert sorted(p.name for p in packages.iterdir()) == [first + '.zip']
+    archive('pack', studies[0], '--subject', second, '--output', packages)
+    archive('pack', studies[1], '--output', packages)
+    assert 'Verified 3 participants' in archive('verify', packages)
+    zips = [packages / (ptid + '.zip') for ptid in (first, second, third)]
+    for path in zips:
+        with zipfile.ZipFile(path) as package:
+            manifest = json.loads(package.read('manifest.json'))
+            assert 'bids/dataset_description.json' not in manifest['files']
+            assert not any(name.endswith('dataset_description.json') for name in package.namelist())
+            entry = manifest['files']['evidence/Step03/subject.json']
+            snapshot = json.loads(package.read(entry['member']))
+            assert snapshot['dataset_description'] == descriptions[manifest['bids_subject']]
+            for record in manifest['files'].values():
+                assert sha256(package.read(record['member'])).hexdigest() == record['sha256']
+    for index, study in enumerate(studies):
+        study.rename(tmp_path / ('offline-study-' + str(index)))
+
+    for reprocess in (False, True):
+        output = tmp_path / ('reprocess' if reprocess else 'cohort')
+        options = ['--reprocess'] if reprocess else []
+        archive('merge', *zips, *options, '--output', output)
+        bids = output / 'bids'
+        description = json.loads((bids / 'dataset_description.json').read_text())
+        assert description['Name']
+        assert description['BIDSVersion'] == '1.10.0'
+        assert description['DatasetType'] == 'raw'
+        assert set(description) <= {'Name', 'BIDSVersion', 'DatasetType', 'GeneratedBy', 'ADNIVerificationSHA256'}
+        verification = bids / 'adni_verification.json'
+        assert description['ADNIVerificationSHA256'] == sha(verification)
+        assert not (bids / 'participants.tsv').exists()
+        assert not (bids / 'task-rest_bold.json').exists()
+        for sub, files in expected.items():
+            snapshot = json.loads((bids / sub / 'subject.json').read_text())
+            assert snapshot['dataset_description'] == descriptions[sub]
+            assert snapshot['mapping_sha256'] == sha(bids / sub / (sub + '_mapping.json'))
+            for rel, digest in files.items():
+                assert sha(bids / sub / rel) == digest
+        if not reprocess:
+            receipt = json.loads((output / 'archive-merge.json').read_text())
+            assert receipt['files']['bids/dataset_description.json'] == sha(bids / 'dataset_description.json')
+        repacked = tmp_path / ('repacked-' + output.name)
+        archive('pack', output, '--output', repacked)
+        assert 'Verified 3 participants' in archive('verify', repacked)
+        for path in repacked.glob('*.zip'):
+            with zipfile.ZipFile(path) as package:
+                assert 'bids/dataset_description.json' not in json.loads(package.read('manifest.json'))['files']
+
+
+def test_step3_legacy_mapping_alone_is_an_independent_backup(tmp_path):
+    study = tmp_path / 'study'
+    make_existing_original(tmp_path, study / STEP2_DIR)
+    cli('🔴03-bids/code/02_00_prepare_bids.py', study)
+    bids = study / STEP3_DIR
+    subject = bids / 'sub-999S9999'
+    (subject / 'subject.json').unlink()
+    (bids / 'dataset_description.json').write_text('invalid shared file')
+    (study / STEP2_DIR).rename(tmp_path / 'offline')
+    packages = tmp_path / 'packages'
+    archive('pack', study, '--output', packages)
+    path = packages / '999_S_9999.zip'
+    archive('verify', path)
+    with zipfile.ZipFile(path) as package:
+        manifest = json.loads(package.read('manifest.json'))
+        assert manifest['bids_only'] and 'step4a' not in manifest
+        assert 'bids/dataset_description.json' not in manifest['files']
+    archive('merge', path, '--output', tmp_path / 'restored')
+    assert (tmp_path / 'restored/bids/dataset_description.json').is_file()
+    assert 'Missing Step 4A evidence' in archive('merge', path, '--reprocess', '--output', tmp_path / 'bad', fail=True)
+    scan, = subject.glob('ses-*/func/*.nii.gz')
+    scan.write_bytes(b'changed')
+    archive('pack', subject, '--output', tmp_path / 'damaged', fail=True)
+    assert not (tmp_path / 'damaged').exists()
+
+
+def test_mixed_v2_and_v3_restore_a_new_description(tmp_path):
+    old = tmp_path / 'old'
+    person = sample(old)
+    sub = 'sub-999S9999'
+    archive('pack', old, '--output', tmp_path / 'new')
+    packages = tmp_path / 'mixed'
+    packages.mkdir()
+    with zipfile.ZipFile(tmp_path / 'new' / (person + '.zip')) as package:
+        manifest = json.loads(package.read('manifest.json'))
+        bundle = Bundle(person)
+        entries = manifest.pop('files')
+        bundle.meta = dict(manifest, format='adni-rsfmri-subject-v2')
+        for name, entry in entries.items():
+            path = tmp_path / 'payload' / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(package.read(entry['member']))
+            bundle.add(name, path)
+    missing = tmp_path / 'missing'
+    missing.mkdir()
+    bundle.write(missing)
+    assert 'Incomplete BIDS subject' in archive('verify', missing, fail=True)
+    description = put(old / 'bids/dataset_description.json', dict(
+        Name='Old study', BIDSVersion='1.10.0', DatasetLinks={'old': '/not/portable'}, Authors=['Source only']))
+    bundle.add('bids/dataset_description.json', description)
+    bundle.write(packages)
+    second = tmp_path / 'second'
+    sample(second, '9998', '201', '101')
+    archive('pack', second, '--output', packages)
+    assert 'Verified 2 participants' in archive('verify', packages)
+    restored = tmp_path / 'restored'
+    archive('merge', packages, '--output', restored)
+    info = json.loads((restored / 'bids/dataset_description.json').read_text())
+    assert info['Name'] == 'Merged ADNI study' and info['DatasetType'] == 'raw'
+    assert 'DatasetLinks' not in info and 'Authors' not in info
+    assert (restored / 'bids' / sub).is_dir()
+    source = restored / 'archive-records' / person / 'source-0001/bids/dataset_description.json'
+    assert source.read_bytes() == description.read_bytes()
+
+
+def test_repack_combined_visits_from_one_folder_without_any_shared_files(tmp_path):
+    from test_longitudinal_merge import package
+    from support.pipeline._participant_metadata import subject_evidence, verification_record
+    from support.workflow._archive_merge import process
+    from support.workflow._study_archive import pack
+
+    visits = [package(tmp_path / name, epi=iid, portable=True) for name, iid in [('a', '200'), ('b', '201')]]
+    merged = tmp_path / 'merged'
+    process(visits, merged, reprocess=True)
+    original = verification_record(merged / 'bids')
+    isolated = tmp_path / 'isolated'
+    isolated.mkdir()
+    subject = (merged / 'bids/sub-999S9999').rename(isolated / 'sub-999S9999')
+    assert subject_evidence(isolated)['sources'] == original['sources']
+    packages = tmp_path / 'packages'
+    pack(subject, packages)
+    path = packages / '999_S_9999.zip'
+    process([path])
+    restored = tmp_path / 'restored'
+    process([path], restored, reprocess=True)
+    evidence = verification_record(restored / 'bids')
+    assert evidence['sources'] == original['sources']
+    assert evidence['ages'] == original['ages'] and evidence['quality'] == original['quality']

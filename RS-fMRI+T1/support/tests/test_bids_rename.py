@@ -640,7 +640,23 @@ def test_incomplete_participant_is_excluded_from_bids(tmp_path, layout, status):
     assert not (study / 'Step 3_❌fail').exists()
 
 
-@pytest.mark.parametrize('damage', ['image', 'metadata', 'pair', 'extra', 'record'])
+def test_dataset_description_survives_root_removal_in_each_checksummed_subject(tmp_path):
+    from support.pipeline._participant_metadata import read_subject
+
+    make_inputs(tmp_path, False)
+    result = run_step(tmp_path)
+    assert result.returncode == 0, result.stderr
+    bids = tmp_path / 'bids'
+    description = json.loads((bids / 'dataset_description.json').read_text())
+    assert description['Name'] and description['BIDSVersion']
+    (bids / 'dataset_description.json').unlink()
+    for participant, *_ in PAIRS:
+        folder = bids / ('sub-' + participant.replace('_', ''))
+        assert read_subject(folder, 'Step03', participant)['dataset_description'] == description
+
+
+@pytest.mark.parametrize('damage', ['image', 'metadata', 'pair', 'extra', 'record',
+                                    'root-description', 'participant-description'])
 def test_step3_checks_the_finished_session_before_publication(tmp_path, monkeypatch, damage):
     from importlib import import_module
 
@@ -658,6 +674,16 @@ def test_step3_checks_the_finished_session_before_publication(tmp_path, monkeypa
             (scan.parent / 'extra.nii.gz').write_bytes(b'wrong scan')
         elif damage == 'record':
             (scan.parents[2] / 'subject.json').write_text('{}')
+        elif damage == 'root-description':
+            (dataset / 'dataset_description.json').write_text('{}')
+        elif damage == 'participant-description':
+            from support.pipeline._participant_metadata import selection_digest
+            path = scan.parents[2] / 'subject.json'
+            record = json.loads(path.read_text())
+            record.pop('record_sha256')
+            record['dataset_description']['Name'] = 'Altered'
+            record['record_sha256'] = selection_digest(record)
+            path.write_text(json.dumps(record))
         else:
             meta = json.loads(scan.read_text())
             meta['Manufacturer' if damage == 'metadata' else 'MatchedT1ImageID'] = '999'
@@ -665,7 +691,9 @@ def test_step3_checks_the_finished_session_before_publication(tmp_path, monkeypa
         return records
 
     monkeypatch.setattr(source, 'prepare_layout', alter_staged_files)
-    with pytest.raises(ValueError, match='Copy differs|BIDS JSON differs|inventory|Participant record changed'):
+    expected = ('Copy differs|BIDS JSON differs|inventory|Participant record changed|dataset description'
+                '|participant mapping differs')
+    with pytest.raises(ValueError, match=expected):
         source.copy_to_bids(tmp_path, original, tmp_path / STEP3_DIR)
     assert snapshot(original) == files
     assert not (tmp_path / STEP3_DIR).exists()

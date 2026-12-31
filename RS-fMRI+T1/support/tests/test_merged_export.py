@@ -118,6 +118,7 @@ def test_merged_export_is_limited_to_eligible_runs(tmp_path, workspace):
                 (study / 'collections/EPI.csv').unlink()
         if workspace:
             clinical_sources(study)
+            (study / STEP3_DIR / 'dataset_description.json').unlink()
         archive('pack', study, '--output', target, *(['--include-clinical'] if workspace else []))
         assert [p.name for p in target.iterdir()] == ['999_S_9999.zip']
         archive('verify', target / '999_S_9999.zip' if workspace else target)

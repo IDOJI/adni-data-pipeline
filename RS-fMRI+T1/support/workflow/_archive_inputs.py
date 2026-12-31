@@ -1,7 +1,7 @@
 """Keep each participant's Step 4A inputs portable across archive batches."""
 from pathlib import Path
 
-from support.pipeline._participant_metadata import (ROLES, VERIFICATION, mapping_path, participant_source,
+from support.pipeline._participant_metadata import (ROLES, VERIFICATION, mapping_path,
                                                    selection_digest, selection_records, step3_subject, verification_record)
 from support.pipeline._shared import read_json, sha, true
 from support.workflow._archive_files import require
@@ -107,81 +107,56 @@ def validate_inputs(data, participant, mapping_hash, sidecars):
             f'Unexpected phase or slice timing evidence for {ptid}.')
 
 
-def add_inputs(dataset, people, *, selected=False):
+def add_inputs(dataset, people, *, selected=False, isolated=False):
     """Freeze the checked selection inside each ZIP manifest, without copying the cohort tables."""
-    if (dataset / VERIFICATION).is_file():
+    verification = dataset / VERIFICATION
+    data = fingerprint = None
+    if not isolated and verification.is_file() and (dataset / 'dataset_description.json').is_file():
+        fingerprint = sha(verification)
         if selected:
-            verification = dataset / VERIFICATION
             description = read_json(dataset / 'dataset_description.json')
-            require(verification.resolve() == verification and sha(verification) ==
+            require(verification.resolve() == verification and fingerprint ==
                     description.get('ADNIVerificationSHA256'), 'Step 3 verification evidence changed during packing.')
             data = read_json(verification)
         else:
             data = verification_record(dataset)
-    else:
-        if not any(dataset.glob('sub-*/sub-*_mapping.json')):
-            return
-        if selected:
-            sources = set()
-            for bundle in people.values():
-                sub = bundle.meta['bids_subject']
-                name = 'bids/' + mapping_path(sub).as_posix()
-                if sub and name in bundle.files:
-                    record = read_json(bundle.files[name][0])
-                    for session in record['Sessions']:
-                        source = session.get('Source', {})
-                        sources.add((source.get('SelectionReceipt'), source.get('SelectionSHA256')))
-            if not sources:
-                return
-            require(len(sources) == 1, 'Different Step 1 selection sources for selected participants.')
-            receipt, fingerprint = sources.pop()
-            source = dict(selection=receipt, selection_sha256=fingerprint)
-        else:
-            source = participant_source(dataset)
-        receipt = source.get('selection')
-        # A current Step 3 record carries its own QC and age evidence. Replay
-        # the original selection only for older datasets without that record.
-        missing = {}
-        for ptid, bundle in people.items():
-            sub = bundle.meta['bids_subject']
-            name = 'bids/' + mapping_path(sub).as_posix()
-            if not sub or name not in bundle.files:
-                continue
-            if 'evidence/Step03/subject.json' in bundle.files:
-                participant = read_json(bundle.files[name][0])
-                data = step3_subject(dataset / mapping_path(sub), participant)
-                if data:
-                    record = dict(version=1, mapping_sha256=bundle.expected[name], verification_sha256=None, **data)
-                    sidecars = {key: read_json(path) for key, (path, *_) in bundle.files.items()
-                                if key.startswith('bids/' + sub + '/ses-') and key.endswith('.json')}
-                    validate_inputs(record, participant, bundle.expected[name], sidecars)
-                    bundle.meta['step4a'] = record
-                    continue
-            missing[ptid] = bundle
-        if not missing or not receipt or not Path(receipt).is_file():
-            return
-        people = missing
-        data = selection_records(receipt)
-        if not data:
-            return
-        require(data['selection_sha256'] == source['selection_sha256'], 'Step 1 selection changed before packing.')
-    description = read_json(dataset / 'dataset_description.json')
     for bundle in people.values():
         sub = bundle.meta['bids_subject']
-        if not sub:
-            continue
         name = 'bids/' + mapping_path(sub).as_posix()
-        if name not in bundle.files:
+        if not sub or name not in bundle.files:
             continue
         participant = read_json(bundle.files[name][0])
-        record = dict(version=data.get('version', 1), mapping_sha256=bundle.expected[name],
-                      verification_sha256=description.get('ADNIVerificationSHA256'),
-                      **participant_inputs(data, participant))
+        if data:
+            evidence = participant_inputs(data, participant)
+        elif 'evidence/Step03/subject.json' in bundle.files:
+            evidence = step3_subject(dataset / mapping_path(sub), participant)
+        elif isolated:
+            continue
+        else:
+            # Legacy mappings can point to a selection on another host. Only
+            # use a local, matching receipt when it is still available.
+            sources = {(s['Source']['SelectionReceipt'], s['Source']['SelectionSHA256'])
+                       for s in participant['Sessions'] if 'Source' in s}
+            if len(sources) != 1:
+                continue
+            receipt, expected = sources.pop()
+            if (not receipt or not Path(receipt).is_relative_to(dataset.parent)
+                    or Path(receipt).resolve() != Path(receipt) or not Path(receipt).is_file()):
+                continue
+            legacy = selection_records(receipt)
+            if not legacy:
+                continue
+            require(legacy['selection_sha256'] == expected, 'Step 1 selection changed before packing.')
+            evidence = participant_inputs(legacy, participant)
+        if not evidence:
+            continue
+        record = dict(evidence, version=(data or evidence).get('version', 1),
+                      mapping_sha256=bundle.expected[name], verification_sha256=fingerprint)
         sidecars = {key: read_json(path) for key, (path, *_) in bundle.files.items()
                     if key.startswith('bids/' + sub + '/ses-') and key.endswith('.json')}
         validate_inputs(record, participant, bundle.expected[name], sidecars)
         bundle.meta['step4a'] = record
-    if (dataset / VERIFICATION).is_file() and not selected:
+    if data and not selected:
         require(verification_record(dataset) == data, 'Step 3 verification evidence changed during packing.')
 
 

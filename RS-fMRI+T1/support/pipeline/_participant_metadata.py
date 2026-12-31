@@ -91,23 +91,50 @@ def step3_subject(path, mapping):
     """Check the participant snapshot against its mapping before using its selection."""
     ptid = mapping['SubjectID']
     record = read_subject(path.parent, 'Step03', ptid)
-    if record['mapping_sha256'] != sha(path) or record['sessions'] != mapping['Sessions']:
-        raise ValueError(f'Step 3 participant mapping changed for {ptid}.')
-    files = {path.name: record['mapping_sha256']}
+    return step3_selection(record, mapping, sha(path))
+
+
+def step3_inventory(mapping, fingerprint):
+    """List each participant file with the digest pinned by the validated mapping."""
+    files = {mapping_path(mapping['BIDSSubjectID']).name: fingerprint}
     for session in mapping['Sessions']:
         for role in ROLES:
             scan = session[role]
             stem = str(Path(scan['BIDSStem']).relative_to(mapping['BIDSSubjectID']))
             files[stem + '.nii.gz'] = scan['NiftiSHA256']
             files[stem + '.json'] = scan['BIDSJSONSHA256']
-    if record['files_sha256'] != files:
+    return files
+
+
+def step3_selection(record, mapping, fingerprint):
+    """Check either the local or archived Step 3 snapshot without a dataset root."""
+    ptid = mapping['SubjectID']
+    if record['mapping_sha256'] != fingerprint or record['sessions'] != mapping['Sessions']:
+        raise ValueError(f'Step 3 participant mapping changed for {ptid}.')
+    if 'dataset_description' in record:
+        description = record['dataset_description']
+        if (not isinstance(description, dict) or not description.get('Name') or not description.get('BIDSVersion')
+                or description.get('DatasetType') != 'raw' or not description.get('GeneratedBy')):
+            raise ValueError(f'Invalid Step 3 dataset description for {ptid}.')
+    if record['files_sha256'] != step3_inventory(mapping, fingerprint):
         raise ValueError(f'Step 3 participant file inventory differs from the mapping for {ptid}.')
     selected = record['selection']
+    if selected and selected.get('version') == 2:
+        # A union of visits can have a different selection source for every EPI.
+        sources = selected['sources']
+        if (selected['selection_sha256'] != selection_digest(sources)
+                or set(sources) != {s['FMRI']['ImageID'] for s in mapping['Sessions']}):
+            raise ValueError(f'Invalid merged selection for {ptid}.')
+        for session in mapping['Sessions']:
+            source = sources[session['FMRI']['ImageID']]
+            expected = session.get('Source', {}).get('SelectionSHA256')
+            if source['batch'] != session['BatchID'] or (expected and source['selection_sha256'] != expected):
+                raise ValueError(f'Merged selection differs from the mapping for {ptid}.')
     if selected and (
             any(row['PTID'] != ptid for key in ('images', 'epi', 'quality', 'ages') for row in selected[key])
             or any(row['subject_id'] != ptid for row in selected['pairs'])
-            or any(s['Source']['SelectionSHA256'] != selected['selection_sha256']
-                   for s in mapping['Sessions'])):
+            or (selected.get('version', 1) == 1 and any(
+                s['Source']['SelectionSHA256'] != selected['selection_sha256'] for s in mapping['Sessions']))):
         raise ValueError(f'Selection evidence does not belong to {ptid}.')
     return selected
 
@@ -124,6 +151,11 @@ def subject_evidence(dataset):
         return None  # Standalone imports carry no selection.
     if not all(records):
         raise ValueError('Incomplete Step 3 participant selection evidence.')
+    if any(record.get('version') == 2 for record in records):
+        from support.workflow._archive_inputs import merged_inputs
+        inputs = [(dict(record, version=record.get('version', 1)), read_participant(path)['Sessions'])
+                  for path, record in zip(paths, records)]
+        return merged_inputs(inputs, {p.parent.name: sha(p) for p in paths})
     same = ('selection_sha256', 'phase_sources')
     if any(record[k] != records[0][k] for record in records for k in same):
         raise ValueError('Conflicting participant selection sources.')
