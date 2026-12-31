@@ -1,10 +1,10 @@
 # Check retained low-motion duration
 
-This standalone check reports whether at most 30% of frames exceed 0.5 mm framewise displacement (FD) and at least 300 seconds remain. It reports initial non-steady-state frames separately.
+Standalone criteria · at most 30% of frames above 0.5 mm FD and at least 300 seconds retained. Initial non-steady-state frames count separately.
 
 ## Compute the frame mask
 
-Use the two inputs from the **same session**. `--bids-root` is the raw BIDS copy, `--derivatives-root` is the fMRIPrep output and `--output-dir` is a new QC directory. The [manual path setup](../../🔴00-installation/docs/00_02_manual_setup.md#paths-for-a-manual-run) supplies `CASE` and `RESULTS`.
+Use raw BIDS and fMRIPrep from the **same session**. Set `CASE` and `RESULTS` with the [manual paths](../../🔴00-installation/docs/00_02_manual_setup.md#paths-for-a-manual-run). Choose a new output directory.
 
 ```sh
 python 🔴07-quality-control/code/06_01_motion_duration.py \
@@ -14,7 +14,7 @@ python 🔴07-quality-control/code/06_01_motion_duration.py \
 
 ## Check the result
 
-Match the frame count and repetition time to the original BOLD scan. Keep `paper_motion_summary.tsv`, the frame masks and `paper_motion_provenance.json` with the time series. The script leaves images unchanged. XCP-D applies its own FD and duration thresholds.
+Check frame count and TR against the original BOLD. Keep `paper_motion_summary.tsv`, masks and `paper_motion_provenance.json`. XCP-D uses separate thresholds.
 
 ## Sources
 
