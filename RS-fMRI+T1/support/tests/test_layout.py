@@ -608,6 +608,13 @@ def test_setup_never_writes_legacy_paths(tmp_path):
     before = set(root.rglob('*'))
     assert setup(root) == setup(root) == 0
     assert set(root.rglob('*')) == before
+    docs = root / '🔴03-bids/docs'
+    docs.rmdir()
+    docs.touch()
+    with pytest.raises(ValueError, match='docs'):
+        setup(root)
+    docs.unlink()
+    docs.mkdir()
     (root / '🔴03-bids/code').rename(root / 'elsewhere')
     (root / '🔴03-bids/code').symlink_to(root / 'elsewhere')
     with pytest.raises(ValueError, match='redirected'):
