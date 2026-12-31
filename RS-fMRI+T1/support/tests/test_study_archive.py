@@ -320,7 +320,7 @@ def test_step4b_image_decisions_follow_each_participant_across_batches(tmp_path)
         name = f'I{iid}.json'
         decision = study / 'Step04B_preprocessing-fMRIPrep/999_S_9999/images' / name
         originals[name] = decision.read_bytes()
-        (study / STEP3_DIR / 'dataset_description.json').unlink()
+        assert not (study / STEP3_DIR / 'dataset_description.json').exists()
         package = tmp_path / ('zip' + iid)
         archive('pack', study, '--output', package)
         archive('verify', package)
@@ -399,9 +399,12 @@ def test_real_study_entrypoints_archive(tmp_path):
     make_existing_original(tmp_path, study / STEP2_DIR)
     cli('🔴01-selection/code/01_00_select_scans.py', study)
     cli('🔴03-bids/code/02_00_prepare_bids.py', study)
+    # Simulate a legacy dataset whose root description was pinned before removal.
+    description = study / STEP3_DIR / 'dataset_description.json'
+    record, = description.parent.glob('sub-*/subject.json')
+    put(description, json.loads(record.read_text())['dataset_description'])
     cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study)
-    # The binding was created before the dataset-level file was removed.
-    (study / STEP3_DIR / 'dataset_description.json').unlink()
+    description.unlink()
     put(study / 'metadata/binding-2/unrelated.json', {})
     put(study / 'metadata/nifti.json', {})
     put(study / STEP2_DIR / 'sourcedata/conversion/conversion.json', {'source': 'Step 2'})
@@ -765,7 +768,7 @@ def test_step3_participant_only_archives_merge_offline_and_reprocess(tmp_path):
         cli('🔴03-bids/code/02_00_prepare_bids.py', build)
         sub = 'sub-999S' + number
         source = build / STEP3_DIR / sub
-        descriptions[sub] = json.loads((source.parent / 'dataset_description.json').read_text())
+        descriptions[sub] = json.loads((source / 'subject.json').read_text())['dataset_description']
         destination = studies[index] / STEP3_DIR / sub
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(source, destination)

@@ -175,7 +175,7 @@ def test_direct_clinical_uses_step4b_participant_evidence(tmp_path):
     make_existing_original(tmp_path, study / STEP2_DIR)
     cli('🔴01-selection/code/01_00_select_scans.py', study)
     cli('🔴03-bids/code/02_00_prepare_bids.py', study)
-    (study / STEP3_DIR / 'dataset_description.json').unlink()
+    assert not (study / STEP3_DIR / 'dataset_description.json').exists()
     record, files = inputs.step3_inputs(study / STEP3_DIR, None, 'on')
     runtime = study / '03-imaging'
     runtime.mkdir()

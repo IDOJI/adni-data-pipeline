@@ -32,7 +32,7 @@ The image JSON holds acquisition metadata, including the series UID when availab
 
 ## 🟩 Dataset description
 
-Step 3 saves the full contents of `dataset_description.json` in the `dataset_description` field of each participant’s `subject.json`. The participant checksum covers the dataset name, BIDS version, dataset type and generator. These fields travel with the participant folder even when you leave the root file behind.
+Step 3 stores the dataset name, BIDS version, dataset type and generator only in the checksummed `dataset_description` field of each `sub-*/subject.json`. It creates no root `dataset_description.json`. The participant folders follow BIDS naming conventions. A standalone BIDS dataset also requires a root description. [Step 6](../../🔴06-archive-merge/README.md#output) creates one when merging participant archives.
 
 ## 🟩 Participant mapping
 

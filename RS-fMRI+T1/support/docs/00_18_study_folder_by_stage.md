@@ -87,8 +87,7 @@ $ADNI_WORK_DIR/
 ├── Step02_dicom-to-nifti/                              # Original inputs remain here
 └── Step03_BIDS/
     ├── .bidsignore
-    ├── dataset_description.json
-    ├── sub-999S9999/subject.json
+    ├── sub-999S9999/subject.json              # Includes dataset_description
     ├── sub-999S9999/sub-999S9999_mapping.json
     └── sub-999S9999/ses-EPII901234T1I902345/
         ├── func/
