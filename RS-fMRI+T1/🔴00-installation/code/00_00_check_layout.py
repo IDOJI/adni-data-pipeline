@@ -13,7 +13,8 @@ def setup(root: Path) -> int:
                       '🔴08-export', '🔴09-harmonization'):
         for name in ('code', 'docs', 'README.md'):
             path = root / directory / name
-            if path.resolve() != path or not path.exists():
+            correct_type = path.is_file() if name == 'README.md' else path.is_dir()
+            if path.resolve() != path or not correct_type:
                 raise ValueError(f'Missing or redirected study path: {path}')
     return 0
 

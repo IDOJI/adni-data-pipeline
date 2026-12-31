@@ -28,7 +28,7 @@ Save one reviewed row per BOLD scan in `scanners.tsv`, keyed by EPI Image ID.
 
 ```tsv
 image_id	ptid	date	site	scanner	review_ref	preprocessing_profile	pair_dir	tie_choice_ref
-I901	999_S_9999	2020-01-01	999	scanner-A	Step01_selection/1.clinical-data/log-001	surface-seed1123-omp1	/private/synthetic/pair-001	Step01_selection/1.clinical-data/tie-001
+I901234	999_S_9999	2020-01-01	999	scanner-A	Step01_selection/1.clinical-data/log-001	surface-seed1123-omp1	/private/synthetic/pair-001	Step01_selection/1.clinical-data/tie-001
 ```
 
 - Keep leading zeros in `site`. Identify the scanner or epoch from logs or validated metadata and cite it in `review_ref`.
