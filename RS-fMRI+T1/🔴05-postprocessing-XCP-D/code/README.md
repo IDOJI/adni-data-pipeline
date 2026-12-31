@@ -33,4 +33,4 @@
 | [sources.lock.json](atlas_bold/sources.lock.json) | Pin the source revision for each atlas library. |
 | [templateflow_payloads.json](atlas_bold/templateflow_payloads.json) | Verify checksums for cached TemplateFlow files. |
 
-[Internal files](internal/README.md) · [Guides](../docs/README.md) · [Slurm script](../slurm/04_04_slurm_task.py)
+[Internal files](internal/README.md) · [Guides](../docs/README.md) · [Slurm script](slurm/04_04_slurm_task.py)

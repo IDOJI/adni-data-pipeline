@@ -8,7 +8,7 @@ import shutil
 import subprocess
 
 if not __package__:
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 _run_xcpd = import_module('🔴05-postprocessing-XCP-D.code.internal.xcpd_integrated_qc._04_02_run_xcpd')
 Pipeline = _run_xcpd.Pipeline

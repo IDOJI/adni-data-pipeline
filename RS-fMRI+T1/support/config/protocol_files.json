@@ -76,7 +76,7 @@
   "support/reproducibility/thread_trials/00_28_priority.py": "s13_reproducibility/priority.py",
   "support/reproducibility/thread_trials/_00_29_execute_thread_trials.py": "s13_reproducibility/execute.py",
   "support/reproducibility/thread_trials/_00_30_compare_thread_trials.py": "s13_reproducibility/compare.py",
-  "🔴05-postprocessing-XCP-D/slurm/04_04_slurm_task.py": "s10_xcpd_integrated_qc/slurm_task.py",
+  "🔴05-postprocessing-XCP-D/code/slurm/04_04_slurm_task.py": "s10_xcpd_integrated_qc/slurm_task.py",
   "🔴05-postprocessing-XCP-D/code/internal/xcpd_integrated_qc/_04_05_qc_report.py": "s10_xcpd_integrated_qc/qc_report.py",
   "🔴05-postprocessing-XCP-D/code/optional/xcpd_integrated_qc/04_01_seeded_xcpd.py": "s10_xcpd_integrated_qc/pipeline_seeded.py",
   "🔴05-postprocessing-XCP-D/code/internal/xcpd_integrated_qc/_04_02_run_xcpd.py": "s10_xcpd_integrated_qc/pipeline.py",

@@ -485,7 +485,7 @@ def test_reader_guides_have_visible_github_outlines():
 
 
 def test_slurm_task_parses_arguments_before_opening_a_study(tmp_path):
-    script = ROOT / STEP5 / 'slurm/04_04_slurm_task.py'
+    script = ROOT / STEP5 / 'code/slurm/04_04_slurm_task.py'
     command = [sys.executable, '-I', '-B', script]
     help_text = subprocess.check_output([*command, '--help'], text=True, cwd=tmp_path)
     assert 'SLURM_ARRAY_TASK_ID' in help_text
@@ -499,7 +499,6 @@ def test_stage_commands_never_load_another_stage():
     """Trace imports and literal script paths through support without importing study commands."""
     extensions = {'.py', '.R', '.sh', '.slurm'}
     owners = {ROOT / stage / 'code': stage for stage in ALL_STAGES}
-    owners[ROOT / STEP5 / 'slurm'] = STEP5
     sources = {p for p in tracked_paths(ROOT) if p.suffix in extensions and p.is_file()
                and not p.is_relative_to(ROOT / 'legacy') and 'tests' not in p.parts}
     modules = {'.'.join(p.relative_to(ROOT).with_suffix('').parts): p for p in sources if p.suffix == '.py'}
@@ -662,7 +661,7 @@ def test_numbered_layout_and_current_paths():
         '🔴02-dicom-to-nifti': set(), '🔴03-bids': {'optional', 'internal'},
         '🔴04-preprocessing-fMRIPrep/a-preparation': {'bids_identity'},
         STEP4B: {'config', 'optional', 'internal'},
-        STEP5: {'config', 'optional', 'internal', 'atlas_bold'},
+        STEP5: {'config', 'optional', 'internal', 'atlas_bold', 'slurm'},
         '🔴06-archive-merge': set(), '🔴07-quality-control': set(), '🔴08-export': set(),
         '🔴09-harmonization': {'fc_harmonization'},
     }
@@ -670,7 +669,7 @@ def test_numbered_layout_and_current_paths():
         directory = ROOT / name
         members = {p for p in tracked if p.is_relative_to(directory)}
         stage_items = {'code', 'docs', 'README.md'}
-        if name in (STEP4B, STEP5):
+        if name == STEP4B:
             stage_items.add('slurm')
         assert {p.relative_to(directory).parts[0] for p in members} == stage_items
         code, docs = directory / 'code', directory / 'docs'
@@ -696,8 +695,8 @@ def test_numbered_layout_and_current_paths():
             assert {p for p in members if p.is_relative_to(code / 'internal')} == {
                 code / 'internal/README.md', code / 'internal/_02_25_original_to_bids.py'}
         if name == STEP5:
-            assert {p for p in members if p.is_relative_to(directory / 'slurm')} == {
-                directory / 'slurm/04_04_slurm_task.py'}
+            assert {p for p in members if p.is_relative_to(code / 'slurm')} == {
+                code / 'slurm/04_04_slurm_task.py'}
             assert {p for p in members if p.is_relative_to(code / 'config')} == {
                 code / 'config/xcpd_linc.example.json', code / 'config/xcpd_linc.seeded.example.json'}
             assert {p for p in members if p.is_relative_to(code / 'optional')} == {
@@ -841,7 +840,7 @@ def test_stage_guides_credit_the_pinned_protocol_and_identify_script_origins(scr
         tracked = {p for p in tracked_paths(code) if re.match(r'^_?\d\d_\d\d_', p.name)}
         if stage in SPLIT_INDEX_STAGES:
             internal = {p for p in tracked if p.is_relative_to(code / 'internal')}
-            public = tracked - internal
+            public = {p for p in tracked - internal if not p.is_relative_to(code / 'slurm')}
             assert_simple_script_tables(code / 'README.md', public)
             assert_simple_script_tables(code / 'internal/README.md', internal)
             if stage in (STEP4B, STEP5):
@@ -856,7 +855,7 @@ def test_stage_guides_credit_the_pinned_protocol_and_identify_script_origins(scr
                 for folder in (directory / 'slurm', ROOT / 'legacy/volume_workflow'):
                     assert folder in links or folder / 'README.md' in links, (code, folder)
             if stage == STEP5:
-                assert links.count(directory / 'slurm/04_04_slurm_task.py') == 1
+                assert links.count(code / 'slurm/04_04_slurm_task.py') == 1
             if any(script_origins[p] == '🟢' for p in tracked):
                 credited.add(stage)
                 assert upstream in script_guide(stage).read_text(), stage
@@ -935,8 +934,6 @@ def test_code_relationship_diagrams_cover_the_script_index(script_origins):
     for stage in STAGES:
         guide = script_guide(stage)
         scripts = {p.name.lstrip('_')[:5] for p in script_origins if p.is_relative_to(ROOT / stage / 'code')}
-        if stage == STEP5:
-            scripts.update(p.name[:5] for p in script_origins if p.is_relative_to(ROOT / stage / 'slurm'))
         if stage == '🔴01-selection':
             diagram = REPO / '.github/diagrams/01_selection.mmd'
             links = set(local_links(ROOT / stage / 'README.md'))
