@@ -55,7 +55,7 @@ if str(REPO_ROOT) not in sys.path:
 
 # Reuse the renderer's Stage model + Markdown output so both tools agree.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-_make_sample_size_table = import_module('🔴07-quality-control.code._06_09_make_sample_size_table')
+_make_sample_size_table = import_module('🔴07-quality-control.code.optional.cohort_reports.06_09_make_sample_size_table')
 Stage = _make_sample_size_table.Stage
 render_markdown = _make_sample_size_table.render_markdown
 HEADERS = _make_sample_size_table.HEADERS  # noqa: E402

@@ -16,7 +16,7 @@ so the table is always internally consistent (remaining_prev - remaining_now).
 
 From the RS-fMRI+T1 directory, render an HTML table.
 
-    python 🔴07-quality-control/code/_06_09_make_sample_size_table.py --manifest stages.tsv --format html --output table.html
+    python 🔴07-quality-control/code/optional/cohort_reports/06_09_make_sample_size_table.py --manifest stages.tsv --format html --output table.html
 """
 
 from __future__ import annotations
@@ -30,9 +30,9 @@ import html
 from typing import List, Optional, Tuple
 
 if not __package__:
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 
-REPO_ROOT = (Path(__file__).resolve().parents[2] / 'support/pipeline')
+REPO_ROOT = (Path(__file__).resolve().parents[4] / 'support/pipeline')
 
 DEFAULT_MANIFEST = Path(__file__).resolve().parent / "sample_size_stages.tsv"
 HEADERS = ["Pipeline Stage", "GitHub Folder", "Description",

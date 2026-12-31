@@ -70,7 +70,7 @@ def test_fresh_native_checkout_needs_no_upstream_git_or_network(checkout):
 
 def test_owned_code_can_change_without_repinning_original_commit(checkout):
     repo, root = checkout
-    path = root / '🔴07-quality-control/code/_06_02_summarize_motion_from_confounds.py'
+    path = root / '🔴07-quality-control/code/optional/imaging/06_02_summarize_motion_from_confounds.py'
     original = source.inspect_protocol(root)
     path.write_text(path.read_text() + '\n# Synthetic reviewed edit.\n')
     with pytest.raises(ValueError, match='uncommitted source'):
@@ -187,7 +187,7 @@ def test_import_contains_source_and_attribution_instead_of_subject_results():
 
 
 def test_sample_size_rendering_uses_explicit_synthetic_input(tmp_path):
-    path = ROOT / '🔴07-quality-control/code/_06_09_make_sample_size_table.py'
+    path = ROOT / '🔴07-quality-control/code/optional/cohort_reports/06_09_make_sample_size_table.py'
     spec = importlib.util.spec_from_file_location('integrated_sample_size', path)
     module = importlib.util.module_from_spec(spec)
     import sys

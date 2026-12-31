@@ -23,8 +23,8 @@ from support.workflow._review_records import review_records
 from support.start._imaging import qc_pairs, phase_checks
 from support.start._study import LAB, existing, finalized_master, fixed_text, settings
 
-clinical = import_module('🔴07-quality-control.code._06_06_validate_clinical')
-inclusion = import_module('🔴07-quality-control.code._06_07_validate_inclusion')
+clinical = import_module('🔴07-quality-control.code.optional.clinical_review.06_06_validate_clinical')
+inclusion = import_module('🔴07-quality-control.code.optional.clinical_review.06_07_validate_inclusion')
 
 
 def add_scan_age(study, links, folder, *, age_file=None, mapping=None):

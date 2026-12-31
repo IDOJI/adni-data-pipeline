@@ -7,7 +7,7 @@ Standalone criteria · at most 30% of frames above 0.5 mm FD and at least 300 se
 Use raw BIDS and fMRIPrep from the **same session**. Set `CASE` and `RESULTS` with the [manual paths](../../🔴00-installation/docs/00_02_manual_setup.md#paths-for-a-manual-run). Choose a new output directory.
 
 ```sh
-python 🔴07-quality-control/code/06_01_motion_duration.py \
+python 🔴07-quality-control/code/optional/imaging/06_01_motion_duration.py \
   --bids-root "$CASE/bids" --derivatives-root "$CASE/derivatives/fmriprep" \
   --output-dir "$RESULTS/qc/retained-duration"
 ```

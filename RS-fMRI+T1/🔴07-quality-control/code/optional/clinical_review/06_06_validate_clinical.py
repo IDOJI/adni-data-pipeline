@@ -10,7 +10,7 @@ import math
 import re
 
 if not __package__:
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 
 from support.pipeline._clinical_identity import ptid_from_sub, rid
 from support.pipeline._scan_contract import image_id as canonical_id

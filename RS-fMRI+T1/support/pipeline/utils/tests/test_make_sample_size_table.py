@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-MODULE_PATH = REPO_ROOT.parents[1] / '🔴07-quality-control/code' / "_06_09_make_sample_size_table.py"
+MODULE_PATH = REPO_ROOT.parents[1] / '🔴07-quality-control/code/optional/cohort_reports' / "06_09_make_sample_size_table.py"
 
 _spec = importlib.util.spec_from_file_location("make_sample_size_table", MODULE_PATH)
 mst = importlib.util.module_from_spec(_spec)

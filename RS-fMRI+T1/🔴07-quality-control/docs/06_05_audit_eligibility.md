@@ -11,7 +11,7 @@ Check `pending_qc.tsv`, `held_sessions.tsv` and `excluded_sessions.tsv`. Metadat
 From `RS-fMRI+T1/`, use [manual paths](../../🔴00-installation/docs/00_02_manual_setup.md#paths-for-a-manual-run), source QC, [clinical results](06_04_validate_clinical_matches.md) and [slice timing evidence](06_00_review_cohort.md#slice-timing-evidence). Add `--conversion-failures FILE` for reviewed failures.
 
 ```sh
-python 🔴07-quality-control/code/_06_07_validate_inclusion.py \
+python 🔴07-quality-control/code/optional/clinical_review/06_07_validate_inclusion.py \
   --source-qc "$DATA/Step01_selection/source-qc" --clinical "$RESULTS/qc/clinical" \
   --confirmed-st-absence "$DATA/Step01_selection/1.clinical-data/confirmed-st-absence.csv" \
   --output-dir "$RESULTS/qc/inclusion"

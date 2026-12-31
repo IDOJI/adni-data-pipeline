@@ -16,7 +16,7 @@ def module(name, relative):
     return value
 
 p = module('consolidated_xcpd', '🔴05-postprocessing-XCP-D/code/internal/xcpd_integrated_qc/_04_02_run_xcpd.py')
-clinical = module('consolidated_clinical', '🔴07-quality-control/code/_06_06_validate_clinical.py')
+clinical = module('consolidated_clinical', '🔴07-quality-control/code/optional/clinical_review/06_06_validate_clinical.py')
 
 
 def config(tmp_path):

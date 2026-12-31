@@ -7,7 +7,7 @@ Match the nearest diagnosis within 28 days. Review `clinical_validation.tsv`, de
 From `RS-fMRI+T1/`, use [manual paths](../../🔴00-installation/docs/00_02_manual_setup.md#paths-for-a-manual-run), one [finalization](06_00_review_cohort.md) and the original clinical tables for the data freeze.
 
 ```sh
-python 🔴07-quality-control/code/_06_06_validate_clinical.py \
+python 🔴07-quality-control/code/optional/clinical_review/06_06_validate_clinical.py \
   --included "$DATA/Step01_selection/1.clinical-data/final_included_runs.tsv" --scan-links "$DATA/Step01_selection/1.clinical-data/clinical_scan_links.tsv" \
   --dxsum "$DATA/Step01_selection/1.clinical-data/DXSUM.csv" \
   --ptdemog "$DATA/Step01_selection/1.clinical-data/PTDEMOG.csv" \

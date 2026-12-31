@@ -118,8 +118,6 @@ def test_write_manifest_roundtrips_and_renders(tmp_path: Path) -> None:
 
     # The renderer used by the whole toolchain should accept the written manifest.
     from importlib import import_module
-    import sys
-    sys.path.insert(0, str(REPO_ROOT / "🔴07-quality-control/code"))
-    mst = import_module("_06_09_make_sample_size_table")
+    mst = import_module("🔴07-quality-control.code.optional.cohort_reports.06_09_make_sample_size_table")
     loaded = mst.load_stages(manifest, "sub", "ses")
     assert loaded[0].sessions == 2
