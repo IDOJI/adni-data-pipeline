@@ -6,7 +6,7 @@ import yaml
 
 from support.pipeline._participant_metadata import VERIFICATION, mapping_files, mapping_path, read_participant, verification_record
 from support.workflow._archive_files import digest, require
-from support.workflow._archive_subjects import validate_archive_participant, validate_sidecars
+from ._06_04_subjects import validate_archive_participant, validate_sidecars
 
 
 def load_mapping(dataset, people, *, selected=False, isolated=False):

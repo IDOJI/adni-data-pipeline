@@ -13,13 +13,13 @@ from support.pipeline._participant_metadata import (MAPPING_IGNORE, VERIFICATION
                                                     validate_participant)
 from support.pipeline._scan_contract import MAPPING_FIELDS, image_id
 from support.start._derivatives import report_index
-from support.workflow._archive_batch import check_preprocessing
+from ._06_03_batch import check_preprocessing
 from support.workflow._archive_clinical import ClinicalInputs
-from support.workflow._archive_inputs import merged_inputs, participant_inputs, validate_inputs
+from support.workflow._archive_inputs import check_pair, merged_inputs, participant_inputs, ptid, validate_inputs
 from support.workflow._archive_files import (INDEX, SHARED, SUBJECT_FORMAT, SUBJECT_FORMATS, archives, checked,
                                              destination, digest, encoded, key, require, stream, unpack)
-from support.workflow._archive_subjects import validate_archive_participant, validate_sidecars
-from support.workflow._study_archive import OPTIONAL_BIDS_FILES, check_pair, master, owner, ptid
+from ._06_04_subjects import validate_archive_participant, validate_sidecars
+from ._06_01_pack import OPTIONAL_BIDS_FILES, master, owner
 
 PARTICIPANT_BATCH = 'metadata/batch_metadata.json'
 SHARED_BATCH = 'evidence/batch_metadata.json'

@@ -461,9 +461,9 @@ def test_v4_pair_layout_preserves_cross_date_and_reused_t1(tmp_path, direct_dico
         subprocess.run(args, check=True)
         assert not (tmp_path / 'metadata/current.json').exists()
         assert not (tmp_path / '02-bids').exists()
-        from support.workflow._study_archive import discover, populate, study_inputs
-        assert study_inputs(tmp_path) == (output, dataset)
-        shared = populate(tmp_path, discover(tmp_path), include_work=False)
+        archive_pack = import_module('🔴06-archive-merge.code.internal._06_01_pack')
+        assert archive_pack.study_inputs(tmp_path) == (output, dataset)
+        shared = archive_pack.populate(tmp_path, archive_pack.discover(tmp_path), include_work=False)
         archived = shared.files['evidence/original/conversion-audit.tsv'][0]
         assert archived == manifest
     checked = metadata.verify_conversion(dataset, receipt)

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Pack private studies, verify their ZIPs or merge participant archives into a fresh cohort."""
 import argparse
+from importlib import import_module
 from pathlib import Path
 import sys
 from zipfile import BadZipFile
@@ -12,7 +13,8 @@ from support.start._console import terminal
 from support.start._events import ExecutionEvents
 from support.start._step_paths import STEP_DEFAULTS, reserve_step, step_path
 from support.workflow._archive_files import ROOT
-from support.workflow._study_archive import pack
+
+pack = import_module('🔴06-archive-merge.code.internal._06_01_pack').pack
 
 
 def has_processing_outputs(study):
@@ -75,7 +77,7 @@ def main():
                  include_work=args.include_work, include_clinical=args.include_clinical,
                  dry_run=args.dry_run, original=original, dataset=dataset)
         else:
-            from support.workflow._archive_merge import process
+            process = import_module('🔴06-archive-merge.code.internal._06_02_merge').process
             inputs = [p.expanduser().resolve(strict=True) for p in args.archives]
             reprocess = getattr(args, 'reprocess', False)
             output = getattr(args, 'output', None)

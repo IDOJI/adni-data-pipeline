@@ -1522,7 +1522,7 @@ def test_preprocess_step3_only(tmp_path, imaging, monkeypatch, capsys, timing, e
     assert first['slice_timing'] == meta['SliceTiming'] and first['phase_encoding_direction'] == 'j'
     assert second['reason'] == ('EPI correction disabled' if epi == 'off' else 'Missing PhaseEncodingDirection')
     assert third['slice_timing_correction'] == timing and third['slice_timing'] is None
-    from support.workflow._archive_subjects import validate_sidecars
+    validate_sidecars = import_module('🔴06-archive-merge.code.internal._06_04_subjects').validate_sidecars
     mapping, = dataset.glob('sub-*/*_mapping.json')
     metadata = {'bids/' + str(p.relative_to(dataset)): json.loads(p.read_text())
                 for p in dataset.glob('sub-*/ses-*/*/*.json')}

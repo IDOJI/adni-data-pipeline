@@ -1,10 +1,42 @@
 """Keep each participant's Step 4A inputs portable across archive batches."""
 from pathlib import Path
+import re
 
 from support.pipeline._participant_metadata import (ROLES, VERIFICATION, mapping_path, read_participant,
                                                    selection_digest, selection_records, step3_subject, verification_record)
 from support.pipeline._shared import read_json, sha, true
-from support.workflow._archive_files import require
+from support.pipeline._scan_contract import image_id, pair_session_id, scan_date
+from support.workflow._archive_files import PTID, require
+
+
+def ptid(label):
+    if PTID.fullmatch(label):
+        return label
+    match = re.fullmatch(r'(?:sub-)?(?:ADNI)?(\d{3})S(\d{4,})', label)
+    require(match, f'Unsupported ADNI participant: {label}')
+    return '_S_'.join(match.groups())
+
+
+def check_pair(row, subject, sub):
+    require(row['subject_id'] == subject and row['bids_subject_id'] == sub and ptid(sub) == subject,
+            'Mapping participant conflict.')
+    epi, t1 = (image_id(row[k]) for k in ('epi_image_id', 't1_image_id'))
+    ses = row['bids_session_id']
+    require(epi != t1 and re.fullmatch(r'ses-[a-zA-Z0-9]+', ses), 'Invalid pair identity.')
+    if ses.startswith('ses-EPII'):
+        require(ses == pair_session_id(epi, t1), 'Session differs from the Image IDs.')
+    for field in ('epi_date', 't1_date'):
+        scan_date(row[field])
+
+
+def mapped_row(meta):
+    from datetime import date
+    epi, t1 = scan_date(meta['epi_date']), scan_date(meta['mt1_date'])
+    return dict(subject_id=meta['ptid'], bids_subject_id='sub-' + meta['subject'],
+                bids_session_id='ses-' + meta['execution_session_label'],
+                epi_image_id='I' + image_id(meta['epi_image_id']), t1_image_id='I' + image_id(meta['mt1_image_id']),
+                epi_date=epi, t1_date=t1, interval_days=str((date.fromisoformat(t1) - date.fromisoformat(epi)).days),
+                epi_visit='', t1_visit='')
 
 
 def participant_inputs(data, participant):

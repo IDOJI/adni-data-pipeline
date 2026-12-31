@@ -1,6 +1,7 @@
 """Synthetic participant ZIPs, multi-site merges, and review of relocated evidence."""
 import fcntl
 from hashlib import sha256
+from importlib import import_module
 import json
 from pathlib import Path
 import runpy
@@ -971,8 +972,8 @@ def test_mixed_v2_and_v3_restore_a_new_description(tmp_path):
 def test_repack_combined_visits_from_one_folder_without_any_shared_files(tmp_path):
     from test_longitudinal_merge import package
     from support.pipeline._participant_metadata import subject_evidence, verification_record
-    from support.workflow._archive_merge import process
-    from support.workflow._study_archive import pack
+    process = import_module('🔴06-archive-merge.code.internal._06_02_merge').process
+    pack = import_module('🔴06-archive-merge.code.internal._06_01_pack').pack
 
     visits = [package(tmp_path / name, epi=iid, portable=True) for name, iid in [('a', '200'), ('b', '201')]]
     merged = tmp_path / 'merged'
