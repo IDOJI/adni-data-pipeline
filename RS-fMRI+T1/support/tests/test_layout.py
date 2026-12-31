@@ -296,13 +296,14 @@ def test_stage_readme_is_a_complete_default_route(stage):
         optional = set(re.findall(r'^  # set -- "\$@" (--[a-z][a-z-]*)', command, re.M))
         active = '\n'.join(line for line in command.splitlines() if not line.lstrip().startswith('#'))
         if step == '4B':
-            assert "  /bin/sh <<'ADNI_STEP4B'" in active.splitlines()
+            assert "  /bin/sh -c '" in active.splitlines()
+            assert '<<' not in command
             assert active.splitlines()[-6:] == [
                 '    "$ADNI_WORK_DIR" \\',
                 '    --bids "$ADNI_WORK_DIR/$PREVIOUS_STEP" \\',
                 '    --step-dir "$ADNI_WORK_DIR/$STEP_NAME" \\',
                 '    "$@"',
-                'ADNI_STEP4B',
+                "  '",
                 ')',
             ]
             assert optional == options - {'--bids', '--step-dir'}
@@ -1057,7 +1058,8 @@ def test_protocol_document_links_resolve_to_owned_sources():
     assert all(path.exists() for path in linked)
 
 
-def test_step4b_run_block_in_interactive_zsh(tmp_path):
+@pytest.mark.parametrize('indent', ['', '  '])
+def test_step4b_run_block_in_interactive_zsh(tmp_path, indent):
     zsh = shutil.which('zsh')
     if not zsh:
         pytest.skip('Interactive zsh is unavailable')
@@ -1069,6 +1071,7 @@ def test_step4b_run_block_in_interactive_zsh(tmp_path):
                .replace('/path/to/adni-work', str(study))
                .replace('"$REPO/RS-fMRI+T1/.venv/bin/python"', '"$PYTHON_FOR_TEST"')
                .replace('# set -- "$@" --dry-run', 'set -- "$@" --dry-run'))
+    command = '\n'.join(indent + line for line in command.splitlines())
     result = subprocess.run([zsh, '-fic', 'unsetopt interactivecomments\n' + command],
                             env=dict(os.environ, PYTHON_FOR_TEST=sys.executable), cwd=tmp_path,
                             capture_output=True, text=True)

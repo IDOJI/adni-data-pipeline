@@ -524,7 +524,7 @@ def test_sibling_dataset_from_study_or_input_directory(tmp_path, input_directory
         assert not (study / 'metadata/bids_path_mapping.json').exists()
         return
     assert result.returncode == 0, result.stderr
-    assert (target / 'dataset_description.json').is_file()
+    assert not (target / 'dataset_description.json').exists()
     assert not (target / 'participants.tsv').exists() and not (target / 'task-rest_bold.json').exists()
     assert not (target / 'bids').exists()
     assert not (target / 'sourcedata').exists()
@@ -640,16 +640,16 @@ def test_incomplete_participant_is_excluded_from_bids(tmp_path, layout, status):
     assert not (study / 'Step 3_❌fail').exists()
 
 
-def test_dataset_description_survives_root_removal_in_each_checksummed_subject(tmp_path):
+def test_dataset_description_only_in_each_checksummed_subject(tmp_path):
     from support.pipeline._participant_metadata import read_subject
 
     make_inputs(tmp_path, False)
     result = run_step(tmp_path)
     assert result.returncode == 0, result.stderr
     bids = tmp_path / 'bids'
-    description = json.loads((bids / 'dataset_description.json').read_text())
-    assert description['Name'] and description['BIDSVersion']
-    (bids / 'dataset_description.json').unlink()
+    assert not (bids / 'dataset_description.json').exists()
+    description = dict(Name='ADNI resting-state study', BIDSVersion='1.10.0',
+                       DatasetType='raw', GeneratedBy=[{'Name': 'ADNI Image ID conversion'}])
     for participant, *_ in PAIRS:
         folder = bids / ('sub-' + participant.replace('_', ''))
         assert read_subject(folder, 'Step03', participant)['dataset_description'] == description

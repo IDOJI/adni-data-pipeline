@@ -26,7 +26,7 @@ Start Docker. Replace the first two paths with the full paths to the repository 
 - **Use an option** · Remove only the leading `#` from the line containing that option. Keep `set -- "$@"` and edit the value if needed. Run the entire block.
 - **Preview first** · Change `# set -- "$@" --dry-run` to `set -- "$@" --dry-run`. Check the planned jobs, CPUs and GiB per job. Put the `#` back and rerun the block to start processing.
 
-The block runs the options in a shell that recognizes comments, including when pasted into interactive zsh. Participants run in sequence. Job and memory limits apply to the current participant’s sessions. Leave both job options commented for automatic scheduling. Choose at most one cleanup option. **Cleanup permanently deletes work files** for sessions verified and published in this run.
+Paste the whole block, including the closing quote and parenthesis. The shell inside the block handles comments even in interactive zsh. Participants run in sequence. Job and memory limits apply to the current participant’s sessions. Leave both job options commented for automatic scheduling. Choose at most one cleanup option. **Cleanup permanently deletes work files** for sessions verified and published in this run.
 
 ```sh
 REPO="/path/to/adni-data-pipeline"
@@ -36,7 +36,7 @@ PREVIOUS_STEP="Step03_BIDS"
 
 (
   export REPO ADNI_WORK_DIR STEP_NAME PREVIOUS_STEP
-  /bin/sh <<'ADNI_STEP4B'
+  /bin/sh -c '
   set --
 
   # Preview only
@@ -70,7 +70,7 @@ PREVIOUS_STEP="Step03_BIDS"
     --bids "$ADNI_WORK_DIR/$PREVIOUS_STEP" \
     --step-dir "$ADNI_WORK_DIR/$STEP_NAME" \
     "$@"
-ADNI_STEP4B
+  '
 )
 ```
 

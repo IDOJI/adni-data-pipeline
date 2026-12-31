@@ -296,8 +296,7 @@ def dataset_description():
                 DatasetType='raw', GeneratedBy=[{'Name': conversion.GENERATOR}])
 
 
-def write_bids_metadata(dataset):
-    conversion.save(dataset / 'dataset_description.json', dataset_description())
+def write_bidsignore(dataset):
     (dataset / '.bidsignore').write_text(MAPPING_IGNORE + 'sub-*/subject.json\n')
 
 
@@ -322,9 +321,7 @@ def verify_layout(dataset, pairs, sources, sidecars, participants, events):
             expected[path] = scan, partner
 
     description = dataset_description()
-    if read_json(dataset / 'dataset_description.json') != description:
-        raise ValueError('Staged BIDS dataset description differs from the expected metadata.')
-    inventory = {Path('dataset_description.json'), Path('.bidsignore')}
+    inventory = {Path('.bidsignore')}
     for sub, data in participants.items():
         mapping = mapping_path(sub)
         inventory.update((mapping, mapping.parent / SUBJECT))
@@ -384,7 +381,7 @@ def prepare_layout(original, dataset, pairs, sources, sidecars, step2, batch_id,
             records.append(dict(sources[iid], BIDS_NIFTI=str(image),
                                 CONVERTED_JSON_SHA256=sha(dataset / published)))
         events.emit('copy', 'Copy BIDS sessions', completed=number, total=len(pairs), images=len(records))
-    write_bids_metadata(dataset)
+    write_bidsignore(dataset)
     selection = step2 or verified or {}
     source = dict(Step2Root=str(original), SelectionReceipt=selection.get('selection'),
                   SelectionSHA256=selection.get('selection_sha256'))

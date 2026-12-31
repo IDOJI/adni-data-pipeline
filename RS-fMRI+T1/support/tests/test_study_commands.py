@@ -1281,8 +1281,7 @@ def test_preprocess_step3_only(tmp_path, imaging, monkeypatch, capsys, timing, e
     dataset = study / STEP3_DIR
     cli('🔴03-bids/code/02_00_prepare_bids.py', study, original, '--bids', dataset)
     original.rename(tmp_path / 'offline')
-    if timing == epi == 'off':
-        (dataset / 'dataset_description.json').unlink()
+    assert not (dataset / 'dataset_description.json').exists()
     baseline = {p: sha(p) for p in dataset.rglob('*') if p.is_file()}
     (study / 'license.txt').touch()
     entry = LAB / '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/03_00_preprocess.py'
@@ -2199,7 +2198,7 @@ def test_step4b_external_participant_folders_without_dataset_description(tmp_pat
     make_existing_original(tmp_path, source / STEP2_DIR)
     cli('🔴03-bids/code/02_00_prepare_bids.py', source)
     dataset = source / STEP3_DIR
-    (dataset / 'dataset_description.json').unlink()
+    assert not (dataset / 'dataset_description.json').exists()
     subject = dataset / 'sub-999S9999/subject.json'
     args = SimpleNamespace(study=output, bids=dataset, pairs=None, binding=None,
                            epi_correction='off', slice_timing_correction='off')
