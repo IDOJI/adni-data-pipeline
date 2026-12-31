@@ -28,7 +28,7 @@ Step 3 reads three fields from each Step 2 filename and stores them as strings i
 - `MatchedT1ImageID` in the BOLD JSON identifies the paired T1w scan (`"902451"`).
 - `MatchedFMRIImageID` in the T1w JSON identifies the paired BOLD scan (`"801449"`).
 
-The image JSON holds acquisition metadata, including the series UID when available. Step 4A uses the Step 1 selection and QC records to prepare separate JSON copies for scans with verified repairs. The Step 3 participant mapping retains the original BIDS hashes. Without verified selection records, Step 3 can organize scans, but Step 4A cannot approve them.
+The image JSON holds acquisition metadata, including the series UID when available. Step 4A uses the selection and QC records carried forward in `subject.json` to prepare separate JSON copies for scans with verified repairs. The Step 3 participant mapping retains the original BIDS hashes. Without verified selection records, Step 3 can organize scans, but Step 4A cannot approve them.
 
 ## 🟩 Participant mapping
 
@@ -46,6 +46,10 @@ Each participant has one mapping file, such as `sub-999S0001_mapping.json`. It l
 | `NiftiSHA256` | The hash shared by the original and copied NIfTI image. |
 | `OriginalJSONSHA256` and `BIDSJSONSHA256` | The hashes of the Step 2 and Step 3 JSON files for that scan. |
 | `DICOMManifestSHA256` | The hash of the DICOM file list, when available. |
+
+## 🟩 Checks before publication
+
+Step 3 reads each staged session back from disk. It compares the NIfTI SHA-256 with the original Step 2 file, checks the BIDS path against the expected participant, session and modality, and compares the sidecar with the original metadata plus the expected BIDS fields. It also checks the reciprocal Image IDs, participant mapping and file inventory. A missing, extra, altered or incorrectly paired file stops publication.
 
 ## 🟩 Missing scans and participants
 

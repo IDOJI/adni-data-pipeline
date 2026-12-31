@@ -1281,6 +1281,8 @@ def test_preprocess_step3_only(tmp_path, imaging, monkeypatch, capsys, timing, e
     dataset = study / STEP3_DIR
     cli('🔴03-bids/code/02_00_prepare_bids.py', study, original, '--bids', dataset)
     original.rename(tmp_path / 'offline')
+    if timing == epi == 'off':
+        (dataset / 'dataset_description.json').unlink()
     baseline = {p: sha(p) for p in dataset.rglob('*') if p.is_file()}
     (study / 'license.txt').touch()
     entry = LAB / '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/03_00_preprocess.py'
@@ -1541,6 +1543,13 @@ def test_bind_reports_unsigned_epi_and_restores_matched_mayo_direction(tmp_path,
     before = {p: sha(p) for p in (study / 'bids').rglob('*') if p.is_file()}
     assert not (study / 'Step04A_preparation/binding').exists()
     prepare = '🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py'
+    selection = study / 'Step01_selection/2.selected-data/07.run-manifest.json'
+    selection.write_text('{}')
+    (tables / 'MAYO_GO2.csv').unlink()
+    first.write_text('{}')
+    mismatch = cli(prepare, study, '--selection', selection, success=False)
+    assert 'verification and selection disagree' in mismatch.stderr
+    assert not (study / 'Step04A_preparation/binding').exists()
     if not recover:
         wrong = cli(prepare, study, '--mayo-qc', tables / 'MRIQC.csv', success=False)
         assert 'Mayo GO/2 QC table recorded by Step 1' in wrong.stderr
@@ -1575,6 +1584,7 @@ def test_bind_reports_unsigned_epi_and_restores_matched_mayo_direction(tmp_path,
     sheet = load_workbook(study / 'Step04A_preparation_❌fail/pipeline_errors.xlsx')['Errors']
     headers, *rows = sheet.values
     errors = [dict(zip(headers, row)) for row in rows]
+    assert 'verification and selection disagree' in errors.pop(0)['Reason']
     if not recover:
         assert errors.pop(0)['Command'] == 'bind'
     assert len(errors) == 2 and len({r['Run ID'] for r in errors}) == 2
@@ -1600,7 +1610,7 @@ def test_bind_reports_unsigned_epi_and_restores_matched_mayo_direction(tmp_path,
         with pytest.raises(ValueError, match='changed'):
             common.phase_checks(folder, {folder: key})
     if unresolved == '':
-        for path in (bold, effective, metadata / 'preparation.json', study / 'Step01_selection/2.selected-data/07.run-manifest.json',
+        for path in (bold, effective, metadata / 'preparation.json', study / 'bids/sub-999S9999/subject.json',
                      study / 'bids/sub-999S9999/sub-999S9999_mapping.json'):
             saved = path.read_bytes()
             path.write_bytes(saved + b'\n')
@@ -1648,8 +1658,9 @@ def test_new_bids_destination_keeps_previous_binding(tmp_path):
         for role in ('FMRI', 'T1'):
             scan = session[role]
             assert sha(dataset / (scan['BIDSStem'] + '.json')) == scan['BIDSJSONSHA256']
-        assert Path(evidence['pairing_receipt']['path']) == study / 'Step01_selection/2.selected-data/07.run-manifest.json'
-        assert not (output / 'records').exists()
+        assert Path(evidence['pairing_receipt']['path']) == output / 'records/pairs.json'
+        assert all(Path(item['path']).is_relative_to(dataset) or Path(item['path']).is_relative_to(output)
+                   for item in evidence.values())
         assert not (folder / 'current.json').exists()
         assert any(item['path'] == str(mapping) for item in evidence.values())
         saved[receipt] = sha(receipt)
@@ -1906,6 +1917,17 @@ def test_named_dataset_only_uses_per_scan_metadata(tmp_path, imaging, monkeypatc
     for file in (task, participants):
         file.write_text('ignored dataset-level file')
     prepare = '🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py'
+    participant = dataset / 'sub-999S9999/subject.json'
+    (study / 'Step01_selection/2.selected-data/07.run-manifest.json').write_text('{}')
+    shutil.rmtree(study / STEP2_DIR)
+    direct, _ = imaging.inputs.step3_inputs(dataset, None, 'on')
+    assert direct['inputs']['record_sub-999S9999'] == dict(path=str(participant), sha256=sha(participant))
+    assert direct['plans'][0]['phase'] != 'unknown'
+    saved = participant.read_bytes()
+    participant.write_text('{}')
+    with pytest.raises(ValueError, match='Participant record changed'):
+        imaging.inputs.step3_inputs(dataset, None, 'on')
+    participant.write_bytes(saved)
     cli(prepare, dataset)
     receipt = study / 'Step04A_preparation/binding/07.binding-receipt.json'
     proof = json.loads(receipt.read_text())
@@ -1941,6 +1963,29 @@ def test_named_dataset_only_uses_per_scan_metadata(tmp_path, imaging, monkeypatc
     sidecar.write_text('{}')
     with pytest.raises(ValueError, match='changed'):
         imaging.cohort_plans(older, None)
+
+
+def test_step4a_copied_participants_use_only_step3_records(tmp_path, imaging):
+    study = tmp_path / 'study'
+    study_inputs(study)
+    make_existing_original(tmp_path, study / STEP2_DIR)
+    cli('🔴01-selection/code/01_00_select_scans.py', study)
+    cli('🔴03-bids/code/02_00_prepare_bids.py', study)
+    copied = tmp_path / 'processing'
+    dataset = copied / STEP3_DIR
+    participant = 'sub-999S9999'
+    shutil.copytree(study / STEP3_DIR / participant, dataset / participant)
+    prepare = '🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py'
+    for _ in range(2):
+        assert 'Verified pairs: 1' in cli(prepare, copied, '--bids', dataset).stdout
+    receipt = copied / 'Step04A_preparation/binding/07.binding-receipt.json'
+    plans = imaging.cohort_plans(receipt, None, dataset)
+    assert [p['epi_image_id'] for p in plans] == ['200']
+    assert not (dataset / 'dataset_description.json').exists()
+    subject = dataset / participant / 'subject.json'
+    subject.unlink()
+    with pytest.raises(ValueError, match='File unavailable'):
+        imaging.cohort_plans(receipt, None, dataset)
 
 
 def test_current_conversion_uses_bids_alongside_legacy_rawdata(tmp_path):
@@ -2145,3 +2190,31 @@ def test_step5_checks_isolated_inputs_after_original_binding_removed(imaging, tm
     (folder / 'verified-inputs.json').write_text('{}')
     with pytest.raises(ValueError, match='execution record changed'):
         verified_handoff(folder)
+
+
+def test_step4b_external_participant_folders_without_dataset_description(tmp_path, imaging):
+    source = tmp_path / 'source study'
+    output = tmp_path / 'output study'
+    output.mkdir()
+    make_existing_original(tmp_path, source / STEP2_DIR)
+    cli('🔴03-bids/code/02_00_prepare_bids.py', source)
+    dataset = source / STEP3_DIR
+    (dataset / 'dataset_description.json').unlink()
+    subject = dataset / 'sub-999S9999/subject.json'
+    args = SimpleNamespace(study=output, bids=dataset, pairs=None, binding=None,
+                           epi_correction='off', slice_timing_correction='off')
+    destination = output / 'Step04B_preprocessing-fMRIPrep'
+    for current in (True, False):
+        if not current:
+            subject.unlink()  # An earlier Step 3 only supplied the mapping.
+        (ptid, (_, plans, record, _)), = imaging.participant_inputs(args, destination, {})
+        assert ptid == '999_S_9999' and len(plans) == 1
+        assert record['bids_root'] == str(dataset)
+        assert ('record_sub-999S9999' in record['inputs']) == current
+        assert 'description' not in record['inputs']
+        assert not (dataset / 'dataset_description.json').exists()
+        assert not destination.exists()
+    sidecar, = dataset.glob('sub-*/ses-*/func/*.json')
+    sidecar.write_text('{}')
+    with pytest.raises(ValueError, match='JSON differs'):
+        list(imaging.participant_inputs(args, destination, {}))

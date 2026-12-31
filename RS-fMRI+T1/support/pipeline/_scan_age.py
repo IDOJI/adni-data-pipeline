@@ -54,6 +54,67 @@ def selected_ages(receipt_path, proof):
     return rows
 
 
+def direct_inputs(study, folder, *, need_age, need_qc):
+    """Read age and QC from the participant evidence pinned by direct Step 4B."""
+    from support.pipeline._participant_metadata import read_participant, step3_subject
+    from support.pipeline._preprocessing_inputs import VERSION
+    from support.pipeline._shared import read_json
+    from support.start._imaging import cohort_inputs
+    from support.start._step_paths import processing_path, processing_subjects
+
+    scoped = processing_subjects(study, 'Step04B')
+    folders = scoped.values() if scoped else [processing_path(study, 'Step04B')]
+    ages, quality, hashes = [], {}, {}
+    incomplete = False
+    for runtime in folders:
+        cohort = runtime / 'cohort.json'
+        if not cohort.is_file():
+            continue
+        binding = read_json(cohort)
+        receipt = Path(binding['receipt'])
+        record = read_json(receipt)
+        if record.get('version') != VERSION:
+            incomplete = True
+            continue  # Step 4A bindings have their own selection receipt.
+        _, plans = cohort_inputs(runtime)
+        inputs = record['inputs']
+        participants = {}
+        for plan in plans:
+            sub = 'sub-' + plan['subject']
+            if 'record_' + sub not in inputs:
+                incomplete = True
+                continue  # Earlier input lists have only the participant mappings.
+            if sub not in participants:
+                path = Path(inputs[plan['mapping']]['path'])
+                participants[sub] = step3_subject(path, read_participant(path))
+            selected = participants[sub]
+            if not selected:
+                incomplete = True
+                continue  # Standalone imports require reviewed clinical evidence.
+            hashes.update({str(cohort): sha(cohort), str(receipt): binding['sha256']})
+            for key in (plan['mapping'], 'record_' + sub):
+                source = inputs[key]
+                hashes[source['path']] = source['sha256']
+            iid = plan['epi_image_id']
+            if need_age:
+                rows = [row for row in selected['ages'] if row['IMAGE_ID'] == iid]
+                if not rows:
+                    raise ValueError(f'Missing scan age evidence for I{iid}.')
+                ages.extend(rows)
+            if need_qc:
+                rows = [row for row in selected['quality'] if row['IMAGE_ID'] == iid]
+                if len(rows) != 1 or iid in quality:
+                    raise ValueError(f'Missing or duplicate participant source QC for I{iid}.')
+                quality[iid] = rows[0]
+    if not hashes:
+        return None, None
+    if incomplete:
+        raise ValueError('Incomplete participant clinical evidence. Supply reviewed --scan-links and --source-qc.')
+    age_path = folder / 'scan-age.tsv' if need_age else None
+    qdir = folder / 'participant-source-qc' if need_qc else None
+    return write_clinical_inputs(age_path, qdir, ages, quality, hashes, 'verified_participant_records')
+
+
 def portable_inputs(study, files, mapping, inputs, *, need_age, need_qc):
     """Validate the receipt-covered, participant-derived BIDS verification record."""
     dataset = study / 'bids'
@@ -219,12 +280,17 @@ def merged_inputs(study, folder, *, need_age=True, need_qc=True):
         raise ValueError('Missing source QC evidence for a merged EPI.')
     output = folder / 'merged-clinical-inputs'
     output.mkdir(parents=True, exist_ok=True)
-    if need_age:
-        age_path = output / 'scan-age.tsv'
-        rows = [row for key in sorted(ages) for row in ages[key]]
-        _write_fixed(age_path, rows, AGE_FIELDS)
-    if need_qc:
-        qdir = output / 'source-qc'
+    age_path = output / 'scan-age.tsv' if need_age else None
+    qdir = output / 'source-qc' if need_qc else None
+    rows = [row for key in sorted(ages) for row in ages[key]]
+    return write_clinical_inputs(age_path, qdir, rows, quality, hashes, 'verified_merged_batches')
+
+
+def write_clinical_inputs(age_path, qdir, ages, quality, hashes, source):
+    unchanged(hashes)
+    if age_path:
+        _write_fixed(age_path, ages, AGE_FIELDS)
+    if qdir:
         qdir.mkdir(exist_ok=True)
         qrows = [quality[k] for k in sorted(quality)]
         _write_fixed(qdir / 'image_qc.tsv', qrows, list(qrows[0]))
@@ -233,11 +299,11 @@ def merged_inputs(study, folder, *, need_age=True, need_qc=True):
             record = verify_bundle(qdir, 'source_qc_v1')
             unchanged(record['inputs_sha256'])
             if record['inputs_sha256'] != hashes:
-                raise ValueError('Merged source QC inputs changed.')
+                raise ValueError('Source QC inputs changed.')
         else:
-            finish(qdir, 'source_qc_v1', hashes, {'source': 'verified_merged_batches'})
+            finish(qdir, 'source_qc_v1', hashes, {'source': source})
     unchanged(hashes)
-    return (output / 'scan-age.tsv' if need_age else None, output / 'source-qc' if need_qc else None)
+    return age_path, qdir
 
 
 def _write_fixed(path, rows, fields):

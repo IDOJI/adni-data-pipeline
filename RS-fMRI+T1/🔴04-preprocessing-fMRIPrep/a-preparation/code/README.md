@@ -15,7 +15,7 @@
 
 ## 🟩 [03_00_prepare.py](03_00_prepare.py)
 
-Read the Step 3 participant mappings and Step 1 selection and QC records. Prepare copies of repaired sidecars and write a readiness decision for every pair. Step 4B reads `07.binding-receipt.json`.
+Read the Step 3 participant mappings and the selection and QC evidence in each `subject.json`. Prepare copies of repaired sidecars and write a readiness decision for every pair. Step 4B reads `07.binding-receipt.json`.
 
 <a id="script-02-29"></a>
 

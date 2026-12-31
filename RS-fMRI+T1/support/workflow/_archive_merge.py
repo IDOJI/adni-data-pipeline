@@ -369,7 +369,8 @@ class Cohort:
                         if mapping in data['files']:
                             mappings[sub] = data['files'][mapping]['sha256']
                     if data.get('bids_only'):
-                        require(sub in mappings and descriptions[sub], 'Missing verification for BIDS-only archive.')
+                        require(sub in mappings and (descriptions[sub] or 'evidence/Step03/subject.json' in self.metadata),
+                                'Missing verification for BIDS-only archive.')
                     if 'step4a' in data and descriptions.get(sub):
                         require(data['step4a'].get('verification_sha256') == descriptions[sub],
                                 f'Step 4A evidence differs from the dataset description: {sub}.')

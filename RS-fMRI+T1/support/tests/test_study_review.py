@@ -162,6 +162,59 @@ def test_cross_date_report_uses_each_verified_pair_once(tmp_path, review_module,
         review_module.report_cross_dates(tmp_path, pairs, events)
 
 
+def test_direct_clinical_uses_step4b_participant_evidence(tmp_path):
+    from support.pipeline import _preprocessing_inputs as inputs
+    from support.start._imaging import phase_checks
+    from support.start._step_paths import step_path
+    from support.start._study import STEP2_DIR, STEP3_DIR
+    from test_clinical_validation import fixture
+
+    study = tmp_path / 'study'
+    tables = study_inputs(study)
+    write(tables / 'MAYO_GO2.csv', [mayo_phase_row('200', 'PA')])
+    make_existing_original(tmp_path, study / STEP2_DIR)
+    cli('🔴01-selection/code/01_00_select_scans.py', study)
+    cli('🔴03-bids/code/02_00_prepare_bids.py', study)
+    (study / STEP3_DIR / 'dataset_description.json').unlink()
+    record, files = inputs.step3_inputs(study / STEP3_DIR, None, 'on')
+    runtime = study / '03-imaging'
+    runtime.mkdir()
+    receipt = settings(runtime / inputs.MANIFEST, record)
+    plan, = record['plans']
+    settings(runtime / 'cohort.json', dict(receipt=str(receipt), sha256=sha(receipt), epi_keys=[plan['epi_key']]))
+    for name, content in files.items():
+        path = runtime / inputs.IMAGE_DIR / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(content)
+    for folder in ('Step01_selection', STEP2_DIR, 'collections'):
+        (study / folder).rename(tmp_path / folder)
+    (study / 'LONI_download').rename(tmp_path / 'LONI_download')
+    pair = ('sub-999S9999', 'ses-EPII200T1I100')
+    checks = phase_checks(runtime, {'pair': pair})
+    assert checks[pair][2]['phase_qc_status'] == 'match'
+
+    included, _, dx, pt = fixture(tmp_path)
+    row = dict(read(included)[0], sub='sub-999S9999', ses='ses-EPII200T1I100')
+    master = tmp_path / 'final_qc_master.tsv'
+    xcpd.tsv(master, [row])
+    xcpd.tsv(tmp_path / 'final_included_runs.tsv', [row])
+    xcpd.tsv(tmp_path / 'clinical_scan_links.tsv', [dict(row, Image_ID='200', Scan_Date='2020-01-01')])
+    settings(tmp_path / 'summary.json', dict(cohort_finalization_deferred=False))
+    dx.rename(tmp_path / 'DXSUM.csv')
+    pt.rename(tmp_path / 'PTDEMOG.csv')
+    absence = tmp_path / 'absence.csv'
+    absence.write_text('IMAGE_ID,PTID,MRI_STUDY_DATE,ST_STATUS,EVIDENCE_REF\n')
+    args = ('🔴07-quality-control/code/06_00_review_cohort.py', study, 'clinical', '--final-qc', master,
+            '--tables', tmp_path, '--st-absence', absence)
+    cli(*args)
+    row, = read(step_path(study, 'Step07') / 'inclusion/inclusion_audit.tsv')
+    assert row['MRI_AGE_YEARS'] == '70.0' and row['SOURCE_QC_STATUS'] == 'pass'
+    assert row['INCLUSION_STATUS'] == 'eligible'
+    cli(*args)
+    (study / STEP3_DIR / 'sub-999S9999/subject.json').write_text('{}')
+    assert 'changed' in cli(*args, success=False).stderr.lower()
+
+
 def test_step7_terminal_clinical_audit(tmp_path, monkeypatch, capsys):
     from test_final_inclusion import fixture
 

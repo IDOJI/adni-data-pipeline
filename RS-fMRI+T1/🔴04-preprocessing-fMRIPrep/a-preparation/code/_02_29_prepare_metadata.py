@@ -146,19 +146,9 @@ def _verify_dicom(directory, row, audit):
         raise ValueError('DICOM source identity differs for I' + iid)
 
 
-def use_subject_evidence(dataset):
-    """Use the Step 3 snapshot when the original study is unavailable."""
-    if not any(dataset.glob('sub-*/subject.json')):
-        return False
-    source = participant_source(dataset)
-    if not source or not source.get('selection'):
-        return False
-    unavailable = not Path(source['selection']).is_file() or not Path(source['original']).is_dir()
-    return unavailable and subject_evidence(dataset) is not None
-
-
 def portable_data(dataset):
-    if (dataset / VERIFICATION).exists() or 'ADNIVerificationSHA256' in read_json(dataset / 'dataset_description.json'):
+    description = dataset / 'dataset_description.json'
+    if (dataset / VERIFICATION).exists() or (description.is_file() and 'ADNIVerificationSHA256' in read_json(description)):
         return verification_record(dataset)
     data = subject_evidence(dataset)
     if not data:
@@ -216,11 +206,19 @@ def local_receipt(dataset, out, data):
     receipt = folder / 'pairs.json'
     local = not (dataset / VERIFICATION).is_file()
     verification = (folder if local else dataset) / VERIFICATION
+    description = dataset / 'dataset_description.json'
+    if description.is_symlink() or (description.exists() and not description.is_file()):
+        raise ValueError('Invalid or redirected Step 3 dataset description.')
+    if description.is_file():
+        descriptor = read_json(description)
+        if not descriptor.get('Name') or not descriptor.get('BIDSVersion'):
+            raise ValueError('Step 3 dataset_description.json requires Name and BIDSVersion.')
     if folder.resolve() != folder or receipt.is_symlink():
         raise ValueError('Redirected Step 4A records.')
     if receipt.is_file():
         prior = proof_files(receipt)
-        if prior['inputs']['verification']['path'] != str(verification) or read_json(verification) != data:
+        if (prior['inputs']['verification']['path'] != str(verification) or read_json(verification) != data
+                or ('description' in prior['inputs']) != description.is_file()):
             raise ValueError('Step 3 input changed. Use a fresh preparation folder.')
         return receipt, prior
     if folder.exists():
@@ -244,9 +242,9 @@ def local_receipt(dataset, out, data):
             kind='source_qc_v1', inputs_sha256={str(verification): digest},
             outputs_sha256={'image_qc.tsv': sha(qc / 'image_qc.tsv')}))
         files.update(quality='source-qc/image_qc.tsv', quality_receipt='source-qc/artifact.json')
-        description = dataset / 'dataset_description.json'
-        inputs = dict(verification=dict(path=str(verification), sha256=digest),
-                      description=dict(path=str(description), sha256=sha(description)))
+        inputs = dict(verification=dict(path=str(verification), sha256=digest))
+        if description.is_file():
+            inputs['description'] = dict(path=str(description), sha256=sha(description))
         if local:
             for path in mapping_files(dataset):
                 record = path.parent / SUBJECT
@@ -260,7 +258,7 @@ def local_receipt(dataset, out, data):
     return receipt, proof_files(receipt)
 
 
-def conversion_record(dataset):
+def conversion_record(dataset, *, proof=None):
     """Read older conversion records or resolve the current inputs from participant JSON files."""
     record = dataset / EVIDENCE / 'conversion.json'
     if record.is_file():
@@ -268,7 +266,7 @@ def conversion_record(dataset):
         if 'participant_files' in legacy or any(dataset.glob('sub-*/sub-*_mapping.json')):
             raise ValueError('Conflicting conversion evidence and participant mappings.')
         return legacy
-    if (dataset / VERIFICATION).is_file() or use_subject_evidence(dataset):
+    if (dataset / VERIFICATION).is_file() or 'verification' in (proof or {}).get('inputs', {}):
         paths = mapping_files(dataset)
         return dict(source_layout='Copied', session_scheme='image_ids', sidecar_fields_version=2,
                     step2=None, selection=None, selection_sha256=None, participant_files=paths, portable=True)
@@ -293,7 +291,8 @@ def _series_directory(dataset, run):
 
 def verify_conversion(dataset, receipt, *, replayed=None):
     directory = dataset / EVIDENCE
-    run = conversion_record(dataset)
+    proof = proof_files(receipt) if receipt is not None else None
+    run = conversion_record(dataset, proof=proof)
     if not run:
         raise ValueError('Missing participant JSON files or conversion evidence.')
     hashes = run.get('participant_files', directory / 'conversion-hashes.csv')
@@ -311,8 +310,9 @@ def verify_conversion(dataset, receipt, *, replayed=None):
     portable = run.get('portable') and 'participant_files' in run
     if portable:
         data = portable_data(dataset)
-        if receipt is None or (sha(receipt) != data['selection_sha256']
-                               and read_json(receipt).get('selection_sha256') != data['selection_sha256']):
+        verification = (proof or {}).get('inputs', {}).get('verification')
+        if (not verification or proof.get('selection_sha256') != data['selection_sha256']
+                or read_json(verification['path']) != data):
             raise ValueError('Step 3 verification and selection disagree.')
     if participant_input and receipt is None:
         raise ValueError('Step 3 images require a current Step 1 selection receipt.')
@@ -328,7 +328,6 @@ def verify_conversion(dataset, receipt, *, replayed=None):
             raise ValueError('Unexpected selection or repair records for Step 3 images.')
         evidence = (_evidence_rows(hashes) if 'participant_files' in run else
                     read(hashes, [*HASH_FIELDS, 'ORIGINAL_NIFTI', 'ORIGINAL_JSON_SHA256']))
-        proof = proof_files(receipt)
         dicom_records, excluded = _audit_records(run, proof)
         selected = _selected_paths(dataset, proof, evidence, excluded)
         if version == 2 and 'participant_files' not in run:
@@ -438,7 +437,7 @@ def prepare_metadata(dataset, proof, hashes, out, *, philips_nfq=None, rollback=
         raise ValueError('Keep preparation outputs separate from the BIDS dataset.')
     evidence = _evidence_rows(hashes)
     records = [r for r in evidence if r['MODALITY'] == 'EPI']
-    run = conversion_record(dataset)
+    run = conversion_record(dataset, proof=proof)
     dicom_records, excluded = _audit_records(run, proof)
     participant_input = run.get('source_layout') in ('Copied', 'Renamed')
     enriched = participant_input and run.get('sidecar_fields_version') in (1, 2)

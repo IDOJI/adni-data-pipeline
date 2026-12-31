@@ -154,7 +154,7 @@ def inspect_file(root, sidecar, by_uid, expected, *, prepared=None):
     return record
 
 
-def bind(images, epis, roots, expected, *, prepared=None):
+def bind(images, epis, roots, expected, *, prepared=None, participant_only=False):
     image_ids = [iid(r['IMAGE_ID']) for r in images]
     if len(set(image_ids)) != len(image_ids):
         raise ValueError('Duplicate source Image ID')
@@ -166,7 +166,7 @@ def bind(images, epis, roots, expected, *, prepared=None):
     audit = []
     for root in roots:
         root = Path(root).resolve()
-        if not resident(root / 'dataset_description.json'):
+        if not participant_only and not resident(root / 'dataset_description.json'):
             continue
         for sidecar in sorted(root.glob('sub-*/ses-*/*/*.json')):
             if sidecar.name.endswith(('_T1w.json', '_bold.json')):

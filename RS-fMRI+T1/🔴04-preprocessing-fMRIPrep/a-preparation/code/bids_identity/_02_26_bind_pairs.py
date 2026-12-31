@@ -61,7 +61,11 @@ def bind_pairs(proof, images, epis, roots, expected, *, prepared=None, progress=
     selected = [r for r in images if true(r['PAIR_SELECTED'])]
     mapping = {p['epi_image_id'][1:]: p for p in pair_mapping(proof, selected)}
     # Check every observed copy, including duplicate T1s reused across sessions.
-    image_rows, files, _, _ = legacy.bind(images, [], roots, expected, prepared=prepared)
+    inputs = proof.get('inputs', {})
+    participant_only = ('verification' in inputs and 'description' not in inputs
+                        and any(name.startswith('record_sub-') for name in inputs))
+    image_rows, files, _, _ = legacy.bind(images, [], roots, expected, prepared=prepared,
+                                           participant_only=participant_only)
     by_id = {r['IMAGE_ID']: r for r in images}
     copies = defaultdict(list)
     for file in files:
@@ -188,7 +192,7 @@ def _run(config, rollback, *, progress=None):
     for i, root in enumerate(cfg['bids_roots']):
         dataset = Path(root).resolve()
         record = dataset / EVIDENCE / 'conversion.json'
-        conversion = metadata.conversion_record(dataset)
+        conversion = metadata.conversion_record(dataset, proof=prior)
         if conversion.get('session_scheme') != 'image_ids':
             continue
         replayed = {}

@@ -106,13 +106,13 @@ def prepare(args):
         dataset_info = binding.read_json(description) if description.is_file() else {}
         generators = dataset_info.get('GeneratedBy', [])
         manifest = bids_root / EVIDENCE / 'conversion.json'
-        portable = (bids_root / metadata.VERIFICATION).exists() or 'ADNIVerificationSHA256' in dataset_info
-        if not portable and not args.selection and not args.evidence:
-            portable = metadata.use_subject_evidence(bids_root)
-        if portable:
-            if args.selection or args.evidence or manifest.exists():
+        archived = (bids_root / metadata.VERIFICATION).exists() or 'ADNIVerificationSHA256' in dataset_info
+        data = metadata.portable_data(bids_root) if archived else metadata.subject_evidence(bids_root)
+        if data:
+            if (archived and args.selection) or args.evidence or manifest.exists():
                 raise ValueError('Use only the verification records in the selected Step 3 dataset.')
-            data = metadata.portable_data(bids_root)
+            if args.selection and binding.sha(existing(args.selection)) != data['selection_sha256']:
+                raise ValueError('Step 3 verification and selection disagree.')
             evidence = metadata.mapping_files(bids_root)
             paired = True
             receipt = bids_root / metadata.VERIFICATION
@@ -173,7 +173,7 @@ def prepare(args):
         if not bound.is_file() and not (bind_dir / 'settings.json').is_file():
             new_output(bind_dir, [bids_root, receipt, *evidence_files])
             bind_dir.mkdir(parents=True)
-        if portable:
+        if data:
             receipt, selection = metadata.local_receipt(bids_root, bind_dir, data)
             outputs = selection['outputs']
         config = settings(bind_dir / 'settings.json', dict(

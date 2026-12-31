@@ -2,7 +2,11 @@
 
 ## Use the recorded pairs
 
-If the Step 2 folder contains `conversion-audit.tsv`, Step 3 uses it to check conversion status and file hashes. Older batches retain their original conversion records. When a Step 1 mapping is available, Step 3 checks each participant, modality, Image ID and acquisition date against the Step 2 files. It keeps the selected BOLD–T1w pairs, including pairs acquired on different days. Each participant mapping records the selected pairs and the selection receipt path and hash for Step 4A.
+Step 3 reads the verified scan list and BOLD–T1w pairs in each Step 2 `subject.json`. It checks each participant, modality, Image ID, acquisition date, series UID and file hash. If `conversion-audit.tsv` is present, it must agree with the participant records. The original pairs remain intact across acquisition dates and when two BOLD scans share a T1w scan.
+
+Step 3 can run from the complete Step 2 participant folders alone. It does not reopen the original clinical CSVs or DICOM files. A new Step 1 selection in the same study cannot replace the pairs in those records.
+
+For older conversions and standalone imports without recorded pairs, Step 3 can use an existing selection manifest and its candidate, download and mapping tables. It checks the files used for pairing. If no mapping is available, it uses the filename rules below.
 
 ## Incomplete participants
 
@@ -12,7 +16,7 @@ If every participant is excluded, Step 3 stops before creating a BIDS dataset. R
 
 ## Pair scans by filename
 
-Without a verified Step 1 mapping, Step 3 uses the participant ID and acquisition dates in the filenames. For each BOLD scan, it considers only T1w scans from that participant in the current input folder.
+Without a verified mapping, Step 3 uses the participant ID and acquisition dates in the filenames. For each BOLD scan, it considers only T1w scans from that participant in the current input folder.
 
 1. Find the smallest absolute difference in calendar days. A same-day T1w takes priority.
 2. Accept a unique closest T1w up to 28 days earlier or later, including when only one T1w exists. Several BOLD scans can share it.

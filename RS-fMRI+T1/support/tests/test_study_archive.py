@@ -340,6 +340,42 @@ def test_step4b_image_decisions_follow_each_participant_across_batches(tmp_path)
     assert 'image record changed' in changed or 'participant output changed' in changed
 
 
+def test_pack_uses_verified_participant_evidence_without_step1_inputs(tmp_path):
+    study = tmp_path / 'study'
+    study_inputs(study)
+    make_existing_original(tmp_path, study / STEP2_DIR)
+    cli('🔴01-selection/code/01_00_select_scans.py', study)
+    cli('🔴03-bids/code/02_00_prepare_bids.py', study)
+    (study / 'collections/EPI.csv').unlink()
+    target = tmp_path / 'packed'
+    archive('pack', study, '--output', target)
+    archive('verify', target)
+    with zipfile.ZipFile(target / '999_S_9999.zip') as package:
+        saved = json.loads(package.read('manifest.json'))['step4a']
+        assert saved['ages'][0]['Age'] == '70'
+        assert saved['quality'][0]['SOURCE_QC_STATUS'] == 'pass'
+
+    subject = study / STEP3_DIR / 'sub-999S9999'
+    for path in (subject / 'subject.json', subject / 'sub-999S9999_mapping.json'):
+        content = path.read_bytes()
+        path.write_bytes(content + b' ' if path.name.endswith('_mapping.json') else b'{}')
+        assert 'changed' in archive('pack', study, '--output', tmp_path / 'invalid', fail=True).lower()
+        path.write_bytes(content)
+
+    original = study / STEP2_DIR
+    original.rename(tmp_path / 'offline')
+    (study / 'Step01_selection/2.selected-data/bids_session_mapping.tsv').write_text('stale')
+    target = tmp_path / 'bids-only'
+    archive('pack', study, '--output', target)
+    archive('verify', target)
+    with zipfile.ZipFile(target / '999_S_9999.zip') as package:
+        manifest = json.loads(package.read('manifest.json'))
+        assert manifest['bids_only'] and manifest['step4a'] == saved
+        assert not any(name.startswith('original/') for name in manifest['files'])
+    assert 'Missing input directory' in archive('pack', study, '--original', original,
+                                                '--output', tmp_path / 'missing', fail=True)
+
+
 def test_real_study_entrypoints_archive(tmp_path):
     study = tmp_path / 'study'
     study_inputs(study)

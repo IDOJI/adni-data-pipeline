@@ -18,7 +18,7 @@ from support.start._step_paths import study_folders
 from support.pipeline._scan_contract import (
     AUDIT_FIELDS, PARTICIPANT, STEP2_AUDIT, HeldSeries, image_id, original_stem, pair_mapping,
     check_failure_folder, publish_failure_report, read_step2_audit, scan_date, selected_rows,
-    validate_image, verify_payload, write_step2_audit,
+    step2_file_hashes, validate_image, verify_payload, verify_selection_tables, write_step2_audit,
 )
 from support.pipeline._shared import new_output, read_json, resident_sha, sha
 from support.pipeline._participant_metadata import selection_from_stage, write_subject
@@ -29,19 +29,6 @@ from support.start._study import existing
 HEADER_TAGS = ['SeriesInstanceUID', 'SOPInstanceUID', 'Modality', 'PatientID', 'StudyDate',
                'AcquisitionDate', 'AcquisitionDateTime', 'Rows', 'Columns', 'NumberOfFrames',
                'ImageType', 'NumberOfTemporalPositions']
-
-
-def conversion_selection(receipt):
-    """Check only the published tables consumed by conversion. Step 1 owns raw CSV validation."""
-    proof = read_json(receipt)
-    outputs = proof['outputs']
-    for name in ('candidates', 'download', 'mapping'):
-        if name == 'mapping' and name not in outputs:
-            continue  # Older selections list individual scans only.
-        item = outputs[name]
-        if resident_sha(item['path']) != item['sha256']:
-            raise ValueError(f"Step 2 selection file changed: {item['path']}")
-    return proof
 
 
 def source_index(root, ids):
@@ -246,7 +233,8 @@ def convert(receipt, dicom, destination, *, events=None):
     if events is None:
         events = ExecutionEvents()
     selection_hash = sha(receipt)
-    proof = conversion_selection(receipt)
+    proof = read_json(receipt)
+    verify_selection_tables(proof)
     rows = selected_rows(proof)
     pairs = pair_mapping(proof, rows) if 'mapping' in proof['outputs'] else None
     new_output(destination, [dicom, receipt.parent])
@@ -300,21 +288,20 @@ def convert(receipt, dicom, destination, *, events=None):
         write_step2_audit(dataset, audits)
         for ptid in {row['PTID'] for row in audits if row['status'] == 'converted'}:
             records = [r for r in audits if r['PTID'] == ptid]
-            files = {}
-            for record in records:
-                if record['status'] == 'converted':
-                    image = Path(record['original_nifti']).relative_to(ptid)
-                    files[str(image)] = record['NIFTI_SHA256']
-                    files[str(image.with_suffix('').with_suffix('.json'))] = record['CONVERTED_JSON_SHA256']
+            files = step2_file_hashes(ptid, records)
             for name, expected in files.items():
                 path = dataset / ptid / name
                 if path.resolve() != path or resident_sha(path) != expected:
                     raise ValueError(f'Converted file changed before publication: {path}')
+            selection = selection_from_stage(receipt, ptid, selection_hash)
+            partners = [p for p in pairs if p['subject_id'] == ptid] if pairs is not None else None
+            if selection and selection['pairs'] != partners:
+                raise ValueError(f'Step 1 participant pairs disagree with the mapping for {ptid}.')
             write_subject(dataset / ptid, 'Step02', ptid, scans=records, files_sha256=files,
                           conversion_checks={r['IMAGE_ID']: checks[r['IMAGE_ID']] for r in records
                                              if r['status'] == 'converted'},
-                          selection=selection_from_stage(receipt, ptid, selection_hash),
-                          selection_sha256=selection_hash)
+                          selection=selection, selection_sha256=selection_hash,
+                          **({} if selection else {'pairs': partners}))
         report = Path(tmp) / 'report'
         if converted < len(rows):
             target = failure_folder(destination)
@@ -326,7 +313,7 @@ def convert(receipt, dicom, destination, *, events=None):
             sheet.parent.save(report / 'failed_scans.xlsx')
         if sha(receipt) != selection_hash or destination.exists():
             raise ValueError('Selection changed or output already exists. Use a fresh conversion directory.')
-        conversion_selection(receipt)
+        verify_selection_tables(proof)
         events.emit('publish', 'Publish NIfTI images and JSON sidecars')
         publication = publish_failure_report(report, target) if converted < len(rows) else nullcontext()
         with publication:

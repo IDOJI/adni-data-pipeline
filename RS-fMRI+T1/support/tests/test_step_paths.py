@@ -254,6 +254,8 @@ def test_readme_handoff_uses_custom_selection_and_preparation_paths(tmp_path, sc
     mapping = study / 'BIDS copy/sub-999S9999/sub-999S9999_mapping.json'
     assert any(item['path'] == str(mapping) for item in json.loads(receipt.read_text())['inputs'].values())
     selection = json.loads(receipt.read_text())['inputs']['pairing_receipt']['path']
-    assert Path(selection) == study / 'Chosen scans/2.selected-data/07.run-manifest.json'
-    assert not (receipt.parent / 'records').exists()
+    assert Path(selection) == receipt.parent / 'records/pairs.json'
+    assert Path(selection).is_file()
+    assert not any(Path(item['path']).is_relative_to(study / 'Chosen scans')
+                   for item in json.loads(receipt.read_text())['inputs'].values())
     assert not (study / 'BIDS copy/adni_verification.json').exists()

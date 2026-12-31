@@ -75,7 +75,10 @@ def check_bids_root(plans, bids):
     if verified_roots != {root}:
         raise ValueError(f'BIDS directory does not match the verified pairs: {root}. '
                          'Use the matching Step 4A receipt with --binding.')
-    if not (root / 'dataset_description.json').is_file():
+    # Each isolated tool run receives its own description when staging the verified pair.
+    if not (root / 'dataset_description.json').is_file() and not all(
+            (root / f"sub-{plan['subject']}" / f"sub-{plan['subject']}_mapping.json").is_file()
+            for plan in plans):
         raise ValueError(f'Missing BIDS dataset_description.json: {root}')
 
 
