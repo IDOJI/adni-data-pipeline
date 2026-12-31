@@ -62,6 +62,7 @@ PREVIOUS_STEP="Step04B_preprocessing-fMRIPrep"
 $ADNI_WORK_DIR/Step05_postprocessing-XCP-D/
 └── 999_S_0001/
     ├── subject.json
+    ├── .execution/Step05/             # Local receipts, logs, work and verified derivatives
     └── sessions/EPII801449T1I902451/
         ├── pre_qc.json
         ├── archive_ready.json
@@ -80,7 +81,9 @@ Check `subject.json` for each run’s status. Only successful runs have an `xcp_
 
 [Detailed example](../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_13_participant_output_tree.md#step5-tree) · [Print your full tree](../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_13_participant_output_tree.md#local-tree)
 
-Step 5 receipts, logs, locks, execution derivatives and review records stay under `$ADNI_WORK_DIR/shared-metadata/imaging/Step05/` (older studies may use `metadata/`).
+Step 5 processes one participant at a time. Step 5 receipts, logs, locks, execution derivatives and review records stay under `$ADNI_WORK_DIR/Step05_postprocessing-XCP-D/<PTID>/.execution/Step05/`.
+
+To restart one participant, remove that participant’s entire output folder after backing it up. Removing the whole stage output resets all its participants. Rerun the same command with the previous stage available. Failure history beside the stage does not control retries. Rebuild affected downstream outputs if inputs or settings changed.
 
 ## 🟩 Next
 

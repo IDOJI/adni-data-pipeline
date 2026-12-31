@@ -57,7 +57,7 @@ def test_step7_checks_input_before_registering_output(tmp_path, merged):
     if merged:
         with reserve_step(tmp_path, 'Step06', tmp_path / 'Merged batches') as step:
             source = step / 'cohort'
-            receipt = source / 'shared-metadata/archive-merge.json'
+            receipt = source / 'archive-merge.json'
             receipt.parent.mkdir(parents=True)
             receipt.write_text('{}')
     else:
@@ -256,7 +256,7 @@ def test_phase_review_from_bound_json_to_final_inclusion(cohort, review_module, 
     options = ['--mayo-qc', mayo] if decision == 'fail' else []
     cli('🔴03-bids/code/02_00_prepare_bids.py', study)
     cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study, *options)
-    receipt = study / '02-bids/binding/07.binding-receipt.json'
+    receipt = study / 'Step04A_preparation/binding/07.binding-receipt.json'
     plan, = json.loads((receipt.parent / '05.execution-plans.json').read_text())
     settings(folder / 'cohort.json', dict(receipt=receipt, sha256=sha(receipt), epi_keys=[plan['epi_key']]))
     pair, = app.pairs()
@@ -282,7 +282,7 @@ def test_phase_review_from_bound_json_to_final_inclusion(cohort, review_module, 
         assert not pointer.exists()
         assert read(preview)[0]['reason'] == 'phase_encoding_mismatch_review_pending'
         assert read(preview)[0]['phase_expected_direction'] == 'j-'
-        sheet = load_workbook(study / 'metadata/pipeline_errors.xlsx')['Errors']
+        sheet = load_workbook(study / 'Step07_quality-control_❌fail/pipeline_errors.xlsx')['Errors']
         headers, *rows = sheet.values
         assert any(r['Status'] == 'Held' and r['EPI Image ID'] == '200' and 'Mayo AP (j-)' in r['Reason']
                    for r in (dict(zip(headers, row)) for row in rows))

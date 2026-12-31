@@ -50,6 +50,14 @@ This example follows one participant and one successful visit from Step 3. The i
 $ADNI_WORK_DIR/
 └── Step04B_preprocessing-fMRIPrep/
     └── 999_S_0001/
+        ├── .execution/Step04B/
+        │   ├── output.json
+        │   ├── step3-inputs.json
+        │   ├── preprocessed-pairs.json
+        │   ├── resources/
+        │   ├── results/
+        │   ├── derivatives/
+        │   └── work/
         ├── subject.json
         ├── images/
         │   └── I801449.json
@@ -1075,6 +1083,14 @@ This example follows the same visit through one successful XCP-D run with the de
 $ADNI_WORK_DIR/
 └── Step05_postprocessing-XCP-D/
     └── 999_S_0001/
+        ├── .execution/Step05/
+        │   ├── output.json
+        │   ├── xcpd.json
+        │   ├── processed-pairs.json
+        │   ├── resources/
+        │   ├── results/
+        │   ├── derivatives/
+        │   └── work/
         ├── subject.json
         └── sessions/
             └── EPII801449T1I902451/

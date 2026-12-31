@@ -58,15 +58,15 @@ When every participant ZIP contains the optional clinical records from Step 6, `
 | Option | Input |
 |---|---|
 | `--final-qc` | A cohort-finalized `final_qc_master.tsv` with its companion `summary.json`, `final_included_runs.tsv` and scan links. By default Step 7 reads the master from `finalization.json`. |
-| `--tables` | Directory containing `DXSUM.csv` and `PTDEMOG.csv`. Step 7 checks `shared-clindata/` in the workspace first. |
-| `--st-absence` | Reviewed CSV of [confirmed slice-timing absences](#slice-timing-evidence). Step 7 checks `shared-review/confirmed-st-absence.csv` in the workspace first. |
+| `--tables` | Directory containing `DXSUM.csv` and `PTDEMOG.csv`. Step 7 checks `Step01_selection/1.clinical-data/` in the workspace first. |
+| `--st-absence` | Reviewed CSV of [confirmed slice-timing absences](#slice-timing-evidence). Step 7 checks `Step01_selection/1.clinical-data/confirmed-st-absence.csv` in the workspace first. |
 | `--source-qc` | Verified source QC directory when the study or archive lacks the required evidence. |
 | `--scan-links` | Audited scan links with age at acquisition. Use these when archived scan ages are missing. |
 | `--conversion-failures` | CSV of reviewed conversion exclusions to include in the eligibility audit. |
 
 ## Slice timing evidence
 
-Prepare `shared-review/confirmed-st-absence.csv` after checking the source images. Use one row per confirmed absence, with `ST_STATUS=confirmed_absent` and a traceable `EVIDENCE_REF`. A missing sidecar alone is insufficient. Use just the header if review confirms zero exclusions.
+Prepare `Step01_selection/1.clinical-data/confirmed-st-absence.csv` after checking the source images. Use one row per confirmed absence, with `ST_STATUS=confirmed_absent` and a traceable `EVIDENCE_REF`. A missing sidecar alone is insufficient. Use just the header if review confirms zero exclusions.
 
 ```csv
 IMAGE_ID,PTID,MRI_STUDY_DATE,ST_STATUS,EVIDENCE_REF
@@ -89,7 +89,7 @@ A documented `pass` clears the mismatch hold. A `fail` excludes the run. An inco
 
 ## Review a merged study
 
-Check `shared-metadata/archive-merge.json` in the merged cohort. Start Step 7 when `imaging_review` is `pending_review`. A `storage_only` result requires a new merge with complete imaging evidence before review. Step 7 checks the transferred raw inputs, IQMs, phase comparisons and original configuration IDs, then evaluates the merged cohort together.
+Check `archive-merge.json` in the merged cohort. Start Step 7 when `imaging_review` is `pending_review`. A `storage_only` result requires a new merge with complete imaging evidence before review. Step 7 checks the transferred raw inputs, IQMs, phase comparisons and original configuration IDs, then evaluates the merged cohort together.
 
 Clinical review uses the source QC and scan ages carried by the participant ZIPs. Supply a combined source QC registry (`--source-qc`) and reviewed scan links with age (`--scan-links`) when these records are missing. This also applies to earlier archives. Prepare the clinical tables and confirmed slice-timing decisions before packing them or supply them in the analysis workspace.
 

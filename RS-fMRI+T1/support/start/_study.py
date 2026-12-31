@@ -13,7 +13,7 @@ from typing import NamedTuple
 from ._error_log import StudyErrors
 from ._step_paths import (
     CURRENT, PREVIOUS_ROOTS, STEP_DEFAULTS, processing_path, register_processing, register_step, step_path,
-    study_folders,
+    selected_data, study_folders,
 )
 
 LAB = Path(__file__).resolve().parents[2]
@@ -56,7 +56,7 @@ def study_bids(study):
 
 
 def bids_state_dir(study, *, output=None):
-    """Keep the numbered layout's handoffs with the study metadata."""
+    """Locate historical handoffs for read-only compatibility."""
     metadata = study_folders(study).metadata
     if (any((study / name).is_dir() for name in STEP2_DIRS)
             or any((study / name / 'dataset_description.json').is_file() for name in STEP3_DIRS)
@@ -175,15 +175,27 @@ def run(cli, entry, *, args=None, stage=None):
     except (ValueError, KeyError, OSError, RuntimeError) as exc:
         cli.error(str(exc))
     action = getattr(args, 'action', None) or 'select'
-    args.errors = StudyErrors(args.study, stage or cli.prog, action)
+    destination = getattr(args, 'step_dir', None)
+    if action in ('nifti', 'convert'):
+        destination = getattr(args, 'nifti_dir' if action == 'nifti' else 'bids', None)
+    elif getattr(args, 'step', None):
+        try:
+            destination = step_path(args.study, args.step, destination)
+            if destination.name in ('03-imaging', '02-bids', 'metadata', 'shared-metadata'):
+                # A historical combined output has no single stage owner.
+                destination = None
+        except ValueError as exc:
+            cli.exit(1, f'Stopped: {exc}\n')
+    args.errors = StudyErrors(args.study, stage or cli.prog, action, destination=destination)
     failure = None
     try:
         entry(args)
     except Exception as exc:
         failure = exc
-        args.errors.add(f'{type(exc).__name__}: {exc}')
+        args.errors.add(f'{type(exc).__name__}: {exc}', subject=getattr(args, 'error_subject', ''))
     try:
-        args.errors.save()
+        if not getattr(args, 'dry_run', False):
+            args.errors.save()
     except Exception as exc:
         print(f'Error saving {args.errors.path}: {exc}', file=sys.stderr)
         if failure is None:
@@ -220,13 +232,18 @@ def step_folder(args):
 
 @contextmanager
 def processing_folder(args):
-    """Keep stage locks and transient files outside the participant output."""
+    """Lock only this participant’s private execution directory."""
     if getattr(args, 'dry_run', False):
         yield processing_path(args.study, args.step, args.step_dir)
         return
     target = register_processing(args.study, args.step, args.step_dir)
     with stage_folder(target.parent, target.name) as folder:
-        yield folder
+        try:
+            yield folder
+        except Exception:
+            if folder.parent.name == '.execution':
+                args.error_subject = folder.parents[1].name
+            raise
 
 
 def fixed_text(path, content):
@@ -267,7 +284,7 @@ def existing(path):
 
 def selection_receipt(study, override=None):
     from support.pipeline._shared import proof_files
-    path = existing(override or step_path(study, 'Step01') / 'images/07.run-manifest.json')
+    path = existing(override or selected_data(study) / '07.run-manifest.json')
     return path, proof_files(path)
 
 

@@ -93,7 +93,7 @@ def test_failed_worker_records_run_id_and_history_recovers(tmp_path):
     run_id = _runs.start(project)
     state = wait_run(study, run_id)
     assert state['status'] == 'failed'
-    workbook = load_workbook(study / 'metadata/pipeline_errors.xlsx', read_only=True)
+    workbook = load_workbook(study / 'Step03_❌fail/pipeline_errors.xlsx', read_only=True)
     assert run_id in [row[-1] for row in workbook['Errors'].iter_rows(min_row=2, values_only=True)]
 
     orphan = 'f' * 32
@@ -171,3 +171,19 @@ def test_stop_requested_before_command_launch(tmp_path, monkeypatch):
     assert record['status'] == 'cancelled' and record['returncode'] == 130
     assert not (study / _project.STEP3_DIR).exists()
     assert not (study / 'metadata/current.json').exists()
+
+
+def test_stage_history_and_legacy_history_coexist(tmp_path):
+    study, _ = make_study(tmp_path)
+    assert _runs.runs_folder(study) == study / 'Step03_BIDS_❌fail/runs'
+    ids = ('a' * 32, 'b' * 32)
+    for base, run_id in zip((study / 'metadata/runs', _runs.runs_folder(study)), ids):
+        folder = base / run_id
+        folder.mkdir(parents=True)
+        (folder / 'run.json').write_text(json.dumps(dict(id=run_id, status='succeeded', started=1,
+                                                        finished=2, message='Done', study=str(study),
+                                                        batch='', output='Step03_BIDS')))
+    assert {row['id'] for row in _runs.history(study)} == set(ids)
+    assert _runs.run_folder(study, ids[0]) == study / 'metadata/runs' / ids[0]
+    assert _runs.run_folder(study, ids[1]) == _runs.runs_folder(study) / ids[1]
+    assert not (study / 'shared-metadata').exists()

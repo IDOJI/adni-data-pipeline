@@ -11,7 +11,7 @@ import nibabel as nib
 from nibabel.processing import resample_from_to
 import numpy as np
 
-from support.start._step_paths import derivative_root, processing_path
+from support.start._step_paths import derivative_root, processing_path, processing_subject, processing_subjects
 from support.pipeline._shared import read, sha, snapshot, write
 
 
@@ -41,6 +41,13 @@ def _shared_anatomy(study, root, sub, ses, suffix, inputs):
 
 def _images(study, row, arm, inputs):
     """Match only images from the exact planned session and the Step 4B publication."""
+    if processing_subjects(study, 'Step04B'):
+        with processing_subject(row['ptid']):
+            return _participant_images(study, row, arm, inputs)
+    return _participant_images(study, row, arm, inputs)
+
+
+def _participant_images(study, row, arm, inputs):
     sub = 'sub-' + row['ptid'].replace('_', '')
     ses = 'ses-EPII' + row['epi_image_id'] + 'T1I' + row[arm]
     folder = processing_path(study, 'Step04B')

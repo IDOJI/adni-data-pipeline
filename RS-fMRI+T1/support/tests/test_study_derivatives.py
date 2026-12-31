@@ -8,7 +8,7 @@ import pytest
 
 from support.pipeline._xcpd_review import XcpdReview
 from support.start import _subject_outputs
-from support.start._step_paths import public_output, register_processing
+from support.start._step_paths import public_output
 from test_xcpd_integrated import cfg, p
 
 sha = p.sha
@@ -242,8 +242,14 @@ def test_no_empty_publication_or_partial_success(tmp_path, monkeypatch, status):
 
 @pytest.fixture
 def participant_study(tmp_path):
-    pre = register_processing(tmp_path, 'Step04B', tmp_path / 'Prepared visits')
-    post = register_processing(tmp_path, 'Step05', tmp_path / 'Denoised visits')
+    # A previously published multi-person study remains readable.
+    pre = tmp_path / 'shared-metadata/imaging/Step04B'
+    post = pre.with_name('Step05')
+    for folder, name in ((pre, 'Prepared visits'), (post, 'Denoised visits')):
+        p.save(folder / 'output.json', dict(step=folder.name, public_folder=name))
+    p.save(pre.parents[1] / 'step-folders.json', {'Step04B': 'Prepared visits', 'Step05': 'Denoised visits'})
+    for name in ('Prepared visits', 'Denoised visits'):
+        (tmp_path / name / '999_S_9999').mkdir(parents=True)
     app = XcpdReview()
     app.root = post
     app.config_id = 'synthetic'
@@ -373,7 +379,7 @@ def test_participant_output_rejects_crossed_subjects_and_sessions(participant_st
         wrong = dict(rows[0], **{field: value})
         with pytest.raises(ValueError, match='XCP-D participant or session mismatch'):
             _subject_outputs.postprocessing(post, app, [(pair, [wrong])], persist=True)
-    assert not public_output(post).exists()
+    assert not list(public_output(post).rglob('subject.json'))
 
 
 @pytest.mark.parametrize('step', ['Step04B', 'Step05'])

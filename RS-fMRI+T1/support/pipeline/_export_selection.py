@@ -101,11 +101,19 @@ def export_bids(folder, selected, archived, target, evidence, *, progress=None):
     if archived is None:
         from support.start._imaging import cohort_inputs
 
-        receipt, plans = cohort_inputs(folder)
-        roots = {Path(plan[role]['BIDS_ROOT']) for plan in plans for role in ('epi', 't1')}
+        from support.start._step_paths import processing_study, processing_subjects
+
+        scoped = processing_subjects(processing_study(folder), 'Step04B')
+        folders = [scoped[ptid] for ptid in sorted({ptid for ptid, _ in selected})] if scoped else [folder]
+        roots, records = set(), {}
+        for runtime in folders:
+            receipt, plans = cohort_inputs(runtime)
+            roots.update(Path(plan[role]['BIDS_ROOT']) for plan in plans for role in ('epi', 't1'))
+            for item in runs.load(receipt)['inputs'].values():
+                check(records.setdefault(item['path'], item['sha256']) == item['sha256'],
+                      'Different hashes for a shared BIDS input.')
         check(len(roots) == 1, 'BIDS export requires a single verified Step 3 dataset.')
         root, = roots
-        records = {item['path']: item['sha256'] for item in runs.load(receipt)['inputs'].values()}
     else:
         root = folder.parent / 'bids'
         records = {str(folder.parent / rel): value for rel, value in archived.items()

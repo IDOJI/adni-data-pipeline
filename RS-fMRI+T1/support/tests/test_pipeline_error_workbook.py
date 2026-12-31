@@ -8,17 +8,18 @@ import pytest
 from test_study_commands import cli, postprocessing
 
 
-def test_cli_appends_failures_from_two_stages_to_one_workbook(tmp_path):
+def test_cli_writes_failures_to_each_stage_workbook(tmp_path):
     cli('🔴01-selection/code/01_00_select_scans.py', tmp_path, success=False)
     cli('🔴04-preprocessing-fMRIPrep/b-preprocessing/code/03_00_preprocess.py', tmp_path, success=False)
-    sheet = load_workbook(tmp_path / 'shared-metadata/pipeline_errors.xlsx')['Errors']
-    headers, *rows = sheet.values
-    errors = [dict(zip(headers, row)) for row in rows]
+    sheets = [load_workbook(tmp_path / name / 'pipeline_errors.xlsx')['Errors'] for name in
+              ('Step01_selection_❌fail', 'Step04B_preprocessing-fMRIPrep_❌fail')]
+    errors = [dict(zip(*(list(sheet.values)))) for sheet in sheets]
     assert [(r['Stage'], r['Status']) for r in errors] == [('01-selection', 'Error'), ('04b-preprocessing', 'Error')]
     assert 'MRIQC.csv' in errors[0]['Reason']
-    assert 'Choose a Step 3 BIDS directory with --bids or an existing receipt with --binding.' in errors[1]['Reason']
+    assert errors[1]['Reason'].startswith('ValueError: ')
     assert errors[0]['Run ID'] != errors[1]['Run ID']
-    assert sheet.freeze_panes == 'A2' and sheet.auto_filter.ref == 'A1:K3'
+    assert all(sheet.freeze_panes == 'A2' and sheet.auto_filter.ref == 'A1:K2' for sheet in sheets)
+
 
 
 def test_concurrent_appends_and_failed_write_preserve_workbook(tmp_path, monkeypatch):
@@ -63,4 +64,6 @@ def test_xcpd_failure_and_skip_include_image_ids_and_evidence(tmp_path, postproc
     sheet = load_workbook(errors.path)['Errors']
     assert [(sheet[f'D{i}'].value, sheet[f'F{i}'].value) for i in (2, 3)] == [
         ('Error', '200'), ('Skipped', '201')]
+    files = list((errors.path.parent / '999_S_9999').glob('*.json'))
+    assert len(files) == 1 and '"participant": "999_S_9999"' in files[0].read_text()
     assert 'validation detail' in sheet['I2'].value and sheet['J2'].value.endswith('200/output_validation.json')

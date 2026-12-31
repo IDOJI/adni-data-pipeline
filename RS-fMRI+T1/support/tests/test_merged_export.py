@@ -12,7 +12,7 @@ from test_study_commands import cli, make_existing_original, study_inputs, mayo_
 from test_study_archive import archive, put
 from support.pipeline._shared import read, sha, write
 from support.start._study import STEP2_DIR, STEP3_DIR
-from support.start._step_paths import register_processing, register_step, step_path, study_folders
+from support.start._step_paths import processing_subject, register_processing, register_step, selected_data, step_path, study_folders
 from support.start import _subject_outputs
 from support.pipeline._xcpd_review import XcpdReview
 
@@ -41,8 +41,9 @@ def make_batch(tmp, iid, *, separate=False):
     receipt = study / 'Step04A_preparation/binding/07.binding-receipt.json'
     plan, = json.loads((receipt.parent / '05.execution-plans.json').read_text())
     if separate:
-        imaging = register_processing(study, 'Step04B', study / 'Preprocessed scans')
-        post = register_processing(study, 'Step05', study / 'Denoised scans')
+        with processing_subject(plan['ptid']):
+            imaging = register_processing(study, 'Step04B', study / 'Preprocessed scans')
+            post = register_processing(study, 'Step05', study / 'Denoised scans')
     else:
         imaging = study / '03-imaging'
     put(imaging / 'cohort.json', dict(receipt=str(receipt), sha256=sha(receipt), epi_keys=[plan['epi_key']]))
@@ -93,7 +94,7 @@ def review_cohort(dest, ids, *, archived=False):
         '200': 'include', '201': 'exclude', '202': 'include'}
     assert export(dest).returncode != 0 and not (step_path(dest, 'Step08') / 'analysis').exists()
     if archived:
-        assert not (dest / 'shared-clindata').exists() and not (dest / 'shared-review').exists()
+        assert not study_folders(dest).tables.exists() and not study_folders(dest).review.exists()
     else:
         clinical_sources(dest)
     cli(QC, dest, 'clinical')
@@ -112,7 +113,7 @@ def test_merged_export_is_limited_to_eligible_runs(tmp_path, workspace):
             # A stale conversion must not become the source for a relocated dataset.
             (study / 'nifti_from_dicom/999_S_9999/EPI').mkdir(parents=True)
             if iid == '200':
-                record = study / 'Step01_selection/images/07.run-manifest.json'
+                record = selected_data(study) / '07.run-manifest.json'
                 saved = record.read_bytes()
                 record.write_bytes(saved + b' ')
                 assert 'changed' in archive('pack', study, '--output', target, fail=True)
@@ -172,8 +173,13 @@ def test_merged_export_is_limited_to_eligible_runs(tmp_path, workspace):
     assert 'EPII200T1I100' in fc.parts and sha(fc) == hashes['200']
     assert {p.name for p in (out / 'analysis').glob('*/tsv/*/*') if p.is_dir()} == {'EPII200T1I100'}
     assert 'already_exported' in export(dest).stdout
+    for directory, step in [(cohort / 'archive-records', 'Step06'), (step_path(dest, 'Step07'), 'Step07'),
+                            (out, 'Step08')]:
+        record = json.loads((directory / '999_S_9999/subject.json').read_text())
+        assert record['subject'] == '999_S_9999' and record['step'] == step
+    assert not (dest / 'shared-metadata').exists() and not (cohort / 'shared-metadata').exists()
     verify_bids_subset(dest, cohort / 'bids')
-    dx = (cohort / 'archived-clinical' if workspace else dest / 'shared-clindata') / 'DXSUM.csv'
+    dx = (cohort / 'archived-clinical' if workspace else study_folders(dest).tables) / 'DXSUM.csv'
     dx.write_text(dx.read_text() + '\n')
     assert export(dest).returncode != 0 and sha(fc) == hashes['200']
     assert export(dest, '--format', 'bids').returncode != 0
@@ -259,9 +265,9 @@ def test_documented_skips_do_not_hide_reviewable_participants(tmp_path):
     archive('verify', backups)
     merged = tmp_path / 'new-study'
     archive('merge', second, first, '--output', merged)
-    receipt = json.loads((merged / 'shared-metadata/archive-merge.json').read_text())
+    receipt = json.loads((merged / 'archive-merge.json').read_text())
     assert receipt['participants'] == 2 and receipt['imaging_review'] == 'pending_review'
-    assert len(read(merged / 'shared-metadata/bids_session_mapping.tsv')) == 2
+    assert len(read(merged / 'bids_session_mapping.tsv')) == 2
     review = json.loads((merged / '03-imaging/merged-review.json').read_text())
     assert list(review['pairs']) == ['results/999_S_9999/EPII200T1I100']
     assert set(json.loads((merged / 'bids/adni_verification.json').read_text())['sources']) == {'200', '205'}
@@ -308,3 +314,42 @@ def test_zip_rejects_a_rewritten_processing_profile_or_completion_record(tmp_pat
         output = tmp_path / fault
         archive('merge', path, '--output', output, fail=True)
         assert not output.exists()
+
+
+def test_independent_pack_and_direct_review_after_output_removal(tmp_path):
+    from importlib import import_module
+    from support.start._step_paths import processing_path
+    from support.workflow._archive_review import subject_review
+
+    study, original = make_batch(tmp_path, '200', separate=True)
+    # A neighboring subject without a valid mapping or imaging record is irrelevant to the selection.
+    put(study / STEP3_DIR / 'sub-999S9998/sub-999S9998_mapping.json', {'invalid': True})
+    other = step_path(study, 'Step04B') / '999_S_9998/.execution/Step04B'
+    put(other / 'output.json', dict(step='Step04B', public_folder='Preprocessed scans', subject='999_S_9998'))
+    put(other / 'cohort.json', {'invalid': True})
+    archive('pack', study, '--subject', '999_S_9999', '--output', tmp_path / 'selected')
+    archive('verify', tmp_path / 'selected/999_S_9999.zip')
+    with ZipFile(tmp_path / 'selected/999_S_9999.zip') as package:
+        assert all(b'999_S_9998' not in package.read(name) for name in package.namelist())
+    shutil.rmtree(other.parents[1])
+    shutil.rmtree(study / STEP3_DIR / 'sub-999S9998')
+    review = register_step(study, 'Step07')
+    app, identities, phases = subject_review(study, review_dir=review)
+    pair, = identities
+    assert identities[pair] == ('sub-999S9999', 'ses-EPII200T1I100')
+    assert phases and app.sources[pair] == app.config_id
+    assert app.stage_dir(pair).is_relative_to(review)
+    tables = import_module('🔴08-export.code._05_01_analysis_tables')
+    _, sources, _, _ = tables.cohort_sources(processing_path(study, 'Step04B'))
+    assert sources == app.sources
+    original_post = processing_path(study, 'Step05')
+    stage = XcpdReview.completed_study(original_post / 'xcpd.json').stage_dir(pair)
+    entry, = json.loads((stage / 'archive_ready.json').read_text())['runs']
+    allowed = {tables.s10.key(entry): dict(entry, final_qc_status='include', config_id=app.config_id)}
+    dest = tmp_path / 'export'
+    tables.pair_export(pair.resolve(), app.config_id, dest, 'tsv', eligible=allowed,
+                       approval=dict(review=app.config_id, runs=[tables.s10.run_key(entry)]),
+                       post=stage.parents[1])
+    fc, = dest.rglob('fc.tsv')
+    assert sha(fc) == original
+    assert not (study / 'shared-metadata').exists()

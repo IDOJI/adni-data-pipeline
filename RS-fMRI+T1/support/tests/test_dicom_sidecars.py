@@ -24,7 +24,8 @@ def step2_command(tmp_path):
     files = [stage / '02_00_convert_dicom.py', stage / '_02_03_convert_dicom.py',
              Path('support/start/_console.py'), Path('support/start/_events.py'),
              Path('support/start/_study.py'), Path('support/start/_step_paths.py'), Path('support/start/_error_log.py'),
-             Path('support/pipeline/_scan_contract.py'), Path('support/pipeline/_shared.py')]
+             Path('support/pipeline/_scan_contract.py'), Path('support/pipeline/_shared.py'),
+             Path('support/pipeline/_participant_metadata.py')]
     for path in files:
         target = workspace / path
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -108,7 +109,10 @@ def test_step2_preserves_sidecar_and_provenance(tmp_path, modality, payload):
     assert row['CONVERTED_JSON_SHA256'] == sha(tmp_path / '1.2.100.json')
     assert row['NIFTI_SHA256'] == sha(output / row['original_nifti'])
     assert {str(p.relative_to(output)) for p in output.rglob('*') if p.is_file()} == {
-        'conversion-audit.tsv', stem + '.nii.gz', stem + '.json'}
+        'conversion-audit.tsv', '999_S_9999/subject.json', stem + '.nii.gz', stem + '.json'}
+    record = json.loads((output / '999_S_9999/subject.json').read_text())
+    assert record['subject'] == '999_S_9999' and record['step'] == 'Step02'
+    assert record['files_sha256'][stem.split('/', 1)[1] + '.json'] == row['CONVERTED_JSON_SHA256']
     source = dict(image_id='100', source_dir=str(dicom.parent), series_uid='1.2.100',
                   options=json.loads(row['options']),
                   instances=[dict(file=dicom.name, sop_instance_uid='1.2.100.1', sha256=sha(dicom))])

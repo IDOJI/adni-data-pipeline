@@ -112,7 +112,7 @@ def test_step9_checks_export_before_registering_output(tmp_path):
     from support.start._step_paths import register_step, step_path
 
     export = register_step(tmp_path, 'Step08', tmp_path / 'Exported scans')
-    export.mkdir()
+    export.mkdir(exist_ok=True)
     output = tmp_path / 'Custom harmonization'
     master = tmp_path / 'final_qc_master.tsv'
     write(master, [dict(config_id='review-id')])

@@ -4,11 +4,21 @@ import re
 from pathlib import Path
 import json
 
-from support.start._step_paths import processing_path, step_path, study_folders
+from support.start._step_paths import merge_receipt, processing_path, processing_subjects, selected_data, step_path, study_folders
 from support.pipeline._shared import proof_files, read_json, sha
 from support.pipeline import _scan_contract as _selection_identity
 image_id = _selection_identity.image_id
 scan_date = _selection_identity.scan_date
+
+
+def merge_mapping(study):
+    """Read the session map from the owning cohort or selection, including earlier studies."""
+    receipt = merge_receipt(study)
+    if receipt.is_file():
+        return receipt.with_name('bids_session_mapping.tsv')
+    current = selected_data(study) / 'bids_session_mapping.tsv'
+    legacy = study_folders(study).metadata / 'bids_session_mapping.tsv'
+    return legacy if not current.exists() and legacy.is_file() else current
 
 
 def study_selection(study):
@@ -22,7 +32,7 @@ def study_selection(study):
         if read_json(receipt).get('version') != VERSION:
             bound = proof_files(receipt)
             return Path(bound['inputs']['pairing_receipt']['path'])
-    return step_path(study, 'Step01') / 'images/07.run-manifest.json'
+    return selected_data(study) / '07.run-manifest.json'
 
 
 def study_quality(study):
@@ -31,13 +41,35 @@ def study_quality(study):
         proof = proof_files(receipt)
         if 'verification' in proof['inputs']:
             return Path(proof['outputs']['quality_receipt']['path']).parent
-    return step_path(study, 'Step01') / 'source-qc'
+    folder = selected_data(study) / 'source-qc'
+    return folder if folder.is_dir() else step_path(study, 'Step01') / 'source-qc'
 
 
 def session_index(study, sessions):
-    if (not (study_folders(study).metadata / 'bids_session_mapping.tsv').exists()
+    sessions = {s.removeprefix('ses-') for s in sessions}
+    if (not merge_mapping(study).exists()
             and not any(s.removeprefix('ses-').startswith('EPII') for s in sessions)):
         return None  # Historical analysis archives can be read independently.
+    records = processing_subjects(study, 'Step04B')
+    if len(records) > 1:
+        from support.start._imaging import cohort_inputs
+
+        index = {}
+        for folder in records.values():
+            if not any((folder / 'results' / folder.parents[1].name / session / 'pair_metadata.json').is_file()
+                       for session in sessions):
+                continue
+            if not (folder / 'cohort.json').is_file():
+                continue
+            _, plans = cohort_inputs(folder)
+            for plan in plans:
+                key = 'sub-' + plan['subject'], 'ses-' + plan['session']
+                if key in index:
+                    raise ValueError('Duplicate participant session.')
+                index[key] = dict(subject_id=plan['ptid'], epi_image_id='I' + plan['epi_image_id'],
+                                  t1_image_id='I' + plan['t1_image_id'], epi_date=plan['date'],
+                                  t1_date=plan['t1_date'])
+        return index
     cohort = processing_path(study, 'Step04B') / 'cohort.json'
     if cohort.is_file():
         from support.pipeline._preprocessing_inputs import VERSION

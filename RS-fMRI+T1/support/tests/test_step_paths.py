@@ -11,7 +11,7 @@ import pytest
 
 from support.start._step_paths import (
     STEP_DEFAULTS, check_conversion_output, derivative_root, imaging_path, merged_study, processing_path,
-    processing_study, public_output, register_step, reserve_step, step_path,
+    processing_study, processing_subject, processing_subjects, public_output, register_step, reserve_step, step_path,
 )
 from support.start._study import LAB, processing_folder, step_folder
 
@@ -41,62 +41,54 @@ def test_dry_run_does_not_create_the_folder_or_select_it(tmp_path):
         assert not list(tmp_path.iterdir())
 
 
-@pytest.mark.parametrize('metadata', ['metadata', 'shared-metadata'])
-def test_imaging_state_is_separate_from_participant_outputs(tmp_path, metadata):
-    (tmp_path / metadata).mkdir()
+def test_imaging_state_is_owned_by_each_participant(tmp_path):
+    import shutil
     for step in ('Step04B', 'Step05'):
         output = tmp_path / f'Visit one {step}'
         args = SimpleNamespace(study=tmp_path, step=step, step_dir=output)
-        state = tmp_path / metadata / 'imaging' / step
-        with processing_folder(args) as folder:
-            assert folder == state and (state / '.running.lock').is_file()
-            assert processing_study(folder) == tmp_path
-            assert public_output(folder) == step_path(tmp_path, step) == output
-            assert json.loads((state / 'output.json').read_text()) == {'step': step, 'public_folder': output.name}
-            with pytest.raises(ValueError, match='Another command'):
-                with processing_folder(args):
-                    pass
-            (output / '999_S_9999').mkdir(parents=True)
-            (state / 'cohort.json').write_text('{}')
-        args.step_dir = None
-        for args.dry_run in (True, False):
-            with processing_folder(args) as folder:
-                assert folder == processing_path(tmp_path, step) == state
-                assert (state / 'cohort.json').read_text() == '{}'
-        assert [p.name for p in output.iterdir()] == ['999_S_9999']
-    assert imaging_path(tmp_path) == tmp_path / metadata / 'imaging/Step04B'
+        for ptid in ('999_S_9999', '998_S_8888'):
+            with processing_subject(ptid), processing_folder(args) as folder:
+                assert folder == output / ptid / '.execution' / step
+                assert processing_study(folder) == tmp_path
+                assert public_output(folder) == step_path(tmp_path, step) == output
+                assert processing_path(tmp_path, step) == folder
+                with pytest.raises(ValueError, match='Another command'):
+                    with processing_folder(args):
+                        pass
+                (folder / 'cohort.json').write_text('{}')
+        assert set(processing_subjects(tmp_path, step)) == {'999_S_9999', '998_S_8888'}
+        shutil.rmtree(output / ptid)
+        with processing_subject(ptid), processing_folder(args) as folder:
+            assert not (folder / 'cohort.json').exists()
+        assert (output / '999_S_9999' / '.execution' / step / 'cohort.json').is_file()
+        shutil.rmtree(output)
+        assert step_path(tmp_path, step) == tmp_path / STEP_DEFAULTS[step]
+    assert not list(tmp_path.iterdir())
 
 
-@pytest.mark.parametrize('conflict', ['unregistered', 'redirected', 'mixed', 'changed', 'missing'])
+@pytest.mark.parametrize('conflict', ['redirected', 'mixed', 'changed', 'missing'])
 def test_imaging_state_conflicts_stop_before_reuse(tmp_path, conflict):
-    args = SimpleNamespace(study=tmp_path, step='Step04B', step_dir=tmp_path / 'Prepared scans')
-    if conflict == 'unregistered':
-        state = tmp_path / 'shared-metadata/imaging/Step04B'
-        state.mkdir(parents=True)
-        (state / 'output.json').write_text(json.dumps({'step': args.step, 'public_folder': args.step_dir.name}))
-    elif conflict == 'redirected':
-        metadata = tmp_path / 'shared-metadata'
-        metadata.mkdir()
-        (metadata / 'imaging').symlink_to(tmp_path, target_is_directory=True)
-    else:
+    args = SimpleNamespace(study=tmp_path, step='Step04B', step_dir=tmp_path / 'Prepared')
+    with processing_subject('999_S_9999'):
         with processing_folder(args) as state:
-            if conflict == 'mixed':
-                args.step_dir.mkdir()
-                (args.step_dir / 'cohort.json').write_text('{}')
-            elif conflict == 'changed':
-                (state / 'output.json').write_text('{}')
-            else:
-                (state / 'output.json').rename(state / 'saved.json')
-    with pytest.raises(ValueError):
-        with processing_folder(args):
-            pass
-    assert not (args.step_dir / '.running.lock').exists()
+            marker = state / 'output.json'
+        if conflict == 'mixed':
+            (args.step_dir / 'artifact').touch()
+        elif conflict == 'changed':
+            marker.write_text('{}')
+        else:
+            marker.unlink()
+            if conflict == 'redirected':
+                marker.symlink_to(tmp_path / 'other')
+        with pytest.raises(ValueError):
+            with processing_folder(args):
+                pass
 
 
 def test_imaging_retries_keep_existing_numbered_and_legacy_studies(tmp_path):
     for step, name, receipt in [('Step04B', 'Earlier scans', 'cohort.json'), ('Step05', 'Old XCP-D', 'xcpd.json')]:
         old = register_step(tmp_path, step, tmp_path / name)
-        old.mkdir()
+        old.mkdir(exist_ok=True)
         (old / receipt).write_text('{}')
         with processing_folder(SimpleNamespace(study=tmp_path, step=step, step_dir=None)) as folder:
             assert folder == old == public_output(folder)
@@ -122,7 +114,7 @@ def test_run_history_alone_does_not_redirect_a_new_study(tmp_path):
     history = tmp_path / 'metadata/runs'
     history.mkdir(parents=True)
     register_step(tmp_path, 'Step01')
-    assert (tmp_path / 'shared-metadata/step-folders.json').is_file()
+    assert (tmp_path / STEP_DEFAULTS['Step01'] / '.stage.json').is_file()
     assert not (history.parent / 'step-folders.json').exists()
     (history.parent / 'current.json').touch()
     with pytest.raises(ValueError, match='Mixed study layouts'):
@@ -159,9 +151,11 @@ def test_overlapping_or_redirected_output_is_not_adopted(tmp_path):
     target = register_step(tmp_path, 'Step04B', tmp_path / 'Prep one')
     with pytest.raises(ValueError, match='another step'):
         register_step(tmp_path, 'Step05', tmp_path / 'prep one')
+    (target / ".stage.json").unlink()
+    target.rmdir()
     target.symlink_to(prior, target_is_directory=True)
     with pytest.raises(ValueError, match='redirected'):
-        step_path(tmp_path, 'Step04B')
+        step_path(tmp_path, 'Step04B', target)
     assert file.read_bytes() == b'private'
 
 
@@ -174,7 +168,7 @@ def test_conversion_avoids_other_steps_and_inputs(tmp_path, step, other):
             check_conversion_output(tmp_path, step, target)
     for name in (step, 'Other scans'):
         check_conversion_output(tmp_path, step, tmp_path / name)
-    assert not reserved.exists()
+    assert (reserved / '.stage.json').is_file()
 
 
 def test_setup_record_cannot_point_outside_study(tmp_path):
@@ -252,7 +246,7 @@ def test_readme_handoff_uses_custom_selection_and_preparation_paths(tmp_path, sc
         subprocess.run(['sh', '-ec', command], cwd=tmp_path, check=True)
         assert (study / custom).is_dir() and not (study / default).exists()
     metadata = study / ('metadata' if earlier else 'shared-metadata')
-    assert (metadata / 'bids_session_mapping.tsv').is_file()
+    assert (study / 'Chosen scans/2.selected-data/bids_session_mapping.tsv').is_file()
     assert not (metadata / 'current.json').exists()
     assert not (study / ('shared-metadata' if earlier else 'metadata')).exists()
     receipt = study / 'Ready pairs/binding/07.binding-receipt.json'
@@ -260,6 +254,6 @@ def test_readme_handoff_uses_custom_selection_and_preparation_paths(tmp_path, sc
     mapping = study / 'BIDS copy/sub-999S9999/sub-999S9999_mapping.json'
     assert any(item['path'] == str(mapping) for item in json.loads(receipt.read_text())['inputs'].values())
     selection = json.loads(receipt.read_text())['inputs']['pairing_receipt']['path']
-    assert Path(selection) == study / 'Chosen scans/images/07.run-manifest.json'
+    assert Path(selection) == study / 'Chosen scans/2.selected-data/07.run-manifest.json'
     assert not (receipt.parent / 'records').exists()
     assert not (study / 'BIDS copy/adni_verification.json').exists()

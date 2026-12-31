@@ -1,4 +1,5 @@
 """Data formats shared by selection records, acquisition files and BIDS evidence."""
+from contextlib import contextmanager
 from datetime import date, datetime
 from pathlib import Path
 import gzip
@@ -7,8 +8,9 @@ import json
 import zlib
 import math
 import re
+import shutil
 
-from support.pipeline._shared import read, read_json, sha, true, write
+from support.pipeline._shared import new_output, read, read_json, sha, true, write
 
 VERSION = 'image_pair_selection_v4'
 MAPPING_FIELDS = ('subject_id', 'bids_subject_id', 'bids_session_id', 'epi_image_id', 't1_image_id',
@@ -27,6 +29,66 @@ AUDIT_FIELDS = ['IMAGE_ID', 'PTID', 'MRI_STUDY_DATE', 'MODALITY', 'DOWNLOAD_TIER
 
 class HeldSeries(ValueError):
     """An individual acquisition needs review before it can be published."""
+
+
+def check_failure_folder(target, inputs):
+    """Accept the stage's own history and run logs when its output is rebuilt."""
+    if target.is_symlink() or (target.exists() and not target.is_dir()):
+        raise ValueError(f'Redirected failure report folder: {target}')
+    if not target.exists():
+        new_output(target, inputs)
+        return
+    for item in inputs:
+        root = Path(item).resolve()
+        if target.is_relative_to(root) or root.is_relative_to(target):
+            raise ValueError('Output and input paths must be disjoint')
+    report = target / 'failed_scans.xlsx'
+    if report.is_symlink() or (report.exists() and not report.is_file()):
+        raise ValueError(f'Invalid failure report: {report}')
+
+
+def _report_rows(path):
+    from openpyxl import load_workbook
+    workbook = load_workbook(path, read_only=True)
+    try:
+        return list(workbook.active.values)
+    finally:
+        workbook.close()
+
+
+@contextmanager
+def publish_failure_report(staged, target):
+    """Keep previous reports and roll back only the current report on interruption."""
+    if not target.exists():
+        try:
+            staged.rename(target)
+            yield
+        except BaseException:
+            if not staged.exists():
+                target.rename(staged)
+            raise
+        return
+    report = target / 'failed_scans.xlsx'
+    new = staged / report.name
+    backup = None
+    if report.exists():
+        if _report_rows(report) == _report_rows(new):
+            yield
+            return
+        backup = target / f'failed_scans-{sha(report)}.xlsx'
+        if backup.is_symlink() or (backup.exists() and sha(backup) != sha(report)):
+            raise ValueError(f'Conflicting prior failure report: {backup}')
+        if not backup.exists():
+            shutil.copyfile(report, backup)
+    try:
+        new.replace(report)
+        yield
+    except BaseException:
+        if not new.exists():
+            report.rename(new)
+            if backup:
+                shutil.copyfile(backup, report)
+        raise
 
 
 def save(path, value):
@@ -155,14 +217,33 @@ def read_step2_audit(root):
     return rows
 
 
+def participant_audits(root):
+    """A copied participant folder includes its own scan inventory and conversion evidence."""
+    from support.pipeline._participant_metadata import SUBJECT, read_subject
+    folders = sorted(p for p in root.glob('*') if PARTICIPANT.fullmatch(p.name))
+    if not any((p / SUBJECT).exists() or (p / SUBJECT).is_symlink() for p in folders):
+        return []
+    rows = []
+    for folder in folders:
+        record = read_subject(folder, 'Step02', folder.name)
+        for row in record['scans']:
+            if row['PTID'] != folder.name or row['selection_sha256'] != record['selection_sha256']:
+                raise ValueError(f'Step 2 scan belongs to another participant: {folder.name}')
+            rows.append(row)
+    return rows
+
+
 def step2_records(root, *, allow_partial=False):
     """Return verified acquisition records, or defer to the older layout or standalone files."""
     path = root / STEP2_AUDIT
-    if not path.exists() and not path.is_symlink():
+    if path.exists() or path.is_symlink():
+        rows = read_step2_audit(root)
+    else:
+        rows = participant_audits(root)
+    if not rows:
         return None, None
     if (root / EVIDENCE).exists() or (root / EVIDENCE).is_symlink():
         raise ValueError('Conflicting Step 2 conversion records.')
-    rows = read_step2_audit(root)
     selections = {(r['selection'], r['selection_sha256']) for r in rows}
     if len(selections) != 1:
         raise ValueError('Conflicting Step 2 selection receipts.')

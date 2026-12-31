@@ -111,7 +111,7 @@ def test_failure_and_excel_share_run_id(study, stream, monkeypatch, with_fd):
                             capture_output=True, text=True, timeout=15)
     assert result.returncode == 1 and 'Expected a JSON object' in result.stderr
     assert not (study / 'Step03_BIDS').exists()
-    workbook = load_workbook(study / 'shared-metadata/pipeline_errors.xlsx')
+    workbook = load_workbook(study / 'Step03_BIDS_❌fail/pipeline_errors.xlsx')
     run_id = workbook['Errors']['K2'].value
     if with_fd:
         assert records(stream)[-1]['kind'] == 'error'
@@ -158,7 +158,7 @@ def test_cancel_boundary(study, stream, cancel_pipe, monkeypatch, phase):
         assert 'publish' not in [e['kind'] for e in records(stream)]
         assert study_bids(study) is None
         assert not (study / 'Step03_BIDS').exists()
-        assert not (study / 'shared-metadata/pipeline_errors.xlsx').exists()
+        assert not (study / 'Step03_BIDS_❌fail/pipeline_errors.xlsx').exists()
     else:
         cli.main()
         assert records(stream)[-1]['kind'] == 'verified'
@@ -216,3 +216,22 @@ def test_tty_with_optional_rich(study, monkeypatch, capsys, rich_available):
         assert 'Copied 3 acquisitions' not in output
     else:
         assert output.startswith('Copied 3 acquisitions')
+
+
+def test_doctor_creates_stage_local_input_directories(tmp_path, monkeypatch):
+    from importlib.util import module_from_spec, spec_from_file_location
+    from pathlib import Path
+    from unittest.mock import patch
+
+    source = Path(__file__).resolve().parents[1] / 'workflow/00_03_inspect_pipeline.py'
+    spec = spec_from_file_location('test_installation_doctor', source)
+    module = module_from_spec(spec)
+    spec.loader.exec_module(module)
+    study = tmp_path / 'new study'
+    monkeypatch.setattr(module, 'doctor', lambda: {'repository_commit': 'a' * 40})
+    with patch.object(sys, 'argv', ['doctor', 'doctor', '--study', str(study)]):
+        module.main()
+    assert (study / 'Step00_installation' / ('doctor-' + 'a' * 40 + '.json')).is_file()
+    assert (study / 'Step01_selection/1.clinical-data').is_dir()
+    assert (study / 'Step01_selection/3.downloaded-dcm').is_dir()
+    assert not any((study / name).exists() for name in ('shared-metadata', 'shared-clindata', 'shared-review'))

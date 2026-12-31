@@ -46,10 +46,11 @@ def record_source(pair, sources, path, expected=None):
     return path
 
 
-def verify_hashes(root, hashes):
+def verify_hashes(root, hashes, *, post=None):
     for name, digest in hashes.items():
-        path = root / name
-        require(path.resolve().is_relative_to(root) and sha(path) == digest, f"File changed: {path}")
+        base = post if post is not None and name.startswith('s10/') else root
+        path = base / name
+        require(path.resolve().is_relative_to(base) and sha(path) == digest, f"File changed: {path}")
 
 
 def volume_tables(validation, confounds, motion, censor, design):
@@ -130,11 +131,11 @@ def completed_attempt(pair, stage, row, entry, evidence, sources):
     old = Path(entry["xcpd_attempt"])
     run_id = s10.run_key(row)
     attempt = stage / "runs" / run_id / old.name
-    relative = attempt.relative_to(pair)
+    relative = attempt.relative_to(stage.parents[1])
     require(re.fullmatch(r"attempt-[0-9]+", old.name) and old.parts[-5:] == relative.parts,
             "Completed XCP-D attempt identity differs")
     execution, validation, result = [
-        s10.load(record_source(pair, sources, attempt / name, evidence[(relative / name).as_posix()]))
+        s10.load(record_source(stage.parents[1], sources, attempt / name, evidence[(relative / name).as_posix()]))
         for name in ("execution.json", "output_validation.json", "output_manifest.json")
     ]
     require(execution["status"] == validation["xcpd_status"] == entry["xcpd_status"] == "success"
@@ -147,7 +148,7 @@ def completed_attempt(pair, stage, row, entry, evidence, sources):
 
     def product(item):
         path = s10.file_for(derivatives, row, item) if isinstance(item, str) else item
-        return record_source(pair, sources, path, result[path.relative_to(derivatives).as_posix()])
+        return record_source(stage.parents[1], sources, path, result[path.relative_to(derivatives).as_posix()])
 
     return run_id, validation, derivatives, product
 
@@ -220,20 +221,20 @@ def write_atlas(output, common, tables, fc_path, file_format):
                         directory, matrix, output / "analysis.rds"], check=True)
 
 
-def approved_attempts(pair, config_id, eligible, review_id, sources):
+def approved_attempts(pair, config_id, eligible, review_id, sources, *, post=None):
     """Check every selected processing attempt before exporting tables or source images."""
-    stage = pair / "s10" / config_id
+    stage = (post or pair) / "s10" / config_id
     metadata = s10.load(record_source(pair, sources, pair / "pair_metadata.json"))
-    config = s10.load(record_source(pair, sources, stage / "configuration.json"))
+    config = s10.load(record_source(stage.parents[1], sources, stage / "configuration.json"))
     require(config["_config_id"] == config_id == config["run_id"] + "-" + s10.digest(
         {k: v for k, v in config.items() if k != "_config_id"})[:12], "XCP-D configuration identity differs")
-    provenance = s10.load(record_source(pair, sources, stage / "provenance.json"))
-    ready = s10.load(record_source(pair, sources, stage / "archive_ready.json"))
+    provenance = s10.load(record_source(stage.parents[1], sources, stage / "provenance.json"))
+    ready = s10.load(record_source(stage.parents[1], sources, stage / "archive_ready.json"))
     require(ready["status"] == "postprocessing_complete_final_QC_pending" and ready["config_id"] == config_id
             and ready["subject"] == metadata["subject"], "Invalid XCP-D completion receipt")
     evidence = ready["evidence"]
     pre_qc = stage / "pre_qc.json"
-    pre = s10.load(record_source(pair, sources, pre_qc, evidence[pre_qc.relative_to(pair).as_posix()]))
+    pre = s10.load(record_source(stage.parents[1], sources, pre_qc, evidence[pre_qc.relative_to(stage.parents[1]).as_posix()]))
     s10.unique(pre["rows"], "pre-XCP-D QC")
     s10.unique(ready["runs"], "completed XCP-D runs")
     rows = {s10.key(row): row for row in pre["rows"]}
@@ -255,7 +256,7 @@ def approved_attempts(pair, config_id, eligible, review_id, sources):
         yield config, provenance, row, entry, decision, result
 
 
-def pair_export(pair, config_id, output, file_format, *, eligible, approval):
+def pair_export(pair, config_id, output, file_format, *, eligible, approval, post=None):
     """Stage a pair in one directory and verify provenance before publication."""
     require(eligible and approval and sorted(s10.run_key(row) for row in eligible.values()) == approval["runs"],
             "Export requires finalized, eligible runs.")
@@ -265,7 +266,7 @@ def pair_export(pair, config_id, output, file_format, *, eligible, approval):
         require((artifact["schema"], artifact["config_id"], artifact["format"]) == (SCHEMA, config_id, file_format),
                 f"Existing export has different settings: {output}")
         require(artifact.get("approval") == approval, "Export predates or differs from this QC decision.")
-        verify_hashes(pair, artifact["sources_sha256"])
+        verify_hashes(pair, artifact["sources_sha256"], post=post)
         actual = {p.relative_to(output).as_posix() for p in output.rglob("*") if p.is_file()}
         require(actual == {"manifest.json", *artifact["outputs_sha256"]}, "Unexpected files in existing export.")
         verify_hashes(output, artifact["outputs_sha256"])
@@ -276,7 +277,7 @@ def pair_export(pair, config_id, output, file_format, *, eligible, approval):
         bundle = Path(temporary) / "pair"
         bundle.mkdir(mode=0o700)
         scans = []
-        attempts = approved_attempts(pair, config_id, eligible, approval["review"], sources)
+        attempts = approved_attempts(pair, config_id, eligible, approval["review"], sources, post=post)
         for config, provenance, row, entry, decision, result in attempts:
             run_id, validation, derivatives, product = result
             scan = {k: row[k] for k in (*s10.KEYS, "ptid", "pair_id", "epi_image_id", "mt1_image_id", "epi_date", "mt1_date")}
@@ -301,7 +302,7 @@ def pair_export(pair, config_id, output, file_format, *, eligible, approval):
                 tables, matrix = atlas_tables(derivatives, atlas, config, retained, product)
                 write_atlas(directory / f"atlas-{atlas}", common, tables, matrix, file_format)
         write_tables(bundle, {"scans": pd.DataFrame(scans)}, file_format)
-        verify_hashes(pair, sources)
+        verify_hashes(pair, sources, post=post)
         outputs = {p.relative_to(bundle).as_posix(): sha(p) for p in sorted(bundle.rglob("*")) if p.is_file()}
         (bundle / "manifest.json").write_text(json.dumps({
             "schema": SCHEMA, "config_id": config_id, "format": file_format, "sources_sha256": sources,
@@ -313,17 +314,24 @@ def pair_export(pair, config_id, output, file_format, *, eligible, approval):
 
 def cohort_sources(folder, review_dir=None):
     """Map the joint review ID to each archived run's original processing configuration."""
-    from support.start._step_paths import processing_path, processing_study, study_folders
+    from support.start._step_paths import merge_receipt, processing_path, processing_study
     study = processing_study(folder)
-    if (study_folders(study).metadata / 'archive-merge.json').is_file():
+    if (merge_receipt(study)).is_file():
         from support.pipeline import _xcpd_review
         from support.workflow._archive_review import merged_mapping, open_review
 
         app, pairs, _ = open_review(folder, _xcpd_review, review_dir=review_dir)
         review = s10.load(folder / "merged-review.json")
         sources = {pair: review["pairs"][pair.relative_to(folder).as_posix()]["source_config_id"] for pair in pairs}
-        hashes = s10.load(study_folders(study).metadata / 'archive-merge.json')["files"]
+        hashes = s10.load(merge_receipt(study))["files"]
         return app.config_id, sources, merged_mapping(study, review), hashes
+    from support.start._step_paths import processing_subjects
+    if processing_subjects(study, 'Step05'):
+        from support.workflow._archive_review import subject_review
+
+        app, pairs, _ = subject_review(study)
+        mapping = session_index(study, (p.name for p in pairs))
+        return app.config_id, app.sources, mapping, None
     from support.start._subject_outputs import verified_subjects
 
     post = processing_path(study, 'Step05')
@@ -352,6 +360,9 @@ def export_study(folder, file_format, *, review_dir=None, export_dir=None, event
     if file_format == "rds" and not shutil.which("Rscript"):
         raise ValueError("Install R and make Rscript available for RDS export")
 
+    from support.start._step_paths import postprocessing_pair, processing_study, processing_subjects
+
+    scoped = processing_subjects(processing_study(folder), 'Step05') if archived is None else {}
     jobs, seen = {}, set()
     if rich and sources:
         events.emit('inventory', 'Checking published pairs', completed=0, total=len(sources))
@@ -363,14 +374,16 @@ def export_study(folder, file_format, *, review_dir=None, export_dir=None, event
         pair = link
         if archived is None:
             epi = str(meta["epi_image_id"])
-            case = folder / "cases" / ("I" + epi)
+            runtime = link.parents[2] if scoped else folder
+            case = runtime / "cases" / ("I" + epi)
             pair = case / "results" / link.parent.name / link.name
             require(epi.isdecimal() and link.is_symlink() and link.resolve() == pair and case.resolve() == case,
                     "Published study pair points outside its verified case")
             verify_completed_pair(case, pair)
         else:
             require(pair.resolve() == pair, "Redirected archived results directory.")
-        ready = s10.load(pair / "s10" / config_id / "archive_ready.json")
+        post = postprocessing_pair(scoped[link.parent.name], pair) if scoped else pair
+        ready = s10.load(post / "s10" / config_id / "archive_ready.json")
         for entry in ready["runs"]:
             run = s10.key(entry)
             decision = qc.get(run)
@@ -381,7 +394,7 @@ def export_study(folder, file_format, *, review_dir=None, export_dir=None, event
                     "Final QC does not match the processing configuration or scan identities.")
             seen.add(run)
         if key in selected:
-            jobs[Path(*key)] = pair, config_id, selected[key]
+            jobs[Path(*key)] = pair, config_id, selected[key], post
         if rich:
             events.emit('inventory', 'Checking published pairs', completed=number, total=len(sources))
     require(seen == qc.keys() and len(jobs) == len(selected), "QC and published run inventories disagree.")
@@ -403,12 +416,12 @@ def export_study(folder, file_format, *, review_dir=None, export_dir=None, event
         if file_format == "bids":
             if rich:
                 events.emit('work', 'Checking approved XCP-D attempts and Step 3 mappings')
-            for pair, config_id, allowed in jobs.values():
+            for pair, config_id, allowed, post in jobs.values():
                 proofs = {}
-                attempts = approved_attempts(pair, config_id, allowed, review_id, proofs)
+                attempts = approved_attempts(pair, config_id, allowed, review_id, proofs, post=post)
                 require(sum(1 for _ in attempts) == len(allowed), "Incomplete approved attempt inventory.")
                 for name, digest in proofs.items():
-                    path = pair / name
+                    path = (post if name.startswith("s10/") else pair) / name
                     if archived is not None:
                         require(archived.get(str(path.relative_to(folder.parent))) == digest,
                                 f"Archived BIDS export evidence changed: {name}")
@@ -424,6 +437,25 @@ def export_study(folder, file_format, *, review_dir=None, export_dir=None, event
         unchanged(evidence)
         if not existing:
             destination.rename(out)
+    from support.workflow._review_records import write_records
+
+    participants = {}
+    for (ptid, pair_id), rows in selected.items():
+        if file_format == 'bids':
+            sub = 'sub-' + ptid.replace('_', '')
+            target = out / sub / ('ses-' + pair_id)
+            paths = {p.relative_to(out).as_posix(): sha(p) for p in target.rglob('*') if p.is_file()}
+            mapping_file = out / sub / (sub + '_mapping.json')
+            paths[mapping_file.relative_to(out).as_posix()] = sha(mapping_file)
+        else:
+            target = out / ptid / pair_id
+            manifest = s10.load(target / 'manifest.json')
+            paths = {str((target / name).relative_to(out)): value
+                     for name, value in manifest['outputs_sha256'].items()}
+        participants.setdefault(ptid, {})[pair_id] = dict(runs=sorted(s10.run_key(r) for r in rows.values()),
+                                                        files_sha256=paths)
+    write_records(export_dir or folder, 'Step08', file_format,
+                  {ptid: dict(config_id=review_id, pairs=pairs) for ptid, pairs in participants.items()})
     eligible = sum(map(len, selected.values()))
     if rich:
         message = '✓ Existing export verified' if existing else '✓ Export verified and saved'
@@ -435,12 +467,12 @@ def export_study(folder, file_format, *, review_dir=None, export_dir=None, event
 
 
 def export_tables(jobs, review_id, file_format, destination, archived, folder, evidence, *, progress=None):
-    for number, (rel, (pair, config_id, allowed)) in enumerate(jobs.items(), 1):
+    for number, (rel, (pair, config_id, allowed, post)) in enumerate(jobs.items(), 1):
         target = destination / rel
         require(target.resolve() == target, f"Unexpected export symlink: {target}")
         approval = dict(review=review_id, evidence_sha256=s10.digest(evidence),
                         runs=sorted(s10.run_key(row) for row in allowed.values()))
-        pair_export(pair, config_id, target, file_format, eligible=allowed, approval=approval)
+        pair_export(pair, config_id, target, file_format, eligible=allowed, approval=approval, post=post)
         if archived is not None:
             artifact = s10.load(target / "manifest.json")
             prefix = pair.relative_to(folder.parent)

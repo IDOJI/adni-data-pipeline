@@ -20,7 +20,7 @@ THRESHOLDS=['pre_fd_threshold','pre_mean_fd_threshold','pre_fd_proportion_thresh
 def sha(path):return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def write(pair,rows,cfg,config_id):
+def write(pair,rows,cfg,config_id, *, output=None):
     pair=Path(pair);meta=json.loads((pair/'pair_metadata.json').read_text())
     runs=[]
     for row in rows:
@@ -37,7 +37,8 @@ def write(pair,rows,cfg,config_id):
     report={'schema_version':1,'subject':meta['subject'],'pair_id':meta.get('pair_id',pair.name),'config_id':config_id,
       'thresholds':{k:cfg[k] for k in THRESHOLDS},'runs':runs,'final_research_inclusion':'pending_review',
       'retention':'Keep all available subject images, intermediate files and execution/QC evidence in verified external archive; QC failure does not mean file deletion.'}
-    jp=pair/'qc_report.json';hp=pair/'qc_report.html'
+    output = output or pair
+    jp=output/'qc_report.json';hp=output/'qc_report.html'
     # A completed report is stable evidence, not an overwriteable final decision.
     if jp.exists() and hp.exists():return [jp,hp]
     esc=lambda value:html.escape(str(value))
@@ -48,6 +49,9 @@ def write(pair,rows,cfg,config_id):
         sections.append('<section><h2>'+esc(run['session'])+' / '+esc(run['task'])+'</h2><p>사전 QC: '+esc(run['pre_xcpd_qc_status'])+' · XCP-D: '+esc(run['xcpd_status'])+' · 후처리 QC: '+esc(run['xcpd_qc_status'])+'</p><ul>'+explanations+'</ul><table>'+metrics+'</table></section>')
     thresholds=''.join('<tr><th>'+esc(k)+'</th><td>'+esc(v)+'</td></tr>' for k,v in report['thresholds'].items())
     text='<!doctype html><html lang="ko"><meta charset="utf-8"><title>'+esc(meta['subject'])+' QC</title><style>body{font:16px system-ui;max-width:960px;margin:40px auto;padding:0 20px;line-height:1.6}table{border-collapse:collapse}td,th{padding:7px 14px;border:1px solid #ccc;text-align:left}section{margin:28px 0}</style><h1>'+esc(meta['subject'])+' 개별 QC 리포트</h1><p>'+esc(meta.get('pair_id',pair.name))+'</p><p>QC 탈락 또는 XCP-D 생략은 전처리 실행 오류와 구분합니다. 최종 연구 포함·제외 판정은 보류 중이며, 탈락 대상도 파일을 보존합니다.</p>'+''.join(sections)+'<h2>적용한 기준</h2><table>'+thresholds+'</table><p><a href="fmriprep/sub-'+esc(meta['subject'])+'.html">fMRIPrep 보고서</a> · <a href="qc_report.json">정량 기록 JSON</a></p></html>'
+    if output != pair:
+        import os
+        text = text.replace('href="fmriprep/', 'href="' + esc(os.path.relpath(pair / 'fmriprep', output)) + '/')
     for path,content in [(jp,json.dumps(report,ensure_ascii=False,indent=2)+'\n'),(hp,text)]:
         temp=path.with_name(path.name+'.writing');temp.write_text(content);temp.replace(path)
     return [jp,hp]

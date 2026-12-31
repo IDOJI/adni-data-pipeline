@@ -284,6 +284,20 @@ def lock_directory(path):
 
 def publish_bundle(stage, out, metadata, paths):
     if metadata == out:
+        if out.is_dir():
+            # A numbered study keeps its QC inputs beside the published selection.
+            # Publish the receipt last so a reader never sees a partial selection.
+            published = []
+            try:
+                for key in [*(k for k in NAMES if k != 'receipt' and (stage / NAMES[k]).is_file()), 'receipt']:
+                    path = out / NAMES[key]
+                    os.link(stage / path.name, path)
+                    published.append(path)
+            except BaseException:
+                for path in published:
+                    path.unlink()
+                raise
+            return
         stage.rename(out)
         return
     # The two metadata files can reside on a different filesystem from the receipt.
@@ -318,7 +332,7 @@ def publish_bundle(stage, out, metadata, paths):
                 raise
 
 
-def run(config, *, metadata_dir=None, progress=None):
+def run(config, *, metadata_dir=None, progress=None, stage_output=False):
     config = Path(config).resolve()
     cfg = json.loads(config.read_text())
     if set(cfg) - {'collections', 'source_qc', 'output_dir', 'metadata_dir', 'policy', 'confirmed_exclusions'}:
@@ -336,7 +350,17 @@ def run(config, *, metadata_dir=None, progress=None):
     inputs.update({f'collection_{i}': Path(c['path']).resolve() for i, c in enumerate(collections)})
     if cfg.get('confirmed_exclusions'):
         inputs['confirmed_exclusions'] = Path(cfg['confirmed_exclusions']).resolve()
-    out = new_output(cfg['output_dir'], inputs.values())
+    if stage_output:
+        out = Path(cfg['output_dir'])
+        if (out.resolve() != out or out.name != '2.selected-data' or config != out / 'selection.json'
+                or qdir != out / 'source-qc' or metadata_dir or cfg.get('metadata_dir')
+                or {p.name for p in out.iterdir()} != {'source-qc', 'selection.json'}):
+            raise ValueError('Choose a fresh selection folder with only its verified QC inputs.')
+        new_output(out / NAMES['receipt'], inputs.values())
+        if any(p.is_relative_to(out) for p in inputs.values() if p != config and not p.is_relative_to(qdir)):
+            raise ValueError('Selection inputs overlap the output folder.')
+    else:
+        out = new_output(cfg['output_dir'], inputs.values())
     metadata = Path(metadata_dir or cfg.get('metadata_dir') or out).resolve()
     metadata_keys = ('selected_subjects', 'mapping')
     if metadata != out and metadata.is_relative_to(out):
@@ -386,8 +410,9 @@ def run(config, *, metadata_dir=None, progress=None):
         for key, data in [('policy', policy), ('summary', summary)]:
             (stage / NAMES[key]).write_text(json.dumps(data, indent=2) + '\n')
         write(stage / NAMES['mapping'], pairs, MAPPING_FIELDS)
-        selected_fields = ('subject_id', 'epi_image_id', 't1_image_id', 'epi_date', 't1_date')
-        write(stage / NAMES['selected_subjects'], [{k: p[k] for k in selected_fields} for p in pairs], selected_fields)
+        if not stage_output:
+            selected_fields = ('subject_id', 'epi_image_id', 't1_image_id', 'epi_date', 't1_date')
+            write(stage / NAMES['selected_subjects'], [{k: p[k] for k in selected_fields} for p in pairs], selected_fields)
         (stage / NAMES['download']).write_text(''.join('I' + r['IMAGE_ID'] + '\n' for r in images if r['PAIR_SELECTED']))
         pending_fields = ['IMAGE_ID', 'PTID', 'MRI_STUDY_DATE', 'MODALITY', 'SEARCH_PHASE', 'MRI_PROTOCOL_PHASE',
                           'DOWNLOAD_TIER', 'DOWNLOAD_REASONS', 'SOURCE_QC_STATUS', 'QC_REASON', 'QC_SOURCE_ROWS',
@@ -397,7 +422,8 @@ def run(config, *, metadata_dir=None, progress=None):
         unchanged(hashes)
         receipt = {'kind': VERSION, 'created_utc': datetime.now(timezone.utc).isoformat(),
                    'inputs': {k: {'path': str(p), 'sha256': hashes[str(p)]} for k, p in inputs.items()},
-                   'outputs': {k: {'path': str(paths[k]), 'sha256': sha(stage / name)} for k, name in NAMES.items() if k != 'receipt'},
+                   'outputs': {k: {'path': str(paths[k]), 'sha256': sha(stage / name)}
+                               for k, name in NAMES.items() if k != 'receipt' and (stage / name).is_file()},
                    'implementation_sha256': {**{name: sha(Path(__file__).with_name(name)) for name in ('_01_04_select_images.py', '_01_07_pair_scans.py', '_01_06_series_evidence.py')},
                                              '_scan_contract.py': sha(Path(_selection_identity.__file__)),
                                              '../_scanner_evidence.py': sha(Path(__file__).resolve().parents[3] / 'support/pipeline/_scanner_evidence.py')},

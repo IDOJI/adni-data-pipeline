@@ -57,14 +57,14 @@ def verified_merged_sources(study, master, rows, config_id, inputs):
     from support.pipeline._xcpd_review import validate_qc_policy
     from support.workflow._archive_review import merged_mapping
 
-    from support.start._step_paths import merged_study, step_path, study_folders
+    from support.start._step_paths import merge_receipt, merged_study, step_path
 
     final_path = step_path(study, 'Step07') / 'finalization.json'
     study = merged_study(study)
     folder = study / '03-imaging'
     review_path = folder / 'merged-review.json'
-    archive_path = study_folders(study).metadata / 'archive-merge.json'
-    mapping_path = study_folders(study).metadata / 'bids_session_mapping.tsv'
+    archive_path = merge_receipt(study)
+    mapping_path = merge_receipt(study).with_name('bids_session_mapping.tsv')
     paths = (review_path, archive_path, mapping_path, final_path)
     require(all(p.resolve() == p for p in paths), 'Redirected merged review evidence.')
     inputs.update(snapshot(paths))
@@ -137,7 +137,16 @@ def archived_edges(qc, scanner, config_id, inputs):
     """Resolve relocated evidence by the run key and attempt in the S10 receipt."""
     pair = Path(scanner.get('pair_dir') or qc['source_pair'])
     require(pair.is_absolute(), 'missing_absolute_pair_path')
-    stage = pair / 's10' / config_id
+    post = pair
+    if pair.parents[2].parent.name == '.execution':
+        from support.start._step_paths import postprocessing_pair, processing_path, processing_study, processing_subject
+
+        runtime = pair.parents[2]
+        with processing_subject(pair.parent.name):
+            study = processing_study(runtime)
+            require(runtime == processing_path(study, 'Step04B'), 'invalid_preprocessing_runtime')
+            post = postprocessing_pair(processing_path(study, 'Step05'), pair)
+    stage = post / 's10' / config_id
 
     def evidence(path, expected=None):
         digest = sha(path)
@@ -170,7 +179,7 @@ def archived_edges(qc, scanner, config_id, inputs):
     relative = Path('s10') / config_id / 'runs' / s10.run_key(qc) / old.name
     require(re.fullmatch(r'attempt-[0-9]+', old.name) and old.parts[-5:] == relative.parts
             and Path(qc['xcpd_attempt']).parts[-5:] == relative.parts, 'attempt_identity_conflict')
-    attempt = pair / relative
+    attempt = post / relative
 
     def verified(name):
         return load(attempt / name, receipt['evidence'][str(relative / name)])

@@ -15,7 +15,7 @@ import yaml
 from support.pipeline._shared import read, sha
 from support.pipeline._preprocessed_pairs import verified_handoff
 from support.start import _subject_outputs
-from support.start._step_paths import derivative_root, processing_path, processing_study, public_output
+from support.start._step_paths import derivative_root, processing_path, processing_study, public_output, postprocessing_pair, work_area
 from support.start._derivatives import publish as publish_derivatives
 from support.start._study import LAB, PIPELINE, existing, settings, template
 from support.start._imaging import ensure_docker_ready, limits, preview, writable_paths
@@ -63,7 +63,7 @@ def cleanup_xcpd_work(app, pair, completed, verified):
     xcpd = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_01_seeded_xcpd')
     meta = xcpd.load(pair / 'pair_metadata.json')
     ready = xcpd.load(app.stage_dir(pair) / 'archive_ready.json')
-    if any((pair / relative).is_symlink() for relative in ready['evidence']):
+    if any((app.stage_dir(pair).parents[1] / relative).is_symlink() for relative in ready['evidence']):
         raise ValueError(f'Redirected XCP-D evidence: {pair}')
     results = {xcpd.key(row): row for row in verified}
     targets = []
@@ -79,7 +79,7 @@ def cleanup_xcpd_work(app, pair, completed, verified):
         if (not all(re.fullmatch(r'[A-Za-z0-9_-]+', part) for part in (app.config_id, row['sub'], row['ses'], key))
                 or attempt != planned_attempt or not re.fullmatch(r'attempt-\d+', attempt.name)
                 or attempt.parent != app.attempt_root(row)
-                or attempt.resolve() != pair.resolve() / 's10' / app.config_id / 'runs' / key / attempt.name):
+                or attempt.resolve() != app.stage_dir(pair).resolve() / 'runs' / key / attempt.name):
             raise ValueError(f'Unexpected XCP-D attempt: {attempt}')
         record = xcpd.load(attempt / 'execution.json')
         if record.get('status') != 'success' or record.get('row') != xcpd.clean(row):
@@ -88,7 +88,7 @@ def cleanup_xcpd_work(app, pair, completed, verified):
         expected = attempt.resolve() / 'work'
         mounts = [f'{attempt.resolve()}:/job']
         if app.cfg.get('work_root'):
-            if Path(app.cfg['work_root']) != processing_study(app.root) / 'work/xcp_d':
+            if Path(app.cfg['work_root']) != work_area(app.root) / 'xcp_d':
                 raise ValueError('Unexpected XCP-D work root')
             expected = work
             mounts.append(f'{work}:/job/work')
@@ -182,7 +182,7 @@ def postprocess(args, folder):
     if inputs != folder:
         cfg['preprocessing_root'] = str(inputs)
     if handoff.get('fmriprep_root'):
-        cfg.update(fmriprep_root=handoff['fmriprep_root'], work_root=str(args.study / 'work/xcp_d'))
+        cfg.update(fmriprep_root=handoff['fmriprep_root'], work_root=str(work_area(folder) / 'xcp_d'))
     if stored is not None:
         cfg['resources'] = stored['resources']
         if cfg != stored:
@@ -208,7 +208,7 @@ def postprocess(args, folder):
     cli = [sys.executable, LAB / '🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/_04_01_seeded_xcpd.py', '--config', config]
     cache_mounts = writable_paths([tf, folder / 'postprocessing/cache'])
     remaining = list(expected)
-    mounts = [pair / 's10' for pair in remaining]
+    mounts = [postprocessing_pair(folder, pair) / 's10' for pair in remaining]
     if stored:
         config_id = cfg['run_id'] + '-' + xcpd.digest(xcpd.run_configuration(cfg, PIPELINE.resolve()))[:12]
         for snapshot in (folder / 'postprocessing').glob('*/configuration.json'):
@@ -218,7 +218,7 @@ def postprocess(args, folder):
                     and prior_id == prior['run_id'] + '-' + xcpd.digest(prior)[:12]):
                 raise ValueError('Unfinished XCP-D work belongs to a different checkout. '
                                  f'Resume it using the original checkout recorded in {snapshot}.')
-        stage_dirs = [pair / 's10' / config_id for pair in expected]
+        stage_dirs = [postprocessing_pair(folder, pair) / 's10' / config_id for pair in expected]
         remaining = [sd for sd in stage_dirs if not (sd / 'archive_ready.json').is_file()]
         mounts = [sd / 'runs' for sd in remaining]
         for sd in remaining:
@@ -338,8 +338,8 @@ def verified_xcpd_rows(app, pair):
             or ready.get('subject') != json.loads((pair / 'pair_metadata.json').read_text())['subject']):
         raise ValueError(f'XCP-D or QC is incomplete: {pair}')
     for relative, expected in ready['evidence'].items():
-        if Path(relative).is_absolute() or '..' in Path(relative).parts or sha(pair / relative) != expected:
-            raise ValueError(f'XCP-D completion evidence changed: {pair / relative}')
+        if Path(relative).is_absolute() or '..' in Path(relative).parts or sha(app.stage_dir(pair).parents[1] / relative) != expected:
+            raise ValueError(f'XCP-D completion evidence changed: {app.stage_dir(pair).parents[1] / relative}')
     pre_qc = json.loads(existing(app.stage_dir(pair) / 'pre_qc.json').read_text())
     rows = app.merge(pre_qc['rows'])
     keys = (*xcpd.KEYS, 'pre_xcpd_qc_status', 'xcpd_status', 'xcpd_attempt', 'functional_outputs_valid')

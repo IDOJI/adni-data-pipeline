@@ -10,7 +10,7 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from support.start._events import run_imaging
-from support.start._step_paths import merged_study, step_path, study_folders
+from support.start._step_paths import merge_receipt, merged_study, processing_subjects, step_path, study_folders
 from support.start._study import existing, finalized_master, parser, settings, step_folder
 from support.pipeline._shared import read
 from support.pipeline._session_mapping import mapped_scan, session_index
@@ -63,7 +63,7 @@ def analysis(args):
     if args.export_dir is not None:
         export = check_export(args.study, args.export_dir, config_id)
         events.emit('check', f'✓ Step 8 export located · {export}')
-    merged = (study_folders(merged_study(args.study)).metadata / 'archive-merge.json').is_file()
+    merged = (merge_receipt(merged_study(args.study))).is_file()
     if not merged:
         mapping = session_index(args.study, (row['ses'] for row in rows))
         for row in rows:
@@ -79,6 +79,8 @@ def analysis(args):
                        min_batch_size=5, output_dir=output)
         if merged:
             options['merged_study'] = args.study
+        elif processing_subjects(args.study, 'Step05'):
+            options['participant_study'] = args.study
         config = settings(folder / f'{args.action}-{label}.json', options)
         summary = harmonize(config, audit_only=args.action == 'audit', events=events)
         if events.console:

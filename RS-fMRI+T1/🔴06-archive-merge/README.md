@@ -6,7 +6,7 @@ Back up each participant in one ZIP and combine selected ZIPs for cohort review.
 
 ## 🟩 Input
 
-- To pack, use the original study with its verified Step 4B and Step 5 outputs and `shared-metadata/`. Keep the study intact until you have verified the backup.
+- To pack, use the original study with its verified Step 4B and Step 5 participant outputs. Keep the study intact until you have verified the backup.
 - To merge, use individual `<PTID>.zip` files or a directory containing them. A new analysis workspace can be on a different computer.
 
 <a id="run"></a>
@@ -74,14 +74,14 @@ $ADNI_WORK_DIR/
     └── cohort/                              # merge --step-dir
         ├── bids/
         ├── 03-imaging/
-        ├── archive-records/
+        ├── archive-records/<PTID>/subject.json
         ├── archived-clinical/               # If every ZIP includes clinical records
         ├── processing_master.xlsx
-        └── shared-metadata/archive-merge.json
+        └── archive-merge.json
 ```
 
 - `archives/` contains [one ZIP per PTID](docs/06_00_archive.md#batch-records). Compare the verified participant count with your intended selection. Existing names are protected.
-- `cohort/` contains the merged BIDS data, results, `processing_master.xlsx` and `shared-metadata/archive-merge.json`. Check for `pending_review` before Step 7.
+- `cohort/` contains the merged BIDS data, results, `processing_master.xlsx` and `archive-merge.json`. Check for `pending_review` before Step 7.
 - `Reprocess/bids/` holds the selected scans and evidence for a fresh run when you use the reprocessing option.
 
 ## 🟩 Next

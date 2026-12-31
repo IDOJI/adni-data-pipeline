@@ -12,7 +12,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "support/pipeline"))
 
-from support.start._step_paths import processing_path, step_path
+from support.start._step_paths import postprocessing_pair, processing_path, step_path
 from support.start._study import PIPELINE, template
 from support.pipeline._shared import finish, sha, snapshot, write
 s10 = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_02_run_xcpd')
@@ -108,11 +108,15 @@ def study_fixture(tmp, *, approved=True, study=None, plan=None, separate=False):
     if plan:
         entry = {k: {**row, **validation}[k] for k in (*s10.KEYS, 'pre_xcpd_qc_status', 'xcpd_status',
                                                        'functional_outputs_valid')}
-        entry['xcpd_attempt'] = str(Path(row['source_pair']) / path.relative_to(pair))
+        entry['xcpd_attempt'] = str(postprocessing_pair(post, Path(row['source_pair'])) / path.relative_to(pair))
     s10.save(stage / "archive_ready.json", dict(status="postprocessing_complete_final_QC_pending",
              config_id=cid, subject=meta["subject"], runs=[entry], evidence=evidence))
     canonical.parent.mkdir(parents=True)
     pair.rename(canonical)
+    if separate:
+        target = postprocessing_pair(post, canonical)
+        target.mkdir(parents=True)
+        (canonical / 's10').rename(target / 's10')
     link = folder / "results" / meta["ptid"] / meta["pair_id"]
     link.parent.mkdir(parents=True)
     link.symlink_to(canonical, target_is_directory=True)
@@ -120,7 +124,7 @@ def study_fixture(tmp, *, approved=True, study=None, plan=None, separate=False):
     target = study / "Step08_export/analysis" / cid / "tsv" / meta["ptid"] / meta["pair_id"]
     if approved:
         approve(study)
-    return study, target, canonical / fc.relative_to(pair)
+    return study, target, postprocessing_pair(post, canonical) / fc.relative_to(pair)
 
 
 def approve(study, eligibility='eligible'):

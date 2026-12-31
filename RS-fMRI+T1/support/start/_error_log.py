@@ -2,13 +2,15 @@
 from datetime import datetime, timezone
 import fcntl
 import os
+import json
+import re
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from threading import Lock
 from uuid import uuid4
 
 
-from ._step_paths import study_folders
+from ._step_paths import STEP_DEFAULTS
 
 
 WORKBOOK = 'pipeline_errors.xlsx'
@@ -52,8 +54,16 @@ def append_errors(sheet, rows, message_column):
 
 
 class StudyErrors:
-    def __init__(self, study, stage, action):
-        self.path = study_folders(study).metadata / WORKBOOK
+    def __init__(self, study, stage, action, destination=None):
+        names = {'01-selection': 'Step01', '02-dicom-to-nifti': 'Step02', '02-bids': 'Step03',
+                 '03-bids': 'Step03', '04a-preparation': 'Step04A', '04b-preprocessing': 'Step04B',
+                 '05-postprocessing': 'Step05', '07-quality-control': 'Step07',
+                 '08-export': 'Step08', '09-harmonization': 'Step09'}
+        key = names.get(stage)
+        if destination is None and key is None:
+            raise ValueError(f'Unknown stage for failure report: {stage}')
+        destination = Path(destination) if destination is not None else Path(study) / STEP_DEFAULTS[key]
+        self.path = failure_folder(destination) / WORKBOOK
         self.stage = stage
         self.action = action
         self.run_id = uuid4().hex
@@ -70,6 +80,8 @@ class StudyErrors:
     def save(self):
         if not self.rows:
             return
+        if not re.fullmatch(r'[A-Za-z0-9_-]{1,128}', self.run_id):
+            raise ValueError('Invalid failure report run ID.')
         parent = self.path.parent
         parent.mkdir(mode=0o700, exist_ok=True)
         if parent.is_symlink():
@@ -78,6 +90,29 @@ class StudyErrors:
         with os.fdopen(os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600), 'r+') as stream:
             fcntl.flock(stream, fcntl.LOCK_EX)
             self._write()
+            self._write_participants()
+
+    def _write_participants(self):
+        people = {}
+        for row in self.rows:
+            person = str(row[4])
+            if re.fullmatch(r'\d{3}_S_\d{4,}', person):
+                people.setdefault(person, []).append(dict(zip(HEADERS, row)))
+        for person, rows in people.items():
+            directory = self.path.parent / person
+            if directory.is_symlink():
+                raise ValueError(f'Redirected participant failure folder: {directory}')
+            directory.mkdir(mode=0o700, exist_ok=True)
+            target = directory / (self.run_id + '.json')
+            with NamedTemporaryFile(mode='w', encoding='utf-8', dir=directory, delete=False) as stream:
+                pending = Path(stream.name)
+                json.dump({'participant': person, 'run_id': self.run_id, 'errors': rows}, stream, indent=2,
+                          default=str)
+                stream.write('\n')
+            try:
+                pending.replace(target)
+            finally:
+                pending.unlink(missing_ok=True)
 
     def _write(self):
         from openpyxl import load_workbook

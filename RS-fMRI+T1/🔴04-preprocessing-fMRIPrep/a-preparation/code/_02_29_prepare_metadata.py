@@ -7,8 +7,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from support.pipeline import _scan_contract as conversion
-from support.pipeline._participant_metadata import (VERIFICATION, mapping_files, paired_metadata, participant_records,
-                                                    participant_rows, participant_source, verification_record)
+from support.pipeline._participant_metadata import (SUBJECT, VERIFICATION, mapping_files, paired_metadata,
+                                                    participant_records, participant_rows, participant_source,
+                                                    subject_evidence, verification_record, write_subject)
 from support.pipeline._shared import proof_files, read, read_json, resident, sha, unchanged
 
 EVIDENCE = conversion.EVIDENCE
@@ -145,6 +146,66 @@ def _verify_dicom(directory, row, audit):
         raise ValueError('DICOM source identity differs for I' + iid)
 
 
+def use_subject_evidence(dataset):
+    """Use the Step 3 snapshot when the original study is unavailable."""
+    if not any(dataset.glob('sub-*/subject.json')):
+        return False
+    source = participant_source(dataset)
+    if not source or not source.get('selection'):
+        return False
+    unavailable = not Path(source['selection']).is_file() or not Path(source['original']).is_dir()
+    return unavailable and subject_evidence(dataset) is not None
+
+
+def portable_data(dataset):
+    if (dataset / VERIFICATION).exists() or 'ADNIVerificationSHA256' in read_json(dataset / 'dataset_description.json'):
+        return verification_record(dataset)
+    data = subject_evidence(dataset)
+    if not data:
+        raise ValueError('Missing participant selection evidence for Step 4A.')
+    return data
+
+
+def publish_subjects(bind_dir, bound):
+    """Retain each participant's decisions and effective inputs for the next step."""
+    from support.pipeline._bound_plans import NAMES
+    from support.start._study import fixed_text
+    proof = proof_files(bound)
+    plans = read_json(bind_dir / NAMES['plans'])
+    decisions = read(bind_dir / NAMES['epi'])
+    images = read(bind_dir / NAMES['images'])
+    audits = read(bind_dir / NAMES['files'])
+    prepared = bind_dir / 'metadata'
+    report = read_json(prepared / 'preparation.json') if 'preparation_0' in proof['inputs'] else {}
+    subjects = {r['PTID'] for r in decisions if conversion.PARTICIPANT.fullmatch(r.get('PTID', ''))}
+    for ptid in subjects:
+        target = bind_dir.parent / ptid if bind_dir.name == 'binding' else bind_dir / ptid
+        selected = [r for r in plans if r['ptid'] == ptid]
+        files = {}
+        for name, hashes in report.get('sidecars', {}).items():
+            relative = Path(name)
+            if relative.parts[0] != 'sub-' + ptid.replace('_', ''):
+                continue
+            source = prepared / relative
+            if not source.is_file():
+                continue  # Older repairs can be embedded in the original BIDS dataset.
+            digest = hashes['repaired_json_sha256']
+            path = target / 'metadata' / relative
+            if (source.resolve() != source or path.resolve() != path or '..' in relative.parts
+                    or sha(source) != digest):
+                raise ValueError(f'Invalid prepared JSON for {ptid}.')
+            path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            fixed_text(path, source.read_text())
+            if sha(path) != digest:
+                raise ValueError(f'Prepared JSON copy changed for {ptid}.')
+            files[str(path.relative_to(target))] = digest
+        write_subject(target, 'Step04A', ptid, plans=selected, files_sha256=files,
+                      decisions=[r for r in decisions if r['PTID'] == ptid],
+                      images=[r for r in images if r['PTID'] == ptid],
+                      audit=[r for r in audits if r.get('PTID') == ptid],
+                      receipt_sha256=sha(bound), selection_sha256=proof['inputs']['pairing_receipt']['sha256'])
+
+
 def local_receipt(dataset, out, data):
     """Index portable records for the same pair, scanner and cohort checks used downstream."""
     from support.pipeline._shared import write
@@ -153,11 +214,13 @@ def local_receipt(dataset, out, data):
 
     folder = out / 'records'
     receipt = folder / 'pairs.json'
+    local = not (dataset / VERIFICATION).is_file()
+    verification = (folder if local else dataset) / VERIFICATION
     if folder.resolve() != folder or receipt.is_symlink():
         raise ValueError('Redirected Step 4A records.')
     if receipt.is_file():
         prior = proof_files(receipt)
-        if prior['inputs']['verification']['path'] != str(dataset / VERIFICATION):
+        if prior['inputs']['verification']['path'] != str(verification) or read_json(verification) != data:
             raise ValueError('Step 3 input changed. Use a fresh preparation folder.')
         return receipt, prior
     if folder.exists():
@@ -165,6 +228,9 @@ def local_receipt(dataset, out, data):
     with TemporaryDirectory(dir=out, prefix='.records-') as tmp:
         stage = Path(tmp) / 'records'
         stage.mkdir()
+        if local:
+            settings(stage / VERIFICATION, data)
+        digest = sha(stage / VERIFICATION if local else verification)
         files = {'candidates': 'images.csv', 'epi': 'epi.csv', 'mapping': 'mapping.tsv',
                  'download': 'selected.txt', 'ages': 'ages.tsv'}
         for key, field in [('candidates', 'images'), ('epi', 'epi'), ('mapping', 'pairs')]:
@@ -175,15 +241,20 @@ def local_receipt(dataset, out, data):
         qc.mkdir()
         write(qc / 'image_qc.tsv', data['quality'])
         settings(qc / 'artifact.json', dict(
-            kind='source_qc_v1', inputs_sha256={str(dataset / VERIFICATION): sha(dataset / VERIFICATION)},
+            kind='source_qc_v1', inputs_sha256={str(verification): digest},
             outputs_sha256={'image_qc.tsv': sha(qc / 'image_qc.tsv')}))
         files.update(quality='source-qc/image_qc.tsv', quality_receipt='source-qc/artifact.json')
-        inputs = {key: dict(path=str(dataset / name), sha256=sha(dataset / name))
-                  for key, name in [('verification', VERIFICATION), ('description', 'dataset_description.json')]}
+        description = dataset / 'dataset_description.json'
+        inputs = dict(verification=dict(path=str(verification), sha256=digest),
+                      description=dict(path=str(description), sha256=sha(description)))
+        if local:
+            for path in mapping_files(dataset):
+                record = path.parent / SUBJECT
+                inputs['record_' + path.parent.name] = dict(path=str(record), sha256=sha(record))
         outputs = {k: dict(path=str(folder / name), sha256=sha(stage / name)) for k, name in files.items()}
         settings(stage / receipt.name, dict(kind=conversion.VERSION, selection_sha256=data['selection_sha256'],
                                           inputs=inputs, outputs=outputs))
-        if verification_record(dataset) != data:
+        if portable_data(dataset) != data:
             raise ValueError('Step 3 records changed during preparation.')
         stage.rename(folder)
     return receipt, proof_files(receipt)
@@ -197,7 +268,7 @@ def conversion_record(dataset):
         if 'participant_files' in legacy or any(dataset.glob('sub-*/sub-*_mapping.json')):
             raise ValueError('Conflicting conversion evidence and participant mappings.')
         return legacy
-    if (dataset / VERIFICATION).is_file():
+    if (dataset / VERIFICATION).is_file() or use_subject_evidence(dataset):
         paths = mapping_files(dataset)
         return dict(source_layout='Copied', session_scheme='image_ids', sidecar_fields_version=2,
                     step2=None, selection=None, selection_sha256=None, participant_files=paths, portable=True)
@@ -239,7 +310,7 @@ def verify_conversion(dataset, receipt, *, replayed=None):
     provenance = run['step2'] if participant_input else run
     portable = run.get('portable') and 'participant_files' in run
     if portable:
-        data = verification_record(dataset)
+        data = portable_data(dataset)
         if receipt is None or (sha(receipt) != data['selection_sha256']
                                and read_json(receipt).get('selection_sha256') != data['selection_sha256']):
             raise ValueError('Step 3 verification and selection disagree.')

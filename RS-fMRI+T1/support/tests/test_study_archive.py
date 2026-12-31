@@ -112,7 +112,7 @@ def test_step6_terminal_reports_archives_and_verified_outputs(tmp_path, monkeypa
     run('pack', study_b, '--output', second)
     merged = run('merge', first, second, '--step-dir', step)
     assert '2/2 ZIPs (100%)' in merged and 'Mapped pairs 2' in merged
-    assert str(step / 'cohort/shared-metadata/archive-merge.json') in merged and 'Success' in merged
+    assert str(step / 'cohort/archive-merge.json') in merged and 'Success' in merged
     assert (step / 'cohort/processing_master.xlsx').is_file()
     (first / (person + '.zip')).write_bytes(b'damaged')
     failed = run('verify', first, fail=True)
@@ -145,7 +145,7 @@ def test_legacy_pack_keeps_holds_and_deduplicates(tmp_path):
     assert (target / 'derivatives/xcp_d/sub-ADNI999S9999/test.tsv').read_text() == 'FC'
     assert (target / 'derivatives/fmriprep/sub-ADNI999S9999.html').is_file()
     assert not (target / 'bids/participants.tsv').exists()
-    receipt = json.loads((target / 'shared-metadata/archive-merge.json').read_text())
+    receipt = json.loads((target / 'archive-merge.json').read_text())
     assert receipt['bids_participants'] == 1
     assert receipt['imaging_review'] == 'storage_only'
     assert 'Storage-only' in cli('🔴07-quality-control/code/06_00_review_cohort.py', target, 'iqms', success=False).stderr
@@ -172,7 +172,7 @@ def test_independent_batches_and_collisions(tmp_path):
         error = archive('pack', root, '--output', dest, fail=True).lower()
         assert 'already exists' in error or 'new output' in error
     archive('merge', a, b, '--output', merged)
-    assert json.loads((merged / 'shared-metadata/archive-merge.json').read_text())['bids_participants'] == 2
+    assert json.loads((merged / 'archive-merge.json').read_text())['bids_participants'] == 2
     for index in range(2):
         original = tmp_path / f'host {index}' / STEP2_DIR / 'conversion-audit.tsv'
         record = merged / 'archive-records' / f'999_S_{9999-index}' / f'source-{index+1:04d}'
@@ -183,7 +183,7 @@ def test_independent_batches_and_collisions(tmp_path):
             original = tmp_path / f'host {index}' / directory / name
             assert not (merged / 'archive-records' / f'999_S_{9999-index}' / f'source-{index+1:04d}' /
                         'evidence/bids' / name).exists()
-    assert len(read(merged / 'shared-metadata/bids_session_mapping.tsv')) == 2
+    assert len(read(merged / 'bids_session_mapping.tsv')) == 2
     assert len(list((merged / 'derivatives/fmriprep').glob('sub-*'))) == 2
     assert len(list((merged / '03-imaging/analysis').rglob('test.tsv'))) == 2
     assert any(message in archive('merge', a, '--output', merged, fail=True).lower()
@@ -229,7 +229,7 @@ def test_old_archive_keeps_optional_metadata_only_as_evidence(tmp_path):
     assert not (dest / 'bids/task-rest_bold.json').exists()
 
 
-@pytest.mark.parametrize('folder, state', [(STEP2_DIR, 'shared-metadata'), ('nifti_from_dicom', '02-bids')])
+@pytest.mark.parametrize('folder, state', [(STEP2_DIR, STEP2_DIR), ('nifti_from_dicom', '02-bids')])
 def test_pack_original_only_honors_active_lock(tmp_path, folder, state):
     root = tmp_path / 'study'
     original = put(root / folder / '999_S_9999/EPI/999_S_9999_EPI_2020-01-01_I200.json', {})
@@ -295,7 +295,7 @@ def test_multiple_visits_share_one_t1_and_restore_report_links(tmp_path):
     archive('merge', archive_dir, '--output', dest)
     assert not (dest / 'bids/participants.tsv').exists()
     assert not (dest / 'bids/task-rest_bold.json').exists()
-    assert len(read(dest / 'shared-metadata/bids_session_mapping.tsv')) == 2
+    assert len(read(dest / 'bids_session_mapping.tsv')) == 2
     assert len(list((dest / 'bids/sub-999S9999').glob('*/anat/*.nii.gz'))) == 2
     link = dest / 'derivatives/fmriprep' / rel
     assert link.is_symlink() and link.resolve().is_relative_to(dest)
@@ -329,7 +329,7 @@ def test_step4b_image_decisions_follow_each_participant_across_batches(tmp_path)
 
     merged = tmp_path / 'merged'
     archive('merge', *packages, '--output', merged)
-    receipt = json.loads((merged / 'shared-metadata/archive-merge.json').read_text())
+    receipt = json.loads((merged / 'archive-merge.json').read_text())
     for name, content in originals.items():
         path = merged / '03-imaging/images' / name
         assert path.read_bytes() == content
@@ -565,7 +565,7 @@ def test_collect_disjoint_participants_without_study_names_or_sidecars(tmp_path)
     assert [p.name for p in (selected / 'bids').glob('sub-*')] == ['sub-999S9999']
     assert not list(selected.rglob('*999S9998*'))
     archive('merge', *backups, '--output', tmp_path / 'both')
-    assert len(read(tmp_path / 'both/shared-metadata/bids_session_mapping.tsv')) == 2
+    assert len(read(tmp_path / 'both/bids_session_mapping.tsv')) == 2
 
 
 def test_archive_append_without_volume_hardlinks_never_replaces_a_backup(tmp_path, monkeypatch):
@@ -656,3 +656,27 @@ def test_pack_selected_ptids_from_one_study_then_append(tmp_path):
     archive('pack', study, '--subject', second, '--output', target)
     assert sha(target / (first + '.zip')) == old
     assert 'Verified 2 participants' in archive('verify', target)
+
+
+
+def test_merge_accepts_installation_scaffold_and_rejects_selection(tmp_path):
+    import shutil
+
+    study = tmp_path / 'study'
+    sample(study)
+    archives = tmp_path / 'archives'
+    archive('pack', study, '--output', archives)
+    workspace = tmp_path / 'analysis'
+    step = workspace / 'Step06_archive-merge'
+    selection = workspace / 'Step01_selection'
+    (selection / '1.clinical-data').mkdir(parents=True)
+    (selection / '3.downloaded-dcm').mkdir()
+    archive('merge', archives, '--step-dir', step)
+    assert (step / 'cohort/archive-merge.json').is_file()
+    assert not (workspace / 'shared-metadata').exists()
+    shutil.rmtree(step)
+    archive('merge', archives, '--step-dir', step)
+    shutil.rmtree(step)
+    (selection / '2.selected-data').mkdir()
+    assert 'separate workspace' in archive('merge', archives, '--step-dir', step, fail=True)
+    assert not step.exists()

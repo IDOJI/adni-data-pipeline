@@ -10,8 +10,9 @@ import shutil
 import sys
 
 from support.pipeline import _scan_contract as conversion
-from support.pipeline._participant_metadata import (MAPPING_IGNORE, mapping_path, paired_metadata,
-                                                    participant_records, read_participant)
+from support.pipeline._participant_metadata import (MAPPING_IGNORE, SUBJECT, mapping_path, paired_metadata,
+                                                    participant_records, read_participant, read_subject,
+                                                    selection_from_stage, write_subject)
 from support.pipeline._shared import REPO, new_output, proof_files, resident, sha
 from support.start._error_log import failure_folder, new_error_sheet
 from support.start._events import ExecutionEvents
@@ -87,8 +88,35 @@ def validate_dicom_record(original, row, rec, relative, nifti_hash, json_hash, *
     return record_path, record_data
 
 
+def stage2_selection(original, step2):
+    """Read the original pair choices from each converted participant after Step 1 is moved."""
+    if not step2 or not step2.get('audit_only') or not step2.get('selection_sha256'):
+        return None
+    excluded = {row['PTID'] for row in step2['failures']}
+    audits = (conversion.read_step2_audit(original) if (original / conversion.STEP2_AUDIT).is_file()
+              else conversion.participant_audits(original))
+    subjects = {row['PTID'] for row in audits} - excluded
+    records = []
+    for ptid in sorted(subjects):
+        folder = original / ptid
+        if not (folder / SUBJECT).exists() and not (folder / SUBJECT).is_symlink():
+            return None  # Earlier conversions have no participant record.
+        record = read_subject(folder, 'Step02', ptid)
+        if record['selection_sha256'] != step2['selection_sha256'] or not record['selection']:
+            raise ValueError(f'Missing or conflicting Step 2 selection for {ptid}.')
+        snapshot = record['selection']
+        if (snapshot['selection_sha256'] != step2['selection_sha256']
+                or any(r['PTID'] != ptid for r in snapshot['images'])
+                or any(r['subject_id'] != ptid for r in snapshot['pairs'])):
+            raise ValueError(f'Mismatched Step 2 participant selection for {ptid}.')
+        records.append(snapshot)
+    return dict(images=[r for record in records for r in record['images']],
+                pairs=[r for record in records for r in record['pairs']],
+                selection_sha256=step2['selection_sha256'], selection=step2['selection'])
+
+
 def verified_selection(study, original, step2):
-    from support.start._step_paths import step_path
+    from support.start._step_paths import selected_data
 
     records = original / EVIDENCE / 'pair-records.json'
     if step2 and (step2.get('pair_records_sha256') or records.exists() or records.is_symlink()):
@@ -100,9 +128,9 @@ def verified_selection(study, original, step2):
         verified = json.loads(content)
     else:
         receipt = (Path(step2['selection']) if step2 and step2.get('selection') else
-                   step_path(study, 'Step01') / 'images/07.run-manifest.json')
+                   selected_data(study) / '07.run-manifest.json')
         if not receipt.is_file():
-            return None
+            return stage2_selection(original, step2)
         try:
             digest = sha(receipt)
             proof = proof_files(receipt)
@@ -236,7 +264,7 @@ def source_files(original, rows, events, managed, step2):
 def write_bids_metadata(dataset):
     conversion.save(dataset / 'dataset_description.json', dict(Name='ADNI resting-state study', BIDSVersion='1.10.0',
          DatasetType='raw', GeneratedBy=[{'Name': conversion.GENERATOR}]))
-    (dataset / '.bidsignore').write_text(MAPPING_IGNORE)
+    (dataset / '.bidsignore').write_text(MAPPING_IGNORE + 'sub-*/subject.json\n')
 
 
 def copy_verified(source, target, digest, events):
@@ -276,7 +304,27 @@ def prepare_layout(original, dataset, pairs, sources, sidecars, step2, batch_id,
                   SelectionSHA256=selection.get('selection_sha256'))
     participants = participant_records(records, batch_id, source=source)
     for sub, data in participants.items():
-        conversion.save(dataset / mapping_path(sub), data)
+        path = dataset / mapping_path(sub)
+        conversion.save(path, data)
+        ptid = data['SubjectID']
+        prior = original / ptid
+        evidence = None
+        if (prior / SUBJECT).exists() or (prior / SUBJECT).is_symlink():
+            previous = read_subject(prior, 'Step02', ptid)
+            if previous['selection_sha256'] != source['SelectionSHA256']:
+                raise ValueError(f'Step 2 selection differs for {ptid}.')
+            evidence = previous['selection']
+        elif source['SelectionReceipt']:
+            evidence = selection_from_stage(source['SelectionReceipt'], ptid, source['SelectionSHA256'])
+        files = {path.name: sha(path)}
+        for session in data['Sessions']:
+            for role in ('FMRI', 'T1'):
+                scan = session[role]
+                stem = str(Path(scan['BIDSStem']).relative_to(sub))
+                files[stem + '.nii.gz'] = scan['NiftiSHA256']
+                files[stem + '.json'] = scan['BIDSJSONSHA256']
+        write_subject(path.parent, 'Step03', ptid, sessions=data['Sessions'], selection=evidence,
+                      files_sha256=files, mapping_sha256=sha(path))
     return participants
 
 
@@ -287,8 +335,6 @@ def publish_layout(dataset, destination, files, participants, *, empty_folder, e
         if source.resolve() != source or fingerprint(source) != expected:
             raise ValueError(f'Input changed during BIDS conversion: {source}')
     generated = layout_files(dataset)
-    if report:
-        staged, target = report
     try:
         if destination.is_symlink() or (destination.exists() and (not empty_folder or any(destination.iterdir()))):
             raise ValueError('BIDS destination already exists')
@@ -302,10 +348,9 @@ def publish_layout(dataset, destination, files, participants, *, empty_folder, e
         if layout_files(destination) != generated:
             raise ValueError('Published dataset does not match the staged files.')
         if report:
-            staged.rename(target)
+            with conversion.publish_failure_report(*report):
+                pass
     except BaseException:
-        if report and not staged.exists():
-            target.rename(staged)
         if not dataset.exists():
             if layout_files(destination) != generated:
                 raise RuntimeError(f'BIDS output changed during publication. Preserve {destination}')
@@ -334,7 +379,11 @@ def copy_to_bids(study, original, destination, *, batch_id=None, events=None, ma
     managed, step2 = conversion.conversion_inventory(original)
     verified = verified_selection(study, original, step2)
     failures = step2['failures'] if step2 else []
-    excluded = conversion.incomplete_participants(managed, failures, verified['images'] if verified else None)
+    selected = verified['images'] if verified else None
+    if selected is not None and failures and not Path(verified['selection']).is_file():
+        # Stage 2 alone can supply the completed participants. Its audit covers held scans.
+        selected = None
+    excluded = conversion.incomplete_participants(managed, failures, selected)
     rows = discover_rows(original, events, excluded=excluded)
     subjects = {row['PTID'] for row in rows}
     if excluded:
@@ -366,9 +415,7 @@ def copy_to_bids(study, original, destination, *, batch_id=None, events=None, ma
         report = None
         if failed_epi:
             target = failure_folder(destination)
-            if target.is_symlink():
-                raise ValueError(f'Redirected failure report folder: {target}')
-            new_output(target, inputs)
+            conversion.check_failure_folder(target, inputs)
             staged = Path(tmp) / 'report'
             write_pairing_failures(staged, failed_epi)
             report = staged, target
@@ -376,7 +423,8 @@ def copy_to_bids(study, original, destination, *, batch_id=None, events=None, ma
         if not pairs:
             if report:
                 events.checkpoint()
-                staged.rename(target)
+                with conversion.publish_failure_report(staged, target):
+                    pass
                 raise ValueError(f'No unambiguous EPI–T1w pairs. Review {workbook}')
             raise ValueError('No unambiguous EPI–T1w pairs. Check the acquisition dates and matching warnings.')
         participants = prepare_layout(original, dataset, pairs, sources, sidecars, step2, batch_id, events, verified)

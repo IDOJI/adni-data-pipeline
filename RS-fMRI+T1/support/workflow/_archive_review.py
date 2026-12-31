@@ -5,7 +5,7 @@ from copy import copy
 import json
 import re
 
-from support.start._step_paths import study_folders
+from support.start._step_paths import merge_receipt
 from support.workflow._archive_files import checked, digest, encoded, require
 from support.pipeline._shared import read
 
@@ -69,7 +69,7 @@ def capture(folder, people, shared, datasets, prepared):
         ready = xcpd.load(stage / 'archive_ready.json')
         require(ready['config_id'] == app.config_id and ready['status'] == 'postprocessing_complete_final_QC_pending'
                 and ready['subject'] == sub[4:] and ready['evidence'], 'Invalid completion receipt.')
-        check_evidence(pair, ready)
+        check_evidence(stage.parents[1], ready)
         for name, value in ready['evidence'].items():
             expected[str(prefix / checked(name))] = value
         source = xcpd.load(stage / 'pre_qc.json')
@@ -84,7 +84,7 @@ def capture(folder, people, shared, datasets, prepared):
             if row.get('xcpd_status') == 'success':
                 attempt = Path(row['xcpd_attempt'])
                 manifest = xcpd.load(attempt / 'output_manifest.json')
-                derivatives = prefix / attempt.relative_to(pair) / 'derivatives'
+                derivatives = prefix / attempt.relative_to(stage.parents[1]) / 'derivatives'
                 for name, value in manifest.items():
                     expected[str(derivatives / checked(name))] = value
         record = next(r for r in data['pairs'] if r['bids_session_id'] == ses)
@@ -93,7 +93,7 @@ def capture(folder, people, shared, datasets, prepared):
         data['seed'] = app.cfg['random_seed']
         receipt = stage / 'archive_ready.json'
         receipt_sha256 = digest(receipt)
-        expected[str(prefix / receipt.relative_to(pair))] = receipt_sha256
+        expected[str(prefix / receipt.relative_to(stage.parents[1]))] = receipt_sha256
         data['review'].append(dict(pair=pair.name, source_config_id=app.config_id, phase=phase, raw=raw_hashes,
                                    epi=epi, t1=t1, receipt_sha256=receipt_sha256))
 
@@ -230,7 +230,7 @@ def publish(root, policies, subjects):
             records[rel] = item
     require(records and set(records) == {p.parent.relative_to(root / '03-imaging').as_posix()
             for p in (root / '03-imaging/results').glob('*/*/pair_metadata.json')}, 'Incomplete review inventory.')
-    review = dict(policy=policy, pairs=records, mapping=digest(study_folders(root).metadata / 'bids_session_mapping.tsv'))
+    review = dict(policy=policy, pairs=records, mapping=digest(merge_receipt(root).with_name('bids_session_mapping.tsv')))
     path = root / '03-imaging/merged-review.json'
     path.write_bytes(encoded(review))
     return 'pending_review'
@@ -249,13 +249,89 @@ def relocated_fmriprep_report(pair, source):
     return str(path)
 
 
+def subject_review(study, *, review_dir=None):
+    """Check each participant against its own Step 4B and Step 5 records before joint QC."""
+    from support.pipeline import _xcpd_review as xcpd
+    from support.start._imaging import phase_checks, qc_pairs
+    from support.start._step_paths import processing_subject, processing_subjects
+    from support.start._subject_outputs import verified_subjects
+
+    prepared = processing_subjects(study, 'Step04B')
+    processed = processing_subjects(study, 'Step05')
+    require(processed and processed.keys() <= prepared.keys(), 'Missing Step 4B participant records.')
+    apps, identities, phases, sources, policies = {}, {}, {}, {}, []
+    for ptid, folder in processed.items():
+        with processing_subject(ptid):
+            verified_subjects(prepared[ptid])
+            verified_subjects(folder)
+            app = xcpd.XcpdReview.completed_study(folder / 'xcpd.json')
+            pairs = qc_pairs(folder, app)
+            require(pairs and {pair.parent.name for pair in pairs} == {ptid}, 'Mismatched participant inventory.')
+            checks = phase_checks(prepared[ptid], pairs)
+            require(checks and not (checks.keys() & phases.keys()), 'Missing or duplicate participant phase evidence.')
+            phases.update(checks)
+            identities.update(pairs)
+            policies.append(portable_policy(app.cfg))
+            for pair in pairs:
+                apps[pair] = app
+                sources[pair] = app.config_id
+    policy = check_policies(policies)
+    ids = set(sources.values())
+    config_id = next(iter(ids)) if len(ids) == 1 else 'joint-' + xcpd.digest(
+        sorted((pair.parent.name, pair.name, cid) for pair, cid in sources.items()))[:16]
+
+    class ParticipantReview(xcpd.XcpdReview):
+        def pairs(self):
+            return list(identities)
+
+        def stage_dir(self, pair):
+            return self.snapshots / pair.parent.name / pair.name
+
+        def attempt_root(self, row):
+            return apps[Path(row['source_pair'])].attempt_root(row)
+
+        def merge(self, rows):
+            pair = Path(rows[0]['source_pair'])
+            require(all(Path(row['source_pair']) == pair for row in rows), 'Mixed participant review inputs.')
+            app = apps[pair]
+            original = [dict(row, config_id=app.config_id) for row in rows]
+            return [dict(row, source_config_id=app.config_id, config_id=config_id) for row in app.merge(original)]
+
+        def verify_final_output_files(self, row):
+            apps[Path(row['source_pair'])].verify_final_output_files(row)
+
+    joint = ParticipantReview.__new__(ParticipantReview)
+    joint.root, joint.config_id, joint.cfg = study, config_id, policy
+    joint.sources = sources
+    if review_dir is not None:
+        from support.start._study import settings
+
+        joint.hub = review_dir / 'postprocessing' / config_id
+        joint.snapshots = review_dir / 'participant-inputs' / config_id
+        for path in (joint.hub, joint.snapshots):
+            require(path.resolve() == path, 'Redirected review directory.')
+            path.mkdir(parents=True, exist_ok=True)
+        for pair, app in apps.items():
+            source = app.stage_dir(pair)
+            ready = xcpd.load(source / 'archive_ready.json')
+            check_evidence(source.parents[1], ready)
+            pre = xcpd.load(source / 'pre_qc.json')
+            require(pre['config_id'] == app.config_id and pre['rows'], 'Inconsistent participant configuration.')
+            rows = [dict(row, source_config_id=app.config_id, config_id=config_id) for row in pre['rows']]
+            snapshot = joint.stage_dir(pair) / 'pre_qc.json'
+            require(snapshot.resolve() == snapshot, 'Redirected review input.')
+            snapshot.parent.mkdir(parents=True, exist_ok=True)
+            settings(snapshot, dict(rows=rows, config_id=config_id))
+    return joint, identities, phases
+
+
 def open_review(folder, xcpd, *, review_dir=None):
     """Validate the relocated records and use the existing IQM and inclusion algorithms."""
     from support.start._study import PIPELINE
     from support.pipeline._session_mapping import mapped_scan
 
     root = folder.parent
-    receipt = json.loads((study_folders(root).metadata / 'archive-merge.json').read_text())
+    receipt = json.loads((merge_receipt(root)).read_text())
     require(receipt['imaging_review'] == 'pending_review', 'Storage-only archive. Use verified participant ZIPs with completed processing for Step 7.')
     path = folder / 'merged-review.json'
     require(digest(path) == receipt['review_sha256'], 'Merged review evidence changed.')
@@ -358,9 +434,9 @@ def open_review(folder, xcpd, *, review_dir=None):
 def merged_mapping(root, review=None):
     if review is None:
         path = root / '03-imaging/merged-review.json'
-        receipt = json.loads((study_folders(root).metadata / 'archive-merge.json').read_text())
+        receipt = json.loads((merge_receipt(root)).read_text())
         require(digest(path) == receipt['review_sha256'], 'Merged review evidence changed.')
         review = json.loads(path.read_text())
-    mapping = study_folders(root).metadata / 'bids_session_mapping.tsv'
+    mapping = merge_receipt(root).with_name('bids_session_mapping.tsv')
     require(digest(mapping) == review['mapping'], 'Merged session mapping changed.')
     return {(r['bids_subject_id'], r['bids_session_id']): r for r in read(mapping)}

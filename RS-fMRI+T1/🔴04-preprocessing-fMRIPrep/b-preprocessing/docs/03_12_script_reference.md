@@ -23,7 +23,7 @@ On a first run, the scheduler starts one pair to measure memory and disk demand.
 
 Set either option to lower that resource's total budget. Before the first automatic job, the [session runner](../code/sessionwise_preprocessing/) checks available RAM every 20 seconds and waits until at least 8 GiB is available. If 12 GiB becomes available within the budget, it can start one pair with 12 GiB. The preview is a snapshot. Step 4B saves the allocation when it admits the first pair.
 
-Fixed seeds use `--nprocs` and one OpenMP thread per process. Check `validated_acquisitions_per_hour` in `$ADNI_WORK_DIR/shared-metadata/imaging/Step04B/resources/*-schedule.jsonl` (older studies may use `metadata/`).
+Fixed seeds use `--nprocs` and one OpenMP thread per process. Check `validated_acquisitions_per_hour` in `$ADNI_WORK_DIR/Step04B_preprocessing-fMRIPrep/<PTID>/.execution/Step04B/resources/*-schedule.jsonl`.
 
 <a id="script-origins"></a>
 

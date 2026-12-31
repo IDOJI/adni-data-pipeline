@@ -82,6 +82,7 @@ def relative_url(p,base):return quote(os.path.relpath(p,base),safe='/')
 def export_pair(pair):
     pair=Path(pair).resolve();receipt=pair/'relocation_receipt.json'
     if any((p / 'processed-pairs.json').exists() or (p / 'preprocessed-pairs.json').exists()
+           or (p.parent / 'archive-merge.json').exists()
            or any((p.parent / name / 'archive-merge.json').exists() for name in ('shared-metadata', 'metadata')) for p in pair.parents):
         raise ValueError('Use the Step 8 command for a reviewed study or merged cohort.')
     if not receipt.is_file() or json_read(receipt).get('status')!='archived_and_local_space_reclaimed':return 'waiting_for_verified_archive'

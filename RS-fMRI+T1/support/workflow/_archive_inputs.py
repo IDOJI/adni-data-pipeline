@@ -107,16 +107,55 @@ def validate_inputs(data, participant, mapping_hash, sidecars):
             f'Unexpected phase or slice timing evidence for {ptid}.')
 
 
-def add_inputs(dataset, people):
+def add_inputs(dataset, people, *, selected=False):
     """Freeze the checked selection inside each ZIP manifest, without copying the cohort tables."""
     if (dataset / VERIFICATION).is_file():
-        data = verification_record(dataset)
+        if selected:
+            verification = dataset / VERIFICATION
+            description = read_json(dataset / 'dataset_description.json')
+            from support.pipeline._shared import sha
+
+            require(verification.resolve() == verification and sha(verification) ==
+                    description.get('ADNIVerificationSHA256'), 'Step 3 verification evidence changed during packing.')
+            data = read_json(verification)
+        else:
+            data = verification_record(dataset)
     else:
         if not any(dataset.glob('sub-*/sub-*_mapping.json')):
             return
-        source = participant_source(dataset)
+        if selected:
+            sources = set()
+            for bundle in people.values():
+                sub = bundle.meta['bids_subject']
+                name = 'bids/' + mapping_path(sub).as_posix()
+                if sub and name in bundle.files:
+                    record = read_json(bundle.files[name][0])
+                    for session in record['Sessions']:
+                        source = session.get('Source', {})
+                        sources.add((source.get('SelectionReceipt'), source.get('SelectionSHA256')))
+            if not sources:
+                return
+            require(len(sources) == 1, 'Different Step 1 selection sources for selected participants.')
+            receipt, fingerprint = sources.pop()
+            source = dict(selection=receipt, selection_sha256=fingerprint)
+        else:
+            source = participant_source(dataset)
         receipt = source.get('selection')
         if not receipt or not Path(receipt).is_file():
+            from support.pipeline._participant_metadata import read_subject
+
+            for ptid, bundle in people.items():
+                sub = bundle.meta['bids_subject']
+                name = 'bids/' + mapping_path(sub).as_posix()
+                if not sub or name not in bundle.files or 'evidence/Step03/subject.json' not in bundle.files:
+                    continue
+                data = read_subject(dataset / sub, 'Step03', ptid)['selection']
+                if data:
+                    record = dict(version=1, mapping_sha256=bundle.expected[name], verification_sha256=None, **data)
+                    sidecars = {key: read_json(path) for key, (path, *_) in bundle.files.items()
+                                if key.startswith('bids/' + sub + '/ses-') and key.endswith('.json')}
+                    validate_inputs(record, read_json(bundle.files[name][0]), bundle.expected[name], sidecars)
+                    bundle.meta['step4a'] = record
             return
         data = selection_records(receipt)
         if not data:
@@ -138,7 +177,7 @@ def add_inputs(dataset, people):
                     if key.startswith('bids/' + sub + '/ses-') and key.endswith('.json')}
         validate_inputs(record, participant, bundle.expected[name], sidecars)
         bundle.meta['step4a'] = record
-    if (dataset / VERIFICATION).is_file():
+    if (dataset / VERIFICATION).is_file() and not selected:
         require(verification_record(dataset) == data, 'Step 3 verification evidence changed during packing.')
 
 

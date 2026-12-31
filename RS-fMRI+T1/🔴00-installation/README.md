@@ -1,6 +1,6 @@
 # 🟥 Set up the environment
 
-First set up the shared Python environment and your study folder. New studies use `01-collections/` for scan lists, `02-sourcedata/` for DICOMs and `shared-*` folders for tables, records and reviews. Existing studies keep their original paths.
+First set up the shared Python environment and your study folder. New studies keep Step 1 input tables in `Step01_selection/1.clinical-data/` and downloaded DICOMs in `Step01_selection/3.downloaded-dcm/`. Existing studies keep their original paths.
 
 <a id="run"></a>
 <a id="output"></a>

@@ -9,9 +9,9 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from support.start._events import run_imaging
-from support.start._step_paths import register_step, step_path, study_folders
-from support.start._study import (bids_state_dir, existing, parser, read_handoff, selection_receipt,
-                                  settings, stage_folder, study_bids)
+from support.start._step_paths import register_step, selected_data, step_path, study_lock
+from support.start._study import (existing, parser, read_handoff, selection_receipt,
+                                  settings, study_bids)
 from support.pipeline._shared import new_output
 
 from support.pipeline._scan_contract import VERSION as SELECTION_VERSION
@@ -80,10 +80,9 @@ def report_binding_holds(bind_dir, errors, report):
 
 
 def prepare(args):
-    state = bids_state_dir(args.study)
     if args.binding_dir and args.step_dir:
         raise ValueError('Choose either --step-dir or a specific --binding-dir.')
-    with stage_folder(args.study, state.name):
+    with study_lock(args.study):
         bids_root = args.bids or study_bids(args.study)
         previous = None
         if not bids_root:
@@ -98,8 +97,7 @@ def prepare(args):
                 bind_dir = prior
         events = args.events
         if events.console:
-            destination = bind_dir or (step_path(args.study, 'Step04A', args.step_dir)
-                                       if args.step_dir or state == study_folders(args.study).metadata else state)
+            destination = bind_dir or step_path(args.study, 'Step04A', args.step_dir)
             events.emit('start', 'Prepare BIDS pairs', study=str(args.study), original=str(bids_root),
                         destination=str(destination), batch_id=args.study.name)
         if not bids_root.is_dir():
@@ -109,10 +107,12 @@ def prepare(args):
         generators = dataset_info.get('GeneratedBy', [])
         manifest = bids_root / EVIDENCE / 'conversion.json'
         portable = (bids_root / metadata.VERIFICATION).exists() or 'ADNIVerificationSHA256' in dataset_info
+        if not portable and not args.selection and not args.evidence:
+            portable = metadata.use_subject_evidence(bids_root)
         if portable:
             if args.selection or args.evidence or manifest.exists():
                 raise ValueError('Use only the verification records in the selected Step 3 dataset.')
-            data = metadata.verification_record(bids_root)
+            data = metadata.portable_data(bids_root)
             evidence = metadata.mapping_files(bids_root)
             paired = True
             receipt = bids_root / metadata.VERIFICATION
@@ -125,7 +125,7 @@ def prepare(args):
             if args.philips_nfq and binding.sha(args.philips_nfq) not in data['timing_sources'].values():
                 raise ValueError('Philips timing table differs from the Step 1 QC input.')
         else:
-            selection_path = args.selection or step_path(args.study, 'Step01') / 'images/07.run-manifest.json'
+            selection_path = args.selection or selected_data(args.study) / '07.run-manifest.json'
             conversion = metadata.conversion_record(bids_root)
             upstream = conversion.get('step2') or conversion
             if not args.selection and not selection_path.is_file() and upstream.get('selection'):
@@ -162,10 +162,7 @@ def prepare(args):
         events.emit('check', '✓ BIDS dataset and selection evidence located')
         # A missing or invalid input must not reserve a folder for the next attempt.
         if not bind_dir:
-            parent = state
-            if args.step_dir or state == study_folders(args.study).metadata:
-                parent = register_step(args.study, 'Step04A', args.step_dir,
-                                       metadata_locked=state == study_folders(args.study).metadata)
+            parent = register_step(args.study, 'Step04A', args.step_dir, metadata_locked=True)
             bind_dir = binding_folder(parent, bids_root)
         bind_dir = bind_dir.expanduser()
         if bind_dir.is_symlink():
@@ -199,6 +196,7 @@ def prepare(args):
             summary = binding.read_json(saved['outputs']['summary']['path'])
             if summary['preprocessing_ready'] != len(plans):
                 raise ValueError('Readiness count differs from the verified plans.')
+        metadata.publish_subjects(bind_dir, bound)
         report = binding.read_json(bind_dir / 'metadata/preparation.json') if paired else conversion
         report_binding_holds(bind_dir, args.errors, report)
         held = summary['held_epi']

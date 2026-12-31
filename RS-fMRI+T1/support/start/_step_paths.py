@@ -1,8 +1,10 @@
 """Choose one local output directory per numbered study step."""
 from contextlib import contextmanager, nullcontext
+from contextvars import ContextVar
+import fcntl
 import json
+import os
 from pathlib import Path
-from tempfile import NamedTemporaryFile, TemporaryDirectory
 from typing import NamedTuple
 
 from support.pipeline._scan_contract import PARTICIPANT
@@ -21,7 +23,7 @@ PREVIOUS = ('collections', 'LONI_download/sourcedata', 'LONI_download/clindata',
 PREVIOUS_ROOTS = ('collections', 'LONI_download', 'metadata', 'review')
 
 
-def study_folders(study):
+def _legacy(study):
     """Resolve the whole study together, including partial setups and read-only previews."""
     def present(names):
         return [path for path in (study / name for name in names) if path.exists() or path.is_symlink()]
@@ -41,6 +43,43 @@ def study_folders(study):
         if path.is_symlink() or (path.exists() and not path.is_dir()):
             raise ValueError(f'Invalid or redirected study folder: {path}')
     return folders
+
+
+def study_folders(study, selection=None):
+    legacy = _legacy(study)
+    base = selection or step_path(study, 'Step01')
+    raw = base / '1.clinical-data'
+    dicom = base / '3.downloaded-dcm'
+    for path in (base, raw, dicom):
+        if path.is_symlink() or (path.exists() and not path.is_dir()):
+            raise ValueError(f'Invalid or redirected study folder: {path}')
+    if not (raw.exists() or dicom.exists()) and any(
+            path.exists() for path in (legacy.collections, legacy.tables, legacy.dicom, legacy.review)):
+        return legacy
+    return StudyFolders(raw, dicom, raw, legacy.metadata, raw)
+
+
+def selected_data(study):
+    base = step_path(study, 'Step01')
+    current = base / '2.selected-data'
+    old = base / 'images'
+    if current.is_symlink() or old.is_symlink():
+        raise ValueError(f'Redirected selection: {base}')
+    return old if old.is_dir() and not current.exists() else current
+
+
+@contextmanager
+def study_lock(study):
+    descriptor = os.open(study, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise ValueError(f'Another command is running in {study}') from exc
+        yield study
+    finally:
+        os.close(descriptor)
+
 
 # Keep the keys in step-folders.json stable across changes to the display names.
 STEP_DEFAULTS = {
@@ -86,7 +125,7 @@ def default_folder(study, step):
 
 def _validate(study, step, name):
     if (step not in STEPS or not isinstance(name, str) or not name.strip() or name.startswith('.')
-            or '/' in name or '\\' in name or any(ord(c) < 32 for c in name)
+            or name.endswith('_❌fail') or '/' in name or '\\' in name or any(ord(c) < 32 for c in name)
             or name.casefold() in {n.casefold() for n in _reserved_for_other_steps(step)}):
         raise ValueError(f'Choose a distinct folder name directly inside the study for {step}.')
     path = study / name
@@ -96,7 +135,7 @@ def _validate(study, step, name):
 
 
 def _folders(study):
-    record = study_folders(study).metadata / 'step-folders.json'
+    record = _legacy(study).metadata / 'step-folders.json'
     if record.is_symlink() or record.parent.is_symlink():
         raise ValueError(f'Redirected step directory record: {record}')
     saved = json.loads(record.read_text()) if record.exists() else {}
@@ -108,6 +147,29 @@ def _folders(study):
         if name.casefold() in names:
             raise ValueError(f'Duplicate step directory: {name}')
         names.add(name.casefold())
+    saved = {key: name for key, name in saved.items() if (study / name).is_dir()
+             and any((study / name).iterdir())}
+    for path in study.iterdir() if study.is_dir() else ():
+        if path.is_symlink() or not path.is_dir() or path.name.startswith('.') or path.name.endswith('_❌fail'):
+            continue
+        marker = path / '.stage.json'
+        if marker.is_symlink():
+            raise ValueError(f'Redirected stage marker: {marker}')
+        if marker.is_file():
+            step = json.loads(marker.read_text())['step']
+        else:
+            if path.name in RESERVED or path.name in (STEP_DEFAULTS['Step02'], STEP_DEFAULTS['Step03']):
+                continue
+            child = next((p for p in path.iterdir() if PARTICIPANT.fullmatch(p.name)
+                          and not p.is_symlink() and (p / '.execution').is_dir()), None)
+            if child is None:
+                continue
+            step = next((key for key in PROCESSING_STEPS if (child / '.execution' / key).is_dir()), None)
+            if not step:
+                continue
+        _validate(study, step, path.name)
+        if saved.setdefault(step, path.name) != path.name:
+            raise ValueError(f'Multiple folders for {step}.')
     return record, saved
 
 
@@ -144,7 +206,7 @@ def _previous(study, step):
     if step == 'Step08' and (imaging / 'analysis').exists():
         return imaging
     if step == 'Step04A':
-        for old in (study_folders(study).metadata, study / '02-bids'):
+        for old in (_legacy(study).metadata, study / '02-bids'):
             if (old / 'binding').is_dir():
                 return old
     return None
@@ -180,104 +242,132 @@ def step_path(study, step, requested=None):
 
 @contextmanager
 def reserve_step(study, step, requested=None, *, metadata_locked=False):
-    """Publish the chosen name atomically under the study's metadata lock."""
-    from support.start._study import stage_folder
+    """Record the stage identity only inside the output after successful setup."""
+    from support.start._study import settings
 
     # Step 4A already holds this lock while validating its inputs and writing the handoff.
-    lock = nullcontext() if metadata_locked else stage_folder(study, study_folders(study).metadata.name)
+    lock = nullcontext() if metadata_locked else study_lock(study)
     with lock:
         target = step_path(study, step, requested)
-        record, saved = _folders(study)
+        _, saved = _folders(study)
         if step not in saved and target.name not in RESERVED:
             if target.exists():
                 entries = {item.name for item in target.iterdir()} - {'.DS_Store'}
+                if step == 'Step01':
+                    entries -= {'1.clinical-data', '3.downloaded-dcm'}
                 if step == 'Step06':
                     if (target / 'archives').is_symlink():
                         raise ValueError('Redirected batch archives.')
                     entries.discard('archives')
                 if entries:
                     raise ValueError(f'Choose a new or empty output directory: {target}')
-            if step == 'Step06' and any(key != 'Step00' for key in saved):
+            if step == 'Step06' and set(saved) & {'Step01', 'Step04A', 'Step04B', 'Step05'}:
                 raise ValueError('Use a separate workspace for a new cohort.')
         yield target
         if step not in saved and target.name not in RESERVED:
-            saved[step] = target.name
-            with NamedTemporaryFile(mode='w', dir=record.parent, delete=False) as out:
-                pending = Path(out.name)
-                try:
-                    json.dump(saved, out, indent=2, sort_keys=True)
-                    out.write('\n')
-                    out.flush()
-                    pending.replace(record)
-                finally:
-                    pending.unlink(missing_ok=True)
+            target.mkdir(mode=0o700, exist_ok=True)
+            settings(target / '.stage.json', {'step': step})
 
 
 def register_step(study, step, requested=None, *, metadata_locked=False):
-    # A resumable stage needs its location even if it stops after writing partial results.
     with reserve_step(study, step, requested, metadata_locked=metadata_locked) as target:
         return target
 
 
+_subject = ContextVar('processing_subject', default=None)
+
+
+@contextmanager
+def processing_subject(ptid):
+    if not PARTICIPANT.fullmatch(ptid):
+        raise ValueError(f'Invalid participant: {ptid}')
+    token = _subject.set(ptid)
+    try:
+        yield
+    finally:
+        _subject.reset(token)
+
+
+def _runtime(public, step, ptid):
+    folder = public / ptid / '.execution' / step
+    if folder.resolve() != folder or (folder.exists() and not folder.is_dir()):
+        raise ValueError(f'Redirected imaging state: {folder}')
+    marker = folder / 'output.json'
+    if folder.exists() and (marker.is_symlink() or not marker.is_file() or
+                            json.loads(marker.read_text()) != dict(step=step, public_folder=public.name, subject=ptid)):
+        raise ValueError(f'Missing or conflicting imaging state: {marker}')
+    return folder
+
+
+def processing_subjects(study, step, requested=None):
+    public = step_path(study, step, requested)
+    if not public.is_dir():
+        return {}
+    subjects = {}
+    for child in sorted(public.iterdir()):
+        if not PARTICIPANT.fullmatch(child.name):
+            continue
+        if child.is_symlink() or not child.is_dir():
+            raise ValueError(f'Redirected participant output: {child}')
+        if (child / '.execution').exists():
+            folder = _runtime(public, step, child.name)
+            if not folder.is_dir():
+                raise ValueError(f'Missing imaging state: {folder}')
+            subjects[child.name] = folder
+    return subjects
+
+
 def processing_path(study, step, requested=None):
-    """Find the execution records for a registered output or an earlier study."""
     if step not in PROCESSING_STEPS:
         raise ValueError(f'Unknown imaging step: {step}')
     public = step_path(study, step, requested)
-    registry, saved = _folders(study)
-    state = registry.parent / 'imaging' / step
-    for path in (state.parent, state):
-        if path.is_symlink() or (path.exists() and not path.is_dir()):
-            raise ValueError(f'Invalid or redirected imaging state: {path}')
-    entries = []
-    if public.is_dir():
-        entries = [p for p in public.iterdir() if p.name != '.DS_Store' and not p.name.startswith('._')]
-    subjects = [p for p in entries if PARTICIPANT.fullmatch(p.name)]
-    previous = study / '03-imaging'
-    if public != previous and (previous.exists() or previous.is_symlink()):
-        raise ValueError(f'Mixed imaging layouts for {step}: {public} and {previous}')
-    if state.exists():
-        record = state / 'output.json'
-        if (saved.get(step) != public.name or record.is_symlink() or not record.is_file()
-                or json.loads(record.read_text()) != {'step': step, 'public_folder': public.name}):
-            raise ValueError(f'Missing or conflicting imaging state: {record}')
-        if entries != subjects or any(p.is_symlink() or not p.is_dir() for p in subjects):
-            raise ValueError(f'Mixed imaging layouts for {step}: {public}')
-        return state
+    if public.name == '03-imaging':
+        return public
+    if (study / '03-imaging').exists():
+        raise ValueError(f'Mixed imaging layouts for {step}: {public}')
+    ptid = _subject.get()
+    if ptid:
+        return _runtime(public, step, ptid)
+    subjects = processing_subjects(study, step, requested)
     if subjects:
-        raise ValueError(f'Missing imaging state for participant outputs: {public}')
+        return next(iter(subjects.values())) if len(subjects) == 1 else public
+    if public.is_dir() and any(PARTICIPANT.fullmatch(p.name) for p in public.iterdir()):
+        state = _legacy(study).metadata / 'imaging' / step
+        marker = state / 'output.json'
+        if (marker.resolve() != marker or not marker.is_file() or
+                json.loads(marker.read_text()) != dict(step=step, public_folder=public.name)):
+            raise ValueError(f'Missing imaging state for participant outputs: {public}')
+        return state
     return public
 
 
 def register_processing(study, step, requested=None):
-    """Keep the execution directory and its public destination paired across retries."""
-    from support.start._study import settings, stage_folder
+    from support.start._study import settings
 
-    with stage_folder(study, study_folders(study).metadata.name) as metadata:
+    with study_lock(study):
+        public = step_path(study, step, requested)
         folder = processing_path(study, step, requested)
-        public = register_step(study, step, requested, metadata_locked=True)
-        if folder != public or public.name == '03-imaging':
-            return folder
-        if public.is_dir() and any(p.name != '.DS_Store' and not p.name.startswith('._') for p in public.iterdir()):
-            # A previous numbered run left a lock or a stage-specific record in the public folder.
-            markers = ('cohort.json', 'preprocessing.yaml', 'step3-inputs.json') if step == 'Step04B' else (
-                'xcpd.json', 'processed-pairs.json')
-            if any((public / name).is_file() and not (public / name).is_symlink()
-                   for name in (*markers, '.running.lock')):
-                return public
-            raise ValueError(f'Unexpected files in the imaging output: {public}')
-        state = metadata / 'imaging' / step
-        state.parent.mkdir(mode=0o700, exist_ok=True)
-        with TemporaryDirectory(dir=state.parent, prefix='.setup-') as temp:
-            staging = Path(temp) / step
-            staging.mkdir(mode=0o700)
-            settings(staging / 'output.json', dict(step=step, public_folder=public.name))
-            staging.rename(state)
-        return state
+        ptid = _subject.get()
+        if not ptid:
+            if folder != public or public.name == '03-imaging' or (public / '.stage.json').exists():
+                return folder
+            raise ValueError('Select a participant before starting imaging.')
+        if public.exists():
+            for child in public.iterdir():
+                if child.name == '.DS_Store' or child.name.startswith('._'):
+                    continue
+                if child.is_symlink() or not PARTICIPANT.fullmatch(child.name) or not child.is_dir():
+                    raise ValueError(f'Unexpected files in the imaging output: {public}')
+        if not folder.exists() and (public / ptid).exists():
+            raise ValueError(f'Missing imaging state for participant outputs: {public / ptid}')
+        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        settings(folder / 'output.json', dict(step=step, public_folder=public.name, subject=ptid))
+        return folder
 
 
 def processing_study(folder):
-    """Resolve both metadata-backed execution directories and direct study children."""
+    if folder.parent.name == '.execution' and folder.name in PROCESSING_STEPS:
+        return folder.parents[3]
     if folder.parent.name == 'imaging' and folder.parent.parent.name in ('metadata', 'shared-metadata'):
         study = folder.parents[2]
         if processing_path(study, folder.name) != folder:
@@ -287,8 +377,33 @@ def processing_study(folder):
 
 
 def public_output(folder):
+    if folder.parent.name == '.execution' and folder.name in PROCESSING_STEPS:
+        return folder.parents[2]
     study = processing_study(folder)
     return folder if study == folder.parent else step_path(study, folder.name)
+
+
+def work_area(folder):
+    return (folder if folder.parent.name == '.execution' else processing_study(folder)) / 'work'
+
+
+def postprocessing_pair(post, pair):
+    if post.parent.name != '.execution':
+        return pair
+    if pair.parent.name != post.parents[1].name or pair.name in ('', '.', '..'):
+        raise ValueError(f'XCP-D participant and preprocessing pair differ: {pair}')
+    target = post / 'results' / pair.parent.name / pair.name
+    if target.resolve() != target:
+        raise ValueError(f'Redirected XCP-D output: {target}')
+    return target
+
+
+def merge_receipt(root):
+    current = root / 'archive-merge.json'
+    old = _legacy(root).metadata / current.name
+    if current.is_symlink() or old.is_symlink():
+        raise ValueError(f'Redirected merge receipt: {root}')
+    return old if old.is_file() and not current.exists() else current
 
 
 def merged_study(study):
@@ -297,7 +412,7 @@ def merged_study(study):
     if 'Step06' not in saved:
         return study
     root = study / saved['Step06'] / 'cohort'
-    receipt = study_folders(root).metadata / 'archive-merge.json'
+    receipt = merge_receipt(root)
     if receipt.resolve() != receipt or not receipt.is_file():
         raise ValueError(f'Complete Step 6 before reviewing the cohort: {root}')
     return root
@@ -306,7 +421,7 @@ def merged_study(study):
 def imaging_path(study):
     """A restored cohort keeps its portable archive layout."""
     root = merged_study(study)
-    if (study_folders(root).metadata / 'archive-merge.json').is_file():
+    if (merge_receipt(root)).is_file():
         return root / '03-imaging'
     return processing_path(study, 'Step04B')
 

@@ -10,7 +10,7 @@ from scipy.stats import t
 import yaml
 
 from support.pipeline._shared import read, sha, snapshot, write
-from support.start._step_paths import processing_path, step_path
+from support.start._step_paths import postprocessing_pair, processing_path, processing_subject, processing_subjects, step_path
 from support.workflow._pairing_cohort import ARMS, bold_signature, selection_path, selection_digest
 from support.pipeline import _scan_contract as _selection_identity
 image_id = _selection_identity.image_id
@@ -66,6 +66,23 @@ def estimate(values, half_width=None):
 
 
 def verified_exports(study, inputs, planned=None):
+    scoped = processing_subjects(study, 'Step04B')
+    if not scoped:
+        return _verified_exports(study, inputs, planned)
+    from support.workflow._archive_review import subject_review
+
+    processed = processing_subjects(study, 'Step05')
+    review_id = subject_review(study)[0].config_id if processed else None
+    exports = {}
+    for ptid in scoped:
+        with processing_subject(ptid):
+            records = _verified_exports(study, inputs, planned, review_id=review_id)
+            require(not (exports.keys() & records.keys()), 'repeated_pilot_acquisition')
+            exports.update(records)
+    return exports
+
+
+def _verified_exports(study, inputs, planned=None, *, review_id=None):
     folder = processing_path(study, 'Step04B')
     post = processing_path(study, 'Step05')
     processed = post / 'processed-pairs.json'
@@ -119,7 +136,8 @@ def verified_exports(study, inputs, planned=None):
     for acq, p in published:
         eid, tid = p['epi_image_id'], p['t1_image_id']
         pair = Path(acq['pair']).resolve()
-        path = step_path(study, 'Step08') / 'analysis' / cid / 'tsv' / pair.parent.name / pair.name
+        review_id = review_id or cid
+        path = step_path(study, 'Step08') / 'analysis' / review_id / 'tsv' / pair.parent.name / pair.name
         if not path.exists():
             exports[eid] = dict(status='awaiting_export')
             continue
@@ -128,9 +146,9 @@ def verified_exports(study, inputs, planned=None):
         inputs.update(snapshot([manifest]))
         proof = json.loads(manifest.read_text())
         require(proof['format'] == 'tsv' and proof['config_id'] == cid and proof['schema'] == 1
-                and proof.get('approval', {}).get('review') == cid,
+                and proof.get('approval', {}).get('review') == review_id,
                 'step8_export_identity')
-        verify_hashes(pair, proof['sources_sha256'])
+        verify_hashes(pair, proof['sources_sha256'], post=postprocessing_pair(post, pair))
         verify_hashes(path, proof['outputs_sha256'])
         require('scans.tsv' in proof['outputs_sha256'], 'unverified_scan_index')
         inputs[str(path / 'scans.tsv')] = proof['outputs_sha256']['scans.tsv']
@@ -232,7 +250,9 @@ def evaluate(args, out, inputs, plan, ratings):
                 require(not record or record['status'] in {'awaiting_postprocessing', 'awaiting_export'},
                         'failure_conflicts_with_export')
                 record = dict(status='failed')
-            case = processing_path(args.plan / arm, 'Step04B') / 'cases' / ('I'+eid)
+            scoped = processing_subjects(args.plan / arm, 'Step04B')
+            folder = scoped.get(ptid) if scoped else processing_path(args.plan / arm, 'Step04B')
+            case = (folder or step_path(args.plan / arm, 'Step04B')) / 'cases' / ('I'+eid)
             row = dict(ptid=ptid, arm=arm, epi_image_id=eid, t1_image_id=p[arm],
                        status=record['status'] if record else 'unobserved',
                        registration_review=ratings.get((ptid, arm), 'unverified'), seconds=timing(case, inputs))

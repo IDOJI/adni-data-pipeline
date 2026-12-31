@@ -206,7 +206,7 @@ def raw_reference(folder, plans, *, persist):
                 if Path(scan['BIDS_' + field + '_PATH']) != root / relative / name:
                     canonical = False
         links[relative] = runtime, expected
-    if canonical and len(roots) == 1:
+    if canonical and len(roots) == 1 and folder.parent.name != '.execution':
         return roots.pop()
     target = folder / 'raw-reference'
     for runtime, expected in links.values():

@@ -139,7 +139,7 @@ def test_standalone_run_retains_inputs_and_makes_independent_copies(tmp_path, ne
     bids = study / 'bids'
     assert not (bids / 'sourcedata').exists()
     assert not (study / '02-bids/current.json').exists()
-    assert (bids / '.bidsignore').read_text() == 'sub-*/sub-*_mapping.json\n'
+    assert (bids / '.bidsignore').read_text() == 'sub-*/sub-*_mapping.json\nsub-*/subject.json\n'
     assert not (bids / 'README').exists()
     assert not (bids / 'adni_verification.json').exists()
     assert not list(bids.rglob('*_scans.tsv'))
@@ -300,6 +300,9 @@ def test_saved_unmatched_epi_without_t1_uses_custom_folder(tmp_path):
     stem.with_suffix('.json').write_text('{}')
     stem.with_suffix('.nii.gz').write_bytes(b'input')
     destination = study / 'My BIDS'
+    log = study / 'My BIDS_❌fail/runs/example/run.json'
+    log.parent.mkdir(parents=True)
+    log.write_text('{}')
     cmd = [sys.executable, STEP / 'code/02_00_prepare_bids.py', study, root, '--bids', destination]
     result = subprocess.run(cmd, capture_output=True, text=True)
     report = study / 'My BIDS_❌fail/failed_scans.xlsx'
@@ -311,6 +314,14 @@ def test_saved_unmatched_epi_without_t1_uses_custom_folder(tmp_path):
     saved = report.read_bytes()
     assert subprocess.run(cmd, capture_output=True).returncode != 0
     assert report.read_bytes() == saved and not destination.exists()
+    assert log.read_text() == '{}'
+    for ext in ('.json', '.nii.gz'):
+        original = stem.with_suffix(ext)
+        original.rename(original.with_name(original.name.replace('I801', 'I802')))
+    assert subprocess.run(cmd, capture_output=True).returncode != 0
+    assert (report.parent / ('failed_scans-' + hashlib.sha256(saved).hexdigest() + '.xlsx')).read_bytes() == saved
+    assert list(load_workbook(report).active.values)[1][1] == 'I802'
+    assert log.read_text() == '{}'
 
 
 def test_selection_without_a_mapping_uses_dates(tmp_path):

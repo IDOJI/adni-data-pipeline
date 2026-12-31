@@ -9,8 +9,9 @@ if not __package__:
 
 from support.start._console import terminal
 from support.start._events import ExecutionEvents
-from support.start._step_paths import step_path, study_folders
+from support.start._step_paths import selected_data, step_path, study_folders
 from support.start._study import existing, parser, run, settings, step_folder
+from support.pipeline._participant_metadata import publish_selection
 from support.pipeline._shared import proof_files, read, snapshot, verify_bundle
 qc = import_module('🔴01-selection.code.source_qc._01_01_audit_source_qc')
 selection = import_module('🔴01-selection.code.image_selection._01_04_select_images')
@@ -19,7 +20,8 @@ selection = import_module('🔴01-selection.code.image_selection._01_04_select_i
 def select(args):
     data = args.study
     events = args.events
-    folders = study_folders(data)
+    target = step_path(data, args.step, args.step_dir)
+    folders = study_folders(data, selection=target)
     tables = (args.tables or folders.tables).expanduser().resolve()
     inputs = folders.collections
     if args.epi or args.t1:
@@ -48,11 +50,15 @@ def select(args):
                    for m, path in [('T1', args.t1), ('EPI', args.epi)]]
     events.emit('check', '✓ Collection exports and QC files located')
     with step_folder(args) as folder:
-        qdir, images = folder / 'source-qc', folder / 'images'
+        images = selected_data(data)
+        legacy = images.name == 'images'
+        records = folder if legacy else images
+        qdir = records / 'source-qc'
+        records.mkdir(mode=0o700, exist_ok=True)
         cfg = dict(collections=collections, source_qc=qdir, output_dir=images)
         if args.exclusions:
             cfg['confirmed_exclusions'] = existing(args.exclusions)
-        config = settings(folder / 'selection.json', cfg)
+        config = settings(records / 'selection.json', cfg)
         if qdir.exists():
             previous = verify_bundle(qdir, 'source_qc_v1')
             if previous['inputs_sha256'] != snapshot([*sources.values(), *nfq.values()]):
@@ -60,7 +66,7 @@ def select(args):
         else:
             qc.process(sources, nfq, qdir)
         events.emit('check', '✓ Source QC checked')
-        if not images.exists():
+        if not (images / '07.run-manifest.json').exists():
             last_update = 0
 
             def progress(completed, total):
@@ -70,8 +76,11 @@ def select(args):
                     events.emit('pair', 'Matching EPI scans', completed=completed, total=total)
                     last_update = now
 
-            selection.run(config, metadata_dir=folders.metadata, progress=progress if events.console else None)
-        summary = proof_files(images / '07.run-manifest.json')['summary']
+            selection.run(config, progress=progress if events.console else None, stage_output=not legacy)
+        receipt = images / '07.run-manifest.json'
+        proof = proof_files(receipt)
+        summary = proof['summary']
+        publish_selection(images, receipt, proof)
         review = images / '05.pairing-review.csv'
         held = read(review) if review.is_file() else []
         for row in held:
@@ -80,7 +89,7 @@ def select(args):
         if held:
             events.emit('warning', f'{len(held):,} EPI scans held for review · {review}', count=len(held))
         download = images / '09.download-candidates.txt'
-        mapping = folders.metadata / 'bids_session_mapping.tsv'
+        mapping = Path(proof['outputs']['mapping']['path'])
         if events.console is None:
             print(f"Download list: {download} · Download tiers: {summary['download_tiers']} · "
                   f"Selected pairs: {summary['selected_pairs']} · Held: {len(held)} · Session mapping: {mapping}")
@@ -93,7 +102,7 @@ def select(args):
 
 def main():
     cli = parser(__doc__, step='Step01')
-    cli.epilog = 'By default, read EPI.csv and T1.csv from 01-collections/ and QC tables from shared-clindata/.'
+    cli.epilog = 'Place EPI.csv, T1.csv and QC tables under Step01_selection/1.clinical-data/.'
     for flag, meaning in [
         ('tables', 'Directory containing the QC tables'),
         ('mriqc', 'Acquisition registry (MRIQC.csv)'),

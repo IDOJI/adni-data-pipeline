@@ -25,7 +25,7 @@ Start Docker. Replace the first two paths with the full paths to the repository 
 - **Use an option** · Remove only the leading `#` from the line containing that option. Keep `set -- "$@"` and edit the value if needed. Run the entire block.
 - **Preview first** · Change `# set -- "$@" --dry-run` to `set -- "$@" --dry-run`. Check the planned jobs, CPUs and GiB per job. Put the `#` back and rerun the block to start processing.
 
-Leave both job options commented for automatic scheduling. Choose at most one cleanup option. **Cleanup permanently deletes work files** for sessions verified and published in this run.
+In interactive zsh, run `setopt interactivecomments` before pasting a block with comments. Participants run in sequence. Job and memory limits apply to the current participant’s sessions. Leave both job options commented for automatic scheduling. Choose at most one cleanup option. **Cleanup permanently deletes work files** for sessions verified and published in this run.
 
 ```sh
 REPO="/path/to/adni-data-pipeline"
@@ -81,7 +81,7 @@ PREVIOUS_STEP="Step03_BIDS"
 - `--max-cpus 8` limits all jobs together to eight CPUs.
 - `--max-memory-gib 32` limits all jobs together to 32 GiB of RAM. Leave both limits commented to [share all available CPUs and the memory budget](docs/03_12_script_reference.md#resource-limits) across jobs.
 - `--max-jobs 2` keeps [automatic scheduling](docs/03_12_script_reference.md#resource-limits) and limits it to two pairs at once.
-- `--jobs 2` requests two concurrent pairs from the first batch. Choose only one job option.
+- `--jobs 2` requests two concurrent pairs for the current participant. Choose only one job option.
 - `--cleanup-fmriprep-work` deletes only fMRIPrep work files.
 - `--cleanup-work` deletes MRIQC and fMRIPrep work files. [Work cleanup](docs/03_00_preprocess.md#cleanup-work)
 - `--help` prints the available options and exits.
@@ -98,6 +98,7 @@ PREVIOUS_STEP="Step03_BIDS"
 $ADNI_WORK_DIR/Step04B_preprocessing-fMRIPrep/
 └── 999_S_0001/
     ├── subject.json
+    ├── .execution/Step04B/             # Local receipts, logs, work and verified derivatives
     ├── images/I801449.json                 # Direct Step 3 input only
     └── sessions/EPII801449T1I902451/
         ├── pair_metadata.json
@@ -123,7 +124,9 @@ Each participant has one PTID folder. Here `<pair>` is `EPII801449T1I902451`. Op
 
 - **Step 3** · Check [image decisions](docs/03_00_preprocess.md#epi-correction) in `<PTID>/images/I801449.json`.
   - Direct runs write [`<STEP_NAME>_❌fail/failed_scans.xlsx`](docs/03_00_preprocess.md#missing-metadata-report) beside the output folder only when an enabled correction lacks required metadata.
-- **Step 4A** · Follow the receipt in `shared-metadata/imaging/Step04B/cohort.json` to `05.execution-plans.json`. Earlier studies may use `metadata/`.
+- **Step 4A** · Follow the receipt in `Step04B_preprocessing-fMRIPrep/<PTID>/.execution/Step04B/cohort.json` to `05.execution-plans.json`.
+
+To restart one participant, remove that participant’s entire output folder after backing it up. Removing the whole stage output resets all its participants. Rerun the same command with the previous stage available. Failure history beside the stage does not control retries. Rebuild affected downstream outputs if inputs or settings changed.
 
 ## 🟩 Next
 

@@ -20,6 +20,7 @@ from support.pipeline._shared import proof_files, read, sha, write
 from support.start._study import STEP2_DIR, STEP3_DIR
 from legacy.migration.code import _02_03_convert_dicom as direct
 from support.pipeline._scan_contract import bids_sidecar
+from support.pipeline._participant_metadata import read_subject
 metadata = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code._02_29_prepare_metadata')
 phase_axis = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code._02_27_restore_phase_encoding').phase_axis
 
@@ -387,8 +388,8 @@ def test_failed_pairs_without_participant_folder(tmp_path, complete):
     assert not (original / '999_S_0002').exists()
     report_dir = tmp_path / 'Step02_❌fail'
     report = report_dir / 'failed_scans.xlsx'
-    assert {p.relative_to(report_dir).as_posix() for p in report_dir.rglob('*') if p.is_file()} == {
-        'failed_scans.xlsx'}
+    assert (report_dir / 'pipeline_errors.xlsx').is_file()
+    assert len(list((report_dir / '999_S_0002').glob('*.json'))) == 1
     workbook = load_workbook(report, read_only=True, data_only=True)
     try:
         rows = list(workbook.active.values)
@@ -408,7 +409,7 @@ def test_failed_pairs_without_participant_folder(tmp_path, complete):
     if complete:
         assert not (dataset / 'sub-999S0002').exists()
         assert len(metadata._evidence_rows(metadata.verify_conversion(dataset, receipt))) == 4
-    assert not (tmp_path / 'Step03_❌fail').exists()
+    assert (tmp_path / 'Step03_❌fail/pipeline_errors.xlsx').exists() == (not complete)
     assert not (tmp_path / 'Step03_fail').exists()
     assert not (tmp_path / 'Step03_failed').exists()
     assert report.read_bytes() == saved
@@ -524,6 +525,79 @@ def test_v4_pair_layout_preserves_cross_date_and_reused_t1(tmp_path, direct_dico
     assert len(t1_hashes) == 1
 
 
+def test_numbered_selection_and_preparation_from_participant_records(tmp_path):
+    from test_study_commands import cli, make_existing_original, study_inputs
+
+    study = tmp_path / 'study'
+    step1 = study / 'Step01_selection'
+    tables = study_inputs(study)
+    raw = step1 / '1.clinical-data'
+    raw.parent.mkdir()
+    tables.rename(raw)
+    for path in (study / 'collections').iterdir():
+        path.rename(raw / path.name)
+    (study / 'collections').rmdir()
+    (study / 'LONI_download').rmdir()
+    selection = '🔴01-selection/code/01_00_select_scans.py'
+    selected = step1 / '2.selected-data'
+    ptid = '999_S_9999'
+    cli(selection, study)
+    first = read_subject(selected / ptid, 'Step01', ptid)
+    assert first['selection']['pairs'][0]['epi_image_id'] == 'I200'
+    assert not (selected / 'selected_subject_list.csv').exists()
+    shutil.rmtree(selected)
+    cli(selection, study)
+    assert read_subject(selected / ptid, 'Step01', ptid)['pairs'] == first['pairs']
+    make_existing_original(tmp_path, study / STEP2_DIR)
+    cli('🔴03-bids/code/02_00_prepare_bids.py', study)
+    dataset = study / STEP3_DIR
+    participant = dataset / 'sub-999S9999'
+    record = read_subject(participant, 'Step03', ptid)
+    assert record['selection']['pairs'] == first['selection']['pairs']
+    shutil.rmtree(step1)
+    shutil.rmtree(study / STEP2_DIR)
+    prepare = '🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py'
+    step4a = study / 'Step04A_preparation'
+    for _ in range(2):
+        cli(prepare, study)
+        ready = read_subject(step4a / ptid, 'Step04A', ptid)
+        assert ready['plans'][0]['epi_image_id'] == '200'
+        assert not (study / 'shared-metadata').exists()
+        shutil.rmtree(step4a)
+    manifest = participant / 'subject.json'
+    manifest.write_text(manifest.read_text().replace('I200', 'I999'))
+    result = cli(prepare, study, success=False)
+    assert 'Participant record changed' in result.stderr
+
+
+@pytest.mark.skipif(not shutil.which('dcm2niix'), reason='dcm2niix executable required')
+def test_rebuild_step3_from_step2_with_no_original_selection(tmp_path):
+    from test_study_commands import cli, study_inputs
+
+    study = tmp_path / 'study'
+    study_inputs(study)
+    cli('🔴01-selection/code/01_00_select_scans.py', study)
+    raw = study / 'LONI_download/sourcedata'
+    for iid in ('100', '200'):
+        source(raw, iid)
+    cli('🔴02-dicom-to-nifti/code/02_00_convert_dicom.py', study)
+    participant = study / STEP2_DIR / '999_S_9999'
+    converted = read_subject(participant, 'Step02', participant.name)
+    assert converted['selection']['pairs'][0]['epi_image_id'] == 'I200'
+    shutil.rmtree(study / 'Step01_selection')
+    cli('🔴03-bids/code/02_00_prepare_bids.py', study)
+    bids = study / STEP3_DIR / 'sub-999S9999'
+    assert read_subject(bids, 'Step03', participant.name)['selection'] == converted['selection']
+    shutil.rmtree(study / STEP3_DIR)
+    (study / STEP2_DIR / 'conversion-audit.tsv').unlink()
+    cli('🔴03-bids/code/02_00_prepare_bids.py', study)
+    assert read_subject(bids, 'Step03', participant.name)['selection'] == converted['selection']
+    shutil.rmtree(study / STEP3_DIR)
+    (participant / 'subject.json').write_text('{}')
+    result = cli('🔴03-bids/code/02_00_prepare_bids.py', study, success=False)
+    assert 'Participant record changed' in result.stderr
+
+
 @pytest.mark.skipif(not shutil.which('dcm2niix'), reason='dcm2niix executable required')
 def test_paired_dataset_never_publishes_half_a_session(tmp_path):
     receipt = mapped_selection(tmp_path)
@@ -603,7 +677,7 @@ def test_philips_repair_is_pinned_to_mapped_epi_and_stage_one_nfq(tmp_path, use_
     if use_uid:
         args.extend(['--philips-nfq', nfq])
     subprocess.run(args, check=True)
-    out = tmp_path / '02-bids/binding'
+    out = tmp_path / 'Step04A_preparation/binding'
     prepared = out / 'metadata'
     report = json.loads((prepared / 'preparation.json').read_text())
     evidence = report['philips_nfq']

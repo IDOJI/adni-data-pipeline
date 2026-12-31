@@ -5,8 +5,8 @@ Use the [study command](../README.md#run) with verified Step 4B participant outp
 ## Verify
 
 1. Open `Step05_postprocessing-XCP-D/<PTID>/subject.json` for participant and session status. For each session, check `sessions/<pair>/pre_qc.json` and `archive_ready.json`.
-2. For a successful run, open `sessions/<pair>/runs/<run-key>/xcp_d/` and review the run report and validated derivatives. Execution details, including the attempt receipt, `execution.json`, `output_validation.json` and actual XCP-D configuration, are in the shared Step 5 records under `$ADNI_WORK_DIR/shared-metadata/imaging/Step05/` (older studies may use `metadata/`).
-3. A held or skipped run has no successful `xcp_d/` output. Use shared execution records for its reason, including `skipped_pre_qc_fail` or `skipped_insufficient_time`. If all runs were skipped, the participant status records that outcome and there are no successful run folders. For incomplete runs, inspect the shared Step 5 events and the [error workbook](../../support/docs/00_18_study_folder_by_stage.md#error-workbook).
+2. For a successful run, open `sessions/<pair>/runs/<run-key>/xcp_d/` and review the run report and validated derivatives. Execution details, including the attempt receipt, `execution.json`, `output_validation.json` and actual XCP-D configuration, are in the participant’s Step 5 records under `$ADNI_WORK_DIR/Step05_postprocessing-XCP-D/<PTID>/.execution/Step05/`.
+3. A held or skipped run has no successful `xcp_d/` output. Use participant execution records for its reason, including `skipped_pre_qc_fail` or `skipped_insufficient_time`. If all runs were skipped, the participant status records that outcome and there are no successful run folders. For incomplete runs, inspect the shared Step 5 events and the [error workbook](../../support/docs/00_18_study_folder_by_stage.md#error-workbook).
 
 Check each successful `xcp_d/` folder for denoised BOLD, ALFF (slow fluctuation amplitude), ReHo (local synchrony) and regional files.
 

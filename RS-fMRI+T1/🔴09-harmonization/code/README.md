@@ -16,7 +16,7 @@
 
 ## 🟩 [07_00_harmonize.py](07_00_harmonize.py)
 
-Use `--export-dir` to check the Step 8 export for the selected QC configuration. Read the Step 7 decisions and `shared-review/scanners.tsv`. Use `audit` to check the design before running `fit`.
+Use `--export-dir` to check the Step 8 export for the selected QC configuration. Read the Step 7 decisions and `Step01_selection/1.clinical-data/scanners.tsv`. Use `audit` to check the design before running `fit`.
 
 <a id="script-07-01"></a>
 

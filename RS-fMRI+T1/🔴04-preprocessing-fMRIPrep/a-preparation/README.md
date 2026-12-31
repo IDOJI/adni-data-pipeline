@@ -19,7 +19,7 @@ Hold the pair if any of these checks fail
 
 ## 🟩 Input
 
-Use the [Step 3 dataset](../../🔴03-bids/README.md#output) and the Step 1 selection receipt. The default receipt is `Step01_selection/images/07.run-manifest.json`. Step 4A also recognizes the recorded Step 1 folder. For a [BIDS dataset rebuilt from participant ZIPs](../../🔴06-archive-merge/docs/06_00_archive.md#reprocess-from-participant-zips), use the portable verification records in that dataset.
+Use the [Step 3 dataset](../../🔴03-bids/README.md#output) and the Step 1 selection receipt. The default receipt is `Step01_selection/2.selected-data/07.run-manifest.json`. When the original study is unavailable, Step 4A can use complete selection evidence saved in each Step 3 `subject.json`. For a [BIDS dataset rebuilt from participant ZIPs](../../🔴06-archive-merge/docs/06_00_archive.md#reprocess-from-participant-zips), use the portable verification records in that dataset.
 
 ### 🟨 How Step 4A fills missing metadata
 
@@ -61,13 +61,15 @@ PREVIOUS_STEP="Step03_BIDS"
 
 ## 🟩 Output
 
-Keep the BIDS dataset and the entire binding folder (`Step04A_preparation/binding/` by default) in place. Step 4B automatically uses the matching `07.binding-receipt.json` to select approved pairs and their JSON files.
+Each participant’s `subject.json` records their readiness decisions, file hashes and execution plans. Keep the BIDS dataset and the entire binding folder (`Step04A_preparation/binding/` by default) in place. Step 4B automatically uses the matching `07.binding-receipt.json` to select approved pairs and their JSON files.
 
 ### 🟨 Folder Tree
 
 ```text
 $ADNI_WORK_DIR/
 └── Step04A_preparation/
+    ├── 999_S_0001/
+    │   └── subject.json
     └── binding/
         ├── 02.image-validation.csv
         ├── 03.file-audit.csv

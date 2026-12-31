@@ -60,7 +60,7 @@ For a direct Step 3 run, open `Step04B_preprocessing-fMRIPrep/999_S_9999/images/
 - `decision` · `preprocess` or `skipped`. See `reason` for omissions.
 - `slice_timing_correction` and `epi_correction` · requested settings. Older records default to slice timing `on`.
 - `sdc` · `syn` (requested), `none` (disabled or omitted) or `null` (skipped pair). Verify the actual method in the HTML report.
-- `shared-metadata/imaging/Step04B/step3-inputs.json` · hashes for retries.
+- `Step04B_preprocessing-fMRIPrep/<PTID>/.execution/Step04B/step3-inputs.json` · hashes for retries.
 
 Keep the Step 4B shared metadata with the participant folders until Step 6 has packed and verified the participant ZIPs.
 
@@ -70,7 +70,7 @@ Keep the Step 4B shared metadata with the participant folders until Step 6 has p
 
 Direct Step 3 runs write `<STEP_NAME>_❌fail/failed_scans.xlsx` beside the output folder before Docker starts if the [table](#correction-table) yields any rows. Each row lists the participant, Image IDs, dates, batch and reason.
 
-Only missing metadata for enabled corrections qualifies. Dry runs write nothing. Retries reuse the selection. Each participant’s `subject.json` lists the session outcomes. Each successful session has its own output folder. Held or skipped sessions have no successful output folder. Resume receipts and other execution state live under `$ADNI_WORK_DIR/shared-metadata/imaging/Step04B/` (older studies may use `metadata/`).
+Only missing metadata for enabled corrections qualifies. Dry runs write nothing. Retries reuse the selection. Each participant’s `subject.json` lists the session outcomes. Each successful session has its own output folder. Held or skipped sessions have no successful output folder. Resume receipts and other execution state live under `$ADNI_WORK_DIR/Step04B_preprocessing-fMRIPrep/<PTID>/.execution/Step04B/`.
 
 <a id="processing-order"></a>
 
@@ -86,7 +86,7 @@ Each container reads one isolated pair at `/data` and uses its own TemplateFlow 
 
 ## Resume an interrupted run
 
-Retry the original command with the same corrections. Use `--dry-run` to [preview resources](03_12_script_reference.md#resource-limits). Step 4B checks its saved execution records under `$ADNI_WORK_DIR/shared-metadata/imaging/Step04B/` (older studies may use `metadata/`) and reuses the recorded inputs. If a previous automatic run stopped while waiting for memory before any pair started, Step 4B can recalculate the allocation in the same folder. Once the first pair starts, retries reuse its allocation. Use a fresh study for new pairs, preparation or corrections.
+Retry the original command with the same corrections. Use `--dry-run` to [preview resources](03_12_script_reference.md#resource-limits). Step 4B checks its saved execution records under `$ADNI_WORK_DIR/Step04B_preprocessing-fMRIPrep/<PTID>/.execution/Step04B/` and reuses the recorded inputs. If a previous automatic run stopped while waiting for memory before any pair started, Step 4B can recalculate the allocation in the same folder. Once the first pair starts, retries reuse its allocation. Use a fresh study for new pairs, preparation or corrections.
 
 - **Held** · Check the saved intake decision in the Step 4B execution records for `phase_supported_upstream` and `failed_checks`. Held pairs stay unpublished and have no successful session output folder.
 - **Failed** · Check the latest `run.json` and `console.log` in the Step 4B execution records. Fix the cause before retrying. Preserve mismatched caches and verify inputs and settings.
@@ -111,7 +111,7 @@ Step04B_preprocessing-fMRIPrep/
             └── sub-999S9999/ses-EPII901234T1I902345/
 ```
 
-`subject.json` records participant-level status and session outcomes. Only successful pairs have a `sessions/<pair>/` output. The pair key combines both Image IDs. `fmriprep/` contains the session’s BIDS derivatives and report, including anatomical, functional and [FreeSurfer outputs](https://github.com/nipreps/fmriprep/blob/25.2.7/fmriprep/workflows/base.py). Internal receipts, logs, locks, caches and resource schedules stay outside this named output tree under `$ADNI_WORK_DIR/shared-metadata/imaging/Step04B/`. Older studies may use `metadata/`.
+`subject.json` records participant-level status and session outcomes. Only successful pairs have a `sessions/<pair>/` output. The pair key combines both Image IDs. `fmriprep/` contains the session’s BIDS derivatives and report, including anatomical, functional and [FreeSurfer outputs](https://github.com/nipreps/fmriprep/blob/25.2.7/fmriprep/workflows/base.py). Internal receipts, logs, locks, caches and resource schedules stay inside the participant folder under `$ADNI_WORK_DIR/Step04B_preprocessing-fMRIPrep/<PTID>/.execution/Step04B/`.
 
 For clinical joins, use the Step 3 EPI Image ID and date. Intake `VISCODE` holds the execution label. Get clinical codes from study records.
 
@@ -128,4 +128,4 @@ Step 4B keeps work files for reuse or [archiving with `--include-work`](../../..
 
 Only newly published sessions qualify. Repeat the flag on retries. Dry runs, failures, holds and earlier publications retain their work files.
 
-Under the session lock, workers check records, outputs, mounts, inputs and cache signatures. Redirected paths, unverified caches and linked derivatives block deletion. Older bindings use `pair/processing/work/`. Check terminal warnings and keep the subject output and shared execution state for Step 5 and Step 6 packing.
+Under the session lock, workers check records, outputs, mounts, inputs and cache signatures. Redirected paths, unverified caches and linked derivatives block deletion. Older bindings use `pair/processing/work/`. Check terminal warnings and keep the subject output and participant execution state for Step 5 and Step 6 packing.

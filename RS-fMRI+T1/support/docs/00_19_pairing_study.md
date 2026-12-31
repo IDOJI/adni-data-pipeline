@@ -34,7 +34,7 @@ python "$CLI" compare-pairing "$ADNI_WORK_DIR" \
   --observations "$EXP/observations.tsv" --out "$EXP/comparison"
 ```
 
-Omit `--observations` for a metadata-only replay. A current `Step01_selection/images/07.run-manifest.json` must reproduce the approved mapping before the command varies the T1w pool. Freeze the ADNI download date, collection queries, quality inputs and confirmed exclusions. Rebuild Step 1 separately for an older selection format. Never rewrite a historical receipt.
+Omit `--observations` for a metadata-only replay. A current `Step01_selection/2.selected-data/07.run-manifest.json` must reproduce the approved mapping before the command varies the T1w pool. Freeze the ADNI download date, collection queries, quality inputs and confirmed exclusions. Rebuild Step 1 separately for an older selection format. Never rewrite a historical receipt.
 
 ### 🟨 How to record existing results
 

@@ -28,7 +28,7 @@ The [Step 6 Run block](../README.md#run) defines `SOURCE_STUDY` for packing and 
 
 ## 🟩 Pack one study
 
-Use the variables from the Run block. Point `SOURCE_STUDY` at the study root. Step 6 checks the saved folder names, input scan identities, processing settings and completion records. The public Step 4B and Step 5 participant folders and the private state in `shared-metadata/imaging/` belong together until packing is complete.
+Use the variables from the Run block. Point `SOURCE_STUDY` at the study root. Step 6 checks the saved folder names, input scan identities, processing settings and completion records. Keep each Step 4B and Step 5 participant folder intact until its ZIP has been verified.
 
 ```sh
 "$PYTHON" "$ARCHIVE" pack "$SOURCE_STUDY" --dry-run
@@ -53,7 +53,7 @@ For an input-only backup, the command also accepts a verified Step 3 dataset, ea
 
 ## 🟩 Include clinical records for offline review
 
-To run Step 7 without returning to the source tables, prepare `shared-clindata/DXSUM.csv`, `shared-clindata/PTDEMOG.csv` and the reviewed `shared-review/confirmed-st-absence.csv` in the study. Use this command in place of the default pack command.
+To run Step 7 without returning to the source tables, prepare `Step01_selection/1.clinical-data/DXSUM.csv`, `Step01_selection/1.clinical-data/PTDEMOG.csv` and the reviewed `Step01_selection/1.clinical-data/confirmed-st-absence.csv` in the study. Use this command in place of the default pack command.
 
 ```sh
 "$PYTHON" "$ARCHIVE" pack "$SOURCE_STUDY" --include-clinical --output "$ARCHIVE_DIR"
@@ -88,7 +88,7 @@ Alternatively, select files directly. This example combines visits from two copi
 "$PYTHON" "$ARCHIVE" merge "$ARCHIVE_DIR/999_S_9999.zip" "/private/other-visits/999_S_9999.zip" "$ARCHIVE_DIR/999_S_9998.zip" --output "$ADNI_WORK_DIR/Cohort"
 ```
 
-The merge uses the PTID and BOLD–T1w Image IDs. Different BOLD scans on the same date remain distinct. Matching visits appear once. Conflicting identities, hashes, processing settings or QC policies stop the merge. The combined `processing_master.xlsx` and `shared-metadata/archive-merge.json` are created here. Original records are kept under `archive-records/<PTID>/source-…/`. Look up a BOLD decision by Image ID in `03-imaging/images/I901234.json`.
+The merge uses the PTID and BOLD–T1w Image IDs. Different BOLD scans on the same date remain distinct. Matching visits appear once. Conflicting identities, hashes, processing settings or QC policies stop the merge. The combined `processing_master.xlsx` and `archive-merge.json` are created here. Original records are kept under `archive-records/<PTID>/source-…/`. Look up a BOLD decision by Image ID in `03-imaging/images/I901234.json`.
 
 Check `imaging_review` in the merge record. With `pending_review`, run [Step 7](../../🔴07-quality-control/README.md#run) on the combined cohort starting with `iqms`. Keep the analysis workspace for `--step-dir`, or switch to the new cohort folder for `--output`. Documented held or skipped visits do not become completed runs. A `storage_only` result lacks complete imaging evidence. Resume missing work in the original study or select fully processed ZIPs. Step 8 exports only eligible runs after final QC and clinical review.
 

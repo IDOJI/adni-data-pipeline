@@ -65,7 +65,7 @@ PREVIOUS_STEP="Step02_dicom-to-nifti"
 
 ### 🟨 Folder Tree
 
-`Step03_BIDS/` contains one folder per participant. Each `_mapping.json` links the original scans to their BIDS sessions. Step 3 copies the BOLD image from `EPI/` to `func/` as `*_bold.nii.gz` and the T1w image from `T1/` to `anat/` as `*_T1w.nii.gz`.
+`Step03_BIDS/` contains one folder per participant. The `subject.json` records that participant’s files and available Step 1 evidence. Each `_mapping.json` links the original scans to their BIDS sessions. Step 3 copies the BOLD image from `EPI/` to `func/` as `*_bold.nii.gz` and the T1w image from `T1/` to `anat/` as `*_T1w.nii.gz`.
 
 ```text
 $ADNI_WORK_DIR/
@@ -76,6 +76,7 @@ $ADNI_WORK_DIR/
     ├── .bidsignore                     # Excludes pipeline records from BIDS validation
     ├── dataset_description.json        # Records the dataset name, BIDS version and generator
     ├── sub-999S0001/
+    │   ├── subject.json
     │   ├── sub-999S0001_mapping.json
     │   └── ses-EPII801449T1I902451/
     │       ├── func/
@@ -85,6 +86,7 @@ $ADNI_WORK_DIR/
     │           ├── sub-999S0001_ses-EPII801449T1I902451_T1w.json
     │           └── sub-999S0001_ses-EPII801449T1I902451_T1w.nii.gz
     └── sub-999S0002/
+        ├── subject.json
         ├── sub-999S0002_mapping.json
         └── ses-EPII803672T1I904673/
             ├── func/
