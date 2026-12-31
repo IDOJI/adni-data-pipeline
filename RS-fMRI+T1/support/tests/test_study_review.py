@@ -49,6 +49,31 @@ def cohort(tmp_path, monkeypatch, review_module, cfg):
     return app, folder / 'finalization.json', run
 
 
+@pytest.mark.parametrize('merged', [False, True])
+def test_step7_checks_input_before_registering_output(tmp_path, merged):
+    from support.start._step_paths import reserve_step, step_path
+
+    entry = '🔴07-quality-control/code/06_00_review_cohort.py'
+    if merged:
+        with reserve_step(tmp_path, 'Step06', tmp_path / 'Merged batches') as step:
+            source = step / 'cohort'
+            receipt = source / 'shared-metadata/archive-merge.json'
+            receipt.parent.mkdir(parents=True)
+            receipt.write_text('{}')
+    else:
+        source = step_path(tmp_path, 'Step05')
+        source.mkdir()
+    output = tmp_path / 'Cohort review'
+    result = cli(entry, tmp_path, 'preview', '--input-dir', tmp_path / 'Other study',
+                 '--step-dir', output, success=False)
+    assert '--input-dir' in result.stderr and str(source) in result.stderr
+    assert not output.exists() and step_path(tmp_path, 'Step07') != output
+
+    result = cli(entry, tmp_path, 'preview', '--input-dir', source, '--step-dir', output, success=False)
+    assert 'all_IQMs_with_QC_flags_clean.tsv' in result.stderr
+    assert step_path(tmp_path, 'Step07') == output
+
+
 def test_step7_terminal_preview_and_finalization(cohort, monkeypatch, capsys):
     pytest.importorskip('rich')
     monkeypatch.setattr(sys.stdout, 'isatty', lambda: True)

@@ -26,7 +26,7 @@ Keep the scanner map under the same `ADNI_WORK_DIR` used in Steps 7 and 8. For a
 3. **Selection** — Check the earliest eligible acquisition per participant. Unresolved date ties hold the participant. Resolve ambiguous runs for the same Image ID at the source.
 4. **Design** — Require at least two site/scanner groups with at least five selected participants each. Inspect age ranges and sex and diagnosis counts in `batch_design.tsv`. Check design rank, residual degrees of freedom, covariate variation and edge variance. A full-rank model can still have poor overlap.
 
-A blocked audit records the reasons in `artifact.json`. Use `--inclusion`, `--final-qc` or `--scanners` to change input locations. For every repeated audit or fit, select a fresh destination, for example `audit --output "$ADNI_WORK_DIR/Step09_harmonization/audit-2"`.
+A blocked audit records the reasons in `artifact.json`. Use `--inclusion`, `--final-qc` or `--scanners` to change input locations. Use the same inputs for `audit` and `fit`. For every repeated audit or fit, select a fresh destination, for example `audit --output "$ADNI_WORK_DIR/Step09_harmonization/audit-2"`.
 
 ## Outputs and interpretation
 

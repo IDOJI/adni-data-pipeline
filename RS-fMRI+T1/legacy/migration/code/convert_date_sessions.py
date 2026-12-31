@@ -32,7 +32,7 @@ write_bids_metadata = _convert_dicom.write_bids_metadata
 write_evidence = _convert_dicom.write_evidence
 
 
-def import_pair(original, dataset, row, bids_stem, managed, work):
+def import_pair(original, dataset, row, bids_stem, managed, work, *, audit_only):
     iid = row['IMAGE_ID']
     stem = original_stem(row)
     relative = stem.with_suffix('.nii.gz')
@@ -56,7 +56,8 @@ def import_pair(original, dataset, row, bids_stem, managed, work):
         raise ValueError(f'Original image changed during import for I{iid}')
     dicom_record = None
     if rec is not None:
-        dicom_record = source.validate_dicom_record(original, row, rec, relative, nifti_hash, json_hash)
+        dicom_record = source.validate_dicom_record(original, row, rec, relative, nifti_hash, json_hash,
+                                                      audit_only=audit_only)
 
     try:
         meta = json.loads(data)
@@ -82,7 +83,7 @@ def import_pair(original, dataset, row, bids_stem, managed, work):
     return dict(SOURCE_PTID=row['PTID'], STUDY_DATE=row['MRI_STUDY_DATE'], MODALITY=row['MODALITY'],
                 SOURCE_IMAGE_ID=iid, SERIES_UID=normalized.get('SeriesInstanceUID', ''),
                 NIFTI_SHA256=nifti_hash, BIDS_NIFTI=str(output.relative_to(dataset)),
-                CONVERTED_JSON_SHA256=sha(output_json), DICOM_MANIFEST_SHA256=rec['DICOM_MANIFEST_SHA256'] if rec else '',
+                CONVERTED_JSON_SHA256=sha(output_json), DICOM_MANIFEST_SHA256=rec['DICOM_MANIFEST_SHA256'] if dicom_record else '',
                 ORIGINAL_NIFTI=str(relative), ORIGINAL_JSON_SHA256=json_hash)
 
 
@@ -112,7 +113,8 @@ def convert_original_to_bids(receipt, original, destination):
                 if receipt and (not row['SERIES_UID'] or uid_counts[row['SERIES_UID']] != 1):
                     raise HeldSeries('Stage 1 series UID missing or ambiguous')
                 with TemporaryDirectory(dir=tmp) as work:
-                    record = import_pair(original, dataset, row, stem, managed, Path(work))
+                    record = import_pair(original, dataset, row, stem, managed, Path(work),
+                                         audit_only=bool(run and run.get('audit_only')))
             except HeldSeries as exc:
                 report.update(status='held', reason=str(exc), bids_nifti='')
                 continue

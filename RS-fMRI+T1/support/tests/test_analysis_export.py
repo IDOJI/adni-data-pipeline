@@ -153,6 +153,20 @@ def export(study, *options):
                           text=True, capture_output=True)
 
 
+def test_export_checks_review_directory_before_registering_output(tmp_path):
+    study, _, original = study_fixture(tmp_path)
+    review = step_path(study, 'Step07')
+    output = study / 'Custom export'
+    result = export(study, '--review-dir', study / 'Different review', '--step-dir', output)
+    assert result.returncode != 0 and '--review-dir' in result.stderr and str(review) in result.stderr
+    assert not output.exists() and step_path(study, 'Step08') != output
+
+    result = export(study, '--review-dir', review, '--step-dir', output)
+    assert result.returncode == 0, result.stderr
+    matrix, = output.rglob('fc.tsv')
+    assert sha(matrix) == sha(original)
+
+
 def test_step8_terminal_verifies_export_and_retry(tmp_path, monkeypatch, capsys):
     pytest.importorskip("rich")
     study, target, _ = study_fixture(tmp_path)

@@ -61,9 +61,7 @@ $ADNI_WORK_DIR/
 │   │   └── T1/
 │   │       ├── 999_S_0001_T1_2020-01-01_I902451.nii.gz
 │   │       └── 999_S_0001_T1_2020-01-01_I902451.json
-│   └── sourcedata/
-│       └── conversion/
-│           └── conversion-audit.tsv
+│   └── conversion-audit.tsv
 └── Step02_❌fail/
     └── failed_scans.xlsx
 ```
@@ -74,7 +72,7 @@ Look for `I801449` in `EPI/`. From the four DICOM files in the screenshot, you g
 
 ### 🟨 Check your results
 
-Open `sourcedata/conversion/conversion-audit.tsv` in the output folder. There's one row per selected Image ID. Check the `status` column.
+Open `conversion-audit.tsv` in the output folder. There's one row per selected Image ID. Check the `status` column.
 
 - `converted` means the scan was saved successfully.
 - `missing_dicom` means the script couldn't find the scan. Check that you downloaded and extracted the files for that Image ID.
@@ -82,7 +80,7 @@ Open `sourcedata/conversion/conversion-audit.tsv` in the output folder. There's 
 
 ### 🟨 Example of `failed_scans.xlsx`
 
-If a scan fails, Step 2 keeps successful conversions, prints the report path and exits with a nonzero status. It adds `_❌fail` to the folder name you chose for `STEP_NAME`.
+If a scan fails, Step 2 keeps the successful conversions and prints the path to the report. It adds `_❌fail` to the folder name you chose for `STEP_NAME`.
 
 - With `STEP_NAME="Step02"` as shown above, open `Step02_❌fail/failed_scans.xlsx`.
 - With the default name in the Run block, open `Step02_dicom-to-nifti_❌fail/failed_scans.xlsx`.
@@ -100,7 +98,7 @@ For the first row, check whether you downloaded and extracted `I902452`. For the
 
 You can continue to Step 3 with **participants whose selected scans all show `converted`**. For example, if one participant is missing a T1w scan, Step 3 sets aside all scans for that participant and continues with the others.
 
-Keep the entire `sourcedata/conversion/` folder alongside the participant folders. In Step 3, set `PREVIOUS_STEP` to the folder name you used for `STEP_NAME` here. You can [retry failed scans](docs/02_04_convert_dicom.md#review-failed-pairs-in-excel) in a fresh output folder.
+Keep the audit with the participant folders. For older runs, keep the entire `sourcedata/conversion/` folder. In Step 3, set `PREVIOUS_STEP` to the folder name you used for `STEP_NAME` here. You can [retry failed scans](docs/02_04_convert_dicom.md#review-source-and-conversion-evidence) later.
 
 ## 🟩 Next
 

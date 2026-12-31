@@ -26,7 +26,7 @@ def has_participants(root):
     # A run with no successful scans can contain just the audit.
     if not root.is_dir() or root.is_symlink():
         return False
-    if (root / EVIDENCE / 'conversion-audit.tsv').is_file():
+    if (root / conversion.STEP2_AUDIT).is_file() or (root / EVIDENCE / 'conversion-audit.tsv').is_file():
         return True
     return any(conversion.PARTICIPANT.fullmatch(path.name) and path.is_dir() for path in root.iterdir())
 
@@ -64,13 +64,15 @@ def managed_records(original):
     return records, run
 
 
-def validate_dicom_record(original, row, rec, relative, nifti_hash, json_hash):
+def validate_dicom_record(original, row, rec, relative, nifti_hash, json_hash, *, audit_only):
     iid = row['IMAGE_ID']
     identity = ('ORIGINAL_NIFTI', 'SOURCE_PTID', 'STUDY_DATE', 'MODALITY', 'SERIES_UID')
     expected = (str(relative), row['PTID'], row['MRI_STUDY_DATE'], row['MODALITY'], row['SERIES_UID'])
     if (tuple(rec[key] for key in identity) != expected or rec['NIFTI_SHA256'] != nifti_hash
             or rec['CONVERTED_JSON_SHA256'] != json_hash):
         raise ValueError(f'Original file or acquisition identity changed for I{iid}')
+    if audit_only:
+        return
     record_path = EVIDENCE / 'series' / f'I{iid}.json'
     record = original / record_path
     if record.resolve() != record or not record.is_file():
@@ -108,6 +110,8 @@ def verified_selection(study, original, step2):
             if step2:
                 raise
             return None  # An unreadable selection cannot verify a standalone import.
+        if step2 and step2.get('selection_sha256') and digest != step2['selection_sha256']:
+            raise ValueError('Selection differs from the verified conversion.')
         if proof.get('kind') != conversion.SELECTION_VERSION or 'mapping' not in proof['outputs']:
             return None
         images = conversion.selected_rows(proof)
@@ -191,7 +195,7 @@ def fingerprint(path):
     return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
 
 
-def source_files(original, rows, events, managed):
+def source_files(original, rows, events, managed, step2):
     """Check all file pairs and carry forward any Step 2 provenance by Image ID."""
     if managed is not None and set(managed) != {row['IMAGE_ID'] for row in rows}:
         raise ValueError('Participant files differ from the Step 2 conversion evidence')
@@ -219,7 +223,8 @@ def source_files(original, rows, events, managed):
             raise ValueError(f'Step 2 series UID differs from the sidecar for I{iid}')
         relative = image.relative_to(original)
         if record is not None:
-            validate_dicom_record(original, dict(row, SERIES_UID=uid), record, relative, nifti_hash, json_hash)
+            validate_dicom_record(original, dict(row, SERIES_UID=uid), record, relative, nifti_hash, json_hash,
+                                  audit_only=step2['audit_only'])
         sources[iid] = dict(SOURCE_PTID=row['PTID'], STUDY_DATE=row['MRI_STUDY_DATE'], MODALITY=row['MODALITY'],
                             SOURCE_IMAGE_ID=iid, SERIES_UID=uid, NIFTI_SHA256=nifti_hash,
                             ORIGINAL_NIFTI=str(relative), ORIGINAL_JSON_SHA256=json_hash,
@@ -353,7 +358,7 @@ def copy_to_bids(study, original, destination, *, batch_id=None, events=None, ma
                     images=0, completed=0, total=len(rows))
         dataset = Path(tmp) / 'dataset'
         dataset.mkdir(mode=0o700)
-        files, sources, sidecars = source_files(original, rows, events, managed)
+        files, sources, sidecars = source_files(original, rows, events, managed, step2)
         for message in skipped:
             events.emit('warning', message, count=1)
             if events.console is None:

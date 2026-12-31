@@ -1,18 +1,28 @@
 # 🟥 Step 5 · XCP-D
 
-## 🟩 Load the postprocessing image
+## 🟩 Check the shared environment
 
-XCP-D denoises the BOLD runs and computes connectivity. Start [Docker](step4b_docker.md) and reuse the [FreeSurfer license](step4b_freesurfer.md) from Step 4B.
+The [Step 0 setup](00_01_environment.md#run) supplies the Python environment for [Step 5](../../🔴05-postprocessing-XCP-D/README.md). Step 5 uses XCP-D to denoise preprocessed BOLD runs and compute functional connectivity.
 
-Run this from `RS-fMRI+T1/`.
+From `RS-fMRI+T1/`, check that the command prints its options, including `--preprocessing-dir` and `--step-dir`.
+
+```sh
+.venv/bin/python 🔴05-postprocessing-XCP-D/code/04_00_postprocess.py --help
+```
+
+## 🟩 Load and verify the XCP-D image
+
+Start [Docker](step4b_docker.md) and keep the [FreeSurfer license](step4b_freesurfer.md) used in Step 4B. From the same folder, check the Docker connection and download the image.
 
 ```sh
 docker info &&
 .venv/bin/python 🔴00-installation/code/00_01_load_images.py --stage step5
 ```
 
-Check for one `Verified` line matching the `linux/amd64` image in the [XCP-D profile](../../🔴05-postprocessing-XCP-D/code/xcpd_linc.seeded.example.json).
+Look for one `Verified` line ending in `(linux/amd64)`. The loader checks the image digest against the [XCP-D profile](../../🔴05-postprocessing-XCP-D/code/xcpd_linc.seeded.example.json), which specifies XCP-D 26.2.0.
 
-## 🟩 Plan the template cache
+## 🟩 Prepare for the first run
 
-[Step 5](../../🔴05-postprocessing-XCP-D/README.md) creates a writable cache at `$ADNI_WORK_DIR/templateflow/` as needed. See [runtime paths](../../🔴05-postprocessing-XCP-D/docs/04_00_postprocess.md#resources) to choose a different location.
+Step 5 reuses the license path recorded in Step 4B and creates `$ADNI_WORK_DIR/templateflow/` as needed. To use another writable cache, set `--templateflow` before the first run. See [runtime paths](../../🔴05-postprocessing-XCP-D/docs/04_00_postprocess.md#resources) for details.
+
+After Step 4B finishes, use the [Step 5 command](../../🔴05-postprocessing-XCP-D/README.md#run) with `--dry-run` to check the inputs and preview resource use.

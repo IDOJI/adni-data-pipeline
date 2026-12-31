@@ -6,7 +6,7 @@ Optionally adjust connectivity for scanner effects using one eligible scan per p
 
 ## 🟩 Input
 
-[Final imaging and clinical decisions](../🔴07-quality-control/README.md#output), XCP-D 4S256 connectivity and coverage, and [`shared-review/scanners.tsv`](docs/07_01_fit_fc_harmonization.md#prepare-private-inputs) for at least two scanner groups. Each group needs five or more selected participants.
+Use the [Step 8 export](../🔴08-export/README.md#output), [Step 7 imaging and clinical decisions](../🔴07-quality-control/README.md#output), archived XCP-D 4S256 connectivity and coverage, and [`shared-review/scanners.tsv`](docs/07_01_fit_fc_harmonization.md#prepare-private-inputs). Each of at least two scanner groups needs five or more selected participants.
 
 Keep `shared-review/scanners.tsv` under the analysis workspace used in Steps 7 and 8. For a cohort merged from participant ZIPs, use the joint Step 7 finalization and the original XCP-D results in the merged study. Step 9 verifies each source configuration against the common processing policy before reading connectivity.
 

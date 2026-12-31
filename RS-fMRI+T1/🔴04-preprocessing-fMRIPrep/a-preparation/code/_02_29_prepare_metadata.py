@@ -20,26 +20,12 @@ timing_source = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.
 philips_repairs = timing_source.philips_repairs
 
 
-def _audit_records(run, rows):
-    """Allow omissions only when the Step 2 audit accounts for the full selection."""
-    if 'participant_files' not in run or run.get('portable'):
-        return set()
-    records, selection = conversion.conversion_inventory(Path(run['original']))
-    if selection is None:
-        return set()
-    digest = (run['step2'] or {}).get('selection_sha256')
-    if selection.get('selection_sha256') != digest or (selection['failures'] and not digest):
-        raise ValueError('Step 2 audit and participant selection disagree.')
-    return conversion.incomplete_participants(records, selection['failures'], rows)
-
-
-def _selected_paths(dataset, proof, evidence, run):
+def _selected_paths(dataset, proof, evidence, excluded=()):
     """Rebuild every session from Step 1, including each copy of a shared T1w."""
     if proof.get('kind') != conversion.SELECTION_VERSION:
         raise ValueError('Step 3 images require a current Step 1 selection receipt.')
     rows = conversion.selected_rows(proof)
     by_id = {row['IMAGE_ID']: row for row in rows}
-    excluded = _audit_records(run, rows)
     included = [row for row in rows if row['PTID'] not in excluded]
     uids = {row['SERIES_UID'] for row in included}
     if not included or len(uids) != len(included) or '' in uids:
@@ -131,8 +117,26 @@ def _verify_repairs(dataset, proof, repairs):
         return dict(phase_encoding=phase, philips_nfq=timing, sidecars=sidecars)
 
 
-def _verify_dicom(directory, row):
+def _audit_records(run, proof):
+    if 'participant_files' not in run or run.get('portable'):
+        return None, set()
+    records, selection = conversion.conversion_inventory(Path(run['original']))
+    if selection is None:
+        return None, set()
+    if selection.get('selection_sha256') != (run['step2'] or {}).get('selection_sha256'):
+        raise ValueError('Step 2 audit and participant selection disagree.')
+    excluded = conversion.incomplete_participants(records, selection['failures'], conversion.selected_rows(proof))
+    return (records if selection['audit_only'] else None), excluded
+
+
+def _verify_dicom(directory, row, audit):
     iid = row['SOURCE_IMAGE_ID']
+    if audit is not None:
+        expected = dict(audit.get(iid, {}))
+        if not expected or expected.pop('CONVERTED_JSON_SHA256') != row['ORIGINAL_JSON_SHA256'] or any(
+                row[key] != value for key, value in expected.items()):
+            raise ValueError('DICOM source evidence changed for I' + iid)
+        return
     path = directory / 'series' / f'I{iid}.json'
     if path.resolve() != path or not path.is_file() or sha(path) != row['DICOM_MANIFEST_SHA256']:
         raise ValueError('DICOM source evidence changed for I' + iid)
@@ -246,6 +250,7 @@ def verify_conversion(dataset, receipt, *, replayed=None):
     if 'participant_files' not in run and (sha(hashes) != run['evidence_sha256']
             or sha(directory / 'conversion-audit.tsv') != run['audit_sha256']):
         raise ValueError('Direct conversion evidence or selection receipt changed.')
+    dicom_records = None
     if participant_input:
         if (run.get('session_scheme') != 'image_ids' or run['selection'] is not None
                 or run['selection_sha256'] is not None or run.get('phase_encoding') or run.get('philips_nfq')):
@@ -253,7 +258,8 @@ def verify_conversion(dataset, receipt, *, replayed=None):
         evidence = (_evidence_rows(hashes) if 'participant_files' in run else
                     read(hashes, [*HASH_FIELDS, 'ORIGINAL_NIFTI', 'ORIGINAL_JSON_SHA256']))
         proof = proof_files(receipt)
-        selected = _selected_paths(dataset, proof, evidence, run)
+        dicom_records, excluded = _audit_records(run, proof)
+        selected = _selected_paths(dataset, proof, evidence, excluded)
         if version == 2 and 'participant_files' not in run:
             _verify_participants(dataset, run, evidence)
         signatures = {}
@@ -320,7 +326,7 @@ def verify_conversion(dataset, receipt, *, replayed=None):
         if portable or (participant_input and not row['DICOM_MANIFEST_SHA256'] and
                         ('participant_files' in run or provenance is None)):
             continue
-        _verify_dicom(_series_directory(dataset, run), row)
+        _verify_dicom(_series_directory(dataset, run), row, dicom_records)
     if repairs:
         report = _verify_repairs(dataset, proof, repairs)
         if replayed is not None:
@@ -362,11 +368,12 @@ def prepare_metadata(dataset, proof, hashes, out, *, philips_nfq=None, rollback=
     evidence = _evidence_rows(hashes)
     records = [r for r in evidence if r['MODALITY'] == 'EPI']
     run = conversion_record(dataset)
+    dicom_records, excluded = _audit_records(run, proof)
     participant_input = run.get('source_layout') in ('Copied', 'Renamed')
     enriched = participant_input and run.get('sidecar_fields_version') in (1, 2)
     staged = evidence if enriched else records
     if enriched:
-        selected = _selected_paths(dataset, proof, evidence, run)
+        selected = _selected_paths(dataset, proof, evidence, excluded)
     out.mkdir(parents=True, exist_ok=True)
     target = out / 'metadata'
     prepared, originals = {}, {}
@@ -395,7 +402,7 @@ def prepare_metadata(dataset, proof, hashes, out, *, philips_nfq=None, rollback=
                         raise ValueError('Missing independent evidence for SeriesInstanceUID.')
                     record['SERIES_UID'] = uid
                     if not run.get('portable'):
-                        _verify_dicom(_series_directory(dataset, run), record)
+                        _verify_dicom(_series_directory(dataset, run), record, dicom_records)
                     conversion.save(copy, {**meta, 'SeriesInstanceUID': uid})
                     record['CONVERTED_JSON_SHA256'] = sha(copy)
             elif participant_input:
@@ -445,7 +452,9 @@ def prepare_metadata(dataset, proof, hashes, out, *, philips_nfq=None, rollback=
                 if enriched:
                     key = 'step2_json' if run['source_layout'] == 'Copied' else 'archived_json'
                     sources[f'{key}_{iid}'] = _original_json_path(dataset / EVIDENCE, run, selected[row['BIDS_NIFTI']])
-                if row['DICOM_MANIFEST_SHA256']:
+                if dicom_records is not None:
+                    sources['conversion_audit'] = Path(run['original']) / conversion.STEP2_AUDIT
+                elif row['DICOM_MANIFEST_SHA256']:
                     sources[f'dicom_{iid}'] = _series_directory(dataset, run) / 'series' / f'I{iid}.json'
         for n, path in enumerate(sorted(tables)):
             sources[f'repair_source_{n}'] = Path(path)

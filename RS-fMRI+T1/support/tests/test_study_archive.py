@@ -157,7 +157,9 @@ def test_independent_batches_and_collisions(tmp_path):
     a, b, merged = tmp_path / 'a', tmp_path / 'b', tmp_path / 'cohort'
     for index, dest in enumerate((a, b)):
         root = tmp_path / f'host {index}'
-        sample(root, str(9999-index), str(200+index), str(100+index))
+        person = sample(root, str(9999-index), str(200+index), str(100+index))
+        put(root / STEP2_DIR / person / 'EPI' / f'{person}_EPI_2020-01-01_I{200+index}.json', {})
+        write(root / STEP2_DIR / 'conversion-audit.tsv', [dict(IMAGE_ID=str(200+index), status='converted')])
         bids = root / 'bids'
         if index:
             bids = bids.rename(root / STEP3_DIR)
@@ -171,6 +173,10 @@ def test_independent_batches_and_collisions(tmp_path):
         assert 'already exists' in error or 'new output' in error
     archive('merge', a, b, '--output', merged)
     assert json.loads((merged / 'shared-metadata/archive-merge.json').read_text())['bids_participants'] == 2
+    for index in range(2):
+        original = tmp_path / f'host {index}' / STEP2_DIR / 'conversion-audit.tsv'
+        record = merged / 'archive-records' / f'999_S_{9999-index}' / f'source-{index+1:04d}'
+        assert (record / 'evidence/original/conversion-audit.tsv').read_bytes() == original.read_bytes()
     for name in ('participants.tsv', 'task-rest_bold.json'):
         assert not (merged / 'bids' / name).exists()
         for index, directory in enumerate(('bids', STEP3_DIR)):

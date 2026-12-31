@@ -146,7 +146,7 @@ def test_nifti_step_from_downloaded_dicom(tmp_path, participant_root):
 
     original = tmp_path / 'chosen NIfTI folder' if participant_root else study / STEP2_DIR
     expected_images = {}
-    step2_records = {row['SOURCE_IMAGE_ID']: row for row in read(original / direct.EVIDENCE / 'conversion-hashes.csv')}
+    step2_records = {row['IMAGE_ID']: row for row in read(original / 'conversion-audit.tsv')}
     assert set(step2_records) == {'100', '200', '201'}
     for iid, modality in [('100', 'T1'), ('200', 'EPI'), ('201', 'EPI')]:
         participant = '999_S_9999'
@@ -161,15 +161,14 @@ def test_nifti_step_from_downloaded_dicom(tmp_path, participant_root):
         meta = json.loads(sidecar.read_text())
         record = step2_records[iid]
         assert record['SERIES_UID'] == '1.2.' + iid
-        assert record['ORIGINAL_NIFTI'] == str(nii.relative_to(original))
+        assert record['original_nifti'] == str(nii.relative_to(original))
         assert record['NIFTI_SHA256'] == sha(nii) and record['CONVERTED_JSON_SHA256'] == sha(sidecar)
         # Compare with dcm2niix itself, including any metadata emitted by this version.
-        manifest = original / direct.EVIDENCE / 'series' / f'I{iid}.json'
-        assert record['DICOM_MANIFEST_SHA256'] == sha(manifest)
-        converter = json.loads(manifest.read_text())
+        assert len(record['DICOM_MANIFEST_SHA256']) == 64
+        source_dir, = json.loads(record['dicom_source_dirs'])
         reference = tmp_path / ('reference-' + iid)
         reference.mkdir()
-        subprocess.run(['dcm2niix', *converter['options'], '-o', reference, converter['source_dir']],
+        subprocess.run(['dcm2niix', *json.loads(record['options']), '-o', reference, source_dir],
                        capture_output=True, check=True)
         raw, = reference.glob('*.json')
         assert sidecar.read_bytes() == raw.read_bytes()
@@ -409,6 +408,7 @@ def test_failed_pairs_without_participant_folder(tmp_path, complete):
     if complete:
         assert not (dataset / 'sub-999S0002').exists()
         assert len(metadata._evidence_rows(metadata.verify_conversion(dataset, receipt))) == 4
+    assert not (tmp_path / 'Step03_❌fail').exists()
     assert not (tmp_path / 'Step03_fail').exists()
     assert not (tmp_path / 'Step03_failed').exists()
     assert report.read_bytes() == saved
@@ -438,7 +438,8 @@ def test_v4_pair_layout_preserves_cross_date_and_reused_t1(tmp_path, direct_dico
             output = tmp_path / 'Converted scans'
             dataset = tmp_path / 'BIDS sessions'
             step2_args.append(output)
-            args.extend([output, '--bids', dataset])
+            # The verified cross-date pairs take precedence over a same-day fallback.
+            args.extend([output, '--bids', dataset, '--max-pair-days', '0'])
             # Retain a previous folder while selecting the new Step 2 output.
             (tmp_path / STEP2_DIR / '999_S_9999').mkdir(parents=True)
         subprocess.run([*step2_args, '--dicom', dicom], check=True)
@@ -447,10 +448,10 @@ def test_v4_pair_layout_preserves_cross_date_and_reused_t1(tmp_path, direct_dico
         assert sorted(p.name for p in prepared.glob('T1/*')) == [
             '999_S_9999_T1_2019-12-30_I100.json', '999_S_9999_T1_2019-12-30_I100.nii.gz']
         assert len(list(prepared.glob('EPI/*.nii.gz'))) == 2
-        manifest = prepared.parent / direct.EVIDENCE / 'conversion.json'
+        manifest = prepared.parent / 'conversion-audit.tsv'
         original_json = {p.stem.rsplit('_I', 1)[1]: p.read_bytes() for p in prepared.glob('*/*.json')}
         saved = manifest.read_bytes()
-        manifest.write_text(json.dumps({**json.loads(saved), 'audit_sha256': '0' * 64}))
+        manifest.write_bytes(saved.replace(b'converted', b'held', 1))
         failure = subprocess.run(args, text=True, capture_output=True)
         assert failure.returncode and 'Step 2 conversion evidence changed' in failure.stderr
         assert not dataset.exists()
@@ -462,7 +463,7 @@ def test_v4_pair_layout_preserves_cross_date_and_reused_t1(tmp_path, direct_dico
         from support.workflow._study_archive import discover, populate, study_inputs
         assert study_inputs(tmp_path) == (output, dataset)
         shared = populate(tmp_path, discover(tmp_path), include_work=False)
-        archived = shared.files['evidence/original/sourcedata/conversion/conversion.json'][0]
+        archived = shared.files['evidence/original/conversion-audit.tsv'][0]
         assert archived == manifest
     checked = metadata.verify_conversion(dataset, receipt)
     evidence = metadata._evidence_rows(checked)
@@ -470,7 +471,7 @@ def test_v4_pair_layout_preserves_cross_date_and_reused_t1(tmp_path, direct_dico
     if not direct_dicom:
         run = metadata.conversion_record(dataset)
         assert run['original'] == str(output)
-        assert run['step2']['selection_sha256'] == json.loads(saved)['selection_sha256']
+        assert run['step2']['selection_sha256'] == sha(receipt)
         for row in evidence:
             iid = row['SOURCE_IMAGE_ID']
             source_json = output / (row['ORIGINAL_NIFTI'].removesuffix('.nii.gz') + '.json')

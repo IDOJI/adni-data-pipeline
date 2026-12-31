@@ -1123,6 +1123,7 @@ for ext in ('.nii.gz', '.json'):
     from support.pipeline._participant_metadata import participant_rows
     recorded = list(participant_rows(rawdata / 'sub-999S9999/sub-999S9999_mapping.json'))
     assert not (rawdata / 'sourcedata').exists()
+    audit = {r['IMAGE_ID']: r for r in read(nifti / 'conversion-audit.tsv')}
     for record in recorded:
         iid = record['SOURCE_IMAGE_ID']
         source_json = nifti / (record['ORIGINAL_NIFTI'].removesuffix('.nii.gz') + '.json')
@@ -1131,7 +1132,7 @@ for ext in ('.nii.gz', '.json'):
         assert sha(source_json) == record['ORIGINAL_JSON_SHA256']
         assert sha(sidecar) == record['CONVERTED_JSON_SHA256']
         assert json.loads(sidecar.read_text())['SeriesInstanceUID'] == '1.2.' + iid
-        assert record['DICOM_MANIFEST_SHA256'] == sha(nifti / f'sourcedata/conversion/series/I{iid}.json')
+        assert record['DICOM_MANIFEST_SHA256'] == audit[iid]['DICOM_MANIFEST_SHA256']
     assert {r['SOURCE_IMAGE_ID']: r['NIFTI_SHA256'] for r in recorded} == {
         r['SOURCE_IMAGE_ID'].lstrip('I'): r['NIFTI_SHA256'] for r in read(tmp_path / 'hashes.csv')}
     assert 'Verified pairs: 1' in cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study, *bids_args).stdout
