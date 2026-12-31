@@ -456,6 +456,8 @@ def test_preprocess_rejects_conflicting_cleanup_options(tmp_path, monkeypatch, c
 ])
 def test_session_work_cleanup_after_publication(bound_session, tmp_path, imaging, postprocessing,
                                                 monkeypatch, capsys, scenario, scope):
+    from support.workflow import _compute_slots
+
     folder, receipt, plan = bound_session
     imaging.settings(folder / 'cohort.json', dict(receipt=receipt, sha256=sha(receipt), epi_keys=[plan['epi_key']]))
     batch = imaging.template('local_batch.seeded.example.json')
@@ -504,6 +506,12 @@ def test_session_work_cleanup_after_publication(bound_session, tmp_path, imaging
         return SimpleNamespace(returncode=0)
 
     # Use the real seeded command, cache signature, execution logs and pair publisher.
+    def list_containers(command, **kwargs):
+        assert command == ['docker', 'ps', '--format', '{{.Names}}']
+        return ''
+
+    monkeypatch.setattr(_compute_slots, 'subprocess', SimpleNamespace(check_output=list_containers))
+    monkeypatch.setattr(imaging.imaging_resources, 'docker_versions', lambda: dict(engine='synthetic'))
     backend = imaging.gate.backend()
     images = dict(zip(prep['images'].values(), batch['pinned_images'].values()))
     monkeypatch.setattr(imaging.gate.base, 'backend', lambda: backend)
@@ -568,6 +576,125 @@ def test_xcpd_checks_step4b_path_before_registering_output(tmp_path):
                  '--dry-run', success=False)
     assert str(source / 'preprocessed-pairs.json') in result.stderr
     assert not output.exists()
+
+
+@pytest.mark.parametrize('flags, slots, first', [
+    ([], 3, 'success'), (['--max-jobs', '2'], 2, 'success'),
+    (['--max-jobs', '2'], 2, 'skipped_insufficient_time'), ([], 3, 'failed'),
+])
+def test_step5_shares_slots_across_participants(tmp_path, postprocessing, monkeypatch, capsys, flags, slots, first):
+    from threading import Lock
+    from support.start._step_paths import processing_subject, register_processing
+    from support.workflow import _imaging_scheduler as scheduler
+    from test_imaging_scheduler import snapshot
+
+    study = tmp_path / 'Study with spaces'
+    study.mkdir()
+    license_file = study / 'license.txt'
+    license_file.touch()
+    output = study / 'XCP-D output'
+    participants = [f'999_S_{i:04d}' for i in range(1, 5)]
+    for i, ptid in enumerate(participants):
+        with processing_subject(ptid):
+            source = register_processing(study, 'Step04B')
+        pair = source / 'results' / ptid / f'EPII20{i}T1I10{i}'
+        pair.mkdir(parents=True)
+        postprocessing.settings(pair / 'pair_metadata.json', dict(
+            ptid=ptid, pair_id=pair.name, subject=ptid.replace('_', ''), execution_session_label=pair.name,
+            epi_image_id=f'20{i}', mt1_image_id=f'10{i}'))
+        postprocessing.settings(source / 'preprocessed-pairs.json', dict(pairs=[str(pair)]))
+        postprocessing.settings(source / 'preprocessing.yaml', dict(freesurfer_license=license_file))
+
+    xcpd = import_module('🔴05-postprocessing-XCP-D.code.optional.xcpd_integrated_qc.04_01_seeded_xcpd')
+    monkeypatch.setattr(postprocessing, 'verified_handoff', lambda root: xcpd.load(root / 'preprocessed-pairs.json'))
+    monkeypatch.setattr(postprocessing, 'ensure_docker_ready', lambda: None)
+    monkeypatch.setattr(postprocessing, 'subprocess', SimpleNamespace(run=lambda *a, **kw: None, DEVNULL=subprocess.DEVNULL))
+    monkeypatch.setattr(xcpd._backend, 'inspect_protocol', lambda root: dict(repository_commit='synthetic'))
+    monkeypatch.setattr(xcpd.Pipeline, 'aggregate', lambda self: None)
+    monkeypatch.setattr(scheduler, 'registry', lambda: tmp_path / 'leases')
+    monkeypatch.setattr(scheduler, 'POLL_SECONDS', .01)
+    monkeypatch.setattr(scheduler.resources, 'probe', lambda *a: snapshot(study, cpus=12, gib=48))
+    entry = LAB / '🔴05-postprocessing-XCP-D/code/04_00_postprocess.py'
+    argv = [str(entry), str(study), '--step-dir', str(output), *flags]
+    monkeypatch.setattr(sys, 'argv', [*argv, '--dry-run'])
+    runpy.run_path(str(entry), run_name='__main__')
+    plan = json.loads(capsys.readouterr().out)['resources']
+    assert (plan['concurrent_jobs'], plan['available_jobs']) == (slots, 1)
+    assert not output.exists() and not (study / 'templateflow').exists()
+
+    active, finished = set(), set()
+    lock = Lock()
+    overlap = Barrier(slots, timeout=5)
+
+    def prepare(app, pair):
+        meta = xcpd.load(pair / 'pair_metadata.json')
+        row = dict.fromkeys(xcpd.KEYS, '')
+        row.update(candidate=True, pre_xcpd_qc_status='pass', config_id=app.config_id, source_pair=str(pair),
+                   sub='sub-' + meta['subject'], ses='ses-' + pair.name, task='task-rest', ptid=meta['ptid'],
+                   epi_image_id=pair.name[4:7], mt1_image_id=pair.name[-3:])
+        xcpd.save(app.stage_dir(pair) / 'pre_qc.json', dict(config_id=app.config_id, rows=[row]))
+        return [row]
+
+    def execute(app, row):
+        ptid = row['ptid']
+        assert app.root == output / ptid / '.execution/Step05'
+        assert app.cfg['resources']['cpus'] == 12 // slots
+        assert app.cfg['resources']['docker_memory'] == f'{36 // slots}g'
+        with lock:
+            assert ptid not in active | finished
+            active.add(ptid)
+            assert len(active) <= slots
+            pilot = not finished
+            if pilot:
+                assert len(active) == 1
+            must_overlap = len(finished) == (2 if first == 'skipped_insufficient_time' else 1)
+        if must_overlap:
+            overlap.wait()
+        attempt, _ = app.plan_attempt(row)
+        if pilot and first != 'success':
+            xcpd.save(attempt / 'execution.json', dict(status=first, config_id=app.config_id, row=row))
+            xcpd.save(attempt / 'output_validation.json', dict(xcpd_status=first, functional_outputs_valid=False))
+            xcpd.save(attempt / 'duration_gate.json', dict(status=first))
+            with lock:
+                active.remove(ptid)
+                finished.add(ptid)
+            return first
+        report = attempt / 'derivatives' / 'report.html'
+        report.parent.mkdir(parents=True)
+        report.write_text(ptid)
+        xcpd.save(attempt / 'execution.json', dict(status='success', config_id=app.config_id, row=row,
+                                                   exit_code=0, input_unchanged=True))
+        xcpd.save(attempt / 'output_manifest.json', {report.name: sha(report)})
+        xcpd.save(attempt / 'output_validation.json', dict(xcpd_status='success', functional_outputs_valid=True))
+        (app.hub / 'pilot_success.json').touch()
+        with lock:
+            active.remove(ptid)
+            finished.add(ptid)
+        return 'success'
+
+    monkeypatch.setattr(xcpd.Pipeline, 'prepare', prepare)
+    monkeypatch.setattr(xcpd.Pipeline, 'run_one', execute)
+    monkeypatch.setattr(sys, 'argv', argv)
+    if first == 'failed':
+        with pytest.raises(SystemExit) as exc:
+            runpy.run_path(str(entry), run_name='__main__')
+        assert exc.value.code == 1 and 'pilot awaits validation' in capsys.readouterr().err
+        assert finished == {participants[0]} and not scheduler.inspect_leases()
+        assert not list(output.glob('*/.execution/Step05/processed-pairs.json'))
+        return
+    runpy.run_path(str(entry), run_name='__main__')
+    assert finished == set(participants) and not scheduler.inspect_leases()
+    for ptid in participants:
+        folder = output / ptid
+        receipt = xcpd.load(folder / '.execution/Step05/processed-pairs.json')
+        assert [Path(p).parent.name for p in receipt['pairs']] == [ptid]
+        if ptid == participants[0] and first == 'skipped_insufficient_time':
+            assert not list(folder.glob('sessions/*/runs/*/xcp_d'))
+            continue
+        report, = folder.glob('sessions/*/runs/*/xcp_d/report.html')
+        assert report.read_text() == ptid
+    runpy.run_path(str(entry), run_name='__main__')
+    assert not scheduler.inspect_leases()
 
 
 @pytest.mark.parametrize('flag', ['--cleanup', '--cleanup-xcpd'])
@@ -2165,6 +2292,87 @@ def test_study_routes_visit_to_its_own_execution_records(tmp_path, separate):
 
 def test_finalize_requires_explicit_review(tmp_path):
     assert '--cohort-complete' in cli('🔴07-quality-control/code/06_00_review_cohort.py', tmp_path, 'finalize', success=False).stderr
+
+
+@pytest.mark.parametrize('flags', [[], ['--max-jobs', '2'], ['--jobs', '2']])
+def test_step4b_shares_slots_across_participants(tmp_path, imaging, monkeypatch, capsys, flags):
+    from threading import Barrier, Lock
+    from support.workflow import _imaging_scheduler as scheduler
+    from test_imaging_scheduler import snapshot
+
+    study = tmp_path / 'study'
+    original = study / STEP2_DIR
+    make_existing_original(tmp_path, original)
+    for index in range(1, 4):
+        ptid = f'999_S_{index:04d}'
+        for source in (original / '999_S_9999').glob('*/*'):
+            name = source.name.replace('999_S_9999', ptid).replace('_I100', f'_I10{index}').replace('_I200', f'_I20{index}')
+            target = original / ptid / source.parent.name / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if source.suffix == '.json':
+                meta = json.loads(source.read_text())
+                meta['SeriesInstanceUID'] += f'.{index}'
+                target.write_text(json.dumps(meta))
+            else:
+                shutil.copyfile(source, target)
+    cli('🔴03-bids/code/02_00_prepare_bids.py', study)
+    (study / 'license.txt').touch()
+    output = study / 'Step04B_preprocessing-fMRIPrep'
+    entry = LAB / '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/03_00_preprocess.py'
+    batch = imaging.template('local_batch.seeded.example.json')
+    digests = dict(zip(batch['preprocessing_template']['images'].values(), batch['pinned_images'].values()))
+    monkeypatch.setattr(imaging, 'ensure_docker_ready', lambda: None)
+    monkeypatch.setattr(imaging.gate, 'backend', lambda: SimpleNamespace(image_record=lambda tag: dict(resolved=digests[tag])))
+    monkeypatch.setattr(scheduler, 'registry', lambda: tmp_path / 'leases')
+    monkeypatch.setattr(scheduler, 'POLL_SECONDS', .01)
+    monkeypatch.setattr(scheduler.resources, 'probe', lambda *a: snapshot(study, cpus=8, gib=48))
+    argv = [str(entry), str(study), *flags]
+    monkeypatch.setattr(sys, 'argv', [*argv, '--dry-run'])
+    runpy.run_path(str(entry), run_name='__main__')
+    text = capsys.readouterr().out
+    preview = json.loads(text[text.index('{'):])
+    assert preview['resources']['concurrent_jobs'] == 2
+    assert preview['resources']['available_jobs'] == (2 if '--jobs' in flags else 1)
+    assert not output.exists()
+
+    active, completed = set(), set()
+    lock = Lock()
+    overlap = Barrier(2, timeout=3)
+
+    def worker(plan, folder, receipt, config, *args, **kwargs):
+        ptid = plan['ptid']
+        assert folder == output / ptid / '.execution/Step04B'
+        assert receipt.parent == config.parent == folder
+        assert yaml.safe_load(config.read_text())['resources']['cpus'] == 4
+        assert json.loads((folder / 'cohort.json').read_text())['epi_keys'] == [plan['epi_key']]
+        with lock:
+            assert ptid not in active | completed
+            active.add(ptid)
+            assert len(active) <= 2
+            pilot = '--jobs' not in flags
+            must_overlap = len(completed) == int(pilot)
+        if must_overlap:
+            overlap.wait()
+        link = imaging.pair_link(folder, plan)
+        link.parent.mkdir(parents=True)
+        link.symlink_to(folder)
+        with lock:
+            active.remove(ptid)
+            completed.add(ptid)
+        return link
+
+    def verify(folder, *, persist=True):
+        assert folder.parents[1].name in completed
+        return {'pairs': [str(folder)]}
+
+    monkeypatch.setattr(imaging, 'run_case', worker)
+    monkeypatch.setattr(imaging, 'verified_handoff', verify)
+    monkeypatch.setattr(sys, 'argv', argv)
+    runpy.run_path(str(entry), run_name='__main__')
+    assert completed == {p.name for p in original.iterdir()}
+    assert not scheduler.inspect_leases()
+    runpy.run_path(str(entry), run_name='__main__')
+    assert not scheduler.inspect_leases()
 
 
 def test_step4b_restarts_one_subject_without_republishing_another(tmp_path):

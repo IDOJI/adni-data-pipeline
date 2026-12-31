@@ -231,7 +231,7 @@ def step_folder(args):
 
 
 @contextmanager
-def processing_folder(args):
+def processing_folder(args, *, track_subject=True):
     """Lock only this participant’s private execution directory."""
     if getattr(args, 'dry_run', False):
         yield processing_path(args.study, args.step, args.step_dir)
@@ -241,7 +241,7 @@ def processing_folder(args):
         try:
             yield folder
         except Exception:
-            if folder.parent.name == '.execution':
+            if track_subject and folder.parent.name == '.execution':
                 args.error_subject = folder.parents[1].name
             raise
 

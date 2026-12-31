@@ -11,19 +11,21 @@ Start Docker and use [`--dry-run`](03_11_run_options.md) to preview scheduling. 
 | `cpu_limits`, `cpus_per_job`, `memory_gib_per_job` | Total CPU limit and per-worker allocation |
 | `concurrent_jobs`, `available_jobs`, `limiting_factors` | Planned concurrency, available slots and bottlenecks |
 
-With both `--max-jobs` and `--jobs` commented, Step 4B chooses how many pairs to run at once. It considers the number of pending pairs, available CPUs and RAM. Before starting each pair, it checks current resource use and free disk space.
+With both `--max-jobs` and `--jobs` commented, Step 4B chooses how many pairs to run at once across participants. It considers the total pending pairs, available CPUs and RAM. It queues one pair per participant before adding their next pairs. Before starting each pair, it checks current resource use and free disk space.
 
-`--max-jobs 2` limits automatic scheduling to two concurrent pairs. `--jobs 2` requests two concurrent pairs for the current participant. Use only one of these options.
+`--max-jobs 2` limits automatic scheduling to two concurrent pairs. `--jobs 2` requests two concurrent pairs. Both limits apply to the entire run. Use only one of these options.
 
 For a new run, leave `--max-cpus` and `--max-memory-gib` commented to use the full CPU allocation and share the available memory budget across jobs. The scheduler uses the lowest applicable host, Docker, cgroup and job scheduler limits. It accounts for other containers and active reservations.
 
-Automatic scheduling reserves 25% of the memory limit for overhead. With 32 CPUs, 96 GiB of RAM available to Docker and ten pending pairs for one participant, the memory budget is 72 GiB. With both job options commented, Step 4B plans four concurrent pairs with 8 CPUs and 18 GiB each. With `--max-jobs 2`, it plans two pairs with 16 CPUs and 36 GiB each.
+Automatic scheduling reserves 25% of the memory limit for overhead. With 32 CPUs, 96 GiB of RAM available to Docker and ten participants with one pending pair each, the memory budget is 72 GiB. With both job options commented, Step 4B plans four concurrent pairs with 8 CPUs and 18 GiB each. With `--max-jobs 2`, it plans two pairs with 16 CPUs and 36 GiB each.
 
 On a first run, the scheduler starts one pair to measure memory and disk demand. The preview can therefore show one available slot even when the plan allows more. After that pair finishes successfully, Step 4B can start more pairs up to the planned count.
 
 Set either resource limit to lower its total budget. Before the first automatic job, the [scheduler](../../../support/workflow/_imaging_scheduler.py) checks available RAM every 20 seconds and waits until at least 8 GiB is available. If 12 GiB becomes available within the budget, it can start one pair with 12 GiB. The preview is a snapshot. Step 4B saves the allocation when it admits the first pair.
 
-Fixed seeds use `--nprocs` and one OpenMP thread per process. Check `validated_acquisitions_per_hour` in `$ADNI_WORK_DIR/Step04B_preprocessing-fMRIPrep/<PTID>/.execution/Step04B/resources/*-schedule.jsonl`.
+On resume, Step 4B preserves each started participant’s saved CPU and memory allocation. It runs separate queues for different saved allocations and for new participants. The preview shows a plan for each queue.
+
+Fixed seeds use `--nprocs` and one OpenMP thread per process. Check `validated_acquisitions_per_hour` in the first queued participant’s `<PTID>/.execution/Step04B/resources/preprocess-schedule.jsonl`. The rate covers the whole queue.
 
 <a id="script-origins"></a>
 

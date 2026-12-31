@@ -187,10 +187,15 @@ class ProcessingTerminal(ImagingTerminal):
         if event['kind'] == 'plan':
             self.log(clock, event['message'], 'running')
             self.summary('Dry run · Resource plan only', event['elapsed_seconds'], 'running')
+        elif event['kind'] == 'verified':
+            # Show the individual receipt, then count all verified participants in the summary.
+            participants = self.participants or 0
+            published = self.published or 0
+            super().milestone(event, clock)
+            self.participants += participants
+            self.published = published + event['accepted']
         else:
             super().milestone(event, clock)
-            if event['kind'] == 'verified':
-                self.published = event['accepted']
 
     def finish(self, elapsed_seconds):
         if self.published == 0:

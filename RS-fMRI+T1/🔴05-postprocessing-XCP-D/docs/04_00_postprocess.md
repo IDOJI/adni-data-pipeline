@@ -16,7 +16,7 @@ In the [Run block](../README.md#run), remove `#` from the desired lines, edit va
 | `--templateflow` | Choose a writable cache. Default · `$ADNI_WORK_DIR/templateflow/`. |
 | `--max-cpus 8` | Cap total CPU use at 8 cores. |
 | `--max-memory-gib 32` | Cap total memory at 32 GiB. |
-| `--max-jobs 2` | Allow up to two concurrent jobs after the pilot. |
+| `--max-jobs 2` | Limit the entire study to two concurrent XCP-D runs. |
 | `--dry-run` | Preview inputs, slots and bottlenecks without starting jobs. |
 | `--cleanup-xcpd-work` | Permanently delete [new work files](#cleanup-work) after verification. |
 | `--help` | Print usage and exit. |
@@ -65,7 +65,9 @@ Keep Step 4B and `.execution/Step05/` for retries and [archiving](../../README.m
 
 [Mermaid source](../../../.github/diagrams/04_00_postprocessing.mmd)
 
-Step 5 processes one participant at a time. After pilot validation, pairs can run concurrently. XCP-D censors FD above 0.3 mm and requires 240 retained seconds. [XCP-D 26.2.0 methods](https://xcp-d.readthedocs.io/en/26.2.0/workflows.html)
+Step 5 checks each participant’s inputs and pre-QC decisions. The first eligible run starts alone. A duration skip advances the pilot to the next eligible run. A failed pilot stops the queue. After a successful pilot, Step 5 schedules runs across participants, giving each participant a turn before taking another run. Each participant’s first successful run must pass validation before their other runs can overlap.
+
+XCP-D censors FD above 0.3 mm and requires 240 retained seconds. [XCP-D 26.2.0 methods](https://xcp-d.readthedocs.io/en/26.2.0/workflows.html)
 
 <a id="pipeline-settings"></a>
 
@@ -79,15 +81,17 @@ Step 5 inherits the preprocessing seed. Set paths before the first run. Retries 
 
 [License and cache paths](#input-paths)
 
-The scheduler accounts for other workloads, reserves 25% of memory and checks CPU, RAM and disk before each job. Host, Docker, cgroup and scheduler limits apply.
+The scheduler plans concurrency from the total number of pending pairs, then schedules eligible BOLD runs. It accounts for other workloads, reserves 25% of memory and checks CPU, RAM and disk before each job. Host, Docker, cgroup and scheduler limits apply.
 
-With 32 cores, 96 GiB and two pairs, each container can receive 16 cores and 36 GiB. The pilot runs alone. Each process uses one thread.
+With 32 cores, 96 GiB and two participants with one pair each, the plan allows two jobs with 16 cores and 36 GiB each. Each process uses one thread. In a preview, `concurrent_jobs` is the planned limit and `available_jobs` shows the slots currently available.
+
+Each participant keeps its own configuration, pilot receipt and QC reports. The first participant in a queue stores the shared schedule in `.execution/Step05/resources/postprocess-schedule.jsonl`.
 
 <a id="restart"></a>
 
 ## Restart or resume
 
-- **Resume** · Rerun with the same study and output. Older studies retain flat outputs and `metadata/`. Omit `--step-dir` for shared `03-imaging/`.
+- **Resume** · Rerun with the same study and output. Step 5 verifies completed participants and groups unfinished ones by saved allocation. Each group and any new participants run in separate queues. Older studies retain flat outputs and `metadata/`. Omit `--step-dir` for shared `03-imaging/`.
 - **Reset** · Back up the participant folder before deleting it. Removing the stage folder resets everyone. Rerun with Step 4B available. Failure history does not block retries. Rebuild downstream outputs after input or setting changes.
 
 <a id="cleanup-work"></a>

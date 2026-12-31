@@ -26,7 +26,7 @@ Start Docker. Replace the first two paths with the full paths to the repository 
 - **Use an option** · Remove only the leading `#` from the line containing that option. Keep `set -- "$@"` and edit the value if needed. Run the entire block.
 - **Preview first** · Change `# set -- "$@" --dry-run` to `set -- "$@" --dry-run`. Check the planned jobs, CPUs and GiB per job. Put the `#` back and rerun the block to start processing.
 
-Paste the whole block, including the closing quote and parenthesis. The shell inside the block handles comments even in interactive zsh. Participants run in sequence. Job and memory limits apply to the current participant’s sessions. Leave both job options commented for automatic scheduling. Choose at most one cleanup option. **Cleanup permanently deletes work files** for sessions verified and published in this run.
+Paste the whole block, including the closing quote and parenthesis. The shell inside the block handles comments even in interactive zsh. Step 4B schedules sessions across participants. All participants share the job, CPU and memory limits. Leave both job options commented for automatic scheduling. Choose at most one cleanup option. **Cleanup permanently deletes work files** for sessions verified and published in this run.
 
 ```sh
 REPO="/path/to/adni-data-pipeline"
@@ -91,7 +91,7 @@ The live display shows the reason for a resource wait, input preparation, intake
 - `--max-cpus 8` limits all jobs together to eight CPUs.
 - `--max-memory-gib 32` limits all jobs together to 32 GiB of RAM. Leave both limits commented to [share all available CPUs and the memory budget](docs/03_12_script_reference.md#resource-limits) across jobs.
 - `--max-jobs 2` keeps [automatic scheduling](docs/03_12_script_reference.md#resource-limits) and limits it to two pairs at once.
-- `--jobs 2` requests two concurrent pairs for the current participant. Choose only one job option.
+- `--jobs 2` requests two concurrent pairs across the selected participants. Choose only one job option.
 - `--cleanup-fmriprep-work` deletes only fMRIPrep work files.
 - `--cleanup-work` deletes MRIQC and fMRIPrep work files. [Work cleanup](docs/03_00_preprocess.md#cleanup-work)
 - `--help` prints the available options and exits.

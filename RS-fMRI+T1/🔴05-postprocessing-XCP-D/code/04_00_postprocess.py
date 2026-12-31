@@ -1,4 +1,5 @@
 """Run XCP-D on completed fMRIPrep derivatives."""
+from contextlib import ExitStack
 from importlib import import_module
 from pathlib import Path
 import sys
@@ -39,9 +40,13 @@ def process(args):
             workflow.verified_handoff(source)
     if not ready:
         raise ValueError('No published fMRIPrep inputs for XCP-D.')
-    for ptid in ready:
-        with processing_subject(ptid), processing_folder(args) as folder:
-            workflow.postprocess(args, folder)
+    with ExitStack() as locks:
+        participants = []
+        for ptid in ready:
+            with processing_subject(ptid):
+                folder = locks.enter_context(processing_folder(args, track_subject=False))
+            participants.append((folder, subjects[ptid]))
+        workflow.postprocess_batch(args, participants)
 
 
 def main():
