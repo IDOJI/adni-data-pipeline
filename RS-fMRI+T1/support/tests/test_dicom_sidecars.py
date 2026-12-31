@@ -1,4 +1,5 @@
 """Exercise the Step 2 command with only its own code and the shared utilities."""
+import gzip
 import hashlib
 import json
 from pathlib import Path
@@ -9,6 +10,7 @@ import sys
 
 import nibabel as nib
 import numpy as np
+import pydicom
 from pydicom.dataset import FileDataset, FileMetaDataset
 from pydicom.uid import ExplicitVRLittleEndian
 import pytest
@@ -42,6 +44,8 @@ def synthetic_selection(study, modality, folder_date):
     meta.TransferSyntaxUID = ExplicitVRLittleEndian
     header = FileDataset(str(dicom), {}, file_meta=meta, preamble=bytes(128))
     header.Modality = 'MR'
+    header.Rows = header.Columns = 2
+    header.NumberOfFrames = 6 if modality == 'EPI' else 2
     header.PatientID = '999_S_9999'
     header.StudyDate = '20200101'
     header.SeriesInstanceUID = '1.2.100'
@@ -112,6 +116,10 @@ def test_step2_preserves_sidecar_and_provenance(tmp_path, modality, payload):
         'conversion-audit.tsv', '999_S_9999/subject.json', stem + '.nii.gz', stem + '.json'}
     record = json.loads((output / '999_S_9999/subject.json').read_text())
     assert record['subject'] == '999_S_9999' and record['step'] == 'Step02'
+    check = record['conversion_checks']['100']
+    assert check['instances'] == 1
+    assert check['nifti_shape'] == ([2, 2, 2, 3] if modality == 'EPI' else [2, 2, 2])
+    assert check['dicom']['frames'] == (6 if modality == 'EPI' else 2)
     assert record['files_sha256'][stem.split('/', 1)[1] + '.json'] == row['CONVERTED_JSON_SHA256']
     source = dict(image_id='100', source_dir=str(dicom.parent), series_uid='1.2.100',
                   options=json.loads(row['options']),
@@ -219,3 +227,56 @@ def test_step2_holds_invalid_sources_without_handoff(tmp_path, payload, folder_d
     assert list(output.iterdir()) == [output / 'conversion-audit.tsv']
     assert not row['NIFTI_SHA256'] and not row['DICOM_MANIFEST_SHA256']
     assert not (output.parent / 'metadata/nifti.json').exists()
+
+
+@pytest.mark.parametrize('problem,reason', [
+    ('frames', 'DICOM frames'), ('dimensions', 'DICOM frames'),
+    ('volume_count', 'temporal positions'), ('mosaic', 'mosaic count'),
+    ('short_payload', 'payload'), ('bad_crc', 'payload'), ('source_changed', 'changed during conversion'),
+])
+def test_step2_holds_mismatched_conversion(tmp_path, problem, reason):
+    study, dicom = prepare_conversion(tmp_path, 'EPI', b'{"RepetitionTime": 2}', '2020-01-01')
+    image = tmp_path / '1.2.100.nii.gz'
+    if problem == 'short_payload':
+        image.write_bytes(gzip.compress(gzip.decompress(image.read_bytes())[:-2]))
+    elif problem == 'bad_crc':
+        data = bytearray(image.read_bytes())
+        data[-8] ^= 1
+        image.write_bytes(data)
+    elif problem == 'source_changed':
+        converter = tmp_path / 'dcm2niix'
+        with converter.open('a') as script:
+            script.write(f"    Path({str(dicom)!r}).write_bytes(b'changed')\n")
+    else:
+        header = pydicom.dcmread(dicom)
+        if problem == 'frames':
+            header.NumberOfFrames = 9
+        elif problem == 'dimensions':
+            header.Rows, header.Columns = 1, 4  # Same pixel count, different matrix.
+        elif problem == 'volume_count':
+            header.NumberOfTemporalPositions = 2
+        elif problem == 'mosaic':
+            header.ImageType = ['ORIGINAL', 'PRIMARY', 'MOSAIC']
+        header.save_as(dicom)
+    result = subprocess.run([sys.executable, '-I', '-B', step2_command(tmp_path), study], cwd=tmp_path,
+                            env={'PATH': str(tmp_path)}, capture_output=True, text=True)
+    assert result.returncode == 1, result.stderr
+    output = study / STEP2_DIR
+    row, = read(output / 'conversion-audit.tsv')
+    assert row['status'] == 'held' and reason in row['reason']
+    assert not list(output.rglob('*.nii.gz'))
+    assert (study / (STEP2_DIR + '_❌fail') / 'failed_scans.xlsx').is_file()
+
+
+def test_step2_checks_mosaic_volumes_without_counting_padded_tiles(tmp_path):
+    study, dicom = prepare_conversion(tmp_path, 'EPI', b'{"RepetitionTime": 2}', '2020-01-01')
+    header = pydicom.dcmread(dicom)
+    header.ImageType = ['ORIGINAL', 'PRIMARY', 'MOSAIC']
+    header.Rows = header.Columns = 4
+    header.NumberOfFrames = header.NumberOfTemporalPositions = 3
+    header.save_as(dicom)
+    result = subprocess.run([sys.executable, '-I', '-B', step2_command(tmp_path), study], cwd=tmp_path,
+                            env={'PATH': str(tmp_path)}, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    record = json.loads((study / STEP2_DIR / '999_S_9999/subject.json').read_text())
+    assert record['conversion_checks']['100']['dicom']['mosaic'] is True

@@ -1081,8 +1081,9 @@ def test_study_select_convert_bind_clinical(tmp_path, imaging, external_bids, ea
     review = study / ('review' if earlier else 'shared-review')
     review.mkdir()
     raw = study / ('LONI_download/sourcedata' if earlier else '02-sourcedata')
-    source(raw, '100')
-    source(raw, '200')
+    # Match the converter fixture's 4x4x4 anatomy and eight BOLD volumes.
+    source(raw, '100', Rows=4, Columns=4)
+    source(raw, '200', Rows=4, Columns=4, volumes=8)
     # Isolate the third-party executable; the source checks, receipts and binding are real.
     exe = tmp_path / 'dcm2niix'
     exe.write_text(f"""#!{sys.executable}

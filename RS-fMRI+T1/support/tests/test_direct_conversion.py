@@ -47,12 +47,12 @@ def test_archived_padded_uid_requires_exact_selection_identity(tmp_path):
             bids_sidecar(nii, meta, {**row, 'SERIES_UID': unverified}, external=True)
 
 
-def source(root, iid='200', participant='999_S_9999', label=None, **overrides):
+def source(root, iid='200', participant='999_S_9999', label=None, volumes=None, **overrides):
     """Write classic, uncompressed MR DICOM with known pixel values in each volume."""
     epi = iid != '100'
     path = root / participant / (label or 'series') / '2020-01-01_12_00' / ('I' + iid)
     path.mkdir(parents=True)
-    for volume in range(3 if epi else 1):
+    for volume in range(volumes if volumes is not None else (3 if epi else 1)):
         for z in range(4):
             n = 4 * volume + z + 1
             uid = f'1.2.{iid}.{n}'
@@ -77,7 +77,7 @@ def source(root, iid='200', participant='999_S_9999', label=None, **overrides):
                          InPlanePhaseEncodingDirection='COL')
             for key, value in {**attrs, **overrides}.items():
                 setattr(ds, key, value)
-            ds.PixelData = np.full((16,16), n, dtype='<u2').tobytes()
+            ds.PixelData = np.full((ds.Rows, ds.Columns), n, dtype='<u2').tobytes()
             ds.save_as(f)
     return path
 
@@ -568,6 +568,65 @@ def test_numbered_selection_and_preparation_from_participant_records(tmp_path):
     manifest.write_text(manifest.read_text().replace('I200', 'I999'))
     result = cli(prepare, study, success=False)
     assert 'Participant record changed' in result.stderr
+
+
+@pytest.mark.skipif(not shutil.which('dcm2niix'), reason='dcm2niix executable required')
+def test_step2_converts_selected_dicoms_after_raw_inputs_change(tmp_path):
+    from test_study_commands import cli, study_inputs
+
+    study = tmp_path / 'study'
+    step1 = study / 'Step01_selection'
+    tables = study_inputs(study)
+    raw = step1 / '1.clinical-data'
+    raw.parent.mkdir()
+    tables.rename(raw)
+    for path in (study / 'collections').iterdir():
+        path.rename(raw / path.name)
+    (study / 'collections').rmdir()
+    (study / 'LONI_download').rmdir()
+    cli('🔴01-selection/code/01_00_select_scans.py', study)
+    selected = step1 / '2.selected-data'
+    receipt = json.loads((selected / '07.run-manifest.json').read_text())
+    assert set(('candidates', 'download', 'mapping')) <= set(receipt['outputs'])
+
+    # These files were inputs to selection, not inputs to conversion.
+    (raw / 'EPI.csv').write_text('changed after selection\n')
+    (raw / 'T1.csv').unlink()
+    (raw / 'MRIQC.csv').write_text('changed after selection\n')
+    unrelated = next(Path(item['path']) for key, item in receipt['outputs'].items()
+                     if key not in ('candidates', 'download', 'mapping'))
+    unrelated.write_bytes(unrelated.read_bytes() + b'\n')
+    dicom = step1 / '3.downloaded-dcm'
+    for iid in ('100', '200'):
+        source(dicom, iid)
+    for key in ('candidates', 'download', 'mapping'):
+        consumed = Path(receipt['outputs'][key]['path'])
+        saved = consumed.read_bytes()
+        consumed.write_bytes(saved + b'\n')
+        failed_output = study / ('tampered-' + key)
+        failure = cli('🔴02-dicom-to-nifti/code/02_00_convert_dicom.py', study,
+                      failed_output, success=False)
+        assert 'changed' in (failure.stdout + failure.stderr).lower()
+        assert not list(failed_output.rglob('*.nii.gz'))
+        consumed.write_bytes(saved)
+    cli('🔴02-dicom-to-nifti/code/02_00_convert_dicom.py', study)
+
+    output = study / STEP2_DIR
+    records = {row['IMAGE_ID']: row for row in read(output / 'conversion-audit.tsv')}
+    assert set(records) == {'100', '200'}
+    for iid, modality, shape, count in [('100', 'T1', (16, 16, 4), 4),
+                                         ('200', 'EPI', (16, 16, 4, 3), 12)]:
+        image = output / records[iid]['original_nifti']
+        values = np.asarray(nib.load(image).dataobj)
+        assert values.shape == shape
+        assert sorted(set(values.ravel())) == list(range(1, count + 1))
+        assert records[iid]['NIFTI_SHA256'] == sha(image)
+
+    raw.rename(tmp_path / 'archived-clinical-data')
+    rerun = study / 'without-clinical-data'
+    cli('🔴02-dicom-to-nifti/code/02_00_convert_dicom.py', study, rerun)
+    assert {row['IMAGE_ID']: row['status'] for row in read(rerun / 'conversion-audit.tsv')} == {
+        '100': 'converted', '200': 'converted'}
 
 
 @pytest.mark.skipif(not shutil.which('dcm2niix'), reason='dcm2niix executable required')
