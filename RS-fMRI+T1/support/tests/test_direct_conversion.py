@@ -548,6 +548,7 @@ def test_numbered_selection_and_preparation_from_participant_records(tmp_path):
     selected = step1 / '2.selected-data'
     ptid = '999_S_9999'
     cli(selection, study)
+    assert list((selected / ptid).glob('*.json')) == [selected / ptid / f'{ptid}_selection.json']
     first = read_subject(selected / ptid, 'Step01', ptid)
     assert first['selection']['pairs'][0]['epi_image_id'] == 'I200'
     assert not (selected / 'selected_subject_list.csv').exists()
@@ -636,17 +637,25 @@ def test_step2_converts_selected_dicoms_after_raw_inputs_change(tmp_path):
 
 
 @pytest.mark.skipif(not shutil.which('dcm2niix'), reason='dcm2niix executable required')
-def test_rebuild_step3_from_step2_with_no_original_selection(tmp_path):
+@pytest.mark.parametrize('legacy', [False, True])
+def test_rebuild_step3_from_step2_with_no_original_selection(tmp_path, legacy):
     from test_study_commands import cli, study_inputs
 
     study = tmp_path / 'study'
     tables = study_inputs(study)
     cli('🔴01-selection/code/01_00_select_scans.py', study)
+    ptid = '999_S_9999'
+    selection = study / 'Step01_selection/2.selected-data' / ptid / f'{ptid}_selection.json'
+    if legacy:
+        selection.rename(selection.with_name('subject.json'))
     raw = study / 'LONI_download/sourcedata'
     for iid in ('100', '200'):
         source(raw, iid)
     cli('🔴02-dicom-to-nifti/code/02_00_convert_dicom.py', study)
     participant = study / STEP2_DIR / '999_S_9999'
+    record = participant / f'{ptid}_conversion.json'
+    if legacy:
+        record = record.rename(participant / 'subject.json')
     converted = read_subject(participant, 'Step02', participant.name)
     assert converted['selection']['pairs'][0]['epi_image_id'] == 'I200'
     step2 = study / STEP2_DIR
@@ -697,7 +706,12 @@ def test_rebuild_step3_from_step2_with_no_original_selection(tmp_path):
     cli('🔴03-bids/code/02_00_prepare_bids.py', study)
     assert json.loads((bids / (bids.name + '_mapping.json')).read_text())['selection'] == converted['selection']
     shutil.rmtree(study / STEP3_DIR)
-    (participant / 'subject.json').write_text('{}')
+    other = participant / (f'{ptid}_conversion.json' if legacy else 'subject.json')
+    other.write_bytes(record.read_bytes())
+    result = cli('🔴03-bids/code/02_00_prepare_bids.py', study, success=False)
+    assert 'Conflicting participant records' in result.stderr
+    other.unlink()
+    record.write_text('{}')
     result = cli('🔴03-bids/code/02_00_prepare_bids.py', study, success=False)
     assert 'Participant record changed' in result.stderr
 

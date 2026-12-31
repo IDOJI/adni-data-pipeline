@@ -59,7 +59,7 @@ This example uses `STEP_NAME="Step02"`. Step 2 creates a failure folder beside `
 $ADNI_WORK_DIR/
 ├── Step02/
 │   ├── 999_S_0001/
-│   │   ├── subject.json
+│   │   ├── 999_S_0001_conversion.json
 │   │   ├── EPI/
 │   │   │   ├── 999_S_0001_EPI_2020-01-01_I801449.nii.gz
 │   │   │   └── 999_S_0001_EPI_2020-01-01_I801449.json
@@ -73,13 +73,13 @@ $ADNI_WORK_DIR/
 
 With the default name in the Run block, each [participant folder](docs/02_00_convert_dicom.md#participant-folders) is under `Step02_dicom-to-nifti/<PTID>/`. Replace `<PTID>` with the Subject ID.
 
-For each converted Image ID, `subject.json` records the DICOM instance count, frame layout and NIfTI dimensions under `conversion_checks`.
+For each converted Image ID, `<PTID>_conversion.json` records the DICOM instance count, frame layout and NIfTI dimensions under `conversion_checks`.
 
 Look for `I801449` in `EPI/`. From the four DICOM files in the screenshot, you get one NIfTI image and a matching JSON file. Both filenames start with `999_S_0001_EPI_2020-01-01_I801449`. Step 2 keeps the JSON unchanged, exactly as dcm2niix wrote it.
 
 ### 🟨 Check your results
 
-Each participant’s `subject.json` records the conversion status and hashes for their own scans. Open `conversion-audit.tsv` in the output folder. There's one row per selected Image ID. Check the `status` column.
+Each participant’s `<PTID>_conversion.json` records the conversion status and hashes for their own scans. Open `conversion-audit.tsv` in the output folder. There's one row per selected Image ID. Check the `status` column.
 
 - `converted` means the scan was saved successfully.
 - `missing_dicom` means the script couldn't find the scan. Check that you downloaded and extracted the files for that Image ID.

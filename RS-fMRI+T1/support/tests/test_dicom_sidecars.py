@@ -113,8 +113,8 @@ def test_step2_preserves_sidecar_and_provenance(tmp_path, modality, payload):
     assert row['CONVERTED_JSON_SHA256'] == sha(tmp_path / '1.2.100.json')
     assert row['NIFTI_SHA256'] == sha(output / row['original_nifti'])
     assert {str(p.relative_to(output)) for p in output.rglob('*') if p.is_file()} == {
-        'conversion-audit.tsv', '999_S_9999/subject.json', stem + '.nii.gz', stem + '.json'}
-    record = json.loads((output / '999_S_9999/subject.json').read_text())
+        'conversion-audit.tsv', '999_S_9999/999_S_9999_conversion.json', stem + '.nii.gz', stem + '.json'}
+    record = json.loads((output / '999_S_9999/999_S_9999_conversion.json').read_text())
     assert record['subject'] == '999_S_9999' and record['step'] == 'Step02'
     check = record['conversion_checks']['100']
     assert check['instances'] == 1
@@ -278,5 +278,5 @@ def test_step2_checks_mosaic_volumes_without_counting_padded_tiles(tmp_path):
     result = subprocess.run([sys.executable, '-I', '-B', step2_command(tmp_path), study], cwd=tmp_path,
                             env={'PATH': str(tmp_path)}, capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
-    record = json.loads((study / STEP2_DIR / '999_S_9999/subject.json').read_text())
+    record = json.loads((study / STEP2_DIR / '999_S_9999/999_S_9999_conversion.json').read_text())
     assert record['conversion_checks']['100']['dicom']['mosaic'] is True

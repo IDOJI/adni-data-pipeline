@@ -248,9 +248,9 @@ def step2_file_hashes(ptid, rows):
 
 def participant_audits(root):
     """A copied participant folder includes its own scan inventory and conversion evidence."""
-    from support.pipeline._participant_metadata import SUBJECT, read_subject
+    from support.pipeline._participant_metadata import read_subject, subject_path
     folders = sorted(p for p in root.glob('*') if PARTICIPANT.fullmatch(p.name))
-    if not any((p / SUBJECT).exists() or (p / SUBJECT).is_symlink() for p in folders):
+    if not any(subject_path(p, 'Step02').exists() for p in folders):
         return []
     rows = []
     for folder in folders:

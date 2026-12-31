@@ -64,6 +64,11 @@ def test_positive_binding_and_plan(tmp_path):
     assert '_02_20_bind_images.py' in proof['producer_sources']
     for key in ('code', 'scanner_code', 'scan_contract_code'):
         assert Path(proof[key]['path']).parent == ROOT / 'support/pipeline'
+    # Receipts from before the participant filename change pin both earlier readers.
+    proof['code']['sha256'] = 'cd849768c8d849cefa30cac91b45f69910e503e61ce5375143d6fa95adb5e478'
+    proof['scan_contract_code']['sha256'] = 'dcae86a5bb00746ae72181878fa566cb91640d54e263642022f01cb860d456ca'
+    receipt.write_text(json.dumps(proof))
+    assert b.verify_plan(receipt, epi['EPI_KEY']) == p
     proof['scan_contract_code']['sha256'] = '0' * 64
     receipt.write_text(json.dumps(proof))
     with pytest.raises(ValueError, match='validation code changed'):

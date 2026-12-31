@@ -25,7 +25,7 @@ The report uses the pairs selected in Step 1. If two BOLD scans share a failed T
 
 ## Inspect conversion records
 
-Open `<PTID>/subject.json` and look up a converted Image ID under `conversion_checks` to compare `instances`, `dicom` and `nifti_shape`.
+Open `<PTID>/<PTID>_conversion.json` and look up a converted Image ID under `conversion_checks` to compare `instances`, `dicom` and `nifti_shape`.
 
 The Step 2 folder contains one audit for the run. Filter by `IMAGE_ID` or `status` to review results. Keep the original TSV unchanged. Step 3 checks the rows and compares the NIfTI and JSON hashes with the files on disk.
 

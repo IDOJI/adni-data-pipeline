@@ -10,9 +10,9 @@ import shutil
 import sys
 
 from support.pipeline import _scan_contract as conversion
-from support.pipeline._participant_metadata import (MAPPING_IGNORE, SUBJECT, mapping_path, paired_metadata,
+from support.pipeline._participant_metadata import (MAPPING_IGNORE, mapping_path, paired_metadata,
                                                     participant_records, participant_rows, read_participant, read_subject,
-                                                    selection_from_stage, step3_mapping)
+                                                    selection_from_stage, step3_mapping, subject_path)
 from support.pipeline._shared import REPO, new_output, read_json, resident, sha
 from support.start._error_log import failure_folder, new_error_sheet
 from support.start._events import ExecutionEvents
@@ -102,8 +102,7 @@ def stage2_selection(original, step2):
             audits[row['PTID']].append(row)
     if not audits:
         raise ValueError('No fully converted participants. Review the Step 2 conversion audit.')
-    available = {ptid for ptid in audits if (original / ptid / SUBJECT).exists()
-                 or (original / ptid / SUBJECT).is_symlink()}
+    available = {ptid for ptid in audits if subject_path(original / ptid, 'Step02').exists()}
     if not available:
         return None  # Older, audit-only conversions.
     if available != audits.keys():
@@ -385,7 +384,7 @@ def prepare_layout(original, dataset, pairs, sources, sidecars, step2, batch_id,
         evidence = None
         if verified and 'snapshots' in verified:
             evidence = verified['snapshots'][ptid]
-        elif (prior / SUBJECT).exists() or (prior / SUBJECT).is_symlink():
+        elif subject_path(prior, 'Step02').exists():
             previous = read_subject(prior, 'Step02', ptid)
             if previous['selection_sha256'] != source['SelectionSHA256']:
                 raise ValueError(f'Step 2 selection differs for {ptid}.')

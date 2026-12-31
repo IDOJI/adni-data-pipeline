@@ -99,7 +99,7 @@ $ADNI_WORK_DIR/
         │               └── sub-999S0001_ses-EPII200T1I100_task-rest_bold.json
         ├── 03-imaging/
         ├── archive-records/<PTID>/
-        │   ├── subject.json
+        │   ├── <PTID>_merge.json
         │   └── source-0001/
         │       ├── manifest.json
         │       └── bids/sub-999S0001/sub-999S0001_mapping.json

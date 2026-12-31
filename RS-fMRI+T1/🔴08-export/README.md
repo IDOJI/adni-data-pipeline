@@ -52,7 +52,7 @@ PREVIOUS_STEP="Step07_quality-control"
 ```text
 $ADNI_WORK_DIR/
 └── Step08_export/
-    ├── <PTID>/subject.json               # Participant export evidence
+    ├── <PTID>/<PTID>_export.json          # Participant export evidence
     └── analysis/<config-id>/
         ├── tsv/                             # Default export
         │   └── 999_S_0001/EPII801449T1I902451/

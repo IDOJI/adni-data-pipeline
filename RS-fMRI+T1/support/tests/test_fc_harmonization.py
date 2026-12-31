@@ -167,6 +167,11 @@ def test_step9_terminal_distinguishes_blocked_audit_and_fit(tmp_path, monkeypatc
     assert text.index('3/3 steps (100%)') < text.index('ComBat fit and diagnostics saved') < text.index('Success')
     assert str(folder / 'fit/fc.npz') in text and 'diagnostics.json' in text
     assert (folder / 'fit/fc.npz').is_file()
+    for action in ('audit', 'fit'):
+        participant = folder / action / records[0][0]['PTID']
+        path = participant / f'{participant.name}_harmonization_{action}.json'
+        assert list(participant.glob('*.json')) == [path]
+        assert action in s10.load(path)['actions']
     with pytest.raises(SystemExit, match='1'):
         runpy.run_path(str(script), run_name='__main__')
     text = capsys.readouterr().out

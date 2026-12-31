@@ -74,7 +74,7 @@ The terminal times resource waits, preparation, container execution, input check
 ```text
 $ADNI_WORK_DIR/Step05_postprocessing-XCP-D/
 └── 999_S_0001/
-    ├── subject.json
+    ├── 999_S_0001_postprocessing.json
     ├── .execution/Step05/             # Local receipts, logs, work and verified derivatives
     └── sessions/EPII801449T1I902451/
         ├── pre_qc.json
@@ -90,7 +90,7 @@ $ADNI_WORK_DIR/Step05_postprocessing-XCP-D/
                 └── …_stat-pearsoncorrelation_relmat.tsv
 ```
 
-Check `subject.json` for run status. Only successful runs publish `xcp_d/` with regional signals and connectivity.
+Check `<PTID>_postprocessing.json` for run status. Older runs keep `subject.json` for retries. Only successful runs publish `xcp_d/` with regional signals and connectivity.
 
 [Detailed example](../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_13_participant_output_tree.md#step5-tree) · [Print your full tree](../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_13_participant_output_tree.md#local-tree)
 

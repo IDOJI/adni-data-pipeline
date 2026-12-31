@@ -6,7 +6,7 @@
 
 ## 🟩 Show every recorded file for one participant
 
-Use the study folder and a PTID from [Step 4B](../README.md#output) or [Step 5](../../../🔴05-postprocessing-XCP-D/README.md#output). Set `STEP_NAME` to the folder you used. The command reads only the participant record (`<PTID>_preprocessing.json` for Step 4B, `subject.json` for older runs and Step 5) and prints its own name and each path recorded in `files_sha256`. It includes all visits and runs. The listing describes the published inventory. Use Step 6 to verify the files before archiving or transfer.
+Use the study folder and a PTID from [Step 4B](../README.md#output) or [Step 5](../../../🔴05-postprocessing-XCP-D/README.md#output). Set `STEP_NAME` to the folder you used. The command reads only the participant record (`<PTID>_preprocessing.json` for Step 4B, `<PTID>_postprocessing.json` for Step 5 or `subject.json` for older runs) and prints its own name and each path recorded in `files_sha256`. It includes all visits and runs. The listing describes the published inventory. Use Step 6 to verify the files before archiving or transfer.
 
 ```sh
 ADNI_WORK_DIR="/path/to/adni-work"
@@ -20,7 +20,8 @@ import sys
 from pathlib import Path
 
 folder = Path(sys.argv[1])
-paths = [folder / f"{folder.name}_preprocessing.json", folder / "subject.json"]
+paths = [folder / f"{folder.name}_preprocessing.json",
+         folder / f"{folder.name}_postprocessing.json", folder / "subject.json"]
 records = [path for path in paths if path.is_file()]
 if len(records) != 1 or records[0].is_symlink():
     raise SystemExit("Expected one participant record")
@@ -1095,7 +1096,7 @@ $ADNI_WORK_DIR/
         │   ├── results/
         │   ├── derivatives/
         │   └── work/
-        ├── subject.json
+        ├── 999_S_0001_postprocessing.json
         └── sessions/
             └── EPII801449T1I902451/
                 ├── archive_ready.json

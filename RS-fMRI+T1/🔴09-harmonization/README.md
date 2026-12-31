@@ -77,11 +77,11 @@ harmonize_fc audit
 $ADNI_WORK_DIR/
 └── Step09_harmonization/
     ├── audit/
-    │   ├── <PTID>/subject.json            # Participant audit evidence
+    │   ├── <PTID>/<PTID>_harmonization_audit.json  # Participant audit evidence
     │   ├── decisions.tsv
     │   └── batch_design.tsv
     └── fit/
-        ├── <PTID>/subject.json            # Participant fit evidence
+        ├── <PTID>/<PTID>_harmonization_fit.json  # Participant fit evidence
         ├── decisions.tsv
         ├── batch_design.tsv
         ├── fc.npz
