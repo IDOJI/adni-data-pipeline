@@ -295,11 +295,13 @@ def test_stage_readme_is_a_complete_default_route(stage):
         optional = set(re.findall(r'^  # set -- "\$@" (--[a-z][a-z-]*)', command, re.M))
         active = '\n'.join(line for line in command.splitlines() if not line.lstrip().startswith('#'))
         if step == '4B':
-            assert active.splitlines()[-5:] == [
+            assert "  /bin/sh <<'ADNI_STEP4B'" in active.splitlines()
+            assert active.splitlines()[-6:] == [
                 '    "$ADNI_WORK_DIR" \\',
                 '    --bids "$ADNI_WORK_DIR/$PREVIOUS_STEP" \\',
                 '    --step-dir "$ADNI_WORK_DIR/$STEP_NAME" \\',
                 '    "$@"',
+                'ADNI_STEP4B',
                 ')',
             ]
             assert optional == options - {'--bids', '--step-dir'}
@@ -976,3 +978,25 @@ def test_protocol_document_links_resolve_to_owned_sources():
     for stage in STAGES:
         assert ROOT / stage / 'README.md' in linked
     assert all(path.exists() for path in linked)
+
+
+def test_step4b_run_block_in_interactive_zsh(tmp_path):
+    zsh = shutil.which('zsh')
+    if not zsh:
+        pytest.skip('Interactive zsh is unavailable')
+    stage = ROOT / '🔴04-preprocessing-fMRIPrep/b-preprocessing'
+    block = re.search(r'```sh\n(.*?)\n```', (stage / 'README.md').read_text(), re.S)[1]
+    study = tmp_path / 'study with spaces'
+    study.mkdir()
+    command = (block.replace('/path/to/adni-data-pipeline', str(ROOT.parent))
+               .replace('/path/to/adni-work', str(study))
+               .replace('"$REPO/RS-fMRI+T1/.venv/bin/python"', '"$PYTHON_FOR_TEST"')
+               .replace('# set -- "$@" --dry-run', 'set -- "$@" --dry-run'))
+    result = subprocess.run([zsh, '-fic', 'unsetopt interactivecomments\n' + command],
+                            env=dict(os.environ, PYTHON_FOR_TEST=sys.executable), cwd=tmp_path,
+                            capture_output=True, text=True)
+    message = result.stdout + result.stderr
+    assert 'command not found: #' not in message
+    assert result.returncode != 0 and 'Missing Step 3 input folder' in message, message
+    assert str(study / STEP_DEFAULTS['Step03']) in message
+    assert 'dataset_description.json' not in message

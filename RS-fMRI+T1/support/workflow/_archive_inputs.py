@@ -2,8 +2,8 @@
 from pathlib import Path
 
 from support.pipeline._participant_metadata import (ROLES, VERIFICATION, mapping_path, participant_source,
-                                                   selection_digest, selection_records, verification_record)
-from support.pipeline._shared import read_json, true
+                                                   selection_digest, selection_records, step3_subject, verification_record)
+from support.pipeline._shared import read_json, sha, true
 from support.workflow._archive_files import require
 
 
@@ -113,8 +113,6 @@ def add_inputs(dataset, people, *, selected=False):
         if selected:
             verification = dataset / VERIFICATION
             description = read_json(dataset / 'dataset_description.json')
-            from support.pipeline._shared import sha
-
             require(verification.resolve() == verification and sha(verification) ==
                     description.get('ADNIVerificationSHA256'), 'Step 3 verification evidence changed during packing.')
             data = read_json(verification)
@@ -141,22 +139,28 @@ def add_inputs(dataset, people, *, selected=False):
         else:
             source = participant_source(dataset)
         receipt = source.get('selection')
-        if not receipt or not Path(receipt).is_file():
-            from support.pipeline._participant_metadata import read_subject
-
-            for ptid, bundle in people.items():
-                sub = bundle.meta['bids_subject']
-                name = 'bids/' + mapping_path(sub).as_posix()
-                if not sub or name not in bundle.files or 'evidence/Step03/subject.json' not in bundle.files:
-                    continue
-                data = read_subject(dataset / sub, 'Step03', ptid)['selection']
+        # A current Step 3 record carries its own QC and age evidence. Replay
+        # the original selection only for older datasets without that record.
+        missing = {}
+        for ptid, bundle in people.items():
+            sub = bundle.meta['bids_subject']
+            name = 'bids/' + mapping_path(sub).as_posix()
+            if not sub or name not in bundle.files:
+                continue
+            if 'evidence/Step03/subject.json' in bundle.files:
+                participant = read_json(bundle.files[name][0])
+                data = step3_subject(dataset / mapping_path(sub), participant)
                 if data:
                     record = dict(version=1, mapping_sha256=bundle.expected[name], verification_sha256=None, **data)
                     sidecars = {key: read_json(path) for key, (path, *_) in bundle.files.items()
                                 if key.startswith('bids/' + sub + '/ses-') and key.endswith('.json')}
-                    validate_inputs(record, read_json(bundle.files[name][0]), bundle.expected[name], sidecars)
+                    validate_inputs(record, participant, bundle.expected[name], sidecars)
                     bundle.meta['step4a'] = record
+                    continue
+            missing[ptid] = bundle
+        if not missing or not receipt or not Path(receipt).is_file():
             return
+        people = missing
         data = selection_records(receipt)
         if not data:
             return

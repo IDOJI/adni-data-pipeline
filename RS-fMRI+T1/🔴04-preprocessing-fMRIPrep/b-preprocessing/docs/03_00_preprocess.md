@@ -6,11 +6,15 @@
 
 [Run Step 4B](../README.md#run) with the study folder or its [Step 3 dataset](../../../🔴03-bids/README.md#output). Step 4B checks session paths, Image IDs and hashes.
 
-- **Step 3 only** · Use `--bids` if the study has multiple datasets.
+- **Step 3 only** · Use `--bids` if the study has multiple datasets. Step 4B verifies the participant records against their mappings and reads the ADNI phase when available.
 - **Step 4A** · Step 4B searches the recorded folder, including numbered and older bindings, for one matching [receipt](../../a-preparation/docs/02_08_verify_image_pairs.md). Missing matches, incomplete preparation or changed hashes stop the run.
 - **Multiple or external receipts** · Use `--binding` with the matching `07.binding-receipt.json`. Match any explicit `--bids` path.
 - **Subset** · On the first run, use `--pairs` with one participant ID, BOLD date and Image ID per line, e.g. `999_S_9999:2020-01-01:I901234`.
 - **Shared license** · Use `--license` with the file path. [Installation and images](../../../🔴00-installation/docs/step4b_mriqc_fmriprep.md)
+
+The `--bids` path must point to the parent of the `sub-*` folders. If the input and output studies differ, supply the absolute input path. Step 4B does not search neighboring studies.
+
+For a subset, keep each participant’s complete session folders, `sub-*_mapping.json` and, when available, `subject.json`. A participant-only copy can omit the root `dataset_description.json`. Step 4B creates a description inside each isolated input dataset for MRIQC and fMRIPrep. Keep the root files for a full BIDS export or a merged dataset with shared verification records.
 
 ## Check the BIDS session
 

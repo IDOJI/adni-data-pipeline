@@ -11,9 +11,9 @@ import sys
 
 from support.pipeline import _scan_contract as conversion
 from support.pipeline._participant_metadata import (MAPPING_IGNORE, SUBJECT, mapping_path, paired_metadata,
-                                                    participant_records, read_participant, read_subject,
+                                                    participant_records, participant_rows, read_participant, read_subject,
                                                     selection_from_stage, write_subject)
-from support.pipeline._shared import REPO, new_output, proof_files, resident, sha
+from support.pipeline._shared import REPO, new_output, read_json, resident, sha
 from support.start._error_log import failure_folder, new_error_sheet
 from support.start._events import ExecutionEvents
 
@@ -88,36 +88,65 @@ def validate_dicom_record(original, row, rec, relative, nifti_hash, json_hash, *
     return record_path, record_data
 
 
+def scan_identities(rows):
+    fields = ('IMAGE_ID', 'PTID', 'MODALITY', 'MRI_STUDY_DATE', 'SERIES_UID')
+    return sorted(tuple(row[key] for key in fields) for row in rows)
+
+
 def stage2_selection(original, step2):
-    """Read the original pair choices from each converted participant after Step 1 is moved."""
-    if not step2 or not step2.get('audit_only') or not step2.get('selection_sha256'):
-        return None
-    excluded = {row['PTID'] for row in step2['failures']}
-    audits = (conversion.read_step2_audit(original) if (original / conversion.STEP2_AUDIT).is_file()
-              else conversion.participant_audits(original))
-    subjects = {row['PTID'] for row in audits} - excluded
-    records = []
-    for ptid in sorted(subjects):
-        folder = original / ptid
-        if not (folder / SUBJECT).exists() and not (folder / SUBJECT).is_symlink():
-            return None  # Earlier conversions have no participant record.
-        record = read_subject(folder, 'Step02', ptid)
-        if record['selection_sha256'] != step2['selection_sha256'] or not record['selection']:
-            raise ValueError(f'Missing or conflicting Step 2 selection for {ptid}.')
+    """Use completed participants' own Step 2 records even when Step 1 is still on disk."""
+    excluded = {r['PTID'] for r in step2['failures']}
+    audits = defaultdict(list)
+    for row in step2['audit_rows']:
+        if row['PTID'] not in excluded:
+            audits[row['PTID']].append(row)
+    if not audits:
+        raise ValueError('No fully converted participants. Review the Step 2 conversion audit.')
+    available = {ptid for ptid in audits if (original / ptid / SUBJECT).exists()
+                 or (original / ptid / SUBJECT).is_symlink()}
+    if not available:
+        return None  # Older, audit-only conversions.
+    if available != audits.keys():
+        raise ValueError('Incomplete Step 2 participant records.')
+    images, pairs, snapshots = [], [], {}
+    unpaired = False
+    for ptid, rows in audits.items():
+        record = read_subject(original / ptid, 'Step02', ptid)
+        if (record['selection_sha256'] != step2['selection_sha256']
+                or conversion.audit_digest(record['scans']) != conversion.audit_digest(rows)):
+            raise ValueError(f'Step 2 participant record and audit disagree for {ptid}.')
+        if record['files_sha256'] != conversion.step2_file_hashes(ptid, rows):
+            raise ValueError(f'Step 2 participant file hashes disagree for {ptid}.')
         snapshot = record['selection']
-        if (snapshot['selection_sha256'] != step2['selection_sha256']
-                or any(r['PTID'] != ptid for r in snapshot['images'])
-                or any(r['subject_id'] != ptid for r in snapshot['pairs'])):
-            raise ValueError(f'Mismatched Step 2 participant selection for {ptid}.')
-        records.append(snapshot)
-    return dict(images=[r for record in records for r in record['images']],
-                pairs=[r for record in records for r in record['pairs']],
-                selection_sha256=step2['selection_sha256'], selection=step2['selection'])
+        snapshots[ptid] = snapshot
+        if snapshot is not None:
+            chosen = snapshot['pairs']
+            if (snapshot['selection_sha256'] != step2['selection_sha256']
+                    or scan_identities(snapshot['images']) != scan_identities(rows)):
+                raise ValueError(f'Mismatched Step 2 participant selection for {ptid}.')
+        else:
+            chosen = record.get('pairs')
+            unpaired |= 'pairs' in record and chosen is None
+        if chosen is not None:
+            pairs.extend(chosen)
+        images.extend(rows)
+    if not pairs:
+        # New records explicitly distinguish an unpaired import from a missing old mapping.
+        return {} if unpaired else None
+    conversion.validate_pairs(pairs, images)
+    return dict(images=images, pairs=pairs, snapshots=snapshots, selection=step2['selection'],
+                selection_sha256=step2['selection_sha256'])
 
 
 def verified_selection(study, original, step2):
     from support.start._step_paths import selected_data
 
+    if step2 and step2.get('audit_only'):
+        selected = stage2_selection(original, step2)
+        if selected is not None:
+            return selected
+
+    # Older conversions and standalone imports may have no recorded pairing in Step 2.
     records = original / EVIDENCE / 'pair-records.json'
     if step2 and (step2.get('pair_records_sha256') or records.exists() or records.is_symlink()):
         if records.resolve() != records or not records.is_file():
@@ -130,10 +159,10 @@ def verified_selection(study, original, step2):
         receipt = (Path(step2['selection']) if step2 and step2.get('selection') else
                    selected_data(study) / '07.run-manifest.json')
         if not receipt.is_file():
-            return stage2_selection(original, step2)
+            return None
         try:
             digest = sha(receipt)
-            proof = proof_files(receipt)
+            proof = read_json(receipt)
         except json.JSONDecodeError:
             if step2:
                 raise
@@ -142,6 +171,7 @@ def verified_selection(study, original, step2):
             raise ValueError('Selection differs from the verified conversion.')
         if proof.get('kind') != conversion.SELECTION_VERSION or 'mapping' not in proof['outputs']:
             return None
+        conversion.verify_selection_tables(proof)
         images = conversion.selected_rows(proof)
         verified = dict(images=images, pairs=conversion.pair_mapping(proof, images),
                         selection_sha256=digest, selection=str(receipt))
@@ -267,13 +297,62 @@ def write_bids_metadata(dataset):
     (dataset / '.bidsignore').write_text(MAPPING_IGNORE + 'sub-*/subject.json\n')
 
 
-def copy_verified(source, target, digest, events):
-    """Write an independent copy and check it against the original acquisition."""
-    events.checkpoint()
-    shutil.copyfile(source, target)
-    events.checkpoint()
-    if sha(target) != digest:
-        raise ValueError(f'Copy differs from the original file: {source}')
+def session_metadata(sidecars, row, partner, source):
+    meta = paired_metadata(sidecars[row['IMAGE_ID']], row, partner['IMAGE_ID'])
+    if source['SERIES_UID']:
+        meta['SeriesInstanceUID'] = source['SERIES_UID']
+    return meta
+
+
+def verify_layout(dataset, pairs, sources, sidecars, participants, events):
+    """Read back the staged sessions and match each path to its original Step 2 scan."""
+    expected = {}
+    for epi, t1 in pairs:
+        sub = 'sub-' + epi['PTID'].replace('_', '')
+        session = conversion.pair_session_id(epi['IMAGE_ID'], t1['IMAGE_ID'])
+        pair = dict(bids_subject_id=sub, bids_session_id=session)
+        for scan, partner in ((epi, t1), (t1, epi)):
+            path = conversion.pair_stem(pair, scan['MODALITY']).with_suffix('.nii.gz')
+            if path in expected or scan['PTID'] != partner['PTID']:
+                raise ValueError(f'Duplicate or mismatched BIDS session: {session}')
+            expected[path] = scan, partner
+
+    inventory = {Path('dataset_description.json'), Path('.bidsignore')}
+    for sub, data in participants.items():
+        mapping = mapping_path(sub)
+        inventory.update((mapping, mapping.parent / SUBJECT))
+        path = dataset / mapping
+        subject = read_subject(path.parent, 'Step03', data['SubjectID'])
+        files = {path.name: sha(path)}
+        if (read_participant(path) != data or subject['sessions'] != data['Sessions']
+                or subject['mapping_sha256'] != files[path.name]):
+            raise ValueError(f'Staged participant mapping differs for {sub}.')
+        for record in participant_rows(path):
+            events.checkpoint()
+            image = Path(record['BIDS_NIFTI'])
+            sidecar = image.with_suffix('').with_suffix('.json')
+            inventory.update((image, sidecar))
+            if image not in expected:
+                raise ValueError(f'Unexpected or duplicated BIDS image: {image}')
+            row, partner = expected.pop(image)
+            source = sources[row['IMAGE_ID']]
+            if (dataset / image).resolve() != dataset / image or (dataset / sidecar).resolve() != dataset / sidecar:
+                raise ValueError(f'Redirected BIDS files: {image}')
+            image_hash = sha(dataset / image)
+            if image_hash != source['NIFTI_SHA256']:
+                raise ValueError(f'Copy differs from the original file: {image}')
+            raw = (dataset / sidecar).read_bytes()
+            if json.loads(raw) != session_metadata(sidecars, row, partner, source):
+                raise ValueError(f'BIDS JSON differs from the expected scan and partner: {sidecar}')
+            digest = hashlib.sha256(raw).hexdigest()
+            if record != dict(source, BIDS_NIFTI=str(image), CONVERTED_JSON_SHA256=digest):
+                raise ValueError(f'BIDS mapping differs from the Step 2 scan: {image}')
+            files[str(image.relative_to(sub))] = image_hash
+            files[str(sidecar.relative_to(sub))] = digest
+        if subject['files_sha256'] != files:
+            raise ValueError(f'Staged file hashes differ for {sub}.')
+    if expected or set(layout_files(dataset)) != inventory:
+        raise ValueError('Staged BIDS files differ from the expected session inventory.')
 
 
 def prepare_layout(original, dataset, pairs, sources, sidecars, step2, batch_id, events, verified):
@@ -290,11 +369,10 @@ def prepare_layout(original, dataset, pairs, sources, sidecars, step2, batch_id,
             source = original / original_stem(row)
             image = stem.with_suffix('.nii.gz')
             published = stem.with_suffix('.json')
-            copy_verified(source.with_suffix('.nii.gz'), dataset / image, sources[iid]['NIFTI_SHA256'], events)
-            meta = paired_metadata(sidecars[iid], row, counterpart['IMAGE_ID'])
-            if sources[iid]['SERIES_UID']:
-                meta['SeriesInstanceUID'] = sources[iid]['SERIES_UID']
-            conversion.save(dataset / published, meta)
+            events.checkpoint()
+            shutil.copyfile(source.with_suffix('.nii.gz'), dataset / image)
+            events.checkpoint()
+            conversion.save(dataset / published, session_metadata(sidecars, row, counterpart, sources[iid]))
             records.append(dict(sources[iid], BIDS_NIFTI=str(image),
                                 CONVERTED_JSON_SHA256=sha(dataset / published)))
         events.emit('copy', 'Copy BIDS sessions', completed=number, total=len(pairs), images=len(records))
@@ -309,7 +387,9 @@ def prepare_layout(original, dataset, pairs, sources, sidecars, step2, batch_id,
         ptid = data['SubjectID']
         prior = original / ptid
         evidence = None
-        if (prior / SUBJECT).exists() or (prior / SUBJECT).is_symlink():
+        if verified and 'snapshots' in verified:
+            evidence = verified['snapshots'][ptid]
+        elif (prior / SUBJECT).exists() or (prior / SUBJECT).is_symlink():
             previous = read_subject(prior, 'Step02', ptid)
             if previous['selection_sha256'] != source['SelectionSHA256']:
                 raise ValueError(f'Step 2 selection differs for {ptid}.')
@@ -380,7 +460,7 @@ def copy_to_bids(study, original, destination, *, batch_id=None, events=None, ma
     verified = verified_selection(study, original, step2)
     failures = step2['failures'] if step2 else []
     selected = verified['images'] if verified else None
-    if selected is not None and failures and not Path(verified['selection']).is_file():
+    if verified and 'snapshots' in verified:
         # Stage 2 alone can supply the completed participants. Its audit covers held scans.
         selected = None
     excluded = conversion.incomplete_participants(managed, failures, selected)
@@ -428,6 +508,7 @@ def copy_to_bids(study, original, destination, *, batch_id=None, events=None, ma
                 raise ValueError(f'No unambiguous EPI–T1w pairs. Review {workbook}')
             raise ValueError('No unambiguous EPI–T1w pairs. Check the acquisition dates and matching warnings.')
         participants = prepare_layout(original, dataset, pairs, sources, sidecars, step2, batch_id, events, verified)
+        verify_layout(dataset, pairs, sources, sidecars, participants, events)
         publish_layout(dataset, destination, files, participants, empty_folder=empty_folder, events=events,
                        report=report)
         if report:

@@ -243,6 +243,8 @@ def preprocessing_inputs(args, folder, prior, correction, timing='on'):
     if direct and args.binding and not prior:
         raise ValueError('This run already recorded direct Step 3 inputs. Use a fresh output for --binding.')
     binding = args.binding or prior.get('receipt')
+    if bids and not bids.expanduser().is_dir() and not binding:
+        raise ValueError(f'Missing Step 3 input folder: {bids}. Check --bids or PREVIOUS_STEP.')
     if not binding and bids and not direct:
         binding = preparation_receipt(args.study, bids)
     if binding:
@@ -420,7 +422,7 @@ def participant_inputs(args, public, previous):
             names = {f"I{item['epi_image_id']}.json" for item in rows}
             subject = 'sub-' + rows[0]['subject']
             sources = {k: v for k, v in record['inputs'].items()
-                       if k in ('description', 'verification', subject, subject + '_mapping')}
+                       if k in ('description', 'verification', subject, subject + '_mapping', 'record_' + subject)}
             scoped = dict(record, plans=selected, skipped=skipped, inputs=sources,
                           image_records={name: record['image_records'][name] for name in names})
             yield ptid, (None, selected, scoped, {name: files[name] for name in names})

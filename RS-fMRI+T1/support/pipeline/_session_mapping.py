@@ -47,8 +47,7 @@ def study_quality(study):
 
 def session_index(study, sessions):
     sessions = {s.removeprefix('ses-') for s in sessions}
-    if (not merge_mapping(study).exists()
-            and not any(s.removeprefix('ses-').startswith('EPII') for s in sessions)):
+    if not any(s.startswith('EPII') for s in sessions) and not merge_mapping(study).exists():
         return None  # Historical analysis archives can be read independently.
     records = processing_subjects(study, 'Step04B')
     if len(records) > 1:

@@ -10,7 +10,7 @@ import math
 import re
 import shutil
 
-from support.pipeline._shared import new_output, read, read_json, sha, true, write
+from support.pipeline._shared import new_output, read, read_json, resident_sha, sha, true, write
 
 VERSION = 'image_pair_selection_v4'
 MAPPING_FIELDS = ('subject_id', 'bids_subject_id', 'bids_session_id', 'epi_image_id', 't1_image_id',
@@ -139,6 +139,17 @@ def pair_stem(pair, modality):
     return Path(sub, ses, folder, f'{sub}_{ses}_{suffix}')
 
 
+def verify_selection_tables(proof):
+    """Check only the published tables consumed by conversion. Step 1 owns raw CSV validation."""
+    outputs = proof['outputs']
+    for name in ('candidates', 'download', 'mapping'):
+        if name == 'mapping' and name not in outputs:
+            continue  # Older selections list individual scans only.
+        item = outputs[name]
+        if resident_sha(item['path']) != item['sha256']:
+            raise ValueError(f"Selection file changed: {item['path']}")
+
+
 def selected_rows(proof):
     registry = read(proof['outputs']['candidates']['path'])
     if proof.get('kind') == SELECTION_VERSION:
@@ -165,7 +176,14 @@ def pair_mapping(proof, rows):
     if proof.get('kind') != SELECTION_VERSION:
         return None
     mapping = read(proof['outputs']['mapping']['path'], MAPPING_FIELDS)
+    return validate_pairs(mapping, rows)
+
+
+def validate_pairs(mapping, rows):
+    """Check pair identities and coverage for both tables and participant snapshots."""
     sources = {r['IMAGE_ID']: r for r in rows}
+    if len(sources) != len(rows):
+        raise ValueError('Duplicate selected Image ID.')
     used, epis = set(), set()
     for pair in mapping:
         ptid = pair['subject_id']
@@ -217,6 +235,17 @@ def read_step2_audit(root):
     return rows
 
 
+def step2_file_hashes(ptid, rows):
+    """Index the original images and sidecars relative to one participant."""
+    files = {}
+    for row in rows:
+        if row['status'] == 'converted':
+            image = Path(row['original_nifti']).relative_to(ptid)
+            files[str(image)] = row['NIFTI_SHA256']
+            files[str(image.with_suffix('').with_suffix('.json'))] = row['CONVERTED_JSON_SHA256']
+    return files
+
+
 def participant_audits(root):
     """A copied participant folder includes its own scan inventory and conversion evidence."""
     from support.pipeline._participant_metadata import SUBJECT, read_subject
@@ -263,7 +292,8 @@ def step2_records(root, *, allow_partial=False):
                             ORIGINAL_NIFTI=row['original_nifti'], NIFTI_SHA256=row['NIFTI_SHA256'],
                             CONVERTED_JSON_SHA256=row['CONVERTED_JSON_SHA256'],
                             DICOM_MANIFEST_SHA256=row['DICOM_MANIFEST_SHA256'])
-    return records, dict(selection=receipt, selection_sha256=digest, failures=failures, audit_only=True)
+    return records, dict(selection=receipt, selection_sha256=digest, failures=failures, audit_only=True,
+                         audit_rows=rows)
 
 
 def failed_scans(rows):

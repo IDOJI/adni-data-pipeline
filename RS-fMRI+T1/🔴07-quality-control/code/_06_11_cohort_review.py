@@ -97,6 +97,10 @@ def clinical_qc(args, folder):
             from support.pipeline._scan_age import merged_inputs
             age_file, merged_source = merged_inputs(inputs, folder, need_age=not args.scan_links,
                                                      need_qc=not args.source_qc)
+    elif not args.scan_links or not args.source_qc:
+        from support.pipeline._scan_age import direct_inputs
+        age_file, merged_source = direct_inputs(args.study, folder, need_age=not args.scan_links,
+                                                 need_qc=not args.source_qc)
     links = (existing(args.scan_links) if args.scan_links else
              add_scan_age(args.study, master.with_name('clinical_scan_links.tsv'), folder,
                           age_file=age_file, mapping=mapping))

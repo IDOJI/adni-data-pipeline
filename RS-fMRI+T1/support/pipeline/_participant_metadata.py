@@ -87,29 +87,43 @@ def selection_from_stage(receipt, ptid, selection_hash):
     return entry['selection']
 
 
+def step3_subject(path, mapping):
+    """Check the participant snapshot against its mapping before using its selection."""
+    ptid = mapping['SubjectID']
+    record = read_subject(path.parent, 'Step03', ptid)
+    if record['mapping_sha256'] != sha(path) or record['sessions'] != mapping['Sessions']:
+        raise ValueError(f'Step 3 participant mapping changed for {ptid}.')
+    files = {path.name: record['mapping_sha256']}
+    for session in mapping['Sessions']:
+        for role in ROLES:
+            scan = session[role]
+            stem = str(Path(scan['BIDSStem']).relative_to(mapping['BIDSSubjectID']))
+            files[stem + '.nii.gz'] = scan['NiftiSHA256']
+            files[stem + '.json'] = scan['BIDSJSONSHA256']
+    if record['files_sha256'] != files:
+        raise ValueError(f'Step 3 participant file inventory differs from the mapping for {ptid}.')
+    selected = record['selection']
+    if selected and (
+            any(row['PTID'] != ptid for key in ('images', 'epi', 'quality', 'ages') for row in selected[key])
+            or any(row['subject_id'] != ptid for row in selected['pairs'])
+            or any(s['Source']['SelectionSHA256'] != selected['selection_sha256']
+                   for s in mapping['Sessions'])):
+        raise ValueError(f'Selection evidence does not belong to {ptid}.')
+    return selected
+
+
 def subject_evidence(dataset):
     """Reconstruct the Step 1 inputs from this dataset's participant records alone."""
     paths = mapping_files(dataset)
-    if not paths:
+    if not any((path.parent / SUBJECT).exists() or (path.parent / SUBJECT).is_symlink() for path in paths):
         return None
     records = []
     for path in paths:
-        if not (path.parent / SUBJECT).exists():
-            return None
-        mapping = read_participant(path)
-        ptid = mapping['SubjectID']
-        record = read_subject(path.parent, 'Step03', ptid)
-        if record['mapping_sha256'] != sha(path) or record['sessions'] != mapping['Sessions']:
-            raise ValueError(f'Step 3 participant mapping changed for {ptid}.')
-        selected = record['selection']
-        if not selected:
-            return None
-        if (any(row['PTID'] != ptid for key in ('images', 'epi', 'quality', 'ages') for row in selected[key])
-                or any(row['subject_id'] != ptid for row in selected['pairs'])
-                or any(s['Source']['SelectionSHA256'] != selected['selection_sha256']
-                       for s in mapping['Sessions'])):
-            raise ValueError(f'Selection evidence does not belong to {ptid}.')
-        records.append(selected)
+        records.append(step3_subject(path, read_participant(path)))
+    if not any(records):
+        return None  # Standalone imports carry no selection.
+    if not all(records):
+        raise ValueError('Incomplete Step 3 participant selection evidence.')
     same = ('selection_sha256', 'phase_sources')
     if any(record[k] != records[0][k] for record in records for k in same):
         raise ValueError('Conflicting participant selection sources.')

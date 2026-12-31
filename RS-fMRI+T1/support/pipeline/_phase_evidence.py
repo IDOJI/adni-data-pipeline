@@ -103,6 +103,25 @@ def direction_rows(proof, ids):
             tables = data['phase_sources'] if phase else {}
         return (tables, {},
                 defaultdict(list, phase.get('GO2_QC', {})), defaultdict(list, phase.get('MRIQC', {})))
+    records = [item for name, item in proof['inputs'].items() if name.startswith('record_sub-')]
+    if records:
+        # Direct Step 4B pins each participant record instead of a cohort-wide
+        # verification file. Use the same source rows as a Step 4A binding.
+        tables, mayo, mriqc = {}, defaultdict(list), defaultdict(list)
+        for item in records:
+            path = Path(item['path'])
+            if sha(path) != item['sha256']:
+                raise ValueError(f'Step 3 participant record changed: {path}')
+            selection = json.loads(path.read_text())['selection']
+            if not selection:
+                continue
+            phase = selection['phase']
+            for iid in ids & {row['IMAGE_ID'] for row in selection['ages']}:
+                if phase:
+                    tables[iid] = selection['phase_sources']
+                mayo[iid].extend(phase.get('GO2_QC', {}).get(iid, []))
+                mriqc[iid].extend(phase.get('MRIQC', {}).get(iid, []))
+        return tables, {}, mayo, mriqc
     tables = source_tables(proof)
     hashes = {table['path']: table['sha256'] for table in tables.values()}
     if not tables or any(not Path(path).is_file() for path in hashes):

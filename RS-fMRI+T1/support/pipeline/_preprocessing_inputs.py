@@ -6,7 +6,8 @@ from pathlib import Path
 import nibabel as nib
 
 from support.pipeline import _bound_plans as bound
-from support.pipeline._participant_metadata import VERIFICATION, mapping_files, read_participant, verification_record
+from support.pipeline._participant_metadata import (SUBJECT, VERIFICATION, mapping_files, read_participant,
+                                                    step3_subject, verification_record)
 from support.pipeline._shared import read_json, resident_sha
 from support.start._step_paths import public_output
 from support.start._subject_outputs import participant
@@ -59,21 +60,38 @@ def step3_inputs(dataset, keys, correction, timing='on'):
         raise ValueError('Choose on or off for slice timing correction.')
     timing_setting = {} if timing is None else {'slice_timing_correction': timing}
     root = Path(dataset).expanduser().resolve()
-    description = root / 'dataset_description.json'
-    if description.resolve() != description or not description.is_file():
-        raise ValueError(f'Missing or redirected Step 3 dataset description: {description}')
-    descriptor = read_json(description)
-    if not descriptor.get('Name') or not descriptor.get('BIDSVersion'):
-        raise ValueError('Step 3 dataset_description.json requires Name and BIDSVersion.')
+    if not root.is_dir():
+        raise ValueError(f'Missing Step 3 input folder: {root}. Check --bids or PREVIOUS_STEP.')
     mappings = mapping_files(root)
     if not mappings:
-        raise ValueError(f'Missing Step 3 participant mappings: {root}')
-    sources = {'description': description, **{p.stem: p for p in mappings}}
+        raise ValueError(f'Missing Step 3 participant mappings: {root}. '
+                         'Expected sub-*/sub-*_mapping.json inside the input folder.')
+    if keys is not None:
+        subjects = {'sub-' + key.split(':', 1)[0].replace('_', '') for key in keys}
+        mappings = [p for p in mappings if p.parent.name in subjects or p.stem in subjects]
+    sources = {p.stem: p for p in mappings}
+    description = root / 'dataset_description.json'
+    descriptor = {}
+    if description.exists() or description.is_symlink():
+        if description.resolve() != description or not description.is_file():
+            raise ValueError(f'Redirected or invalid Step 3 dataset description: {description}')
+        descriptor = read_json(description)
+        if not descriptor.get('Name') or not descriptor.get('BIDSVersion'):
+            raise ValueError('Step 3 dataset_description.json requires Name and BIDSVersion.')
+        sources['description'] = description
+    elif any(p.parent == root / 'sourcedata' for p in mappings):
+        raise ValueError(f'Missing legacy BIDS dataset description: {description}')
     phases = {}
-    if (root / VERIFICATION).exists() or 'ADNIVerificationSHA256' in descriptor:
+    if (root / VERIFICATION).exists() or (root / VERIFICATION).is_symlink() or 'ADNIVerificationSHA256' in descriptor:
         sources['verification'] = root / VERIFICATION
         data = verification_record(root)
         phases = {row['IMAGE_ID']: row['SEARCH_PHASE'].replace(' ', '') for row in data['images']}
+    records = {}
+    for path in mappings:
+        record = path.parent / SUBJECT
+        if record.exists() or record.is_symlink():
+            records[path] = record
+            sources['record_' + path.parent.name] = record
     inputs = {name: dict(path=str(path), sha256=resident_sha(path)) for name, path in sources.items()}
     plans, skipped, seen = [], [], set()
     images = {}
@@ -81,6 +99,10 @@ def step3_inputs(dataset, keys, correction, timing='on'):
     for path in mappings:
         participant = read_participant(path)
         ptid = participant['SubjectID']
+        if path in records:
+            selection = step3_subject(path, participant)
+            if selection:
+                phases.update({row['IMAGE_ID']: row['SEARCH_PHASE'].replace(' ', '') for row in selection['images']})
         for session in participant['Sessions']:
             epi, t1 = session['FMRI'], session['T1']
             iid, date = epi['ImageID'], epi['StudyDate']

@@ -634,7 +634,7 @@ def test_rebuild_step3_from_step2_with_no_original_selection(tmp_path):
     from test_study_commands import cli, study_inputs
 
     study = tmp_path / 'study'
-    study_inputs(study)
+    tables = study_inputs(study)
     cli('🔴01-selection/code/01_00_select_scans.py', study)
     raw = study / 'LONI_download/sourcedata'
     for iid in ('100', '200'):
@@ -643,6 +643,45 @@ def test_rebuild_step3_from_step2_with_no_original_selection(tmp_path):
     participant = study / STEP2_DIR / '999_S_9999'
     converted = read_subject(participant, 'Step02', participant.name)
     assert converted['selection']['pairs'][0]['epi_image_id'] == 'I200'
+    step2 = study / STEP2_DIR
+    audits = {row['IMAGE_ID']: row for row in read(step2 / 'conversion-audit.tsv')}
+    images = {iid: step2 / row['original_nifti'] for iid, row in audits.items()}
+
+    # A valid Step 1 receipt cannot authorize a different Step 2 image.
+    epi = images['200']
+    saved_epi = epi.read_bytes()
+    epi.write_bytes(images['100'].read_bytes())
+    result = cli('🔴03-bids/code/02_00_prepare_bids.py', study, success=False)
+    assert 'changed' in (result.stdout + result.stderr).lower()
+    assert not (study / STEP3_DIR).exists()
+    epi.write_bytes(saved_epi)
+
+    # Step 1's receipt remains discoverable, but its original inputs and tables
+    # are no longer inputs to Step 3 once Step 2 has recorded the selection.
+    receipt_path = study / 'Step01_selection/2.selected-data/07.run-manifest.json'
+    receipt = json.loads(receipt_path.read_text())
+    (tables / 'MRIQC.csv').write_text('changed after conversion\n')
+    (study / 'collections/EPI.csv').unlink()
+    Path(receipt['outputs']['candidates']['path']).write_text('changed after conversion\n')
+    Path(receipt['outputs']['mapping']['path']).unlink()
+    assert receipt_path.is_file()
+    cli('🔴03-bids/code/02_00_prepare_bids.py', study)
+    bids_root = study / STEP3_DIR
+    session = bids_root / 'sub-999S9999/ses-EPII200T1I100'
+    prefix = 'sub-999S9999_ses-EPII200T1I100'
+    for iid, folder, suffix in [('100', 'anat', 'T1w'), ('200', 'func', 'task-rest_bold')]:
+        image = session / folder / f'{prefix}_{suffix}.nii.gz'
+        sidecar = image.with_suffix('').with_suffix('.json')
+        original_json = images[iid].with_suffix('').with_suffix('.json')
+        assert sha(image) == audits[iid]['NIFTI_SHA256'] == sha(images[iid])
+        expected = dict(json.loads(original_json.read_text()), ADNISubjectID='999_S_9999',
+                        ImageID=iid, StudyDate='2020-01-01', SeriesInstanceUID='1.2.' + iid)
+        if iid == '200':
+            expected.update(TaskName='rest', MatchedT1ImageID='100')
+        else:
+            expected['MatchedFMRIImageID'] = '200'
+        assert json.loads(sidecar.read_text()) == expected
+    shutil.rmtree(bids_root)
     shutil.rmtree(study / 'Step01_selection')
     cli('🔴03-bids/code/02_00_prepare_bids.py', study)
     bids = study / STEP3_DIR / 'sub-999S9999'

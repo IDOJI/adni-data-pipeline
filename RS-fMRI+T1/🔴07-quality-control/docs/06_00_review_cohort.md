@@ -55,6 +55,8 @@ Uncomment any combination of the following options in the `clinical` section of 
 
 When every participant ZIP contains the optional clinical records from Step 6, `clinical` can use the merged participant rows and any available auxiliary tables. Explicit `--tables` and `--st-absence` paths take precedence, followed by existing workspace inputs and then the merged copies.
 
+For direct review after Step 5, Step 7 reads scan ages and source QC from the participant records verified by Step 4B or the matching Step 4A binding. Use `--scan-links` and `--source-qc` to supply reviewed inputs when the study lacks this evidence.
+
 | Option | Input |
 |---|---|
 | `--final-qc` | A cohort-finalized `final_qc_master.tsv` with its companion `summary.json`, `final_included_runs.tsv` and scan links. By default Step 7 reads the master from `finalization.json`. |
@@ -74,7 +76,7 @@ IMAGE_ID,PTID,MRI_STUDY_DATE,ST_STATUS,EVIDENCE_REF
 
 ## Phase-encoding review
 
-Both `preview` and `finalize` check each published Image ID pair against the binding used for preprocessing. For a single study, the check reads the verified BOLD JSON and the Mayo GO/2 and MRIQC tables referenced by the Step 1 selection receipt. Keep these inputs and the Step 4A records at their bound paths. For a merged cohort, Step 7 reads the phase comparison saved in the archive and checks the transferred evidence. A changed fingerprint stops the review.
+Both `preview` and `finalize` check each published Image ID pair against the inputs used for preprocessing. For a single study, Step 7 compares the verified BOLD JSON with the Mayo GO/2 and MRIQC rows saved in the participant records or the Step 4A binding. Older bindings may still reference the original QC tables. For a merged cohort, Step 7 reads the phase comparison saved in the archive and checks the transferred evidence. A changed fingerprint stops the review.
 
 The check matches acquisition identities and uses the NIfTI orientation to express Mayo AP or PA in the same signed voxel coordinates as `PhaseEncodingDirection`. Read `phase_json_direction`, `phase_mayo_direction`, `phase_expected_direction`, the source row numbers and `phase_qc_reason` in `review-preview.tsv`. The final master retains these fields.
 

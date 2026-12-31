@@ -2,9 +2,11 @@
 
 ## Bind an existing dataset
 
-For a current Step 3 dataset, pass `--bids` with the complete folder. Step 4A reads the participant mappings from BIDS and the selected scan and QC records from the Step 1 selection receipt. By default, it looks for `Step01_selection/2.selected-data/07.run-manifest.json` under the study folder. Use `--selection` when the receipt is stored elsewhere. Step 4A keeps the original sidecars in BIDS and writes repaired copies and `preparation.json` under `binding/metadata/`.
+For a current Step 3 dataset, pass `--bids` with the complete folder. Step 4A reads the participant mappings and the selected scan and QC records in each `subject.json`. It indexes the verified evidence in `binding/records/` and writes repaired copies and `preparation.json` under `binding/metadata/`.
 
-A [Step 6 reprocessing study](../../../🔴06-archive-merge/docs/06_00_archive.md#reprocess-from-participant-zips) may include a portable verification record. The current Step 3 workflow uses the Step 1 receipt.
+For a dataset assembled from complete participant folders, pass the study folder and `--bids` pointing to the folder containing the `sub-*` directories. Step 4A can verify their records without a root `dataset_description.json`. If the description is present, it must contain `Name` and `BIDSVersion`.
+
+A [Step 6 reprocessing study](../../../🔴06-archive-merge/docs/06_00_archive.md#reprocess-from-participant-zips) may include a portable verification record. For older datasets without saved selection evidence, Step 4A checks the Step 1 receipt and the recorded original conversion files. The default receipt is `Step01_selection/2.selected-data/07.run-manifest.json`. Use `--selection` when the receipt is stored elsewhere.
 
 ### External datasets without participant mappings
 
@@ -25,6 +27,8 @@ External datasets need complete sidecars for verification.
 Step 4A prints the binding folder. The [Step 4A Run command](../README.md#run) uses `Step04A_preparation/binding/` by default. Legacy studies may use `02-bids/binding/`. A new dataset gets `binding-2/`, `binding-3/` and so on. Use `--binding-dir` to choose a fresh folder for revised settings.
 
 The receipt records which scripts produced the plans. Later commands verify the recorded inputs, outputs and shared validation modules without opening the Step 4A scripts.
+
+When the shared validation code has changed since binding, run Step 4A with `--binding-dir` and a fresh folder. Use the new receipt with `--binding` in Step 4B.
 
 ## Read the decision
 

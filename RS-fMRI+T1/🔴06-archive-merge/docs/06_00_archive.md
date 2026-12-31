@@ -40,12 +40,15 @@ Repeat with another study to add new participants. To add one person from a larg
 
 For an input-only backup, the command also accepts a verified Step 3 dataset, earlier studies and legacy runtimes with `inputs/raw/`, `sources/`, `runs/` and `results/`. Use `--original` for a custom Step 2 folder and `--bids` for an external BIDS dataset. A backup of unprocessed images cannot supply completed processing evidence.
 
+For a full BIDS archive, use the Step 3 folder containing `dataset_description.json` and the participant folders. Each ZIP includes the dataset description for verification and merging.
+
 <a id="batch-records"></a>
 
 ## 🟩 Inside one participant ZIP
 
 - `manifest.json` records the participant, mapped visits, processing settings, software versions, QC evidence, file sizes and SHA-256 hashes. The original `BatchID` in the scan mapping identifies a source. You can move or select a ZIP independently.
-- `bids/` holds this participant's images, JSON files and mapping. `original/<PTID>/` holds Step 2 files when available. The `step4a` entry in the manifest retains verified selection, age, source QC, phase encoding and slice timing evidence when available.
+- `bids/` holds this participant's images, JSON files and mapping. Step 6 verifies the Step 3 participant record and uses its selection, age, source QC, phase encoding and slice timing evidence for the `step4a` entry. Older datasets without that evidence can use the original selection receipt.
+- `original/<PTID>/` holds verified Step 2 files when available. If the recorded Step 2 folder is absent, a verified Step 3 dataset can produce a ZIP marked `bids_only`. An explicit `--original` must point to the matching files.
 - `03-imaging/results/<PTID>/` holds the native per-pair results. `03-imaging/images/` contains [direct Step 3 decisions](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_00_preprocess.md#epi-correction), including skipped scans. `evidence/` holds the participant's stage records. Validated derivative files and referenced assets are restored from the ZIP.
 - Identical file contents share a ZIP member. Restore using `merge` so every logical path is reconstructed as an independent file. Licenses, shared caches and DICOM downloads stay in the source environment.
 

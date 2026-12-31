@@ -167,18 +167,26 @@ def test_cancel_boundary(study, stream, cancel_pipe, monkeypatch, phase):
 
 
 @pytest.mark.parametrize('tty', [False, True])
-def test_reject_unverified_participant_mapping(study, stream, monkeypatch, capsys, tty):
+@pytest.mark.parametrize('published', [False, True])
+def test_reject_unverified_participant_mapping(study, stream, monkeypatch, capsys, tty, published):
     cli = import_module('🔴03-bids.code.02_00_prepare_bids')
     monkeypatch.setattr(sys, 'argv', [str(CLI), str(study)])
     if tty:
         pytest.importorskip('rich')
         monkeypatch.setattr(sys.stdout, 'isatty', lambda: True)
         monkeypatch.setenv('TERM', 'xterm-256color')
-    monkeypatch.setattr(cli.source, 'read_participant', lambda path: {})
+    reader = cli.source.read_participant
+
+    def damaged(path):
+        return {} if path.is_relative_to(study / 'Step03_BIDS') == published else reader(path)
+
+    monkeypatch.setattr(cli.source, 'read_participant', damaged)
     with pytest.raises(SystemExit) as exc:
         cli.main()
     assert exc.value.code == 1
-    assert [e['kind'] for e in records(stream)[-2:]] == ['publish', 'error']
+    kinds = [e['kind'] for e in records(stream)]
+    assert kinds[-2:] == ['publish' if published else 'copy', 'error']
+    assert ('publish' in kinds) == published
     assert study_bids(study) is None
     assert not (study / 'Step03_BIDS').exists()
     if tty:
@@ -186,7 +194,8 @@ def test_reject_unverified_participant_mapping(study, stream, monkeypatch, capsy
         assert '2/2 sessions (100%)' in output.out
         assert 'Failed' in output.out and re.search(r'Errors +1\b', output.out)
         assert 'Success' not in output.out and 'Saved to' not in output.out
-        assert 'Published dataset does not match' in output.err
+        message = 'Published dataset does not match' if published else 'Staged participant mapping differs'
+        assert message in output.err
 
 
 @pytest.mark.parametrize('rich_available', [True, False])

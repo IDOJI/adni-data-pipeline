@@ -114,10 +114,8 @@ def test_merged_export_is_limited_to_eligible_runs(tmp_path, workspace):
             (study / 'nifti_from_dicom/999_S_9999/EPI').mkdir(parents=True)
             if iid == '200':
                 record = selected_data(study) / '07.run-manifest.json'
-                saved = record.read_bytes()
-                record.write_bytes(saved + b' ')
-                assert 'changed' in archive('pack', study, '--output', target, fail=True)
-                record.write_bytes(saved)
+                record.write_text('{}')
+                (study / 'collections/EPI.csv').unlink()
         if workspace:
             clinical_sources(study)
         archive('pack', study, '--output', target, *(['--include-clinical'] if workspace else []))

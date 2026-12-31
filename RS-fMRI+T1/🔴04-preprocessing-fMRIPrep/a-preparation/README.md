@@ -19,15 +19,17 @@ Hold the pair if any of these checks fail
 
 ## 🟩 Input
 
-Use the [Step 3 dataset](../../🔴03-bids/README.md#output) and the Step 1 selection receipt. The default receipt is `Step01_selection/2.selected-data/07.run-manifest.json`. When the original study is unavailable, Step 4A can use complete selection evidence saved in each Step 3 `subject.json`. For a [BIDS dataset rebuilt from participant ZIPs](../../🔴06-archive-merge/docs/06_00_archive.md#reprocess-from-participant-zips), use the portable verification records in that dataset.
+Use the complete [Step 3 dataset](../../🔴03-bids/README.md#output). Step 4A checks each participant’s `subject.json` against their mapping and verifies the BIDS images and sidecars. The participant records contain the selected scans, QC decisions and metadata needed for repairs. For a [BIDS dataset rebuilt from participant ZIPs](../../🔴06-archive-merge/docs/06_00_archive.md#reprocess-from-participant-zips), use the verification records in that dataset.
+
+To prepare copied participants, place their complete `sub-*` folders directly inside `Step03_BIDS/`. Each folder needs its mapping, `subject.json` with selection evidence, and all recorded images and sidecars.
 
 ### 🟨 How Step 4A fills missing metadata
 
-Step 4A uses the Step 1 selection receipt to find the records for each scan. It fills a missing field only when the evidence supports a single value.
+Step 4A fills a missing field only when the saved evidence supports a single value.
 
 | Missing JSON field | ADNI CSV source | How Step 4A checks and fills the value |
 | --- | --- | --- |
-| `SeriesInstanceUID` (BOLD or T1w) | `EPI.csv` for BOLD or `T1.csv` for T1w. Step 1 uses `MRIQC.csv` if the collection lacks the ID. | Match the selected series ID to the Step 2 DICOM conversion record before restoring it. |
+| `SeriesInstanceUID` (BOLD or T1w) | `EPI.csv` for BOLD or `T1.csv` for T1w. Step 1 uses `MRIQC.csv` if the collection lacks the ID. | Check the selected series ID against the DICOM evidence recorded in the participant mapping. |
 | `PhaseEncodingDirection` (BOLD) | `MAYO_GO2.csv` supplies the AP or PA direction. | Use `MRIQC.csv` to confirm the scan, then map AP or PA to the NIfTI voxel axis and direction. |
 | `SliceTiming` (Philips BOLD) | `NFQ.csv` supplies the acquisition time of each slice. | Match the scan using `MRIQC.csv` and check the repetition time and slice count. Convert the times to seconds from the first slice and order them by the BIDS slice direction. |
 
@@ -42,7 +44,7 @@ Step 4A saves only repaired image JSON files under `binding/metadata/`, using th
 - `STEP_NAME` — The folder name for the readiness checks and records used by Step 4B. Use `Step04A_preparation` by default and keep the same name for retries.
 - `PREVIOUS_STEP` — The folder name you used for `STEP_NAME` in Step 3, usually `Step03_BIDS`. After a Step 6 ZIP merge, use `bids` for the dataset in `Reprocess/bids/`.
 
-To select another Step 1 receipt, append `--selection "/path/to/07.run-manifest.json"`.
+For an older dataset without saved selection evidence, append `--selection "/path/to/07.run-manifest.json"` to specify the Step 1 receipt. With complete participant records, this option verifies the supplied receipt’s hash.
 
 ```sh
 REPO="/path/to/adni-data-pipeline"
@@ -77,6 +79,10 @@ $ADNI_WORK_DIR/
         ├── 05.execution-plans.json
         ├── 06.summary.json
         ├── 07.binding-receipt.json
+        ├── records/
+        │   ├── pairs.json
+        │   ├── adni_verification.json
+        │   └── ...                        # Selected scans, ages and QC evidence
         └── metadata/
             ├── preparation.json
             └── sub-999S0001/ses-EPII801449T1I902451/func/

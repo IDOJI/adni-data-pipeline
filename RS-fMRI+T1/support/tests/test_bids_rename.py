@@ -638,3 +638,34 @@ def test_incomplete_participant_is_excluded_from_bids(tmp_path, layout, status):
     assert not (study / 'Step 3_failed').exists()
     assert not (study / 'Step 3_fail').exists()
     assert not (study / 'Step 3_❌fail').exists()
+
+
+@pytest.mark.parametrize('damage', ['image', 'metadata', 'pair', 'extra', 'record'])
+def test_step3_checks_the_finished_session_before_publication(tmp_path, monkeypatch, damage):
+    from importlib import import_module
+
+    source = import_module('🔴03-bids.code._02_25_original_to_bids')
+    original = tmp_path / STEP2_DIR
+    files = make_inputs(original, False)
+    build = source.prepare_layout
+
+    def alter_staged_files(original, dataset, *args):
+        records = build(original, dataset, *args)
+        scan = next(dataset.glob('sub-*/ses-*/func/*_bold.json'))
+        if damage == 'image':
+            scan.with_suffix('.nii.gz').write_bytes(b'wrong scan')
+        elif damage == 'extra':
+            (scan.parent / 'extra.nii.gz').write_bytes(b'wrong scan')
+        elif damage == 'record':
+            (scan.parents[2] / 'subject.json').write_text('{}')
+        else:
+            meta = json.loads(scan.read_text())
+            meta['Manufacturer' if damage == 'metadata' else 'MatchedT1ImageID'] = '999'
+            scan.write_text(json.dumps(meta))
+        return records
+
+    monkeypatch.setattr(source, 'prepare_layout', alter_staged_files)
+    with pytest.raises(ValueError, match='Copy differs|BIDS JSON differs|inventory|Participant record changed'):
+        source.copy_to_bids(tmp_path, original, tmp_path / STEP3_DIR)
+    assert snapshot(original) == files
+    assert not (tmp_path / STEP3_DIR).exists()

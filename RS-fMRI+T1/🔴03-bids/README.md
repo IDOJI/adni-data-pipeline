@@ -8,6 +8,8 @@ Copy each BOLD–T1w pair into a BIDS session and add study details to the new J
 
 [Step 2 Results](../🔴02-dicom-to-nifti/README.md#output)
 
+Keep the participant folders with their `subject.json`, NIfTI images and matching JSON files. Step 3 reads the recorded pairs from Step 2 and checks each BIDS copy before saving the dataset. The original clinical CSV files and DICOM downloads can be offline.
+
 ### 🟨 Folder Tree
 
 [Input folders, scan filenames and BOLD–T1w pairing](docs/02_04_bids_input.md)

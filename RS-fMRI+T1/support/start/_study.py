@@ -13,7 +13,7 @@ from typing import NamedTuple
 from ._error_log import StudyErrors
 from ._step_paths import (
     CURRENT, PREVIOUS_ROOTS, STEP_DEFAULTS, processing_path, register_processing, register_step, step_path,
-    selected_data, study_folders,
+    _legacy, selected_data,
 )
 
 LAB = Path(__file__).resolve().parents[2]
@@ -41,10 +41,10 @@ def parser(description, actions=(), *, step=None):
 def study_bids(study):
     """Use a single BIDS dataset, including one with a custom Step 3 folder name."""
     candidates = [path for path in study.iterdir() if not path.name.startswith('.')
-                  and (path / 'dataset_description.json').is_file()
-                  and (path.name in (*STEP3_DIRS, 'bids')
-                       or (path / 'sourcedata/conversion/conversion.json').is_file()
-                       or any(path.glob('sub-*/sub-*_mapping.json')))]
+                  and (any(path.glob('sub-*/sub-*_mapping.json'))
+                       or ((path / 'dataset_description.json').is_file()
+                           and (path.name in (*STEP3_DIRS, 'bids')
+                                or (path / 'sourcedata/conversion/conversion.json').is_file())))]
     if len(candidates) > 1:
         raise ValueError('Multiple BIDS datasets found. Choose one with --bids.')
     if candidates:
@@ -57,7 +57,7 @@ def study_bids(study):
 
 def bids_state_dir(study, *, output=None):
     """Locate historical handoffs for read-only compatibility."""
-    metadata = study_folders(study).metadata
+    metadata = _legacy(study).metadata
     if (any((study / name).is_dir() for name in STEP2_DIRS)
             or any((study / name / 'dataset_description.json').is_file() for name in STEP3_DIRS)
             or (metadata / 'current.json').is_file()):
@@ -114,7 +114,8 @@ def use_managed_bids(args, study, dataset):
     if action == 'convert' and (linked or dataset.exists()):
         raise ValueError('Conversion requires a new BIDS destination. Run Step 4A for an existing dataset.')
     planned = action in (None, 'convert') and not linked and not dataset.exists()
-    if not planned and not (dataset / 'dataset_description.json').is_file():
+    if (not planned and not (dataset / 'dataset_description.json').is_file()
+            and not any(dataset.glob('sub-*/sub-*_mapping.json'))):
         raise ValueError(f'Missing BIDS dataset_description.json: {dataset}')
     dataset = dataset.resolve()
     if action in ('bind', 'convert', 'preprocess', 'run'):
@@ -171,7 +172,6 @@ def run(cli, entry, *, args=None, stage=None):
         args = cli.parse_args()
     try:
         args.study = locate_study(args)
-        study_folders(args.study)
     except (ValueError, KeyError, OSError, RuntimeError) as exc:
         cli.error(str(exc))
     action = getattr(args, 'action', None) or 'select'

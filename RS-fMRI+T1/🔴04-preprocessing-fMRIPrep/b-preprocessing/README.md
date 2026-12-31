@@ -7,6 +7,7 @@ Run MRIQC and fMRIPrep on BOLD–T1w pairs.
 ## 🟩 Input
 
 - [Step 3 BIDS dataset](../../🔴03-bids/README.md#output) with participant mappings. A matching [Step 4A receipt](docs/03_00_preprocess.md#input-paths) selects approved pairs and repaired JSON files.
+- For a subset, copy complete `sub-*` folders into one input folder. Keep each participant’s mapping, `subject.json` when present, and session files together. Step 4B can process these folders without a root `dataset_description.json`.
 - [MRIQC and fMRIPrep images](../../🔴00-installation/docs/step4b_mriqc_fmriprep.md) and [FreeSurfer license](../../🔴00-installation/docs/step4b_freesurfer.md) at `$ADNI_WORK_DIR/license.txt`.
 
 <a id="run"></a>
@@ -19,13 +20,13 @@ Run MRIQC and fMRIPrep on BOLD–T1w pairs.
 
 ### 🟨 Start a run
 
-Start Docker. Replace the first two paths with the full paths to the repository and your study folder. If you renamed the Step 3 folder, set `PREVIOUS_STEP` to its name.
+Start Docker. Replace the first two paths with the full paths to the repository and your study folder. If you renamed the Step 3 folder, set `PREVIOUS_STEP` to its name. If Step 3 lives in another study, replace `"$ADNI_WORK_DIR/$PREVIOUS_STEP"` after `--bids` with its full path. Step 4B writes to the study specified by `ADNI_WORK_DIR`.
 
 - **Run with defaults** · Paste the entire block into Terminal. Step 4B reads the BOLD–T1w pairs in `Step03_BIDS/` and saves results in `Step04B_preprocessing-fMRIPrep/`. Both corrections are on for a new run. CPU and memory are allocated automatically.
 - **Use an option** · Remove only the leading `#` from the line containing that option. Keep `set -- "$@"` and edit the value if needed. Run the entire block.
 - **Preview first** · Change `# set -- "$@" --dry-run` to `set -- "$@" --dry-run`. Check the planned jobs, CPUs and GiB per job. Put the `#` back and rerun the block to start processing.
 
-In interactive zsh, run `setopt interactivecomments` before pasting a block with comments. Participants run in sequence. Job and memory limits apply to the current participant’s sessions. Leave both job options commented for automatic scheduling. Choose at most one cleanup option. **Cleanup permanently deletes work files** for sessions verified and published in this run.
+The block runs the options in a shell that recognizes comments, including when pasted into interactive zsh. Participants run in sequence. Job and memory limits apply to the current participant’s sessions. Leave both job options commented for automatic scheduling. Choose at most one cleanup option. **Cleanup permanently deletes work files** for sessions verified and published in this run.
 
 ```sh
 REPO="/path/to/adni-data-pipeline"
@@ -34,6 +35,8 @@ STEP_NAME="Step04B_preprocessing-fMRIPrep"
 PREVIOUS_STEP="Step03_BIDS"
 
 (
+  export REPO ADNI_WORK_DIR STEP_NAME PREVIOUS_STEP
+  /bin/sh <<'ADNI_STEP4B'
   set --
 
   # Preview only
@@ -67,6 +70,7 @@ PREVIOUS_STEP="Step03_BIDS"
     --bids "$ADNI_WORK_DIR/$PREVIOUS_STEP" \
     --step-dir "$ADNI_WORK_DIR/$STEP_NAME" \
     "$@"
+ADNI_STEP4B
 )
 ```
 
