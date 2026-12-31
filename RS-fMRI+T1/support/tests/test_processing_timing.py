@@ -42,6 +42,32 @@ def event(action,when,cid='container1',code='0',name=None):
             'Actor':{'ID':cid,'Attributes':{'name':name or f'statmind-fmriprep-{SUB}-M000','exitCode':code}}}
 
 
+@pytest.mark.parametrize('prefix,stage', [
+    ('CoNISM-ADNI', 'mriqc'), ('CoNISM-ADNI', 'fmriprep'), ('CoNISM-ADNI', 'xcpd'),
+    ('statmind', 'mriqc'), ('statmind', 'fmriprep'), ('adni', 'xcpd'), ('statmind', 'xcpd'),
+])
+def test_container_names_keep_stage_and_subject(monkeypatch, prefix, stage):
+    from support.workflow import _compute_slots as slots
+    name = f'{prefix}-{stage}-{SUB}-EPII123T1I456'
+    assert timing.classify('/' + name) == dict(stage=stage, subject=SUB)
+    monkeypatch.setattr(slots.subprocess, 'check_output', lambda *args, **kwargs: name + '\n')
+    assert slots.running_subjects() == {SUB}
+    assert slots.running_subjects(include_xcpd=False) == (set() if stage == 'xcpd' else {SUB})
+
+
+def test_legacy_session_blocks_only_the_same_scan(monkeypatch):
+    from support.workflow import _compute_slots as slots
+    case = dict(subject=SUB, session='EPII123T1I456')
+    name = slots.session_name('mriqc', case)
+    other = dict(case, session='EPII123T1I45')
+    assert name != slots.session_name('mriqc', other)
+    legacy = f"statmind-mriqc-{SUB}-{case['session']}-attempt"
+    monkeypatch.setattr(slots.subprocess, 'check_output', lambda *args, **kwargs: legacy)
+    with pytest.raises(ValueError, match='still running'):
+        slots.check_legacy_session('mriqc', case)
+    slots.check_legacy_session('mriqc', other)
+
+
 def test_union_excludes_pauses_and_sleep_without_double_subtraction():
     assert timing.overlap_seconds(1000,1100,[(1020,1040),(1030,1050),(900,1005),(1095,1200)])==40
     assert timing.overlap_seconds(1000,1100,[])==0

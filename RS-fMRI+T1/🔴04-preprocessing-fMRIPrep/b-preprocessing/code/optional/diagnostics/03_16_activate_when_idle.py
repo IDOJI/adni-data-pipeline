@@ -52,7 +52,7 @@ def check(root, label, runner=subprocess.run):
                       controller_pid=state.get('controller_pid'))
     else:
         names = runner(['docker','ps','--format','{{.Names}}'],capture_output=True,text=True,check=True,timeout=30).stdout.splitlines()
-        active = [n for n in names if n.startswith(('statmind-','adni-xcpd-'))]
+        active = [n for n in names if n.startswith(('CoNISM-ADNI-', 'statmind-', 'adni-xcpd-'))]
         queue_state = json.loads((here/'state.json').read_text())
         busy = [s for s,v in queue_state.items() if v.get('status') in
                 ('preparing','reserved','publishing','running_mriqc','running_fmriprep',

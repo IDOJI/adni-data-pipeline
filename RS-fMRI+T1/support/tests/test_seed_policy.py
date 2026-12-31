@@ -232,6 +232,8 @@ def test_actual_session_receipt_cache_and_transport_include_seed_controls(tmp_pa
     intake = Path(cfg['runtime'])/'results/step5/intake_decisions.tsv'
     intake.parent.mkdir(parents=True)
     intake.write_text('sub\tses\tstrict_upstream_eligible\nsub-ADNI999S9999\tses-20000101\tTrue\n')
+    from support.workflow import _compute_slots
+    monkeypatch.setattr(_compute_slots, 'check_legacy_session', lambda *args: None)
     base = seeded._backend
     monkeypatch.setattr(base, 'image_record', lambda image: {'resolved':image})
     monkeypatch.setattr(base, 'selected_inputs', lambda *a: {'synthetic':'fixed'})

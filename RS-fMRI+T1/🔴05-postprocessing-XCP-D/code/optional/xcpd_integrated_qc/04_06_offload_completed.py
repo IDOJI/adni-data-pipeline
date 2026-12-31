@@ -25,6 +25,7 @@ if not __package__:
 
 from support.pipeline._completed_pair import verify_completed_pair
 from support.pipeline._shared import sha
+from support.workflow._compute_slots import running_subjects
 
 
 def now():return dt.datetime.now(dt.timezone.utc).isoformat()
@@ -75,8 +76,7 @@ def copy_entry(source,destination):
         shutil.copy2(source,destination)
 
 def active_subjects():
-    names=subprocess.check_output(['docker','ps','--format','{{.Names}}'],text=True,timeout=25).splitlines()
-    return {p for name in names if name.startswith(('statmind-','adni-xcpd-')) for p in name.split('-') if p.startswith('ADNI')}
+    return running_subjects()
 
 class Offloader:
     def __init__(self,root,settings,volume_check=None):

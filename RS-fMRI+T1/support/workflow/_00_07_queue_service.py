@@ -367,7 +367,7 @@ class Queue:
     def external_active(self):
         p = subprocess.run(['docker','ps','--format','{{.Names}}'],capture_output=True,text=True,timeout=25,check=True)
         subjects=ORIGINAL | {row['subject'] for row in self.plan}
-        return [s for s in sorted(subjects) if any(name.startswith('statmind-') and f'-{s}-' in name for name in p.stdout.splitlines())]
+        return [s for s in sorted(subjects) if any(name.startswith(('CoNISM-ADNI-', 'statmind-', 'adni-xcpd-')) and f'-{s}-' in name for name in p.stdout.splitlines())]
 
     def finish_futures(self, futures):
         for sub, future in list(futures.items()):

@@ -11,6 +11,25 @@ import uuid
 
 HERE=None
 
+PREFIX = 'CoNISM-ADNI-'
+PREPROCESSING = tuple(prefix + stage + '-' for prefix in (PREFIX, 'statmind-')
+                      for stage in ('mriqc', 'fmriprep'))
+XCPD = (PREFIX + 'xcpd-', 'adni-xcpd-', 'statmind-xcpd-')
+
+
+def session_name(stage, case):
+    return f"{PREFIX}{stage}-{case['subject']}-{case['session']}"
+
+
+def check_legacy_session(stage, case):
+    """A new Docker name must not allow a second worker for a running legacy session."""
+    legacy = 'statmind-' + session_name(stage, case).removeprefix(PREFIX)
+    names = subprocess.check_output(['docker', 'ps', '--format', '{{.Names}}'], text=True, timeout=25)
+    if any(name == legacy or name.startswith(legacy + '-') for name in names.splitlines()):
+        raise ValueError(f'An earlier container is still running for this session: {legacy}')
+
+
+
 def configure(root):
     global HERE
     HERE=Path(root).resolve()/"continuous5"
@@ -18,7 +37,7 @@ def configure(root):
 
 def running_subjects(include_xcpd=True):
     names=subprocess.check_output(['docker','ps','--format','{{.Names}}'],text=True,timeout=25).splitlines()
-    allowed=('statmind-mriqc-','statmind-fmriprep-')+ (('adni-xcpd-','statmind-xcpd-') if include_xcpd else ())
+    allowed = PREPROCESSING + (XCPD if include_xcpd else ())
     return {m.group(0) for name in names if name.startswith(allowed) for m in [re.search(r'ADNI[0-9]+S[0-9]+',name)] if m}
 
 def live_reservations(directory):

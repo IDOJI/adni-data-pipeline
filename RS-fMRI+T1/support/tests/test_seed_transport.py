@@ -36,6 +36,8 @@ def test_real_session_logging_batch_transport_and_recovery(tmp_path, monkeypatch
     intake.write_text('sub\tses\tstrict_upstream_eligible\nsub-ADNI999S9999\tses-20000101\tTrue\n')
     cp = tmp_path/'config.yaml'
     cp.write_text(yaml.safe_dump(cfg))
+    from support.workflow import _compute_slots
+    monkeypatch.setattr(_compute_slots, 'check_legacy_session', lambda *args: None)
     backend = session._backend
     monkeypatch.setattr(backend, 'image_record', lambda value: {'resolved':value})
     monkeypatch.setattr(backend, 'selected_inputs', lambda *a: {'synthetic':'fixed'})
@@ -61,6 +63,7 @@ def test_real_session_logging_batch_transport_and_recovery(tmp_path, monkeypatch
         session.run_stage(cfg, stage, case, 'strict')
     assert len(launched) == len(image_queries) == 1
     actual = launched[0]
+    assert actual[actual.index('--name') + 1].startswith(f'CoNISM-ADNI-{stage}-ADNI999S9999-20000101-')
     index = actual.index('/data')-1
     assert actual[index] == image
     assert actual[actual.index('--cpus')+1] == '1.5' and '--rm' not in actual[:index]

@@ -28,6 +28,7 @@ import pandas as pd
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 
+from support.workflow._compute_slots import PREFIX
 from support.pipeline import _completed_pair, _imaging_metrics, _xcpd_contract, _xcpd_review
 from support.pipeline._imaging_metrics import parse_euler_from_log, process_confounds
 from support.pipeline._xcpd_contract import (
@@ -591,7 +592,7 @@ class Pipeline(XcpdReview):
     def plan_attempt(self, row):
         directory = self.attempt_root(row)
         number = len(list(directory.glob('attempt-*'))) + 1
-        return directory / f'attempt-{number:03}', 'adni-xcpd-' + row['sub'].removeprefix('sub-') + '-' + digest([self.config_id, key(row), number])[:12]
+        return directory / f'attempt-{number:03}', PREFIX + 'xcpd-' + row['sub'].removeprefix('sub-') + '-' + digest([self.config_id, key(row), number])[:12]
 
     def status_file(self, row):
         if getattr(self, 'scheduled_batch', False):

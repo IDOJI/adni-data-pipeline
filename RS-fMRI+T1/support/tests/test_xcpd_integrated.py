@@ -391,7 +391,8 @@ def test_xcpd_does_not_consume_s6_s7_slots(tmp_path,cfg):
     cfg.pop('_config_id');cfg['root']=str(tmp_path);cp=tmp_path/'cfg.json';p.save(cp,cfg);app=p.Pipeline(cp)
     r=row();r['source_pair']=str(tmp_path/'pair')
     _,name=app.plan_attempt(r)
-    assert name.startswith('adni-xcpd-') and not name.startswith('statmind-')
+    assert name.startswith('CoNISM-ADNI-xcpd-' + r['sub'].removeprefix('sub-') + '-')
+    assert len(name.rsplit('-', 1)[1]) == 12
 
 def test_reconnect_running_container_without_relaunch(tmp_path,cfg,monkeypatch):
     cfg.pop('_config_id');cfg['root']=str(tmp_path);cp=tmp_path/'cfg.json';p.save(cp,cfg);app=p.Pipeline(cp)

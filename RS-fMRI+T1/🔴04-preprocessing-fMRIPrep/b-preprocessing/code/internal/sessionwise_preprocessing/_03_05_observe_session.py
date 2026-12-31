@@ -10,6 +10,11 @@ import subprocess
 import sys
 import time
 
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
+
+from support.workflow._compute_slots import session_name
+
 os.environ['PYTHONDONTWRITEBYTECODE'] = '1'
 
 def now():
@@ -30,7 +35,12 @@ def sha(p):
 def adopt(p):
     record = json.loads(p.read_text())
     case = record['case']
-    name = f"statmind-{record['stage']}-{case['subject']}-{case['session']}"
+    # Older runs used statmind and may have no saved command.
+    legacy = f"statmind-{record['stage']}-{case['subject']}-{case['session']}"
+    command = record.get('command', [])
+    name = command[command.index('--name') + 1] if '--name' in command else legacy
+    if name not in (session_name(record['stage'], case), legacy):
+        raise ValueError('Container name does not match the recorded session')
     receipt = p.parent / 'recovered-container-exit.json'
     handoff=p.parent/'handoff-container-exit.json'
     if handoff.exists():
