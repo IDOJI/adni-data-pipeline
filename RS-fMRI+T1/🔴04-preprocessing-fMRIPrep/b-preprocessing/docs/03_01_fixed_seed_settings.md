@@ -1,6 +1,6 @@
 # Fixed seeds and thread limits
 
-Local runs use `fixed-seed-v1`, seed `1123` and one OpenMP thread per process. Verify historical and Slurm runs separately.
+Local runs use `fixed-seed-v1`, seed `1123` and one OpenMP thread per process. Verify historical runs against their recorded settings.
 
 ## Check the effective settings
 
@@ -15,7 +15,7 @@ Internal seeds remain fixed at `1191935` for MRIQC QI2, `1234` for FreeSurfer, `
 
 ## Configure a standalone session
 
-Use these fields in a [private preprocessing YAML](03_04_process_sessionwise.md#standalone-configuration). The [managed batch](03_09_run_local_batch.md) and [volume runner](03_06_run_volume_profile.md) have their own seeded templates.
+Use these fields in a [private preprocessing YAML](03_04_process_sessionwise.md#standalone-configuration). For a [managed batch](03_09_run_local_batch.md), use the seeded JSON template.
 
 ```yaml
 seed_policy: fixed-seed-v1

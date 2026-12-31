@@ -10,8 +10,8 @@ import tempfile
 import unittest
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "🔴04-preprocessing-fMRIPrep/b-preprocessing/code/volume_workflow"))
-pipeline = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.volume_workflow._03_21_volume_workflow')
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "legacy/volume_workflow/code"))
+pipeline = import_module('legacy.volume_workflow.code._03_21_volume_workflow')
 
 
 class PipelineTests(unittest.TestCase):

@@ -2,7 +2,7 @@
 
 Use the [study command](../README.md#run) for a standard study. If several acquisitions share a dated output, select the reviewed EPI keys at [Step 4B](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/README.md#run) using `--pairs` with one verified key per line. Step 5 processes the resulting handoff.
 
-For the optional manual route, start with a [published sessionwise pair](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_04_process_sessionwise.md#publish-the-completed-pair) or [batch output](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_09_run_local_batch.md). The runner checks BOLD, confounds, MRIQC measures, FreeSurfer evidence and execution receipts. The [volume aCompCor route](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_06_run_volume_profile.md) omits the FreeSurfer reconstruction required for Euler QC. Use its separate XCP-D workflow.
+For the optional manual route, start with a [published sessionwise pair](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_04_process_sessionwise.md#publish-the-completed-pair) or [batch output](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_09_run_local_batch.md). The runner checks BOLD, confounds, MRIQC measures, FreeSurfer evidence and execution receipts.
 
 ## Configure a manual run
 
@@ -17,7 +17,7 @@ from pathlib import Path
 import yaml
 
 cfg = json.loads(Path("🔴05-postprocessing-XCP-D/code/xcpd_linc.seeded.example.json").read_text())
-batch = json.loads(Path("🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json").read_text())
+batch = json.loads(Path("🔴04-preprocessing-fMRIPrep/b-preprocessing/code/config/local_batch.seeded.example.json").read_text())
 prep = yaml.safe_load(Path(os.environ["CFG"]).read_text())
 cfg.update(root=os.environ["RESULTS"], license=prep["freesurfer_license"],
            templateflow=str(Path(os.environ["RESULTS"]) / "templateflow"),

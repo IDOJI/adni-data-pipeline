@@ -35,25 +35,25 @@
         "source": "pipeline.py",
         "source_group": "adni-rsfmri-pipeline",
         "source_sha256": "83138ec4fa90164cbe6ee40f1b8586674e13b3bd5a7972c20bb03ee7153f5b89",
-        "destination": "🔴04-preprocessing-fMRIPrep/b-preprocessing/code/volume_workflow/_03_21_volume_workflow.py"
+        "destination": "legacy/volume_workflow/code/_03_21_volume_workflow.py"
       },
       {
         "source": "audit_outputs.py",
         "source_group": "adni-rsfmri-pipeline",
         "source_sha256": "254cf94ffeff093c8142543e4482181104f0670181c45937b3412da79b830e7b",
-        "destination": "🔴04-preprocessing-fMRIPrep/b-preprocessing/code/volume_workflow/_03_23_audit_outputs.py"
+        "destination": "legacy/volume_workflow/code/_03_23_audit_outputs.py"
       },
       {
         "source": "repair_xcpd_metadata.py",
         "source_group": "adni-rsfmri-pipeline",
         "source_sha256": "997c9060147a86bcc47e7075aad1f2e3969822e06db7762b85be0eb13bf2e72b",
-        "destination": "🔴04-preprocessing-fMRIPrep/b-preprocessing/code/volume_workflow/_03_24_repair_xcpd_metadata.py"
+        "destination": "legacy/volume_workflow/code/_03_24_repair_xcpd_metadata.py"
       },
       {
         "source": "qc_images.py",
         "source_group": "adni-rsfmri-pipeline",
         "source_sha256": "4f22b7419efb7b72c48b02e9ee912c53f1dcf7effe5d4c2717c090c07ff683bd",
-        "destination": "🔴04-preprocessing-fMRIPrep/b-preprocessing/code/volume_workflow/03_22_qc_images.py"
+        "destination": "legacy/volume_workflow/code/03_22_qc_images.py"
       },
       {
         "source": "pipeline.py",
@@ -119,13 +119,13 @@
         "source": "METHODS.md",
         "source_group": "adni-rsfmri-pipeline",
         "source_sha256": "557c26540cb3ce34b1fa2d8af53b014adb4fc45bdedbab578dbefccad853dc3e",
-        "destination": "🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_07_volume_profile_methods.md"
+        "destination": "legacy/volume_workflow/docs/03_07_volume_profile_methods.md"
       },
       {
         "source": "literature.md",
         "source_group": "adni-rsfmri-pipeline",
         "source_sha256": "60023b9c1c9c146ae750a094348fa102ca298397777526e0a052ef311969028d",
-        "destination": "🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_08_volume_profile_evidence.md"
+        "destination": "legacy/volume_workflow/docs/03_08_volume_profile_evidence.md"
       }
     ]
   },
@@ -142,22 +142,22 @@
       {
         "source": "run.py",
         "source_sha256": "685f74ffd83f12eda6df0c26b78ed9516a469d85f3217d513efc0bb7798da461",
-        "destination": "🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_04_run_session.py"
+        "destination": "🔴04-preprocessing-fMRIPrep/b-preprocessing/code/internal/sessionwise_preprocessing/_03_04_run_session.py"
       },
       {
         "source": "make_source_manifest.py",
         "source_sha256": "707a175bd000e0b422e6a2135a9d336cd9bdd3f8e7844c15ebfb908e3582823a",
-        "destination": "🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_02_make_source_manifest.py"
+        "destination": "🔴04-preprocessing-fMRIPrep/b-preprocessing/code/internal/sessionwise_preprocessing/_03_02_make_source_manifest.py"
       },
       {
         "source": "finalize_by_scan_dates.py",
         "source_sha256": "cae5e7a4299c9a63344e3c877989f3bef885f6ec48cec9b002702f40ab34eebe",
-        "destination": "🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_06_publish_pairs.py"
+        "destination": "🔴04-preprocessing-fMRIPrep/b-preprocessing/code/optional/sessionwise/03_06_publish_pairs.py"
       },
       {
         "source": "recover_observers.py",
         "source_sha256": "aca6ddaaa64395a81961dd57f90053fb50ede0565900f3277147c30611249023",
-        "destination": "🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_05_observe_session.py"
+        "destination": "🔴04-preprocessing-fMRIPrep/b-preprocessing/code/internal/sessionwise_preprocessing/_03_05_observe_session.py"
       },
       {
         "source": "_compute_slots.py",

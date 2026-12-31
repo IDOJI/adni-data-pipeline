@@ -97,7 +97,7 @@ def test_two_distinct_t1_reconstructions_keep_their_anatomy_and_freesurfer_outpu
 
 
 def test_different_pairs_with_same_dates_have_distinct_archives(tmp_path, monkeypatch):
-    imaging = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.sessionwise_preprocessing._03_01_imaging')
+    imaging = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.internal.sessionwise_preprocessing._03_01_imaging')
     plans = [dict(session_scheme='image_ids', epi_image_id=str(epi), t1_image_id='101',
                   subject='999S9999', ptid='999_S_9999', session=f'EPII{epi}T1I101',
                   date='2001-01-01', epi={'MRI_STUDY_DATE':'2001-01-01'},
@@ -116,7 +116,7 @@ def test_seeded_fmriprep_mounts_study_work_and_records_effective_layout(tmp_path
     cfg['work_root'] = str(tmp_path / 'study/work')
     session = 'EPII201T1I101'
     case = dict(subject='999S9999', session=session)
-    entry = LAB / '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_03_run_seeded_session.py'
+    entry = LAB / '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/optional/sessionwise/03_03_run_seeded_session.py'
     argv, work = policy.session_backend(entry).command(cfg, 'fmriprep', case, 'example@sha256:test')
     assert work.is_relative_to(Path(cfg['work_root']) / 'fmriprep')
     assert work.parts[-2:] == ('sub-999S9999', 'ses-' + session)

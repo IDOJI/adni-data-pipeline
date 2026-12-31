@@ -5,7 +5,7 @@
 From `RS-fMRI+T1/`, set `RESULTS` to the [manual results folder](../../../🔴00-installation/docs/00_02_manual_setup.md#paths-for-a-manual-run) or batch root. Outputs under `timing/` include `attempts.tsv`, `cases.tsv`, `summary.json` and `*.display.tsv`.
 
 ```sh
-python 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/diagnostics/03_19_export_processing_times.py --root "$RESULTS"
+python 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/optional/diagnostics/03_19_export_processing_times.py --root "$RESULTS"
 ```
 
 Use `--archive-root "$DATA/archive"` for archived receipts or `--watch --interval 30` to refresh. Sessionwise and XCP-D runners refresh automatically. Preprocessing sums MRIQC and fMRIPrep retries. XCP-D has a separate total. Wall time includes waiting.

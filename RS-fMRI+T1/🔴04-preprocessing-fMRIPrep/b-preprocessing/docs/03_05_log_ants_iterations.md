@@ -8,9 +8,9 @@ The launcher checks the pair and forwards arguments after `--`.
 
 ```sh
 SUB=$(python -c 'import sys,yaml; case, = yaml.safe_load(open(sys.argv[1]))["runs"]; print(case["subject"])' "$CFG") &&
-python 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/bids_identity/_02_22_prepare_seeded_pair.py check --config "$CFG" &&
-python 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/diagnostics/_03_17_log_registration.py \
-  --runner 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_03_run_seeded_session.py -- \
+python 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/optional/sessionwise/02_22_prepare_seeded_pair.py check --config "$CFG" &&
+python 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/optional/diagnostics/03_17_log_registration.py \
+  --runner 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/optional/sessionwise/03_03_run_seeded_session.py -- \
   --config "$CFG" run --stage fmriprep --subject "$SUB"
 ```
 

@@ -28,7 +28,7 @@ from support.start._study import LAB, PIPELINE, STEP2_DIR, STEP3_DIR
 
 @pytest.fixture
 def imaging():
-    return import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.sessionwise_preprocessing._03_01_imaging')
+    return import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.internal.sessionwise_preprocessing._03_01_imaging')
 
 
 @pytest.fixture
@@ -418,7 +418,7 @@ def test_preprocess_cleanup_cli(bound_session, imaging, monkeypatch, flags, scop
         assert not commands and not (folder / 'preprocessing.yaml').exists()
     else:
         command, = commands
-        assert command[1:3] == ['-m', '🔴04-preprocessing-fMRIPrep.b-preprocessing.code.sessionwise_preprocessing._03_01_imaging']
+        assert command[1:3] == ['-m', '🔴04-preprocessing-fMRIPrep.b-preprocessing.code.internal.sessionwise_preprocessing._03_01_imaging']
         assert command[6:] == (['--cleanup-work', scope] if scope else [])
         assert 'cleanup_work' not in yaml.safe_load((folder / 'preprocessing.yaml').read_text())
 
@@ -849,7 +849,7 @@ def test_docker_launch_selects_engine_for_linux_or_wsl(monkeypatch, kernel, endp
 
 @pytest.mark.parametrize('platform_name', sorted({'linux', sys.platform}))
 def test_publishes_complete_pair_and_preserves_internal_links(tmp_path, monkeypatch, imaging, platform_name):
-    publish_pairs = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.sessionwise_preprocessing._03_06_publish_pairs')
+    publish_pairs = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.optional.sessionwise.03_06_publish_pairs')
 
     monkeypatch.setattr(publish_pairs, 'sys', SimpleNamespace(platform=platform_name))
     sub = 'ADNI999S9999'

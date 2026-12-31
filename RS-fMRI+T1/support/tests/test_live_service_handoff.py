@@ -21,7 +21,7 @@ def test_new_and_existing_subjects_use_distinct_runner_sources():
     assert q.backend('ADNI998S9998')==(q.runner,queue.STEP/'_03_04_run_session.py')
 
 def test_sessionwise_command_preserves_surface_cifti_and_scientific_settings(tmp_path):
-    runner=load('sessionwise_adapter',ROOT/'🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_04_run_session.py')
+    runner=load('sessionwise_adapter',ROOT/'🔴04-preprocessing-fMRIPrep/b-preprocessing/code/internal/sessionwise_preprocessing/_03_04_run_session.py')
     cfg={'runtime':str(tmp_path),'resources':{'cpus':4,'docker_memory':'8g','omp_nthreads':2,'workflow_memory_mb':6000},
          'output_spaces':['MNI152NLin6Asym:res-2','MNI152NLin2009cAsym','fsnative','fsaverage:den-10k','func'],
          'random_seed':357,'freesurfer_license':'/private/license.txt','work_revision':'existing-revision'}
@@ -38,7 +38,7 @@ def test_common_compute_limit_remains_five(tmp_path):
         with compute_slots.lease('ADNI999S9999','xcpd'):pass
 
 def test_preexisting_exit_receipt_completes_without_relaunch(tmp_path,monkeypatch):
-    observer=load('handoff_observer',ROOT/'🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_05_observe_session.py')
+    observer=load('handoff_observer',ROOT/'🔴04-preprocessing-fMRIPrep/b-preprocessing/code/internal/sessionwise_preprocessing/_03_05_observe_session.py')
     runtime=tmp_path/'runtime';bids=runtime/'bids';bids.mkdir(parents=True);(bids/'input').write_bytes(b'original')
     folder=runtime/'logs/attempt';folder.mkdir(parents=True);p=folder/'run.json';case={'subject':'ADNI999S9999','session':'M000'}
     rec={'stage':'fmriprep','case':case,'image':{'resolved':'image@digest'},'config':{'runtime':str(runtime)},'status':'running',
@@ -50,7 +50,7 @@ def test_preexisting_exit_receipt_completes_without_relaunch(tmp_path,monkeypatc
     assert json.loads(p.read_text())['input_unchanged'] is True
 
 def test_receipt_with_wrong_identity_is_rejected(tmp_path):
-    observer=load('handoff_observer_conflict',ROOT/'🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_05_observe_session.py')
+    observer=load('handoff_observer_conflict',ROOT/'🔴04-preprocessing-fMRIPrep/b-preprocessing/code/internal/sessionwise_preprocessing/_03_05_observe_session.py')
     p=tmp_path/'run.json';p.write_text(json.dumps({'stage':'fmriprep','case':{'subject':'ADNI999S9999','session':'M000'},'image':{'resolved':'original'}}))
     (tmp_path/'handoff-container-exit.json').write_text(json.dumps({'case':{'subject':'ADNI998S9998'},'image':'other'}))
     with pytest.raises(ValueError,match='identity'):observer.adopt(p)

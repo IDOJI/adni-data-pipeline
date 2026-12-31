@@ -12,7 +12,7 @@ The handoff needs `_handoff/batch_manifest.json`, `_handoff/participants.tsv`, t
 CONFIG="/absolute/path/to/new-private-config"
 ROOT="/absolute/path/to/new-runtime"
 mkdir -m 700 "$CONFIG" &&
-cp 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json "$CONFIG/batch.json" &&
+cp 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/config/local_batch.seeded.example.json "$CONFIG/batch.json" &&
 cp 🔴05-postprocessing-XCP-D/code/xcpd_linc.seeded.example.json "$CONFIG/xcpd.json"
 ```
 

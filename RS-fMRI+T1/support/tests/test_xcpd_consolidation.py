@@ -46,7 +46,7 @@ def test_unreviewed_upstream_checkout_cannot_be_substituted(tmp_path):
 
 
 def test_config_must_be_explicit_for_both_execution_paths():
-    for name in ('🔴04-preprocessing-fMRIPrep/b-preprocessing/code/volume_workflow/_03_21_volume_workflow.py',
+    for name in ('legacy/volume_workflow/code/_03_21_volume_workflow.py',
                  '🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/_04_02_run_xcpd.py'):
         command = [sys.executable, str(ROOT / name)]
         result = subprocess.run(command, text=True, capture_output=True)
@@ -54,8 +54,8 @@ def test_config_must_be_explicit_for_both_execution_paths():
 
 
 def test_two_profiles_keep_distinct_processing_choices(tmp_path):
-    legacy = module('volume_profile_for_test', '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/volume_workflow/_03_21_volume_workflow.py')
-    old = p.load(ROOT / '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/volume_workflow/config.example.json')
+    legacy = module('volume_profile_for_test', 'legacy/volume_workflow/code/_03_21_volume_workflow.py')
+    old = p.load(ROOT / 'legacy/volume_workflow/code/config.example.json')
     new = p.load(ROOT / '🔴05-postprocessing-XCP-D/code/xcpd_linc.example.json')
     cmd = legacy.build_command(old, 'xcpd', old['runs'][0])
     assert cmd[cmd.index('--nuisance-regressors')+1] == 'acompcor'

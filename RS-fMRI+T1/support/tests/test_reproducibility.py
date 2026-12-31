@@ -30,14 +30,14 @@ def test_manual_publication_requires_completed_pair(tmp_path, scan_inputs):
         subprocess.run([sys.executable, ROOT / stage, study], check=True)
     binding = study / 'Step04A_preparation/binding'
     plan = json.loads((binding / '05.execution-plans.json').read_text())[0]
-    template = json.loads((ROOT / '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json').read_text())['preprocessing_template']
+    template = json.loads((ROOT / '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/config/local_batch.seeded.example.json').read_text())['preprocessing_template']
     (tmp_path / 'license.txt').write_text('Synthetic fixture')
     template['freesurfer_license'] = str(tmp_path / 'license.txt')
     config = tmp_path / 'template.yaml'
     config.write_text(yaml.safe_dump(template))
-    guard = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.bids_identity._02_22_prepare_seeded_pair')
+    guard = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.optional.sessionwise.02_22_prepare_seeded_pair')
     guard.prepare(binding / '07.binding-receipt.json', plan['epi_key'], tmp_path / 'pair', config)
-    publisher = ROOT / '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_06_publish_pairs.py'
+    publisher = ROOT / '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/optional/sessionwise/03_06_publish_pairs.py'
     result = subprocess.run([sys.executable, str(publisher), '--root', str(tmp_path)], capture_output=True, text=True)
     assert result.returncode != 0 and 'Complete mriqc successfully' in result.stderr
     assert not (tmp_path / 'runs').exists()

@@ -20,9 +20,9 @@ def load(relative, name):
 @pytest.mark.parametrize('stage', ['mriqc', 'fmriprep'])
 @pytest.mark.parametrize('entry', ['run_stage', 'main'])
 def test_real_session_logging_batch_transport_and_recovery(tmp_path, monkeypatch, stage, entry):
-    session = load('🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_03_run_seeded_session.py', 'seed_transport_session')
+    session = load('🔴04-preprocessing-fMRIPrep/b-preprocessing/code/optional/sessionwise/03_03_run_seeded_session.py', 'seed_transport_session')
     batch = load('support/workflow/00_04_local_batch_seeded.py', 'seed_transport_batch')
-    logging = batch.module('logging', '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/diagnostics/_03_17_log_registration.py')
+    logging = batch.module('logging', '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/optional/diagnostics/03_17_log_registration.py')
     root = tmp_path/'runtime'
     case = {'subject':'ADNI999S9999', 'session':'20000101'}
     image = seed_policy.MRIQC_IMAGE if stage == 'mriqc' else 'example@sha256:synthetic'
@@ -110,8 +110,8 @@ def test_real_session_logging_batch_transport_and_recovery(tmp_path, monkeypatch
 
 
 def test_logging_cli_transports_reach_the_seeded_backend(tmp_path, monkeypatch):
-    session = load('🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_03_run_seeded_session.py', 'seed_cli_adapter')
-    logging = load('🔴04-preprocessing-fMRIPrep/b-preprocessing/code/diagnostics/_03_17_log_registration.py', 'seed_cli_logging')
+    session = load('🔴04-preprocessing-fMRIPrep/b-preprocessing/code/optional/sessionwise/03_03_run_seeded_session.py', 'seed_cli_adapter')
+    logging = load('🔴04-preprocessing-fMRIPrep/b-preprocessing/code/optional/diagnostics/03_17_log_registration.py', 'seed_cli_logging')
     calls = []
     original = SimpleNamespace(run=lambda argv, **kw:calls.append(argv))
     session.subprocess = logging.Transport(original)

@@ -20,7 +20,7 @@ import pytest
 
 # Repository and script locations
 REPO_ROOT = Path(__file__).resolve().parents[2]
-SCRIPTS_DIR = REPO_ROOT.parents[1] / '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/slurm'
+SCRIPTS_DIR = REPO_ROOT.parents[1] / '🔴04-preprocessing-fMRIPrep/b-preprocessing/slurm'
 
 
 def _setup_stub_binaries(

@@ -29,6 +29,7 @@ STAGES = {
 }
 ALL_STAGES = ('🔴00-installation', *STAGES)
 STEP_LABELS = dict(zip(ALL_STAGES, ('0', '1', '2', '3', '4A', '4B', '5', '6', '7', '8', '9')))
+STEP4B = '🔴04-preprocessing-fMRIPrep/b-preprocessing'
 
 
 def tracked_paths(root):
@@ -587,7 +588,7 @@ assert Path(module.__file__).resolve() == root.joinpath(*sys.argv[2].split('.'))
 
 def test_installation_loads_only_pinned_images(monkeypatch):
     loader = runpy.run_path(str(ROOT / '🔴00-installation/code/00_01_load_images.py'))
-    batch = json.loads((ROOT / '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json').read_text())
+    batch = json.loads((ROOT / '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/config/local_batch.seeded.example.json').read_text())
     tags = batch['preprocessing_template']['images']
     pins = batch['pinned_images']
     assert pins == json.loads((ROOT / 'support/config/preprocessing_images.json').read_text())
@@ -656,8 +657,7 @@ def test_numbered_layout_and_current_paths():
         '🔴01-selection': {'image_selection', 'source_qc'},
         '🔴02-dicom-to-nifti': set(), '🔴03-bids': set(),
         '🔴04-preprocessing-fMRIPrep/a-preparation': {'bids_identity'},
-        '🔴04-preprocessing-fMRIPrep/b-preprocessing': {
-            'bids_identity', 'session_qc', 'sessionwise_preprocessing', 'slurm', 'diagnostics', 'volume_workflow'},
+        STEP4B: {'config', 'optional', 'internal'},
         '🔴05-postprocessing-XCP-D': {'atlas_bold', 'xcpd_integrated_qc'},
         '🔴06-archive-merge': set(), '🔴07-quality-control': set(), '🔴08-export': set(),
         '🔴09-harmonization': {'fc_harmonization'},
@@ -665,14 +665,15 @@ def test_numbered_layout_and_current_paths():
     for name, script in STAGES.items():
         directory = ROOT / name
         members = {p for p in tracked if p.is_relative_to(directory)}
-        assert {p.relative_to(directory).parts[0] for p in members} == {'code', 'docs', 'README.md'}
+        stage_items = {'code', 'docs', 'README.md', 'slurm'} if name == STEP4B else {'code', 'docs', 'README.md'}
+        assert {p.relative_to(directory).parts[0] for p in members} == stage_items
         code, docs = directory / 'code', directory / 'docs'
         assert {p.relative_to(code).parts[0] for p in members
                 if p.is_relative_to(code) and p.parent != code} == method_directories[name]
         entry = code / script
         assert entry in members and entry.is_file() and not entry.is_symlink()
         code_guides = {p for p in members if p.is_relative_to(code) and p.suffix == '.md'}
-        indexes = {code / 'README.md'}
+        indexes = {code / 'README.md', code / 'internal/README.md'} if name == STEP4B else {code / 'README.md'}
         assert code_guides == indexes
         assert all(p.parent == docs and p.suffix == '.md' for p in members if p.is_relative_to(docs))
         # Check the committed study sources; optional atlas repositories have
@@ -684,13 +685,18 @@ def test_numbered_layout_and_current_paths():
         if name == '🔴04-preprocessing-fMRIPrep/b-preprocessing':
             code_index = code / 'README.md'
             assert {p for p in members if p.parent == code} == {entry, code_index}
-            folders = {code / folder for folder in method_directories[name]}
             assert entry in set(local_links(code_index))
-            assert folders <= set(local_links(script_guide(name)))
-            reference = docs / '03_12_script_reference.md'
+            assert {p.relative_to(code / 'internal').parts[0] for p in members
+                    if p.is_relative_to(code / 'internal')} == {
+                        'README.md', 'bids_identity', 'diagnostics', 'sessionwise_preprocessing', 'session_qc'}
+            assert {p.relative_to(code / 'optional').parts[0] for p in members
+                    if p.is_relative_to(code / 'optional')} == {'diagnostics', 'sessionwise'}
+            assert {p.name for p in members if p.parent == directory / 'slurm'} == {
+                '03_07_mriqc_participant.slurm', '03_08_mriqc_group.slurm', '03_10_make_bids_filters.py',
+                '03_11_run_fmriprep_bids_filter_array_all.sh', '03_13_rerun_fmriprep_bold_create_job_array.sh',
+                '03_14_fmriprep_rerun_synflag_array.slurm', '03_15_fmriprep_rerun_nosynflag_array.slurm'}
             landing = directory / 'README.md'
-            assert landing in set(local_links(guide)) and reference in tracked
-            assert reference in set(local_links(docs / 'README.md'))
+            assert landing in set(local_links(guide))
             for document in (directory / 'README.md', guide):
                 # The Step 5 link points to the XCP-D folder, but Step 4B does not run XCP-D.
                 text = document.read_text().replace('](../../🔴05-postprocessing-XCP-D/README.md)', ']')
@@ -699,7 +705,9 @@ def test_numbered_layout_and_current_paths():
             if source.suffix in {'.py', '.R', '.sh', '.slurm'} or source.name.endswith('_ants_registration'):
                 prefixes = ('02', '03') if name.startswith('🔴04-preprocessing-fMRIPrep/') else (script[:2],)
                 assert re.match(rf'_?(?:{"|".join(prefixes)})_\d{{2}}_', source.name), source
-                assert source in inventory, (source, guide)
+                if name != STEP4B or source.is_relative_to(code):
+                    target_index = code / 'internal/README.md' if name == STEP4B and source.is_relative_to(code / 'internal') else code / 'README.md'
+                    assert source in set(local_links(target_index)), (source, target_index)
     assert not (ROOT / '01_upstream').exists()
     assert not (ROOT / '02_custom').exists()
     assert not any(p.is_symlink() for p in tracked if p.suffix in {'.py', '.sh', '.slurm', '.R'})
@@ -743,6 +751,55 @@ def script_origins():
             if re.match(r'^_?\d\d_\d\d_', p.name) and p.suffix in {'.py', '.R', '.sh', '.slurm', ''}}
 
 
+def assert_simple_script_tables(index, expected, *, column="Script"):
+    """Check each relative filename once across the two-column index tables."""
+    text = index.read_text()
+    header = rf'^\| {re.escape(column)} \| Description \|\n'
+    tables = re.findall(header + r'(\|[^\n]+\|\n(?:\|[^\n]+\|\n?)*)', text, re.M)
+    assert tables, index
+    found = []
+    for table in tables:
+        separator, *rows = table.strip().splitlines()
+        assert re.fullmatch(r'\|(?:\s*:?-{3,}:?\s*\|){2}', separator), index
+        for row in rows:
+            match = re.fullmatch(r'\|\s*\[([^]]+)\]\(([^)]+)\)\s*\|\s*([^|]+?)\s*\|', row)
+            assert match, (index, row)
+            label, target, description = match.groups()
+            path = Path(os.path.normpath(index.parent / target))
+            assert target == path.relative_to(index.parent).as_posix() and label == path.name and description.strip(), row
+            found.append(path)
+    assert len(found) == len(set(found)) and set(found) == expected, (index, set(found) ^ expected)
+    assert not re.search(r'^#{1,6} .*\[[^]]+\]\([^)]*\.(?:py|sh|slurm)\)', text, re.M), index
+    assert '🟢' not in text and '🟡' not in text and 'Origin<br>' not in text, index
+
+
+def test_step4b_relocated_sources_keep_protocol_identity():
+    source_layout = runpy.run_path(str(ROOT / 'support/workflow/_protocol_source.py'))['source_layout']
+    names = source_layout(ROOT)
+    slurm = ROOT / STEP4B / 'slurm'
+    volume = ROOT / 'legacy/volume_workflow'
+    expected = {
+        slurm / '03_07_mriqc_participant.slurm': 's6_mriqc/adni_mriqc.slurm',
+        slurm / '03_08_mriqc_group.slurm': 's6_mriqc/mriqc_group.slurm',
+        slurm / '03_10_make_bids_filters.py': 's7_fmriprep/make_bids_filters.py',
+        slurm / '03_11_run_fmriprep_bids_filter_array_all.sh': 's7_fmriprep/run_fmriprep_bids_filter_array_all.sh',
+        slurm / '03_13_rerun_fmriprep_bold_create_job_array.sh': 's7_fmriprep/rerun_fmriprep_bold_create_job_array.sh',
+        slurm / '03_14_fmriprep_rerun_synflag_array.slurm': 's7_fmriprep/fmriprep_rerun_synflag_array.slurm',
+        slurm / '03_15_fmriprep_rerun_nosynflag_array.slurm': 's7_fmriprep/fmriprep_rerun_nosynflag_array.slurm',
+        volume / 'code/03_20_seeded_volume_workflow.py': 's7a_volume_workflow/pipeline_seeded.py',
+        volume / 'code/_03_21_volume_workflow.py': 's7a_volume_workflow/pipeline.py',
+        volume / 'code/03_22_qc_images.py': 's7a_volume_workflow/qc_images.py',
+        volume / 'code/_03_23_audit_outputs.py': 's7a_volume_workflow/audit_outputs.py',
+        volume / 'code/_03_24_repair_xcpd_metadata.py': 's7a_volume_workflow/repair_xcpd_metadata.py',
+        volume / 'code/config.example.json': 's7a_volume_workflow/config.example.json',
+        volume / 'code/config.seeded.example.json': 's7a_volume_workflow/config.seeded.example.json',
+        volume / 'docs/03_06_run_volume_profile.md': 's7a_volume_workflow/README.md',
+        volume / 'docs/03_07_volume_profile_methods.md': 's7a_volume_workflow/METHODS.md',
+        volume / 'docs/03_08_volume_profile_evidence.md': 's7a_volume_workflow/literature.md',
+    }
+    assert all(path.is_file() and names.get(path) == original for path, original in expected.items())
+
+
 def test_stage_guides_credit_the_pinned_protocol_and_identify_script_origins(script_origins):
     baseline = json.loads((ROOT / 'support/config/protocol_sources.json').read_text())
     upstream = baseline['upstream_repository'].removesuffix('.git') + '/tree/' + baseline['upstream_commit']
@@ -751,6 +808,20 @@ def test_stage_guides_credit_the_pinned_protocol_and_identify_script_origins(scr
         directory = ROOT / stage
         code = directory / 'code'
         tracked = {p for p in tracked_paths(code) if re.match(r'^_?\d\d_\d\d_', p.name)}
+        if stage == STEP4B:
+            internal = {p for p in tracked if p.is_relative_to(code / 'internal')}
+            public = tracked - internal
+            assert_simple_script_tables(code / 'README.md', public)
+            assert_simple_script_tables(code / 'internal/README.md', internal)
+            settings = {p for p in tracked_paths(code / 'config') if p.is_file()}
+            assert_simple_script_tables(code / 'README.md', settings, column='File')
+            links = set(local_links(code / 'README.md'))
+            for folder in (code / 'internal', directory / 'slurm', ROOT / 'legacy/volume_workflow'):
+                assert folder in links or folder / 'README.md' in links, (code, folder)
+            if any(script_origins[p] == '🟢' for p in tracked):
+                credited.add(stage)
+                assert upstream in script_guide(stage).read_text(), stage
+            continue
         origin_header = '🟢 statMIND<br>🟡 Project' if any(script_origins[p] == '🟢' for p in tracked) else '🟡 Project'
         if stage == '🔴01-selection':
             origin_header = '🟡 First project version'
@@ -839,6 +910,12 @@ def test_code_relationship_diagrams_cover_the_script_index(script_origins):
             continue
         links = set(local_links(guide))
         diagrams = {p for p in links if p.suffix == '.mmd' and '_code_' in p.name}
+        if stage == STEP4B:
+            for diagram in diagrams:
+                png = diagram.with_suffix('.png')
+                assert png in links and png.read_bytes().startswith(b'\x89PNG\r\n\x1a\n'), guide
+                assert diagram_script_ids(diagram, classes) <= scripts, diagram
+            continue
         assert diagrams, guide
         if stage == '🔴04-preprocessing-fMRIPrep/a-preparation':
             diagram, = diagrams

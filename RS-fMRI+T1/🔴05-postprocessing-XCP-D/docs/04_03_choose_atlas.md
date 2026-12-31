@@ -4,7 +4,7 @@ XCP-D already computes 4S256 regional signals and connectivity. For another parc
 
 ## Match the template
 
-Choose the exact template space in the BOLD filename. The sessionwise XCP-D profile uses `MNI152NLin6Asym`. The [volume profile](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_06_run_volume_profile.md) uses `MNI152NLin2009cAsym`. Matching dimensions and affines alone cannot establish registration. Grid resampling requires a shared template.
+Choose the exact template space in the BOLD filename. The sessionwise XCP-D profile uses `MNI152NLin6Asym`. Matching dimensions and affines alone cannot establish registration. Grid resampling requires a shared template.
 
 The extractor supports discrete volume labels. CIFTI, fsLR, fsaverage, probabilistic maps and coordinate spheres require separate validated methods.
 

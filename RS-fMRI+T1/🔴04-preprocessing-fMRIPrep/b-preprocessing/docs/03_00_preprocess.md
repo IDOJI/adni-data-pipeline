@@ -59,14 +59,14 @@ Each image appears on at most one sheet. Slice timing takes priority. Missing `S
 
 ### Image records
 
-For a direct Step 3 run, open `Step04B_preprocessing-fMRIPrep/999_S_9999/images/I901234.json` for the batch, participant, session, paired T1w ID, dates, BOLD JSON hash and acquisition metadata. Step 4A-bound runs keep this and other execution records in shared metadata.
+For a direct Step 3 run, open `Step04B_preprocessing-fMRIPrep/999_S_9999/images/I901234.json` for the batch, participant, session, paired T1w ID, dates, BOLD JSON hash and acquisition metadata. For a Step 4A run, follow the binding receipt recorded in the participant’s `.execution/Step04B/cohort.json`.
 
 - `decision` · `preprocess` or `skipped`. See `reason` for omissions.
 - `slice_timing_correction` and `epi_correction` · requested settings. Older records default to slice timing `on`.
 - `sdc` · `syn` (requested), `none` (disabled or omitted) or `null` (skipped pair). Verify the actual method in the HTML report.
 - `Step04B_preprocessing-fMRIPrep/<PTID>/.execution/Step04B/step3-inputs.json` · hashes for retries.
 
-Keep the Step 4B shared metadata with the participant folders until Step 6 has packed and verified the participant ZIPs.
+Keep each complete participant folder, including `.execution/`, until Step 6 has packed and verified the participant ZIPs.
 
 <a id="missing-metadata-report"></a>
 
@@ -94,7 +94,7 @@ Retry the original command with the same corrections. Use `--dry-run` to [previe
 
 - **Held** · Check the saved intake decision in the Step 4B execution records for `phase_supported_upstream` and `failed_checks`. Held pairs stay unpublished and have no successful session output folder.
 - **Failed** · Check the latest `run.json` and `console.log` in the Step 4B execution records. Fix the cause before retrying. Preserve mismatched caches and verify inputs and settings.
-- **Unresolved** · Check Docker and the attempt log. Keep locks, logs and caches. The [queue](../../../support/workflow/_00_07_queue_service.py) uses the [observer](../code/sessionwise_preprocessing/_03_05_observe_session.py) to recover live containers or exit receipts.
+- **Unresolved** · Check Docker and the attempt log. Keep locks, logs and caches. The [queue](../../../support/workflow/_00_07_queue_service.py) uses the [observer](../code/internal/sessionwise_preprocessing/_03_05_observe_session.py) to recover live containers or exit receipts.
 
 <a id="pair-archives"></a>
 

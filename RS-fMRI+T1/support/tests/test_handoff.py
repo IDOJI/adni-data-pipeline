@@ -16,7 +16,7 @@ def load(name, path):
 
 
 handoff = load('handoff', '🔴04-preprocessing-fMRIPrep/a-preparation/code/02_19_validate_handoff.py')
-upstream = load('upstream_filters', '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/slurm/03_10_make_bids_filters.py')
+upstream = load('upstream_filters', '🔴04-preprocessing-fMRIPrep/b-preprocessing/slurm/03_10_make_bids_filters.py')
 
 
 def table(tmp_path, visits=('bl', 'm12')):

@@ -4,7 +4,7 @@
 
 ## Why two pipeline names appeared
 
-The sibling `adni-rsfmri-pipeline` was a symbolic link created during the 2026-11-01 consolidation. It pointed to `adni-data-pipeline/RS-fMRI+T1/pipeline/s7a_volume_workflow`, not a separate copy or Git repository. The compatibility link was removed on 2026-11-13. Use [Custom Step 7.A](../../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_06_run_volume_profile.md) directly when that distinct aCompCor volume profile is required.
+The sibling `adni-rsfmri-pipeline` was a symbolic link created during the 2026-11-01 consolidation. It pointed to `adni-data-pipeline/RS-fMRI+T1/pipeline/s7a_volume_workflow`, not a separate copy or Git repository. The compatibility link was removed on 2026-11-13. The distinct aCompCor volume-only pilot is now preserved as [archived workflow material](../../volume_workflow/docs/03_06_run_volume_profile.md); it is not an active Custom Step or part of the current pipeline.
 
 The standalone `ADNI_fMRI_protocol` checkout included local installation tools and environments. It was retired after source comparison, backup verification and runtime checks with both old paths inaccessible.
 

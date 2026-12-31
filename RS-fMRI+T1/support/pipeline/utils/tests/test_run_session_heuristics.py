@@ -101,7 +101,7 @@ def test_run_session_heuristics_creates_expected_outputs(tmp_path, monkeypatch, 
     runpy.run_path(
         str(
             Path(__file__).resolve().parents[4]
-            / "🔴04-preprocessing-fMRIPrep/b-preprocessing/code/session_qc"
+            / "🔴04-preprocessing-fMRIPrep/b-preprocessing/code/internal/session_qc"
             / "create_report"
             / "_02_14_run_session_heuristics.py"
         ),

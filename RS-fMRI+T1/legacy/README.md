@@ -11,6 +11,10 @@ Everything under `legacy/` is retained for historical reference and is pending r
 
 The current workflow converts selected DICOM series in [Step 2](../🔴02-dicom-to-nifti/README.md) and builds BIDS in [Step 3](../🔴03-bids/README.md). [Step 4A](../🔴04-preprocessing-fMRIPrep/a-preparation/README.md) checks the selected pairs.
 
+## Archived volume-only fMRIPrep and XCP-D pilot
+
+[`volume_workflow/`](volume_workflow/README.md) preserves a former aCompCor pilot, its methods/evidence notes and standalone helpers. It is historical material and does not define the current Step 4B or Step 5 workflow.
+
 ## Earlier selection reconciliation
 
 [`selection/code/_01_08_reconcile.py`](selection/code/_01_08_reconcile.py) is a retired comparison utility. It is not an input or selection authority for the current Step 1 workflow. Use the current [scan selection stage](../🔴01-selection/README.md).
