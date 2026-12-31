@@ -98,7 +98,8 @@ def volume_backend(entry):
 
 def xcpd_backend(entry):
     entry = Path(entry).resolve()
-    base = core.load_backend(entry.with_name('_04_02_run_xcpd.py'), 'seeded_xcpd_backend')
+    runner = entry.parents[2] / 'internal/xcpd_integrated_qc/_04_02_run_xcpd.py'
+    base = core.load_backend(runner, 'seeded_xcpd_backend')
     command, original_init = base.command, base.Pipeline.__init__
 
     def seeded_init(self, config_path):
@@ -110,7 +111,7 @@ def xcpd_backend(entry):
 
     def seeded_command(cfg, row, attempt, name, create=True):
         return docker(command(cfg, row, attempt, name, create), 'xcpd', core.require(cfg), cfg['root'],
-                      [entry, entry.with_name('_04_02_run_xcpd.py')])
+                      [entry, runner])
 
     base.Pipeline.__init__, base.command = seeded_init, seeded_command
     return base

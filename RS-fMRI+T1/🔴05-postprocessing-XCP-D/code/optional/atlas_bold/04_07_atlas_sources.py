@@ -11,7 +11,7 @@ import tempfile
 import urllib.parse
 import urllib.request
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[2] / 'atlas_bold'
 REPO = ROOT.parents[3]
 
 

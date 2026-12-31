@@ -34,7 +34,7 @@ def test_invalid_seed_fails_closed(seed):
 def test_new_run_examples_use_master_seed_1123():
     assert policy.DEFAULT_SEED == 1123
     for name in ('🔴04-preprocessing-fMRIPrep/b-preprocessing/code/config/local_batch.example.json', '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/config/local_batch.seeded.example.json',
-                 '🔴05-postprocessing-XCP-D/code/xcpd_linc.example.json', '🔴05-postprocessing-XCP-D/code/xcpd_linc.seeded.example.json',
+                 '🔴05-postprocessing-XCP-D/code/config/xcpd_linc.example.json', '🔴05-postprocessing-XCP-D/code/config/xcpd_linc.seeded.example.json',
                  'legacy/volume_workflow/code/config.example.json',
                  'legacy/volume_workflow/code/config.seeded.example.json'):
         cfg = json.loads((LAB / name).read_text())
@@ -45,9 +45,9 @@ def test_new_run_examples_use_master_seed_1123():
 
 
 def test_old_xcpd_policy_rejected_before_seed_runtime_creation(tmp_path):
-    entry = LAB / '🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/_04_01_seeded_xcpd.py'
+    entry = LAB / '🔴05-postprocessing-XCP-D/code/optional/xcpd_integrated_qc/04_01_seeded_xcpd.py'
     backend = policy.xcpd_backend(entry)
-    cfg = json.loads((LAB / '🔴05-postprocessing-XCP-D/code/xcpd_linc.seeded.example.json').read_text())
+    cfg = json.loads((LAB / '🔴05-postprocessing-XCP-D/code/config/xcpd_linc.seeded.example.json').read_text())
     cfg.pop('qc_policy_version')
     cfg['root'] = str(tmp_path / 'runtime')
     path = tmp_path / 'old.json'; path.write_text(json.dumps(cfg))
@@ -203,8 +203,8 @@ def test_batch_rebinds_only_unexecuted_routes_and_selects_seeded_postprocessing(
     new = batch.base.read(root/'config/continuation.json')
     assert new['subjects']['ADNI999S9999']['backend'].endswith('/03_03_run_seeded_session.py')
     assert batch.base.read(root/'control/manifest.json')['registry_sha256'] == batch.base.sha(root/'config/continuation.json')
-    post = batch.module('test_post', '🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/_04_02_run_xcpd.py')
-    assert Path(post.__file__).name == '_04_01_seeded_xcpd.py'
+    post = batch.module('test_post', '🔴05-postprocessing-XCP-D/code/internal/xcpd_integrated_qc/_04_02_run_xcpd.py')
+    assert Path(post.__file__).name == '04_01_seeded_xcpd.py'
     log = root/'case/logs/old/run.json'
     log.parent.mkdir(parents=True)
     log.write_text('{}')
@@ -287,8 +287,8 @@ def test_volume_and_xcpd_real_builders_propagate_fixed_seed(tmp_path):
     assert '--skull-strip-fixed-seed' in args and 'ANTS_RANDOM_SEED=357' in args
     args = volume.build_command(cfg, 'xcpd', run, 'example@sha256:synthetic')
     assert '--skull-strip-fixed-seed' not in args and 'PYTHONHASHSEED=357' in args
-    post = load('🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/_04_01_seeded_xcpd.py', 'seed_xcpd')
-    cfg = json.loads((LAB/'🔴05-postprocessing-XCP-D/code/xcpd_linc.seeded.example.json').read_text())
+    post = load('🔴05-postprocessing-XCP-D/code/optional/xcpd_integrated_qc/04_01_seeded_xcpd.py', 'seed_xcpd')
+    cfg = json.loads((LAB/'🔴05-postprocessing-XCP-D/code/config/xcpd_linc.seeded.example.json').read_text())
     cfg.update(random_seed=357, root=str(tmp_path/'post'), _config_id='synthetic', license='/external/license.txt', templateflow='/external/templateflow')
     row = {'sub':'sub-ADNI999S9999', 'ses':'ses-M000', 'task':'task-rest', 'source_pair':str(tmp_path/'pair')}
     args = post.command(cfg, row, tmp_path/'attempt', 'synthetic')

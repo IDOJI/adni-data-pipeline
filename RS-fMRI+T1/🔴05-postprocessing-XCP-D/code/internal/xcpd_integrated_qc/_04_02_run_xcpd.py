@@ -25,7 +25,7 @@ import numpy as np
 import pandas as pd
 
 if not __package__:
-    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 
 from support.pipeline import _completed_pair, _imaging_metrics, _xcpd_contract, _xcpd_review
 from support.pipeline._imaging_metrics import parse_euler_from_log, process_confounds
@@ -41,7 +41,7 @@ from support.workflow._protocol_source import inspect_protocol
 
 ENTITY_NAMES = dict(sub='subject', ses='session', task='task', run='run',
                     acq='acquisition', dir='direction', echo='echo', rec='reconstruction')
-LAB_ROOT = Path(__file__).resolve().parents[3]
+LAB_ROOT = Path(__file__).resolve().parents[4]
 _processing_time = import_module('support.workflow._00_12_processing_time')
 add_timing = _processing_time.add_timing
 refresh_safely = _processing_time.refresh_safely
@@ -797,7 +797,7 @@ def load_json_command(cmd):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--config', required=True, help='External private JSON; start from 🔴05-postprocessing-XCP-D/code/xcpd_linc.example.json')
+    parser.add_argument('--config', required=True, help='External private JSON; start from 🔴05-postprocessing-XCP-D/code/config/xcpd_linc.example.json')
     parser.add_argument('action', choices=['preflight', 'pre-qc', 'dry-run', 'pilot', 'once', 'watch', 'retry-failed', 'revalidate', 'collect', 'finalize', 'slurm'])
     parser.add_argument('--cohort-complete', action='store_true')
     parser.add_argument('--mriqc-flags')
@@ -856,7 +856,7 @@ def main():
             if args.action == 'slurm':
                 # Export only; never submit jobs automatically.
                 s = p.cfg['slurm']
-                script = ['#!/bin/bash', f'#SBATCH --partition={s["partition"]}', f'#SBATCH --cpus-per-task={s["cpus"]}', f'#SBATCH --mem={s["mem_gb"]}G', f'#SBATCH --time={s["time"]}', f'#SBATCH --array=0-{max(0, len(commands)-1)}', 'set -euo pipefail', '# Review paths and the Apptainer image on the target cluster before submission.', 'python3 ' + shlex.quote(str(Path(__file__).with_name('04_04_slurm_task.py').resolve(strict=True))) + ' ' + shlex.quote(str(p.config_path)) + ' "$SLURM_ARRAY_TASK_ID"']
+                script = ['#!/bin/bash', f'#SBATCH --partition={s["partition"]}', f'#SBATCH --cpus-per-task={s["cpus"]}', f'#SBATCH --mem={s["mem_gb"]}G', f'#SBATCH --time={s["time"]}', f'#SBATCH --array=0-{max(0, len(commands)-1)}', 'set -euo pipefail', '# Review paths and the Apptainer image on the target cluster before submission.', 'python3 ' + shlex.quote(str((Path(__file__).resolve().parents[3] / 'slurm/04_04_slurm_task.py').resolve(strict=True))) + ' ' + shlex.quote(str(p.config_path)) + ' "$SLURM_ARRAY_TASK_ID"']
                 (p.hub / 'xcpd_array.slurm').write_text('\n'.join(script) + '\n')
             print(json.dumps({'candidates': len(commands), 'mapping': str(p.hub / 'dry_run.json')})); return
         while True:

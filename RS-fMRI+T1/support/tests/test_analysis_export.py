@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT / "support/pipeline"))
 from support.start._step_paths import postprocessing_pair, processing_path, step_path
 from support.start._study import PIPELINE, template
 from support.pipeline._shared import finish, sha, snapshot, write
-s10 = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_02_run_xcpd')
+s10 = import_module('🔴05-postprocessing-XCP-D.code.internal.xcpd_integrated_qc._04_02_run_xcpd')
 from test_metrics_summary import fixture as metrics_fixture
 
 

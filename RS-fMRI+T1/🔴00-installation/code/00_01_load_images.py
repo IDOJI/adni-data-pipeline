@@ -42,7 +42,7 @@ def load_step4() -> None:
 
 
 def load_step5() -> None:
-    profile_path = ROOT / "🔴05-postprocessing-XCP-D/code/xcpd_linc.seeded.example.json"
+    profile_path = ROOT / "🔴05-postprocessing-XCP-D/code/config/xcpd_linc.seeded.example.json"
     profile = json.loads(profile_path.read_text())
     reference = profile["image"]
     subprocess.run(

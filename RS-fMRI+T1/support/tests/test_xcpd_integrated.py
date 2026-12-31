@@ -10,12 +10,12 @@ import numpy as np
 import pandas as pd
 import pytest
 
-spec = importlib.util.spec_from_file_location('integrated_pipeline', Path(__file__).resolve().parents[2] / '🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/_04_02_run_xcpd.py')
+spec = importlib.util.spec_from_file_location('integrated_pipeline', Path(__file__).resolve().parents[2] / '🔴05-postprocessing-XCP-D/code/internal/xcpd_integrated_qc/_04_02_run_xcpd.py')
 p = importlib.util.module_from_spec(spec); spec.loader.exec_module(p)
 
 @pytest.fixture
 def cfg():
-    c = p.load(Path(p.__file__).resolve().parents[1] / 'xcpd_linc.example.json')
+    c = p.load(Path(p.__file__).resolve().parents[2] / 'config/xcpd_linc.example.json')
     c['_config_id'] = 'test'
     return c
 
@@ -250,7 +250,7 @@ def test_auto_dummy_output_counts_match_original_confounds(tmp_path, cfg):
 
 
 def test_new_seeded_example_selects_automatic_dummy_removal():
-    cfg = p.load(Path(p.__file__).resolve().parents[1] / 'xcpd_linc.seeded.example.json')
+    cfg = p.load(Path(p.__file__).resolve().parents[2] / 'config/xcpd_linc.seeded.example.json')
     args = p.xcp_args(cfg, row())
     assert args[args.index('--dummy-scans') + 1] == 'auto'
     assert cfg['qc_policy_version'] == p.QC_POLICY

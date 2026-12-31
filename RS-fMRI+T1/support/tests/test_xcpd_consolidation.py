@@ -15,12 +15,12 @@ def module(name, relative):
     value = importlib.util.module_from_spec(spec); spec.loader.exec_module(value)
     return value
 
-p = module('consolidated_xcpd', '🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/_04_02_run_xcpd.py')
+p = module('consolidated_xcpd', '🔴05-postprocessing-XCP-D/code/internal/xcpd_integrated_qc/_04_02_run_xcpd.py')
 clinical = module('consolidated_clinical', '🔴07-quality-control/code/_06_06_validate_clinical.py')
 
 
 def config(tmp_path):
-    value = p.load(ROOT / '🔴05-postprocessing-XCP-D/code/xcpd_linc.example.json')
+    value = p.load(ROOT / '🔴05-postprocessing-XCP-D/code/config/xcpd_linc.example.json')
     value['root'] = str(tmp_path / 'runtime')
     path = tmp_path / 'private.json'; p.save(path, value)
     return path, value
@@ -47,7 +47,7 @@ def test_unreviewed_upstream_checkout_cannot_be_substituted(tmp_path):
 
 def test_config_must_be_explicit_for_both_execution_paths():
     for name in ('legacy/volume_workflow/code/_03_21_volume_workflow.py',
-                 '🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/_04_02_run_xcpd.py'):
+                 '🔴05-postprocessing-XCP-D/code/internal/xcpd_integrated_qc/_04_02_run_xcpd.py'):
         command = [sys.executable, str(ROOT / name)]
         result = subprocess.run(command, text=True, capture_output=True)
         assert result.returncode == 2 and '--config' in result.stderr
@@ -56,13 +56,13 @@ def test_config_must_be_explicit_for_both_execution_paths():
 def test_two_profiles_keep_distinct_processing_choices(tmp_path):
     legacy = module('volume_profile_for_test', 'legacy/volume_workflow/code/_03_21_volume_workflow.py')
     old = p.load(ROOT / 'legacy/volume_workflow/code/config.example.json')
-    new = p.load(ROOT / '🔴05-postprocessing-XCP-D/code/xcpd_linc.example.json')
+    new = p.load(ROOT / '🔴05-postprocessing-XCP-D/code/config/xcpd_linc.example.json')
     cmd = legacy.build_command(old, 'xcpd', old['runs'][0])
     assert cmd[cmd.index('--nuisance-regressors')+1] == 'acompcor'
     assert cmd[cmd.index('--fd-thresh')+1] == '0.5'
     assert new['nuisance_regressors'] == '36P' and new['global_signal_regression'] is True
     assert new['fd_threshold'] == 0.3 and new['min_time'] == 240
-    assert '--config' in (ROOT / '🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/_04_02_run_xcpd.py').read_text()
+    assert '--config' in (ROOT / '🔴05-postprocessing-XCP-D/code/internal/xcpd_integrated_qc/_04_02_run_xcpd.py').read_text()
 
 
 def write(path, rows):

@@ -30,6 +30,8 @@ STAGES = {
 ALL_STAGES = ('🔴00-installation', *STAGES)
 STEP_LABELS = dict(zip(ALL_STAGES, ('0', '1', '2', '3', '4A', '4B', '5', '6', '7', '8', '9')))
 STEP4B = '🔴04-preprocessing-fMRIPrep/b-preprocessing'
+STEP5 = '🔴05-postprocessing-XCP-D'
+SPLIT_INDEX_STAGES = {'🔴03-bids', STEP4B, STEP5}
 
 
 def tracked_paths(root):
@@ -483,7 +485,7 @@ def test_reader_guides_have_visible_github_outlines():
 
 
 def test_slurm_task_parses_arguments_before_opening_a_study(tmp_path):
-    script = ROOT / '🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/04_04_slurm_task.py'
+    script = ROOT / STEP5 / 'slurm/04_04_slurm_task.py'
     command = [sys.executable, '-I', '-B', script]
     help_text = subprocess.check_output([*command, '--help'], text=True, cwd=tmp_path)
     assert 'SLURM_ARRAY_TASK_ID' in help_text
@@ -497,6 +499,7 @@ def test_stage_commands_never_load_another_stage():
     """Trace imports and literal script paths through support without importing study commands."""
     extensions = {'.py', '.R', '.sh', '.slurm'}
     owners = {ROOT / stage / 'code': stage for stage in ALL_STAGES}
+    owners[ROOT / STEP5 / 'slurm'] = STEP5
     sources = {p for p in tracked_paths(ROOT) if p.suffix in extensions and p.is_file()
                and not p.is_relative_to(ROOT / 'legacy') and 'tests' not in p.parts}
     modules = {'.'.join(p.relative_to(ROOT).with_suffix('').parts): p for p in sources if p.suffix == '.py'}
@@ -532,7 +535,7 @@ def test_stage_commands_never_load_another_stage():
             visited.add(path)
             for target in graph[path]:
                 if target.relative_to(ROOT).parts[0].startswith('🔴'):
-                    assert target.is_relative_to(root), (stage, path, target)
+                    assert target.is_relative_to(ROOT / stage), (stage, path, target)
                 pending.append(target)
 
 
@@ -566,7 +569,7 @@ module = import_module(sys.argv[2])
 assert Path(module.__file__).resolve() == root.joinpath(*sys.argv[2].split('.')).with_suffix('.py')
 '''
     for module in ('🔴04-preprocessing-fMRIPrep.a-preparation.code._02_27_restore_phase_encoding', '🔴02-dicom-to-nifti.code._02_03_convert_dicom',
-                   '🔴03-bids.code._02_25_original_to_bids', '🔴01-selection.code.image_selection._01_06_series_evidence'):
+                   '🔴03-bids.code.internal._02_25_original_to_bids', '🔴01-selection.code.image_selection._01_06_series_evidence'):
         subprocess.run([sys.executable, '-I', '-B', '-c', probe, root, module], cwd=tmp_path, check=True)
     # Neither selection nor BIDS conversion may import the preparation stage.
     detached = tmp_path / 'preparation'
@@ -593,7 +596,7 @@ def test_installation_loads_only_pinned_images(monkeypatch):
     tags = batch['preprocessing_template']['images']
     pins = batch['pinned_images']
     assert pins == json.loads((ROOT / 'support/config/preprocessing_images.json').read_text())
-    xcpd = json.loads((ROOT / '🔴05-postprocessing-XCP-D/code/xcpd_linc.seeded.example.json').read_text())['image']
+    xcpd = json.loads((ROOT / STEP5 / 'code/config/xcpd_linc.seeded.example.json').read_text())['image']
     images = {tags['mriqc']: pins['mriqc']}
     pulled = []
 
@@ -656,17 +659,19 @@ def test_numbered_layout_and_current_paths():
     # Dedicated directories are reserved for multi-file implementations and dependencies.
     method_directories = {
         '🔴01-selection': {'image_selection', 'source_qc'},
-        '🔴02-dicom-to-nifti': set(), '🔴03-bids': set(),
+        '🔴02-dicom-to-nifti': set(), '🔴03-bids': {'optional', 'internal'},
         '🔴04-preprocessing-fMRIPrep/a-preparation': {'bids_identity'},
         STEP4B: {'config', 'optional', 'internal'},
-        '🔴05-postprocessing-XCP-D': {'atlas_bold', 'xcpd_integrated_qc'},
+        STEP5: {'config', 'optional', 'internal', 'atlas_bold'},
         '🔴06-archive-merge': set(), '🔴07-quality-control': set(), '🔴08-export': set(),
         '🔴09-harmonization': {'fc_harmonization'},
     }
     for name, script in STAGES.items():
         directory = ROOT / name
         members = {p for p in tracked if p.is_relative_to(directory)}
-        stage_items = {'code', 'docs', 'README.md', 'slurm'} if name == STEP4B else {'code', 'docs', 'README.md'}
+        stage_items = {'code', 'docs', 'README.md'}
+        if name in (STEP4B, STEP5):
+            stage_items.add('slurm')
         assert {p.relative_to(directory).parts[0] for p in members} == stage_items
         code, docs = directory / 'code', directory / 'docs'
         assert {p.relative_to(code).parts[0] for p in members
@@ -674,19 +679,42 @@ def test_numbered_layout_and_current_paths():
         entry = code / script
         assert entry in members and entry.is_file() and not entry.is_symlink()
         code_guides = {p for p in members if p.is_relative_to(code) and p.suffix == '.md'}
-        indexes = {code / 'README.md', code / 'internal/README.md'} if name == STEP4B else {code / 'README.md'}
+        indexes = {code / 'README.md'}
+        if name in SPLIT_INDEX_STAGES:
+            indexes.add(code / 'internal/README.md')
+            assert {p for p in members if p.parent == code} == {entry, code / 'README.md'}
         assert code_guides == indexes
         assert all(p.parent == docs and p.suffix == '.md' for p in members if p.is_relative_to(docs))
         # Check the committed study sources; optional atlas repositories have
         # their own numbering and are outside the study script inventory.
         guide = docs / entry.with_suffix('.md').name
         assert guide in tracked
-        inventory = set(local_links(code / 'README.md'))
         assert '<!-- scripts -->' not in guide.read_text()
-        if name == '🔴04-preprocessing-fMRIPrep/b-preprocessing':
-            code_index = code / 'README.md'
-            assert {p for p in members if p.parent == code} == {entry, code_index}
-            assert entry in set(local_links(code_index))
+        if name == '🔴03-bids':
+            assert {p for p in members if p.is_relative_to(code / 'optional')} == {
+                code / 'optional/02_01_create_dicom_dir_csv.sh'}
+            assert {p for p in members if p.is_relative_to(code / 'internal')} == {
+                code / 'internal/README.md', code / 'internal/_02_25_original_to_bids.py'}
+        if name == STEP5:
+            assert {p for p in members if p.is_relative_to(directory / 'slurm')} == {
+                directory / 'slurm/04_04_slurm_task.py'}
+            assert {p for p in members if p.is_relative_to(code / 'config')} == {
+                code / 'config/xcpd_linc.example.json', code / 'config/xcpd_linc.seeded.example.json'}
+            assert {p for p in members if p.is_relative_to(code / 'optional')} == {
+                code / 'optional/xcpd_integrated_qc/04_01_seeded_xcpd.py',
+                code / 'optional/xcpd_integrated_qc/04_06_offload_completed.py',
+                code / 'optional/atlas_bold/04_07_atlas_sources.py',
+                code / 'optional/atlas_bold/04_08_atlas_catalog.py',
+                code / 'optional/atlas_bold/04_09_atlas_inputs.py',
+                code / 'optional/atlas_bold/04_11_extract_atlas_signals.py',
+                code / 'optional/atlas_bold/04_12_diagnose_coverage.py'}
+            assert {p for p in members if p.is_relative_to(code / 'internal')} == {
+                code / 'internal/README.md', code / 'internal/atlas_bold/_04_10_atlas_contracts.py',
+                code / 'internal/xcpd_integrated_qc/_04_02_run_xcpd.py',
+                code / 'internal/xcpd_integrated_qc/_04_03_container_entry.py',
+                code / 'internal/xcpd_integrated_qc/_04_05_qc_report.py',
+                code / 'internal/xcpd_integrated_qc/_04_17_postprocessing.py'}
+        if name == STEP4B:
             assert {p.relative_to(code / 'internal').parts[0] for p in members
                     if p.is_relative_to(code / 'internal')} == {
                         'README.md', 'bids_identity', 'diagnostics', 'sessionwise_preprocessing', 'session_qc'}
@@ -707,7 +735,9 @@ def test_numbered_layout_and_current_paths():
                 prefixes = ('02', '03') if name.startswith('🔴04-preprocessing-fMRIPrep/') else (script[:2],)
                 assert re.match(rf'_?(?:{"|".join(prefixes)})_\d{{2}}_', source.name), source
                 if name != STEP4B or source.is_relative_to(code):
-                    target_index = code / 'internal/README.md' if name == STEP4B and source.is_relative_to(code / 'internal') else code / 'README.md'
+                    target_index = code / 'README.md'
+                    if name in SPLIT_INDEX_STAGES and source.is_relative_to(code / 'internal'):
+                        target_index = code / 'internal/README.md'
                     assert source in set(local_links(target_index)), (source, target_index)
     assert not (ROOT / '01_upstream').exists()
     assert not (ROOT / '02_custom').exists()
@@ -809,16 +839,24 @@ def test_stage_guides_credit_the_pinned_protocol_and_identify_script_origins(scr
         directory = ROOT / stage
         code = directory / 'code'
         tracked = {p for p in tracked_paths(code) if re.match(r'^_?\d\d_\d\d_', p.name)}
-        if stage == STEP4B:
+        if stage in SPLIT_INDEX_STAGES:
             internal = {p for p in tracked if p.is_relative_to(code / 'internal')}
             public = tracked - internal
             assert_simple_script_tables(code / 'README.md', public)
             assert_simple_script_tables(code / 'internal/README.md', internal)
-            settings = {p for p in tracked_paths(code / 'config') if p.is_file()}
-            assert_simple_script_tables(code / 'README.md', settings, column='File')
-            links = set(local_links(code / 'README.md'))
-            for folder in (code / 'internal', directory / 'slurm', ROOT / 'legacy/volume_workflow'):
-                assert folder in links or folder / 'README.md' in links, (code, folder)
+            if stage in (STEP4B, STEP5):
+                settings = {p for p in tracked_paths(code / 'config') if p.is_file()}
+                if stage == STEP5:
+                    settings.update((code / 'atlas_bold').glob('*.json'))
+                assert_simple_script_tables(code / 'README.md', settings, column='File')
+            links = list(local_links(code / 'README.md'))
+            assert code / 'internal/README.md' in links
+            assert code / 'README.md' in set(local_links(code / 'internal/README.md'))
+            if stage == STEP4B:
+                for folder in (directory / 'slurm', ROOT / 'legacy/volume_workflow'):
+                    assert folder in links or folder / 'README.md' in links, (code, folder)
+            if stage == STEP5:
+                assert links.count(directory / 'slurm/04_04_slurm_task.py') == 1
             if any(script_origins[p] == '🟢' for p in tracked):
                 credited.add(stage)
                 assert upstream in script_guide(stage).read_text(), stage
@@ -897,6 +935,8 @@ def test_code_relationship_diagrams_cover_the_script_index(script_origins):
     for stage in STAGES:
         guide = script_guide(stage)
         scripts = {p.name.lstrip('_')[:5] for p in script_origins if p.is_relative_to(ROOT / stage / 'code')}
+        if stage == STEP5:
+            scripts.update(p.name[:5] for p in script_origins if p.is_relative_to(ROOT / stage / 'slurm'))
         if stage == '🔴01-selection':
             diagram = REPO / '.github/diagrams/01_selection.mmd'
             links = set(local_links(ROOT / stage / 'README.md'))

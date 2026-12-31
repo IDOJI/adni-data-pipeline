@@ -212,7 +212,7 @@ def test_raw_provenance_resolves_across_imported_legacy_names(tmp_path, monkeypa
 @pytest.mark.parametrize('status', ['skipped_insufficient_time','skipped_pre_qc_fail','partial'])
 def test_no_empty_publication_or_partial_success(tmp_path, monkeypatch, status):
     from types import SimpleNamespace
-    postprocessing = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_17_postprocessing')
+    postprocessing = import_module('🔴05-postprocessing-XCP-D.code.internal.xcpd_integrated_qc._04_17_postprocessing')
     stage = tmp_path / '03-imaging'
     pair = stage / 'results/pair'
     runs = pair / 's10/config'

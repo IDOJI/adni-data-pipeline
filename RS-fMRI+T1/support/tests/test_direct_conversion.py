@@ -308,7 +308,7 @@ def test_partial_and_split_conversion_keeps_only_verified_outputs(tmp_path, monk
 
 def test_recorded_pairs_preserve_cross_date_selection():
     from importlib import import_module
-    bids = import_module('🔴03-bids.code._02_25_original_to_bids')
+    bids = import_module('🔴03-bids.code.internal._02_25_original_to_bids')
     rows = [dict(PTID='999_S_9999', MODALITY=kind, IMAGE_ID=iid, MRI_STUDY_DATE='2020-01-' + day)
             for kind, iid, day in [('EPI', '200', '01'), ('EPI', '201', '02'),
                                    ('T1', '100', '03'), ('T1', '101', '04')]]

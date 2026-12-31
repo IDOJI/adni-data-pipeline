@@ -21,7 +21,7 @@ import unicodedata
 import uuid
 
 if not __package__:
-    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 
 from support.pipeline._completed_pair import verify_completed_pair
 from support.pipeline._shared import sha

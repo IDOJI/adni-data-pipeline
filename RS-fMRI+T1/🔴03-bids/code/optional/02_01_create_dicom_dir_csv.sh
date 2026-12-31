@@ -47,7 +47,7 @@ if [[ -n "${CONFIG_PATH}" ]]; then
     exit 1
   fi
   echo "sourcing config from: ${CONFIG_PATH}"
-  cd "${SCRIPT_DIR}/../../support/pipeline"
+  cd "${SCRIPT_DIR}/../../../support/pipeline"
   DICOM_ROOT=$(python -m utils._00_02_config_tools paths.raw_dicom_dir --config "${CONFIG_PATH}")
 fi
 

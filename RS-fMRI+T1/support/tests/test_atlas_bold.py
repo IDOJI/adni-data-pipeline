@@ -15,7 +15,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 STEP = ROOT / '🔴05-postprocessing-XCP-D/code/atlas_bold'
-spec = importlib.util.spec_from_file_location('atlas_bold_step', STEP / '_04_11_extract_atlas_signals.py')
+spec = importlib.util.spec_from_file_location('atlas_bold_step', STEP.parent / 'optional/atlas_bold/04_11_extract_atlas_signals.py')
 a = importlib.util.module_from_spec(spec); spec.loader.exec_module(a)
 
 
@@ -178,7 +178,7 @@ def test_memory_cap_and_overwrite_protection(tmp_path):
 
 def test_failed_cli_writes_audit_and_nonzero_status(tmp_path):
     bold, mask, catalog = fixture(tmp_path); save(mask, np.zeros((4,4,4),dtype=np.uint8))
-    command=[sys.executable,str(STEP/'_04_11_extract_atlas_signals.py'),'extract','--bold',str(bold),'--mask',str(mask),'--atlas','test','--space','MNI152NLin6Asym','--input-kind','denoised','--catalog',str(catalog),'--output-dir',str(tmp_path/'out')]
+    command=[sys.executable,str(STEP.parent / 'optional/atlas_bold/04_11_extract_atlas_signals.py'),'extract','--bold',str(bold),'--mask',str(mask),'--atlas','test','--space','MNI152NLin6Asym','--input-kind','denoised','--catalog',str(catalog),'--output-dir',str(tmp_path/'out')]
     rec=subprocess.run(command,capture_output=True,text=True)
     assert rec.returncode==2 and (tmp_path/'out/artifact.json').is_file()
 

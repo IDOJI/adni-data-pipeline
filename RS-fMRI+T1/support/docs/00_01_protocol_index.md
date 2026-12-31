@@ -91,7 +91,7 @@ Keep data, private configuration and results outside this repository, for exampl
 |---|---|
 | Collection metadata and date-based T1 proposals | [Step 1 code index](../../🔴01-selection/code/README.md) · [policy and evidence](../../🔴01-selection/docs/01_04_pairing_criteria.md) |
 | New local batch: preprocessing + XCP-D | [local_batch.seeded.example.json](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/code/config/local_batch.seeded.example.json) · [commands](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_09_run_local_batch.md) |
-| XCP-D for completed pairs | [xcpd_linc.seeded.example.json](../../🔴05-postprocessing-XCP-D/code/xcpd_linc.seeded.example.json) |
+| XCP-D for completed pairs | [xcpd_linc.seeded.example.json](../../🔴05-postprocessing-XCP-D/code/config/xcpd_linc.seeded.example.json) |
 | Post-XCP-D FC harmonization | [fc_harmonization.example.json](../../🔴09-harmonization/code/fc_harmonization.example.json) · [methods and sources](../../🔴09-harmonization/docs/07_02_fc_harmonization_evidence.md) |
 | Optional thread/tolerance experiment | [thread_reproducibility.example.json](../reproducibility/thread_trials/thread_reproducibility.example.json) |
 | Shared paths for optional utilities | [lab_config.example.yaml](../config/lab_config.example.yaml) · [generate YAML](../../🔴00-installation/docs/00_02_manual_setup.md#configuration) |

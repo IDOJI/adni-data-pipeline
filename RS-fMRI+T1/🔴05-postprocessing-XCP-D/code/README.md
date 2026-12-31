@@ -1,108 +1,36 @@
 # 🟥 Step 5 · Scripts
 
-| Origin<br>🟡 Project | Script | Use | Role |
-|:---:|---|---|---|
-| 🟡 | [04_00_postprocess.py](04_00_postprocess.py) | **Default** · entry point | [Run XCP-D on verified fMRIPrep derivatives.](#script-04-00) |
-| 🟡 | [_04_17_postprocessing.py](xcpd_integrated_qc/_04_17_postprocessing.py) | **Default** | [Verify the preprocessing receipt, schedule XCP-D and publish the completed cohort.](#script-04-17) |
-| 🟡 | [_04_01_seeded_xcpd.py](xcpd_integrated_qc/_04_01_seeded_xcpd.py) | **Default** | [Apply the fixed-seed XCP-D profile.](#script-04-01) |
-| 🟡 | [_04_02_run_xcpd.py](xcpd_integrated_qc/_04_02_run_xcpd.py) | **Default** | [Check run eligibility, run XCP-D and validate its outputs.](#script-04-02) |
-| 🟡 | [_04_03_container_entry.py](xcpd_integrated_qc/_04_03_container_entry.py) | **Default** | [Check the input query inside the container before starting XCP-D.](#script-04-03) |
-| 🟡 | [_04_05_qc_report.py](xcpd_integrated_qc/_04_05_qc_report.py) | **Default** | [Write HTML and JSON reports of each pair’s run-level QC.](#script-04-05) |
-| 🟡 | [_04_06_offload_completed.py](xcpd_integrated_qc/_04_06_offload_completed.py) | As needed · Archiving | [Verify and move completed pairs to external storage.](#script-04-06) |
-| 🟡 | [04_04_slurm_task.py](xcpd_integrated_qc/04_04_slurm_task.py) | As needed · Slurm | [Run one XCP-D task from a Slurm job array.](#script-04-04) |
-| 🟡 | [_04_07_atlas_sources.py](atlas_bold/_04_07_atlas_sources.py) | As needed · Atlas extraction | [Install pinned atlas sources and verify downloaded atlas files.](#script-04-07) |
-| 🟡 | [04_08_atlas_catalog.py](atlas_bold/04_08_atlas_catalog.py) | As needed · Atlas extraction | [Catalog installed atlases and their parcel labels.](#script-04-08) |
-| 🟡 | [_04_09_atlas_inputs.py](atlas_bold/_04_09_atlas_inputs.py) | As needed · Atlas extraction | [Link raw BIDS runs to image IDs and map retained frames to acquisition times.](#script-04-09) |
-| 🟡 | [_04_10_atlas_contracts.py](atlas_bold/_04_10_atlas_contracts.py) | As needed · Atlas extraction | [Read BIDS entities, compare image grids and validate repetition time.](#script-04-10) |
-| 🟡 | [_04_11_extract_atlas_signals.py](atlas_bold/_04_11_extract_atlas_signals.py) | As needed · Atlas extraction | [Extract mean BOLD time series and coverage for each atlas parcel.](#script-04-11) |
-| 🟡 | [04_12_diagnose_coverage.py](atlas_bold/04_12_diagnose_coverage.py) | As needed · Atlas extraction | [Compare parcel coverage with EPI and anatomical tissue masks.](#script-04-12) |
+## 🟩 Default
 
-| Settings and dependencies | Use | Role |
-|---|---|---|
-| [xcpd_linc.seeded.example.json](xcpd_linc.seeded.example.json) | **Default** | Seeded XCP-D profile. |
-| [xcpd_linc.example.json](xcpd_linc.example.json) | As needed | Standalone XCP-D configuration template. |
-| [catalog.json](atlas_bold/catalog.json) · [sources.lock.json](atlas_bold/sources.lock.json) · [templateflow_payloads.json](atlas_bold/templateflow_payloads.json) | As needed | Atlas catalog, source pins and cache checksums. |
+| Script | Description |
+|---|---|
+| [04_00_postprocess.py](04_00_postprocess.py) | Run XCP-D on verified fMRIPrep derivatives. |
 
-<a id="script-04-00"></a>
+## 🟩 Optional XCP-D commands
 
-## 🟩 [04_00_postprocess.py](04_00_postprocess.py)
+| Script | Description |
+|---|---|
+| [04_01_seeded_xcpd.py](optional/xcpd_integrated_qc/04_01_seeded_xcpd.py) | Apply the fixed-seed XCP-D profile. |
+| [04_06_offload_completed.py](optional/xcpd_integrated_qc/04_06_offload_completed.py) | Verify and move completed pairs to external storage. |
 
-Read the Step 4B handoff and run XCP-D on the verified fMRIPrep dataset. Use `--preprocessing-dir` to specify the study’s Step 4B folder and `--dry-run` to inspect the schedule.
+## 🟩 Optional atlas commands
 
-<a id="script-04-17"></a>
+| Script | Description |
+|---|---|
+| [04_07_atlas_sources.py](optional/atlas_bold/04_07_atlas_sources.py) | Install pinned atlas sources and verify their files. |
+| [04_08_atlas_catalog.py](optional/atlas_bold/04_08_atlas_catalog.py) | List installed atlases and parcel labels. |
+| [04_09_atlas_inputs.py](optional/atlas_bold/04_09_atlas_inputs.py) | Link BIDS runs to image IDs and map retained frames to acquisition times. |
+| [04_11_extract_atlas_signals.py](optional/atlas_bold/04_11_extract_atlas_signals.py) | Extract parcel BOLD time series and coverage. |
+| [04_12_diagnose_coverage.py](optional/atlas_bold/04_12_diagnose_coverage.py) | Compare parcel coverage with EPI and anatomical masks. |
 
-## 🟩 [_04_17_postprocessing.py](xcpd_integrated_qc/_04_17_postprocessing.py)
+## 🟩 Configuration
 
-Verify the Step 4B handoff, schedule each pair, record status under shared Step 5 metadata and publish verified successful runs under each participant’s subject folder.
+| File | Description |
+|---|---|
+| [xcpd_linc.seeded.example.json](config/xcpd_linc.seeded.example.json) | Fixed-seed XCP-D profile. |
+| [xcpd_linc.example.json](config/xcpd_linc.example.json) | Standalone XCP-D configuration template. |
+| [catalog.json](atlas_bold/catalog.json) | List atlas spaces, parcels and expected labels. |
+| [sources.lock.json](atlas_bold/sources.lock.json) | Pin the source revision for each atlas library. |
+| [templateflow_payloads.json](atlas_bold/templateflow_payloads.json) | Verify checksums for cached TemplateFlow files. |
 
-<a id="script-04-01"></a>
-
-## 🟩 [_04_01_seeded_xcpd.py](xcpd_integrated_qc/_04_01_seeded_xcpd.py)
-
-Run profile and handoff → Seeded XCP-D execution.
-
-<a id="script-04-02"></a>
-
-## 🟩 [_04_02_run_xcpd.py](xcpd_integrated_qc/_04_02_run_xcpd.py)
-
-Published pairs and profile → Validated runs and QC.
-
-<a id="script-04-03"></a>
-
-## 🟩 [_04_03_container_entry.py](xcpd_integrated_qc/_04_03_container_entry.py)
-
-Filtered run and input contract → XCP-D execution or hold.
-
-<a id="script-04-05"></a>
-
-## 🟩 [_04_05_qc_report.py](xcpd_integrated_qc/_04_05_qc_report.py)
-
-Validated run metrics → Quality report.
-
-<a id="script-04-06"></a>
-
-## 🟩 [_04_06_offload_completed.py](xcpd_integrated_qc/_04_06_offload_completed.py)
-
-Completed pair and destination → Verified archive.
-
-<a id="script-04-04"></a>
-
-## 🟩 [04_04_slurm_task.py](xcpd_integrated_qc/04_04_slurm_task.py)
-
-Array record and profile → One run attempt.
-
-<a id="script-04-07"></a>
-
-## 🟩 [_04_07_atlas_sources.py](atlas_bold/_04_07_atlas_sources.py)
-
-Atlas source pins → Installed atlas references.
-
-<a id="script-04-08"></a>
-
-## 🟩 [04_08_atlas_catalog.py](atlas_bold/04_08_atlas_catalog.py)
-
-Atlas source files → Atlas catalog.
-
-<a id="script-04-09"></a>
-
-## 🟩 [_04_09_atlas_inputs.py](atlas_bold/_04_09_atlas_inputs.py)
-
-BIDS entities and frame masks → Run and frame mapping.
-
-<a id="script-04-10"></a>
-
-## 🟩 [_04_10_atlas_contracts.py](atlas_bold/_04_10_atlas_contracts.py)
-
-Atlas and BOLD headers → Geometry and timing checks.
-
-<a id="script-04-11"></a>
-
-## 🟩 [_04_11_extract_atlas_signals.py](atlas_bold/_04_11_extract_atlas_signals.py)
-
-Aligned BOLD and atlas → ROI time series and coverage.
-
-<a id="script-04-12"></a>
-
-## 🟩 [04_12_diagnose_coverage.py](atlas_bold/04_12_diagnose_coverage.py)
-
-Masks, atlas and BOLD → Coverage diagnostics.
+[Internal files](internal/README.md) · [Guides](../docs/README.md) · [Slurm script](../slurm/04_04_slurm_task.py)
