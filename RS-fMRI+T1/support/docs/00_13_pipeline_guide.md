@@ -27,7 +27,7 @@ Keep the CSV selection diagram and an example DICOM tree in Step 1. Update both 
 ## Guides and scripts
 
 - List each guide once in the Step 0 README under **Set up the environment** or **Installation**. For Steps 1–9, group links by task in `docs/README.md`. Give each option, recovery procedure or method one home. Keep attribution with the material it covers.
-- List each script once in `code/README.md` and link the role to a local heading. In Steps 3, 4B and 5, link filenames directly in two-column tables and list automatic helpers only in `code/internal/README.md`. Use numbered entry points and import underscore-prefixed helpers directly.
+- Group scripts by task in `code/README.md`. Start with **Default**. Under each heading, give one sentence on when to use the tools, then link each filename once in a **Script** and **Description** table. Use **File** and **Description** for configuration. If a stage has a `code/internal/` index, list its helpers there and link to it. Keep attribution with the relevant descriptions.
 - Set `REPO`, `ADNI_WORK_DIR` and `STEP_NAME` in the first Run block. Step 3 takes the two full paths directly. Other steps use `BASE_DIR` to construct them. Pass the study and its chosen output directory to the command. Read prior outputs from verified records. Keep each review or cleanup decision separate. Move retired tools and guides to `legacy/`. Keep private data and settings outside the checkout.
 
 ## Validation

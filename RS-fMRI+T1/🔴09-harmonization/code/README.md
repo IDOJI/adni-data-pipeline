@@ -1,45 +1,37 @@
 # 🟥 Step 9 · Scripts
 
-| Origin<br>🟡 Project | Script | Use | Role |
-|:---:|---|---|---|
-| 🟡 | [07_00_harmonize.py](07_00_harmonize.py) | **Default** · entry point | [Audit scanner groups or fit ComBat from the study folder.](#script-07-00) |
-| 🟡 | [_07_01_harmonize_cohort.py](fc_harmonization/_07_01_harmonize_cohort.py) | **Default** | [Select one eligible scan per participant and write the cohort audit or fitted results.](#script-07-01) |
-| 🟡 | [_07_02_connectome.py](fc_harmonization/_07_02_connectome.py) | **Default** | [Check ROI labels and coverage, then extract the upper triangle of each 4S256 Pearson FC matrix.](#script-07-02) |
-| 🟡 | [_07_03_combat_model.py](fc_harmonization/_07_03_combat_model.py) | **Default** | [Fit cross-sectional ComBat across scanners and summarize the adjustment for each edge.](#script-07-03) |
-
-| Settings and dependencies | Use | Role |
-|---|---|---|
-| [requirements.txt](fc_harmonization/requirements.txt) | **Default** | ComBat dependencies. |
-| [fc_harmonization.example.json](fc_harmonization.example.json) | As needed | Standalone harmonization with a private configuration. |
-
-<a id="script-07-00"></a>
-
-## 🟩 [07_00_harmonize.py](07_00_harmonize.py)
+## 🟩 Default
 
 Start here after Step 8 when you plan to compare connectivity across scanners.
 
-Use `--export-dir` to check the Step 8 export for the selected QC configuration. Read the Step 7 decisions and `Step01_selection/1.clinical-data/scanners.tsv`. Use `audit` to check the design before running `fit`.
+| Script | Description |
+|---|---|
+| [07_00_harmonize.py](07_00_harmonize.py) | Run `audit` to check scanner groups against Step 7 decisions, the Step 8 export and `scanners.tsv`, then review the design before `fit`. |
 
-<a id="script-07-01"></a>
+## 🟩 Cohort and connectivity checks
 
-## 🟩 [_07_01_harmonize_cohort.py](fc_harmonization/_07_01_harmonize_cohort.py)
+Review these checks when the audit excludes a participant or flags an unexpected connectivity matrix.
 
-Review these selection rules when a participant has several eligible visits or is missing from the audit.
+| Script | Description |
+|---|---|
+| [_07_01_harmonize_cohort.py](fc_harmonization/_07_01_harmonize_cohort.py) | Select one eligible scan per participant and record the design, exclusions and model outputs. |
+| [_07_02_connectome.py](fc_harmonization/_07_02_connectome.py) | Verify archived 4S256 Pearson matrices, region labels and coverage before extracting the upper triangle. |
 
-Verified FC and covariates → Fit outputs and audit.
-
-<a id="script-07-02"></a>
-
-## 🟩 [_07_02_connectome.py](fc_harmonization/_07_02_connectome.py)
-
-Check this helper when the audit flags inconsistent region labels or insufficient atlas coverage.
-
-Verify the joint review and original run records for merged cohorts. Read each archived FC matrix and coverage table to extract aligned edges.
-
-<a id="script-07-03"></a>
-
-## 🟩 [_07_03_combat_model.py](fc_harmonization/_07_03_combat_model.py)
+## 🟩 ComBat model
 
 Step 9 uses this module during `fit` after you have reviewed the scanner groups and covariates.
 
-Edges, scanner and covariates → Adjusted edges and diagnostics.
+| Script | Description |
+|---|---|
+| [_07_03_combat_model.py](fc_harmonization/_07_03_combat_model.py) | Fit cross-sectional ComBat and summarize changes in scanner effects and biological associations for each connection. |
+
+## 🟩 Configuration
+
+Consult these files when installing ComBat dependencies or setting up a standalone run.
+
+| File | Description |
+|---|---|
+| [requirements.txt](fc_harmonization/requirements.txt) | List the Python dependencies for ComBat. |
+| [fc_harmonization.example.json](fc_harmonization.example.json) | Provide a template for a private harmonization configuration. |
+
+[Guides](../docs/README.md)

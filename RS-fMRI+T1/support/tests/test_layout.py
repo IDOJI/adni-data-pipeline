@@ -391,51 +391,14 @@ def script_guide(stage):
     return ROOT / stage / 'docs' / name
 
 
-def assert_index_table(index, header, files, *, origins=None, guide=None):
-    selection = index == ROOT / '🔴01-selection/code/README.md'
-    preceding, found, table = index.read_text().partition(header + '\n')
+def assert_index_table(index, header, files):
+    _, found, table = index.read_text().partition(header + '\n')
     assert found, index
-    if origins is not None:
-        stage = index.parent.parent.relative_to(ROOT).as_posix()
-        assert preceding.strip() == f'# 🟥 Step {STEP_LABELS[stage]} · Scripts', index
-        table, _, extra = table.strip().partition('\n\n')
-        if selection:
-            assert 'statmind' not in index.read_text().lower()
-            assert '| Related' not in extra
-        separator, *rows = table.strip().splitlines()
-        assert re.fullmatch(r'\|(?:\s*:?-{3,}:?\s*\|){4}', separator), index
-    else:
-        rows = table.split('\n\n', 1)[0].splitlines()[1:]
-    has_use = '| Use |' in header
-    if has_use:
-        link_column = 2 if origins is not None else 1
-        uses = [row.split('|')[link_column + 1].strip() for row in rows]
-        first = 'entry point' if origins is not None else 'start here'
-        assert uses[0] == f'**Default** · {first}', index
-        assert all(re.fullmatch(r'\*\*Default\*\*(?: · .+)?|As needed · .+', use) for use in uses), index
-        optional = [use.startswith('As needed') for use in uses]
-        assert optional == sorted(optional), index
-        rows.sort(key=lambda row: row.split('|')[link_column].strip().lstrip('[_'))
+    rows = table.split('\n\n', 1)[0].splitlines()[1:]
     assert len(rows) == len(files), index
     for row, target in zip(rows, sorted(files, key=lambda p: p.name.lstrip('_'))):
-        cells = [cell.strip() for cell in row.strip('|').split('|')]
-        if origins is not None:
-            origin = cells.pop(0)
-            if selection:
-                source = re.fullmatch(r'\[(🟡)\]\(https://github\.com/IDOJI/adni-data-pipeline/blob/'
-                                      r'[0-9a-f]{40}/RS-fMRI/[^)]+\.py\)', origin)
-                assert source, (index, origin)
-                origin = source[1]
-            assert origin == origins[target], (index, row)
-        if has_use:
-            cells.pop(1)
-        link, description = cells
+        link, description = [cell.strip() for cell in row.strip('|').split('|')]
         assert link == f'[{target.name}]({target.relative_to(index.parent).as_posix()})' and description, row
-        if guide is not None:
-            anchor = 'script-' + target.name.lstrip('_')[:5].replace('_', '-')
-            destination = f'#{anchor}'
-            assert index.read_text().count(f'<a id="{anchor}"></a>') == 1
-            assert re.fullmatch(r'\[[^\]]+\]\(' + re.escape(destination) + r'\)', description), row
 
 
 def test_reader_guides_have_visible_github_outlines():
@@ -834,9 +797,19 @@ def test_stage_guides_credit_the_pinned_protocol_and_identify_script_origins(scr
     baseline = json.loads((ROOT / 'support/config/protocol_sources.json').read_text())
     upstream = baseline['upstream_repository'].removesuffix('.git') + '/tree/' + baseline['upstream_commit']
     credited = set()
-    for stage, script in STAGES.items():
+    for stage in ALL_STAGES:
         directory = ROOT / stage
         code = directory / 'code'
+        index = code / 'README.md'
+        title, *sections = index.read_text().strip().split('\n\n## 🟩 ')
+        assert title == f'# 🟥 Step {STEP_LABELS[stage]} · Scripts' and sections, stage
+        for section in sections:
+            heading, usage, table = section.split('\n\n', 2)
+            assert heading.strip() and re.fullmatch(r'[^\n]+\.', usage), (index, heading)
+            column = 'File' if heading == 'Configuration' else 'Script'
+            assert table.startswith(f'| {column} | Description |\n'), (index, heading)
+        entry = STAGES.get(stage, '00_00_check_layout.py')
+        assert sections[0].startswith('Default\n') and f'[{entry}]({entry})' in sections[0], index
         tracked = {p for p in tracked_paths(code) if re.match(r'^_?\d\d_\d\d_', p.name)}
         if stage in SPLIT_INDEX_STAGES:
             internal = {p for p in tracked if p.is_relative_to(code / 'internal')}
@@ -856,25 +829,26 @@ def test_stage_guides_credit_the_pinned_protocol_and_identify_script_origins(scr
                     assert folder in links or folder / 'README.md' in links, (code, folder)
             if stage == STEP5:
                 assert links.count(code / 'slurm/04_04_slurm_task.py') == 1
-            if any(script_origins[p] == '🟢' for p in tracked):
-                credited.add(stage)
-                assert upstream in script_guide(stage).read_text(), stage
+        else:
+            assert_simple_script_tables(index, tracked)
+            if stage == '🔴09-harmonization':
+                settings = {code / 'fc_harmonization/requirements.txt', code / 'fc_harmonization.example.json'}
+                assert_simple_script_tables(index, settings, column='File')
+            for row in index.read_text().splitlines():
+                match = re.match(r'^\| \[[^]]+\]\(([^)]+)\) \|', row)
+                if not match or code / match[1] not in tracked:
+                    continue
+                path = code / match[1]
+                assert ('[statMIND]' in row) == (script_origins[path] == '🟢'), path
+                if stage == '🔴01-selection':
+                    assert re.search(r'\[First version\]\(https://github\.com/IDOJI/adni-data-pipeline/blob/'
+                                     r'[0-9a-f]{40}/RS-fMRI/[^)]+\.py\)', row), path
+        if stage not in STAGES:
             continue
-        origin_header = '🟢 statMIND<br>🟡 Project' if any(script_origins[p] == '🟢' for p in tracked) else '🟡 Project'
-        if stage == '🔴01-selection':
-            origin_header = '🟡 First project version'
-        assert_index_table(code / 'README.md', f'| Origin<br>{origin_header} | Script | Use | Role |',
-                           tracked, origins=script_origins, guide=script_guide(stage))
-        if any(script_origins[path] == '🟢' for path in tracked):
-            credited.add(stage)
-            assert upstream in script_guide(stage).read_text(), stage
         guide = script_guide(stage)
-        index = code / 'README.md'
-        sections = re.findall(r'^## 🟩 \[([^]]+)\]\(([^)]+)\)\n\n([^\n]+)', index.read_text(), re.M)
-        assert len(sections) == len(tracked), stage
-        assert {code / path for _, path, _ in sections} == tracked
-        for label, path, text in sections:
-            assert label == Path(path).name and text.strip(), (stage, label)
+        if any(script_origins[p] == '🟢' for p in tracked):
+            credited.add(stage)
+            assert upstream in guide.read_text(), stage
         assert '<!-- scripts -->' not in guide.read_text()
         assert '| Order | Code | Task | Input | Output |' not in guide.read_text()
     assert credited == {'🔴03-bids', '🔴04-preprocessing-fMRIPrep/a-preparation', '🔴04-preprocessing-fMRIPrep/b-preprocessing', '🔴07-quality-control'}
