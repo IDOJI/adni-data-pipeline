@@ -4,11 +4,13 @@ from concurrent.futures import ThreadPoolExecutor
 from importlib import import_module
 import json
 import os
+import re
 from pathlib import Path
 import runpy
 import shutil
 import subprocess
 import sys
+import time
 from threading import Barrier
 from types import SimpleNamespace
 
@@ -346,7 +348,7 @@ def test_step4b_retry_after_memory_wait(bound_session, imaging, monkeypatch, sta
 @pytest.mark.parametrize('outcome', ['published', 'held', 'failed', 'dry-run'])
 def test_step4b_terminal_reports_verified_outcomes(bound_session, imaging, monkeypatch, capsys, outcome):
     pytest.importorskip('rich')
-    folder, receipt, _ = bound_session
+    folder, receipt, plan = bound_session
     study = folder.parent
     (study / 'license.txt').touch()
     batch = imaging.template('local_batch.seeded.example.json')
@@ -359,7 +361,13 @@ def test_step4b_terminal_reports_verified_outcomes(bound_session, imaging, monke
     def dispatch(stage, root, items, allocation, worker, *, progress, **kw):
         assert outcome != 'dry-run'
         progress(0, 1, 0, 0, 1)
+        worker(items[0])
         progress(1, 1, int(outcome != 'held'), int(outcome == 'held'), 0)
+
+    def run_case(plan, *args, notify=None, **kw):
+        for phase in ('intake', 'mriqc', 'fmriprep', 'verify'):
+            notify(phase)
+        return None if outcome == 'held' else 'synthetic'
 
     def verify(root):
         if outcome == 'failed':
@@ -367,12 +375,14 @@ def test_step4b_terminal_reports_verified_outcomes(bound_session, imaging, monke
         return {'pairs': [] if outcome == 'held' else [str(root / 'results')]}
 
     monkeypatch.setattr(imaging, 'run_jobs', dispatch)
+    monkeypatch.setattr(imaging, 'run_case', run_case)
     monkeypatch.setattr(imaging, 'verified_handoff', verify)
     entry = LAB / '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/03_00_preprocess.py'
     flags = ['--dry-run'] if outcome == 'dry-run' else []
     monkeypatch.setattr(sys, 'argv', [str(entry), str(study), '--binding', str(receipt), *flags])
     monkeypatch.setattr(sys.stdout, 'isatty', lambda: True)
     monkeypatch.setenv('TERM', 'xterm-256color')
+    monkeypatch.setenv('COLUMNS', '60')
     if outcome == 'failed':
         with pytest.raises(SystemExit) as exc:
             runpy.run_path(str(entry), run_name='__main__')
@@ -380,8 +390,16 @@ def test_step4b_terminal_reports_verified_outcomes(bound_session, imaging, monke
     else:
         runpy.run_path(str(entry), run_name='__main__')
     text = capsys.readouterr().out
-    assert 'ADNI Pipeline | Step 4B' in text and str(receipt) in text
+    plain = re.sub(r'\x1b\[[0-9;]*m', '', text)
+    compact = re.sub(r'\s+', '', plain)
+    assert 'ADNI Pipeline | Step 4B' in plain and re.sub(r'\s+', '', str(receipt)) in compact
+    assert 'Participant' in plain and plan['ptid'] in plain
+    for label, image in [('BOLD', 'epi'), ('T1w', 't1')]:
+        assert label in plain
+        assert re.sub(r'\s+', '', plan[image]['BIDS_NIFTI_PATH']) in compact
     if outcome == 'published':
+        for phase in ('Waiting for resources', 'Preparing inputs', 'MRIQC', 'fMRIPrep', 'Verifying results'):
+            assert re.sub(r'\s+', '', phase) in compact
         assert text.index('1/1 sessions (100%)') < text.index('case evidence verified') < text.index('Success')
         assert 'Saved to' in text
     else:
@@ -2217,3 +2235,41 @@ def test_step4b_external_participant_folders_without_dataset_description(tmp_pat
     sidecar.write_text('{}')
     with pytest.raises(ValueError, match='JSON differs'):
         list(imaging.participant_inputs(args, destination, {}))
+
+
+def test_preprocessing_worker_reports_live_phases_without_changing_stdout(imaging):
+    script = """import os, sys
+fd = int(sys.argv[-1])
+for phase in ('intake', 'mriqc', 'fmriprep', 'verify'):
+    os.write(fd, (phase + '\\n').encode())
+"""
+    stages = []
+    imaging.run_observed([sys.executable, '-c', script], dict(check=True), stages.append)
+    assert stages == ['intake', 'mriqc', 'fmriprep', 'verify']
+
+
+def test_step4b_live_timer_and_log_are_session_specific(tmp_path, monkeypatch):
+    pytest.importorskip('rich')
+    from support.start import _console
+
+    clock = [10]
+    monkeypatch.setattr(_console, 'time', SimpleNamespace(
+        monotonic=lambda: clock[0], time=lambda: 1, strftime=time.strftime, gmtime=time.gmtime))
+    plans = [dict(ptid='999_S_9999', epi_key=i, epi_image_id=i, t1_image_id='100') for i in ('200', '201')]
+    display = _console.SessionDisplay(plans, {p['epi_key']: tmp_path / p['epi_key'] for p in plans})
+    display.waiting(['memory'])
+    clock[0] += 12
+    assert 'memory' in display.render().plain and '00:00:12' in display.render().plain
+    display.transition('200', 'prepare')
+    clock[0] += 5
+    display.transition('200', 'mriqc')
+    log = tmp_path / '200/attempt_mriqc_sub-999S9999_ses-test/console.log'
+    log.parent.mkdir(parents=True)
+    log.write_text('old message\n|\x1b[33m Processing BOLD\x1b[0m\n')
+    clock[0] += 78
+    output = display.render().plain
+    assert '00:00:05  Preparing inputs' in output and '00:01:18  MRIQC' in output
+    assert '00:01:35  Waiting for resources' in output
+    assert 'Processing BOLD' in output and 'old message' not in output and '\x1b' not in output
+    display.transition('200', 'fmriprep')
+    assert 'Processing BOLD' not in display.render().plain

@@ -1,5 +1,7 @@
 """Render pipeline events in an interactive terminal when Rich is available."""
+import re
 import sys
+import time
 
 from support.pipeline._shared import REPO
 
@@ -135,9 +137,9 @@ class Terminal:
             self.milestone(event, clock)
 
     def summary(self, status, elapsed_seconds, style, *, errors=0):
-        self.console.rule(characters='━')
+        self.console.rule(characters='━', style='#A78BFA' if self.step == '4B' else 'rule.line')
         self.console.print(f' {status}', style=style)
-        self.console.rule(characters='━')
+        self.console.rule(characters='━', style='#A78BFA' if self.step == '4B' else 'rule.line')
         if self.participants is not None:
             self.console.print(f' 📊 Participants  {self.participants:>8,}', style='body')
         self.console.print(f' ⚠️ Warnings      {self.warnings:>8,}', style='running' if self.warnings else 'body')
@@ -145,7 +147,7 @@ class Terminal:
         self.console.print(f' ⏱️ Elapsed       {duration(elapsed_seconds)}', style='body')
         if style == 'success' and self.destination is not None:
             self.console.print(f' 📦 Saved to      {self.destination}', style='body', soft_wrap=True)
-        self.console.rule(characters='━')
+        self.console.rule(characters='━', style='#A78BFA' if self.step == '4B' else 'rule.line')
 
     def finish(self, elapsed_seconds):
         self.summary(f'✅ Success · {self.operation} completed', elapsed_seconds, 'success')
@@ -201,15 +203,133 @@ class PreprocessingTerminal(ProcessingTerminal):
     step = '4B'
     title = 'MRIQC and fMRIPrep'
     operation = 'Preprocessing'
-    phases = {'process': ('Running intake, MRIQC and fMRIPrep', 'sessions')}
+    phases = {'process': ('Preprocessing', 'sessions')}
     empty_status = '⚠️ All sessions held by intake'
+    live = None
+
+    def banner(self, event):
+        self.destination = event['destination']
+        self.console.rule(characters='━')
+        self.console.print(' 🧠 ADNI Pipeline | Step 4B · MRIQC and fMRIPrep', style='heading')
+        self.console.rule(characters='━')
+        self.console.print(f" Participant  {event['participant']}", style='bold #FBBF24')
+        for label, path in [('Workspace', event['study']), ('BIDS input', event['original']),
+                            ('Work folder', event['work_folder']), ('Results', self.destination)]:
+            self.console.print(f' {label:<12} {path}', style='body')
+        for pair in event['scans']:
+            self.console.rule(pair['label'], style='#A78BFA', align='left')
+            for role in ('BOLD', 'T1w'):
+                self.console.print(f" {role:<12} {pair[role]}", style='body')
+        self.console.print(f" Input record  {event['binding']}", style='stamp', soft_wrap=True)
+        self.console.rule(style='#64748B')
+
+    def begin_sessions(self, plans, logs):
+        from rich.live import Live
+
+        self.sessions = SessionDisplay(plans, logs)
+        self.live = Live(console=self.console, get_renderable=self.sessions.render, refresh_per_second=2)
+        self.live.start(refresh=True)
+        return self.sessions
 
     def show_progress(self, event, clock):
-        event['details'] = f"Active {event['active']} · Published {event['published']} · Held {event['held']}"
-        super().show_progress(event, clock)
+        self.sessions.counts = (event['completed'], event['published'], event['held'])
+        self.live.refresh()
 
-    def phase_completed(self, event, clock):
-        self.log(clock, 'Checking published results and intake decisions', 'running')
+    def stop_progress(self):
+        if self.live is not None:
+            self.live.stop()
+            self.live = None
+
+
+class SessionDisplay:
+    """The scheduler and worker threads report transitions. Rich owns the clock."""
+    labels = {
+        'wait': 'Waiting for resources', 'prepare': 'Preparing inputs', 'intake': 'Checking intake',
+        'mriqc': 'MRIQC · image quality assessment', 'mriqc_check': 'MRIQC · checking outputs',
+        'fmriprep': 'fMRIPrep · preprocessing', 'fmriprep_check': 'fMRIPrep · checking outputs',
+        'verify': 'Verifying results', 'published': 'Published', 'held': 'Held by intake', 'failed': 'Failed',
+    }
+
+    def __init__(self, plans, logs):
+        from threading import Lock
+        self.lock = Lock()
+        self.logs = logs
+        self.started = time.monotonic()
+        self.counts = (0, 0, 0)
+        self.wait_reason = 'Checking capacity'
+        self.final_check = None
+        self.launched = {}
+        self.history = {plan['epi_key']: [('wait', self.started)] for plan in plans}
+        self.names = {p['epi_key']: f"{p['ptid']} · BOLD I{p['epi_image_id']} · T1w I{p['t1_image_id']}"
+                      for p in plans}
+
+    def transition(self, key, stage):
+        with self.lock:
+            history = self.history[key]
+            if history[-1][0] != stage:
+                history.append((stage, time.monotonic()))
+                if stage in ('mriqc', 'fmriprep'):
+                    self.launched[key, stage] = time.time()
+
+    def waiting(self, reasons):
+        self.wait_reason = ', '.join(reasons) or 'Checking capacity'
+
+    def tool_detail(self, key, stage):
+        """Read only the tail of the current attempt. Ignore missing or rotated logs."""
+        try:
+            folder = self.logs[key]
+            latest = max(folder.glob(f'*_{stage}_sub-*_ses-*/console.log'),
+                         key=lambda path: path.stat().st_mtime, default=None)
+            if latest is None or latest.resolve() != latest or not latest.is_file():
+                return ''
+            stat = latest.stat()
+            if stat.st_mtime < self.launched[key, stage] - 1:
+                return ''
+            with latest.open('rb') as stream:
+                stream.seek(max(0, stat.st_size - 4096))
+                tail = stream.read(4096).decode(errors='replace')
+            line = re.sub(r'\x1b\[[0-9;]*m', '', tail.strip().splitlines()[-1])
+            message = ''.join(c for c in line.split('|')[-1] if c.isprintable()).strip()
+            stamp = time.strftime('%H:%M:%S', time.gmtime(stat.st_mtime))
+            return f'Last log {stamp} UTC · {message[:100]}' if message else ''
+        except (OSError, RuntimeError, IndexError):
+            return ''
+
+    def render(self):
+        from rich.text import Text
+        with self.lock:
+            rows = [(key, list(history)) for key, history in self.history.items()]
+            now = time.monotonic()
+        done, published, held = self.counts
+        total = len(rows)
+        output = Text()
+        output.append(f' {done}/{total} sessions ({100 * done // total}%)', style='bold #A78BFA')
+        output.append(f'   Published {published} · Held {held}   Total {duration(int(now - self.started))}', style='body')
+        # Keep active sessions above queued and completed ones on narrow terminals.
+        order = {'wait': 1, 'held': 2, 'failed': 0, 'published': 3}
+        rows.sort(key=lambda item: order.get(item[1][-1][0], 0))
+        waiting = sum(history[-1][0] == 'wait' for _, history in rows)
+        if waiting:
+            output.append(f'\n Waiting for resources · {waiting} · {self.wait_reason}', style='running')
+        if self.final_check is not None:
+            elapsed = duration(int(now - self.final_check))
+            output.append(f'\n   › {elapsed}  Verifying results · participant handoff', style='running')
+        for key, history in rows:
+            output.append('\n ' + self.names[key], style='bold #C4B5FD')
+            for index, (stage, start) in enumerate(history):
+                current = index == len(history) - 1
+                terminal = stage in ('published', 'held', 'failed')
+                label = self.labels[stage]
+                end = now if current else history[index + 1][1]
+                elapsed = duration(int(end - start)) if not terminal else ''
+                marker = '›' if current else '·'
+                style = {'published': 'success', 'failed': 'failure'}.get(stage, 'running') if current else 'stamp'
+                output.append(f'\n   {marker} {elapsed}  {label}', style=style)
+                if current and stage in ('mriqc', 'fmriprep'):
+                    detail = self.tool_detail(key, stage)
+                    if detail:
+                        output.append('\n     ' + detail, style='stamp')
+        return output
 
 
 class PostprocessingTerminal(ProcessingTerminal):
