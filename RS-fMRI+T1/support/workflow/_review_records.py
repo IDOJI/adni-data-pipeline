@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from support.pipeline._clinical_identity import ptid_from_sub
-from support.pipeline._participant_metadata import read_subject, selection_digest
+from support.pipeline._participant_metadata import read_subject, selection_digest, subject_path
 from support.pipeline._scan_contract import participant
 
 
@@ -13,13 +13,13 @@ def write_records(folder, step, action, records, *, replace=False):
     """Publish one record per PTID with no dependency on another person's JSON."""
     for ptid, value in sorted(records.items()):
         directory = Path(folder) / participant(ptid)
-        path = directory / 'subject.json'
+        path = subject_path(directory, step, action)
         if directory.resolve() != directory or path.is_symlink():
             raise ValueError(f'Redirected participant output: {path}')
         directory.mkdir(mode=0o700, parents=True, exist_ok=True)
         record = dict(version=1, subject=ptid, step=step, actions={})
         if path.exists():
-            existing = read_subject(directory, step, ptid)
+            existing = read_subject(directory, step, ptid, action=action)
             if not isinstance(existing.get('actions'), dict) or existing != dict(record, actions=existing['actions']):
                 raise ValueError(f'Invalid participant record: {path}')
             record = existing

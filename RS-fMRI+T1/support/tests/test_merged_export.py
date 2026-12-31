@@ -126,7 +126,8 @@ def test_merged_export_is_limited_to_eligible_runs(tmp_path, workspace):
             assert not (study / '03-imaging').exists()
             for label in ('Preprocessed scans', 'Denoised scans'):
                 assert [path.name for path in (study / label).iterdir()] == ['999_S_9999']
-                record = '999_S_9999_preprocessing.json' if label == 'Preprocessed scans' else 'subject.json'
+                task = 'preprocessing' if label == 'Preprocessed scans' else 'postprocessing'
+                record = f'999_S_9999_{task}.json'
                 assert (study / label / '999_S_9999' / record).is_file()
         sets.append(target)
         study.rename(study.with_name('offline'))
@@ -173,12 +174,18 @@ def test_merged_export_is_limited_to_eligible_runs(tmp_path, workspace):
     assert 'EPII200T1I100' in fc.parts and sha(fc) == hashes['200']
     assert {p.name for p in (out / 'analysis').glob('*/tsv/*/*') if p.is_dir()} == {'EPII200T1I100'}
     assert 'already_exported' in export(dest).stdout
-    for directory, step in [(cohort / 'archive-records', 'Step06'), (step_path(dest, 'Step07'), 'Step07'),
-                            (out, 'Step08')]:
-        record = json.loads((directory / '999_S_9999/subject.json').read_text())
+    for directory, step, task in [(cohort / 'archive-records', 'Step06', 'merge'),
+                                  (step_path(dest, 'Step07'), 'Step07', 'quality_control'),
+                                  (out, 'Step08', 'export')]:
+        path = directory / '999_S_9999' / f'999_S_9999_{task}.json'
+        assert list(path.parent.glob('*.json')) == [path]
+        record = json.loads(path.read_text())
         assert record['subject'] == '999_S_9999' and record['step'] == step
     assert not (dest / 'shared-metadata').exists() and not (cohort / 'shared-metadata').exists()
+    # A later export can add a format to an existing participant record.
+    old = path.rename(path.with_name('subject.json'))
     verify_bids_subset(dest, cohort / 'bids')
+    assert not path.exists() and 'bids' in json.loads(old.read_text())['actions']
     dx = (cohort / 'archived-clinical' if workspace else study_folders(dest).tables) / 'DXSUM.csv'
     dx.write_text(dx.read_text() + '\n')
     assert export(dest).returncode != 0 and sha(fc) == hashes['200']
@@ -274,6 +281,36 @@ def test_documented_skips_do_not_hide_reviewable_participants(tmp_path):
     assert set(json.loads((merged / 'bids/adni_verification.json').read_text())['sources']) == {'200', '205'}
 
 
+def test_legacy_processing_records_in_zip(tmp_path):
+    from support.workflow._archive_files import encoded
+    from hashlib import sha256
+
+    study, _ = make_batch(tmp_path, '200', separate=True)
+    target = tmp_path / 'backups'
+    archive('pack', study, '--output', target)
+    path = target / '999_S_9999.zip'
+    with ZipFile(path) as bundle:
+        files = {name: bundle.read(name) for name in bundle.namelist()}
+    data = json.loads(files.pop('manifest.json'))
+    for step, task in [('Step04B', 'preprocessing'), ('Step05', 'postprocessing')]:
+        current = f'evidence/{step}/999_S_9999_{task}.json'
+        old = f'evidence/{step}/subject.json'
+        entry = data['files'].pop(current)
+        assert entry['member'] == current
+        data['files'][old] = dict(entry, member=old)
+        files[old] = files.pop(current)
+    with ZipFile(path, 'w') as bundle:
+        for name, raw in files.items():
+            bundle.writestr(name, raw)
+        manifest = encoded(data)
+        bundle.writestr('manifest.json', manifest)
+        bundle.comment = sha256(manifest).hexdigest().encode()
+    archive('verify', path)
+    merged = tmp_path / 'legacy-merge'
+    archive('merge', path, '--output', merged)
+    assert (merged / 'archive-records/999_S_9999/999_S_9999_merge.json').is_file()
+
+
 def test_zip_rejects_a_rewritten_processing_profile_or_completion_record(tmp_path):
     from hashlib import sha256
     from support.workflow._archive_files import encoded
@@ -285,7 +322,10 @@ def test_zip_rejects_a_rewritten_processing_profile_or_completion_record(tmp_pat
     with ZipFile(path) as bundle:
         payload = {name: bundle.read(name) for name in bundle.namelist()}
     original = payload.pop('manifest.json')
-    for fault in ('policy', 'receipt', 'missing', 'participant'):
+    assert 'evidence/Step04B/999_S_9999_preprocessing.json' in payload
+    assert 'evidence/Step05/999_S_9999_postprocessing.json' in payload
+    assert not any(name.endswith('/subject.json') for name in payload)
+    for fault in ('policy', 'receipt', 'missing', 'participant', 'wrong_filename', 'conflict'):
         data = json.loads(original)
         files = data['files']
         body = dict(payload)
@@ -297,8 +337,15 @@ def test_zip_rejects_a_rewritten_processing_profile_or_completion_record(tmp_pat
             key, = [name for name in files if name.endswith('/output_manifest.json')]
             member = files.pop(key)['member']
             del body[member]
+        elif fault in ('wrong_filename', 'conflict'):
+            name = 'evidence/Step05/999_S_9999_postprocessing.json'
+            other = 'evidence/Step05/' + ('999_S_9998_postprocessing.json' if fault == 'wrong_filename'
+                                          else 'subject.json')
+            files[other] = dict(files[name])
+            if fault == 'wrong_filename':
+                del files[name]
         else:
-            entry = files['evidence/Step05/subject.json']
+            entry = files['evidence/Step05/999_S_9999_postprocessing.json']
             record = json.loads(body[entry['member']])
             record['subject'] = '999_S_9998'
             raw = encoded(record)

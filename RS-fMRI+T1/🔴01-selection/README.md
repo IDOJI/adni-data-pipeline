@@ -37,7 +37,7 @@ STEP_NAME="Step01_selection"
 
 [Check both Image IDs and dates](docs/01_00_select_scans.md) in `Step01_selection/2.selected-data/bids_session_mapping.tsv`. Review held pairs, including ADNI4, in `Step01_selection/2.selected-data/05.pairing-review.csv`.
 
-Each participant’s `2.selected-data/<PTID>/subject.json` contains only their scans, decisions, selected pairs and QC evidence.
+Each participant’s `2.selected-data/<PTID>/<PTID>_selection.json` contains only their scans, decisions, selected pairs and QC evidence.
 
 ```text
 $ADNI_WORK_DIR/Step01_selection/
@@ -48,7 +48,7 @@ $ADNI_WORK_DIR/Step01_selection/
 │   ├── MAYO_ADNI3.csv
 │   └── NFQ.csv
 ├── 2.selected-data/
-│   ├── 999_S_0001/subject.json
+│   ├── 999_S_0001/999_S_0001_selection.json
 │   ├── source-qc/
 │   ├── bids_session_mapping.tsv
 │   ├── 05.pairing-review.csv

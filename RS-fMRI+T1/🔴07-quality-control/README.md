@@ -84,7 +84,7 @@ $ADNI_WORK_DIR/
     │   ├── visual_review.tsv
     │   ├── review-preview.tsv
     │   └── finalizations/<id>/final_qc_master.tsv
-    ├── <PTID>/subject.json               # Participant review evidence
+    ├── <PTID>/<PTID>_quality_control.json    # Participant review evidence
     ├── finalization.json
     ├── clinical/
     └── inclusion/inclusion_audit.tsv

@@ -211,6 +211,13 @@ def test_direct_clinical_uses_step4b_participant_evidence(tmp_path):
     assert row['MRI_AGE_YEARS'] == '70.0' and row['SOURCE_QC_STATUS'] == 'pass'
     assert row['INCLUSION_STATUS'] == 'eligible'
     cli(*args)
+    target = step_path(study, 'Step07') / '999_S_9999'
+    record = target / '999_S_9999_quality_control.json'
+    assert list(target.glob('*.json')) == [record]
+    legacy = record.rename(target / 'subject.json')
+    saved = legacy.read_bytes()
+    cli(*args)
+    assert legacy.read_bytes() == saved and not record.exists()
     (study / STEP3_DIR / 'sub-999S9999/sub-999S9999_mapping.json').write_text('{}')
     assert 'changed' in cli(*args, success=False).stderr.lower()
 

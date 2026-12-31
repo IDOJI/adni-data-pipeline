@@ -16,6 +16,8 @@ Keep raw inputs and downloaded scans in Step 1. To repeat selection, remove only
 
 The trees follow the synthetic participant `999_S_9999`. EPI I901234 was acquired on 2020-01-01 and T1 I902345 on 2020-01-04. Their mapping row has `interval_days=3`.
 
+For new outputs, each participant record uses the PTID and the task name. When resuming an older run, keep its existing `subject.json`. Step 3 stores its record in `sub-<id>_mapping.json`. Keep both files together for earlier two-file Step 3 outputs.
+
 <a id="stage-01"></a>
 
 ## 🟩 Step 1 · Select the Image IDs to download
@@ -33,7 +35,7 @@ $ADNI_WORK_DIR/Step01_selection/
 │   ├── 07.run-manifest.json
 │   ├── bids_session_mapping.tsv
 │   ├── source-qc/
-│   └── 999_S_9999/subject.json
+│   └── 999_S_9999/999_S_9999_selection.json
 └── 3.downloaded-dcm/
 ```
 
@@ -66,7 +68,7 @@ Steps 2, 3 and 4B create `<STEP_NAME>_❌fail/failed_scans.xlsx` beside their ou
 ```text
 $ADNI_WORK_DIR/Step02_dicom-to-nifti/
 ├── 999_S_9999/
-│   ├── subject.json
+│   ├── 999_S_9999_conversion.json
 │   ├── EPI/
 │   │   ├── 999_S_9999_EPI_2020-01-01_I901234.nii.gz
 │   │   └── 999_S_9999_EPI_2020-01-01_I901234.json
@@ -143,13 +145,13 @@ $ADNI_WORK_DIR/
 
 ## 🟩 Step 5 · Denoise eligible runs with XCP-D
 
-Step 5 verifies the Step 4B publication and selects the BOLD sessions in the handoff. Check each run’s status in `subject.json`. Only successful runs publish XCP-D derivatives.
+Step 5 verifies the Step 4B publication and selects the BOLD sessions in the handoff. Check each run’s status in `<PTID>_postprocessing.json`. Only successful runs publish XCP-D derivatives.
 
 ```text
 $ADNI_WORK_DIR/
 └── Step05_postprocessing-XCP-D/
     └── 999_S_9999/
-        ├── subject.json
+        ├── 999_S_9999_postprocessing.json
         ├── .execution/Step05/            # XCP-D attempts, work and QC evidence
         └── sessions/EPII901234T1I902345/
             ├── archive_ready.json
@@ -175,7 +177,7 @@ $ADNI_WORK_DIR/
         ├── bids/sub-<id>/sub-<id>_mapping.json
         ├── processing_master.xlsx
         ├── archive-merge.json
-        ├── archive-records/999_S_9999/subject.json
+        ├── archive-records/999_S_9999/999_S_9999_merge.json
         ├── archive-records/999_S_9999/source-0001/
         ├── archived-clinical/            # When provided by every ZIP
         ├── 03-imaging/images/I901234.json
@@ -190,7 +192,7 @@ Run [Step 7](../../🔴07-quality-control/README.md) in order. Check the cohort 
 
 ```text
 $ADNI_WORK_DIR/Step07_quality-control/
-├── 999_S_9999/subject.json
+├── 999_S_9999/999_S_9999_quality_control.json
 ├── cross-date-pairs.tsv                 # Only if EPI and T1w dates differ
 ├── cohort-iqms/all_IQMs_with_QC_flags_clean.tsv
 ├── postprocessing/<config-id>/
@@ -206,7 +208,7 @@ $ADNI_WORK_DIR/Step07_quality-control/
 
 ## 🟩 Step 8 · Export eligible scans and analysis results
 
-[Step 8](../../🔴08-export/README.md) exports only runs with `final_qc_status=include` and `INCLUSION_STATUS=eligible`. Each participant’s export record is in `Step08_export/<PTID>/subject.json`. By default, follow the scan index to the labelled Pearson connectivity matrix for each atlas. [`--format bids`](../../🔴08-export/docs/05_01_load_analysis_outputs.md#eligible-bids-images) copies only eligible Step 3 image pairs to `Step08_export/analysis/<config-id>/bids/`.
+[Step 8](../../🔴08-export/README.md) exports only runs with `final_qc_status=include` and `INCLUSION_STATUS=eligible`. Each participant’s export record is in `Step08_export/<PTID>/<PTID>_export.json`. By default, follow the scan index to the labelled Pearson connectivity matrix for each atlas. [`--format bids`](../../🔴08-export/docs/05_01_load_analysis_outputs.md#eligible-bids-images) copies only eligible Step 3 image pairs to `Step08_export/analysis/<config-id>/bids/`.
 
 ```text
 $ADNI_WORK_DIR/Step08_export/analysis/<config-id>/tsv/999_S_9999/EPII901234T1I902345/
@@ -227,11 +229,11 @@ $ADNI_WORK_DIR/
 ├── Step01_selection/1.clinical-data/scanners.tsv  # Reviewed scanner labels
 └── Step09_harmonization/
     ├── audit/
-    │   ├── 999_S_9999/subject.json
+    │   ├── 999_S_9999/999_S_9999_harmonization_audit.json
     │   ├── decisions.tsv
     │   └── batch_design.tsv
     └── fit/
-        ├── 999_S_9999/subject.json
+        ├── 999_S_9999/999_S_9999_harmonization_fit.json
         └── fc.npz
 ```
 

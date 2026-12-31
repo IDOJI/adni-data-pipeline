@@ -139,7 +139,8 @@ class Cohort:
         # Verify the same JSON identities in verify mode without extracting scan payloads.
         json_names = [name for name in names if name in (
                           PARTICIPANT_BATCH, SHARED_BATCH, DESCRIPTION, VERIFICATION_RECORD,
-                          'evidence/Step03/subject.json', 'evidence/Step04B/subject.json', 'evidence/Step05/subject.json')
+                          'evidence/Step03/subject.json')
+                      or (name.startswith(('evidence/Step04B/', 'evidence/Step05/')) and name.endswith('.json'))
                       or (data['format'] in SUBJECT_FORMATS and name.startswith('03-imaging/results/')
                           and '/s10/' in name
                           and name.endswith(('/archive_ready.json', '/configuration.json', '/output_manifest.json')))

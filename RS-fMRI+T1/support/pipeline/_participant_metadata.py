@@ -13,17 +13,53 @@ HASHES = ('NiftiSHA256', 'OriginalJSONSHA256', 'BIDSJSONSHA256')
 SOURCE_FIELDS = ('Step2Root', 'SelectionReceipt', 'SelectionSHA256')
 MAPPING_IGNORE = 'sub-*/sub-*_mapping.json\n'
 SUBJECT = 'subject.json'
+RECORD_TASKS = {
+    'Step01': 'selection',
+    'Step02': 'conversion',
+    'Step04A': 'preparation',
+    'Step04B': 'preprocessing',
+    'Step05': 'postprocessing',
+    'Step06': 'merge',
+    'Step07': 'quality_control',
+    'Step08': 'export',
+    'Step09': 'harmonization',
+}
 MAPPING_FIELDS = ('SubjectID', 'BIDSSubjectID', 'Sessions')
 STEP3_FIELDS = ('mapping_version', 'selection', 'dataset_description', 'record_sha256')
 
 
-def subject_path(folder, step):
-    """Use PTID filenames for new Step 4 records and keep existing paths on resume."""
+def compatible_binding_readers(proof, current):
+    """Allow only the reviewed Step 2 filename change for pre-rename Step 4A receipts."""
+    # The earlier readers checked the same scan identities and file hashes.
+    # Both reader pairs are pinned so subsequent changes still require review.
+    previous = ('cd849768c8d849cefa30cac91b45f69910e503e61ce5375143d6fa95adb5e478',
+                'dcae86a5bb00746ae72181878fa566cb91640d54e263642022f01cb860d456ca')
+    renamed = ('32649f5456787ac1a6f2dcae14adb1c6f55b90af8f92de2325c20018ed01ec47',
+               '90805cd3b8a676b11195bc7ab2c35c6f015ed42650187802b49c7e1bf96476a2')
+    keys = ('code', 'scan_contract_code')
+    return (tuple(proof[k]['sha256'] for k in keys) == previous
+            and tuple(current[k]['sha256'] for k in keys) == renamed
+            and proof['scanner_code']['sha256'] == current['scanner_code']['sha256'])
+
+
+def subject_filename(ptid, step, action=None):
+    """Name the record by participant and task, including the two distinct Step 9 runs."""
+    if not PARTICIPANT.fullmatch(ptid):
+        raise ValueError(f'Invalid participant ID: {ptid}')
+    task = RECORD_TASKS[step]
+    if step == 'Step09':
+        if action not in ('audit', 'fit'):
+            raise ValueError('Step 9 requires an audit or fit action.')
+        task = f'{task}_{action}'
+    return f'{ptid}_{task}.json'
+
+
+def subject_path(folder, step, action=None):
+    """Keep the original name on resume and reject ambiguous or redirected records."""
     legacy = folder / SUBJECT
-    suffix = {'Step04A': 'preparation', 'Step04B': 'preprocessing'}.get(step)
-    if not suffix:
+    if step == 'Step03':
         return legacy
-    current = folder / f'{folder.name}_{suffix}.json'
+    current = folder / subject_filename(folder.name, step, action)
     if legacy.is_symlink() or current.is_symlink():
         raise ValueError(f'Redirected participant record in {folder}.')
     if legacy.exists():
@@ -46,8 +82,8 @@ def write_subject(folder, step, subject, **data):
     settings(path, dict(value, record_sha256=selection_digest(value)))
 
 
-def read_subject(folder, step, subject):
-    path = subject_path(folder, step)
+def read_subject(folder, step, subject, *, action=None):
+    path = subject_path(folder, step, action)
     if path.resolve() != path:
         raise ValueError(f'Redirected participant record: {path}')
     data = read_json(path)
@@ -97,7 +133,7 @@ def publish_selection(folder, receipt, proof):
 def selection_from_stage(receipt, ptid, selection_hash):
     """Use the participant's selection when a current Step 1 record is available."""
     path = Path(receipt).parent / ptid
-    if not (path / SUBJECT).exists() and not (path / SUBJECT).is_symlink():
+    if not subject_path(path, 'Step01').exists():
         return None
     entry = read_subject(path, 'Step01', ptid)
     if entry['selection_sha256'] != selection_hash:

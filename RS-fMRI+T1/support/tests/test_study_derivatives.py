@@ -336,7 +336,8 @@ def test_participant_publication_keeps_visits_and_holds_separate(subject_outputs
         records[step] = {}
         for ptid, digest in subjects.items():
             target = root / ptid
-            manifest = target / (f'{ptid}_preprocessing.json' if step == 'Step04B' else 'subject.json')
+            suffix = 'preprocessing' if step == 'Step04B' else 'postprocessing'
+            manifest = target / f'{ptid}_{suffix}.json'
             assert list(target.glob('*.json')) == [manifest]
             record = p.load(manifest)
             assert sha(manifest) == digest and record['step'] == step and record['subject'] == ptid
@@ -380,7 +381,7 @@ def test_participant_output_rejects_crossed_subjects_and_sessions(participant_st
         wrong = dict(rows[0], **{field: value})
         with pytest.raises(ValueError, match='XCP-D participant or session mismatch'):
             _subject_outputs.postprocessing(post, app, [(pair, [wrong])], persist=True)
-    assert not list(public_output(post).rglob('subject.json'))
+    assert not list(public_output(post).rglob('*.json'))
 
 
 @pytest.mark.parametrize('step', ['Step04B', 'Step05'])
@@ -431,11 +432,12 @@ def test_participant_publication_rejects_changed_inventory(subject_outputs, step
             publish(persist=persist)
 
 
-def test_step4b_reuses_legacy_participant_records(subject_outputs):
-    folder, publish = subject_outputs['Step04B']
+@pytest.mark.parametrize('step, task', [('Step04B', 'preprocessing'), ('Step05', 'postprocessing')])
+def test_processing_reuses_legacy_participant_records(subject_outputs, step, task):
+    folder, publish = subject_outputs[step]
     publish(persist=True)
     target = public_output(folder) / '999_S_9999'
-    current = target / '999_S_9999_preprocessing.json'
+    current = target / f'999_S_9999_{task}.json'
     legacy = current.rename(target / 'subject.json')
     original = legacy.read_bytes()
     publish(persist=True)

@@ -9,7 +9,7 @@ import re
 from support.workflow._archive_batch import add_profiles, load_mapping, record_versions
 from support.workflow._archive_files import Bundle, PTID, SHARED, SUBJECT_FORMAT, checked, destination, digest, require
 from support.pipeline._shared import archiving_step3, read, write
-from support.pipeline._participant_metadata import VERIFICATION, mapping_path, read_participant, step3_subject, subject_path
+from support.pipeline._participant_metadata import VERIFICATION, mapping_path, read_participant, step3_subject, subject_filename, subject_path
 from support.pipeline import _scan_contract as _selection_identity
 from support.start._step_paths import (derivative_root, postprocessing_pair, processing_path, processing_subject,
                                        processing_subjects, public_output, step_path, study_folders)
@@ -419,7 +419,7 @@ def add_public_records(folder, people, *, selected=False):
         if selected and subject not in people:
             continue
         require(subject in people, f'Unknown participant in {public}: {subject}')
-        name = f'evidence/{folder.name}/subject.json'
+        name = f'evidence/{folder.name}/{subject_filename(subject, folder.name)}'
         bundle = people[subject]
         record = subject_path(public / subject, folder.name)
         bundle.add(name, record)

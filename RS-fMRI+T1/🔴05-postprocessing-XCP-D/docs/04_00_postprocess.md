@@ -47,7 +47,7 @@ $ADNI_WORK_DIR/
 │           └── fmriprep/
 └── Step05_postprocessing-XCP-D/
     └── <PTID>/
-        ├── subject.json
+        ├── <PTID>_postprocessing.json
         ├── .execution/Step05/work/xcp_d/
         └── sessions/<pair>/
             ├── pre_qc.json

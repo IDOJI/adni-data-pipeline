@@ -320,9 +320,12 @@ def verified_plans(receipt, keys=None):
         # The Step 4A scripts never run during consumption. Match the installed
         # readers by filename and digest even if the checkout has been moved.
         current = validation_sources()
-        valid = all(Path(proof[k]['path']).name == Path(current[k]['path']).name
-                    and proof[k]['sha256'] == current[k]['sha256']
-                    for k in ('code', 'scanner_code', 'scan_contract_code'))
+        keys_to_check = ('code', 'scanner_code', 'scan_contract_code')
+        valid = all(Path(proof[k]['path']).name == Path(current[k]['path']).name for k in keys_to_check)
+        if valid and any(proof[k]['sha256'] != current[k]['sha256'] for k in keys_to_check):
+            from support.pipeline._participant_metadata import compatible_binding_readers
+
+            valid = compatible_binding_readers(proof, current)
     else:
         validators = ('code', 'legacy_code', 'scanner_code') if paired else ('code', 'scanner_code')
         valid = all(resident(proof[k]['path']) and sha(proof[k]['path']) == proof[k]['sha256'] for k in validators)

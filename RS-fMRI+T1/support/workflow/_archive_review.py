@@ -8,6 +8,7 @@ import re
 from support.start._step_paths import merge_receipt
 from support.workflow._archive_files import checked, digest, encoded, require
 from support.pipeline._shared import read
+from support.pipeline._participant_metadata import SUBJECT, subject_filename
 
 
 def capture(folder, people, shared, datasets, prepared):
@@ -114,14 +115,27 @@ def portable_policy(cfg):
     return policy
 
 
+def processing_record(data, metadata, step):
+    """Read exactly one PTID-specific or historical record from a participant ZIP."""
+    prefix = f'evidence/{step}/'
+    names = [name for name in data['files'] if name.startswith(prefix)]
+    if not names:
+        return None
+    current = prefix + subject_filename(data['subject'], step)
+    require(len(names) == 1 and names[0] in (current, prefix + SUBJECT),
+            f'Unexpected or conflicting {step} participant records.')
+    record = metadata[names[0]]
+    require(record['version'] == 1 and record['step'] == step and record['subject'] == data['subject'],
+            f'Invalid {step} participant record.')
+    return record
+
+
 def held_participant(data, metadata):
     """Preserve documented holds without interpreting missing results as completed work."""
-    pre = metadata.get('evidence/Step04B/subject.json')
-    if not pre:
+    pre = processing_record(data, metadata, 'Step04B')
+    if pre is None:
         return False
     subject = data['subject']
-    require(pre['version'] == 1 and pre['subject'] == subject and pre['step'] == 'Step04B',
-            'Invalid Step 4B participant record.')
     mapping = {r['bids_session_id'][4:]: (r['epi_image_id'][1:], r['t1_image_id'][1:]) for r in data['pairs']}
     decisions = {}
     for row in pre['sessions']:
@@ -146,7 +160,7 @@ def held_participant(data, metadata):
                 'Step 4B participant sessions differ from the review.')
     if not decisions or not all(status in ('skipped', 'held') for status in decisions.values()):
         return False
-    require(not data['review'] and 'evidence/Step05/subject.json' not in data['files']
+    require(not data['review'] and processing_record(data, metadata, 'Step05') is None
             and not any(name.startswith('03-imaging/results/') for name in data['files']),
             'Held participant has unexpected imaging results.')
     return decisions.keys() == mapping.keys()
@@ -157,9 +171,10 @@ def participant_policy(data, metadata):
     from support.pipeline._xcpd_contract import digest as config_digest, run_key
     from support.pipeline._xcpd_review import validate_qc_policy
 
+    post = processing_record(data, metadata, 'Step05')
     policy = data['processing']['ProcessingSettings']['XCPD']
     if not policy:
-        require(not data['review'], 'Missing processing policy for reviewed sessions.')
+        require(not data['review'] and post is None, 'Missing processing policy for reviewed sessions.')
         return None
     validate_qc_policy(policy)
     files = data['files']
@@ -196,11 +211,8 @@ def participant_policy(data, metadata):
             require(cid == config['_config_id'] == config['run_id'] + '-' + config_digest(base)[:12]
                     and portable_policy(config) == policy, 'Archived XCP-D processing policy conflict.')
         else:
-            require('evidence/Step05/subject.json' not in files, 'Missing XCP-D configuration.')
-    post = metadata.get('evidence/Step05/subject.json')
+            require(post is None, 'Missing XCP-D configuration.')
     if post is not None:
-        require(post['version'] == 1 and post['step'] == 'Step05' and post['subject'] == subject,
-                'Invalid Step 5 participant record.')
         recorded = [(row['session'], row['run'], row['status'], str(row['epi_image_id']), str(row['t1_image_id']))
                     for row in post['sessions']]
         require(sorted(recorded) == sorted(runs), 'Step 5 participant runs differ from completion receipts.')

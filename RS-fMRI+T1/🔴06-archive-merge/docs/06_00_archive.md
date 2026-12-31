@@ -102,7 +102,9 @@ Both merge modes create one new `bids/dataset_description.json` for the selected
 
 Step 6 preserves an unchanged integrated mapping byte for byte. When combining visits with verified selection evidence, it writes a new checksummed mapping. Older ZIPs with a separate participant description are restored into the same single-file format. The original records remain under `archive-records/<PTID>/source-…/`.
 
-The merge uses the PTID and BOLD–T1w Image IDs. Different BOLD scans on the same date remain distinct. Matching visits appear once. Conflicting identities, hashes, processing settings or QC policies stop the merge. The combined `processing_master.xlsx` and `archive-merge.json` are created here. Original records are kept under `archive-records/<PTID>/source-…/`. Look up a BOLD decision by Image ID in `03-imaging/images/I901234.json`.
+New ZIPs store processing evidence in `evidence/Step04B/<PTID>_preprocessing.json` and `evidence/Step05/<PTID>_postprocessing.json` when available. Verification also accepts the older `subject.json` in either location. After merging, check `archive-records/<PTID>/<PTID>_merge.json` for that participant’s visits and review status.
+
+The merge uses the PTID and BOLD–T1w Image IDs. Different BOLD scans on the same date remain distinct. Matching visits appear once. Conflicting identities, hashes, processing settings or QC policies stop the merge. The combined `processing_master.xlsx` and `archive-merge.json` are created here. Look up a BOLD decision by Image ID in `03-imaging/images/I901234.json`.
 
 Check `imaging_review` in the merge record. With `pending_review`, run [Step 7](../../🔴07-quality-control/README.md#run) on the combined cohort starting with `iqms`. Keep the analysis workspace for `--step-dir`, or switch to the new cohort folder for `--output`. Documented held or skipped visits do not become completed runs. A `storage_only` result lacks complete imaging evidence. Resume missing work in the original study or select fully processed ZIPs. Step 8 exports only eligible runs after final QC and clinical review.
 

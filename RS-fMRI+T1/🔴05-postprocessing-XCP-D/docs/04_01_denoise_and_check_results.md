@@ -4,7 +4,7 @@ Use the [study command](../README.md#run) with verified Step 4B participant outp
 
 ## Verify
 
-1. Check `<PTID>/subject.json` and `sessions/<pair>/{pre_qc,archive_ready}.json` under the Step 5 output.
+1. Check `<PTID>/<PTID>_postprocessing.json` and `sessions/<pair>/{pre_qc,archive_ready}.json` under the Step 5 output.
 2. Review reports in `sessions/<pair>/runs/<run-key>/xcp_d/`. See `.execution/Step05/` for receipts, configuration, `execution.json` and `output_validation.json`.
 3. Held or skipped runs lack `xcp_d/`. Check execution records for `skipped_pre_qc_fail` or `skipped_insufficient_time`. For incomplete runs, inspect events and the [error workbook](../../support/docs/00_18_study_folder_by_stage.md#error-workbook).
 
