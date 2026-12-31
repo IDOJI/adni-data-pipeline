@@ -1,5 +1,7 @@
 # 🟥 RS-fMRI + T1w
 
+This pipeline pairs resting-state functional MRI (rs-fMRI) with T1-weighted structural MRI (T1w). The functional scans use blood oxygenation level–dependent (BOLD) contrast and an echo-planar imaging (EPI) readout. Steps 1 and 2 label these scans `EPI`. Step 3 stores them as `*_bold.nii.gz` in each BIDS session’s `func/` folder.
+
 ## 🟩 Study folders and paths
 
 Set `REPO` to the repository path. Keep study data outside the repository. This example uses two private folders, `processing/` for Steps 0–5 and `analysis/` for pooled review and export. Each Run block sets `STEP_NAME` for its output folder.
