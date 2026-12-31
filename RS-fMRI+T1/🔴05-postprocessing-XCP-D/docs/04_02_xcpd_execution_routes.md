@@ -6,7 +6,7 @@ For the optional manual route, start with a [published sessionwise pair](../../�
 
 ## Configure a manual run
 
-Work from `RS-fMRI+T1/` with the [manual paths](../../🔴00-installation/docs/00_02_manual_setup.md#paths-for-a-manual-run). Set `RESULTS` to the private root containing `results/` and `runs/`. For a batch runtime, use `XCFG="$RESULTS/config/xcpd.json"`. For an existing manual setup, reuse its configuration. For a new manual pair, create a writable XCP-D cache directory and a private [seeded profile](../code/xcpd_linc.seeded.example.json) once.
+Work from `RS-fMRI+T1/` with the [manual paths](../../🔴00-installation/docs/00_02_manual_setup.md#paths-for-a-manual-run). Set `RESULTS` to the private root containing `results/` and `runs/`. For a batch runtime, use `XCFG="$RESULTS/config/xcpd.json"`. For an existing manual setup, reuse its configuration. For a new manual pair, create a writable XCP-D cache directory and a private [seeded profile](../code/config/xcpd_linc.seeded.example.json) once.
 
 ```sh
 export XCFG="$RESULTS/xcpd.json"
@@ -16,7 +16,7 @@ import json, os
 from pathlib import Path
 import yaml
 
-cfg = json.loads(Path("🔴05-postprocessing-XCP-D/code/xcpd_linc.seeded.example.json").read_text())
+cfg = json.loads(Path("🔴05-postprocessing-XCP-D/code/config/xcpd_linc.seeded.example.json").read_text())
 batch = json.loads(Path("🔴04-preprocessing-fMRIPrep/b-preprocessing/code/config/local_batch.seeded.example.json").read_text())
 prep = yaml.safe_load(Path(os.environ["CFG"]).read_text())
 cfg.update(root=os.environ["RESULTS"], license=prep["freesurfer_license"],
@@ -31,11 +31,11 @@ The manual batch settings use `--nprocs 2 --omp-nthreads 1 --mem-mb 4000` with a
 
 ## Preview and run
 
-Keep one processing owner per root. The [seeded runner](../code/xcpd_integrated_qc/_04_01_seeded_xcpd.py) checks paths and the installed XCP-D version before preparing candidate runs.
+Keep one processing owner per root. The [seeded runner](../code/optional/xcpd_integrated_qc/04_01_seeded_xcpd.py) checks paths and the installed XCP-D version before preparing candidate runs.
 
 ```sh
 xcpd_run() {
-  python 🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/_04_01_seeded_xcpd.py --config "$XCFG" "$@"
+  python 🔴05-postprocessing-XCP-D/code/optional/xcpd_integrated_qc/04_01_seeded_xcpd.py --config "$XCFG" "$@"
 }
 xcpd_run preflight && xcpd_run dry-run
 ```
@@ -62,6 +62,6 @@ Use `final_included_runs.tsv` and `clinical_scan_links.tsv` from the same `final
 
 ## Separate execution paths
 
-The seeded runner uses Docker. The [standalone backend](../code/xcpd_integrated_qc/_04_02_run_xcpd.py) offers a `slurm` action that exports an array for [manual cluster review](../code/xcpd_integrated_qc/04_04_slurm_task.py). Cluster execution and CIFTI require separate validation.
+The seeded runner uses Docker. CIFTI requires separate validation.
 
 Raw ZIP staging, live preprocessing queues, conversion of flat derivatives to verified pairs and automatic intersection of source, duration and clinical criteria require separate workflows. Preserve original pair receipts and metadata.

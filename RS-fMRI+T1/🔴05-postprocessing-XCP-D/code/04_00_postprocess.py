@@ -18,7 +18,7 @@ def process(args):
         requested = args.preprocessing_dir.expanduser()
         if requested.is_symlink() or requested.resolve() != expected:
             raise ValueError(f'--preprocessing-dir must match the study’s Step 4B folder: {expected}')
-    workflow = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_17_postprocessing')
+    workflow = import_module('🔴05-postprocessing-XCP-D.code.internal.xcpd_integrated_qc._04_17_postprocessing')
     subjects = processing_subjects(args.study, 'Step04B')
     if not subjects:
         with processing_folder(args) as folder:

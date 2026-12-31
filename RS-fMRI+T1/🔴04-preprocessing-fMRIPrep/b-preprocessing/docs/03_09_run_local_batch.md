@@ -13,7 +13,7 @@ CONFIG="/absolute/path/to/new-private-config"
 ROOT="/absolute/path/to/new-runtime"
 mkdir -m 700 "$CONFIG" &&
 cp 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/config/local_batch.seeded.example.json "$CONFIG/batch.json" &&
-cp 🔴05-postprocessing-XCP-D/code/xcpd_linc.seeded.example.json "$CONFIG/xcpd.json"
+cp 🔴05-postprocessing-XCP-D/code/config/xcpd_linc.seeded.example.json "$CONFIG/xcpd.json"
 ```
 
 In `batch.json`, set `root` to the absolute value of `$ROOT` and `xcpd_template` to the full path of the copied `xcpd.json`. Set handoff and binding paths, the source-review policy and its SHA-256 hash, shared compute settings, images and FreeSurfer license. Keep seed `1123` and `omp_nthreads=1` in both stages.

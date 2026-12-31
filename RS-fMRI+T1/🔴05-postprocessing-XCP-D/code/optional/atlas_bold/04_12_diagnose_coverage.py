@@ -10,10 +10,10 @@ import nibabel as nb
 import numpy as np
 
 if not __package__:
-    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 
 from support.pipeline._shared import finish, new_output, read, sha, snapshot, write, verify_bundle
-_atlas_contracts = import_module('🔴05-postprocessing-XCP-D.code.atlas_bold._04_10_atlas_contracts')
+_atlas_contracts = import_module('🔴05-postprocessing-XCP-D.code.internal.atlas_bold._04_10_atlas_contracts')
 entities = _atlas_contracts.entities
 grid_equal = _atlas_contracts.grid_equal
 
@@ -22,7 +22,7 @@ def diagnose(extraction, mask, boldref, t1w, gm_probability, anatomical_mask, ou
     folder = Path(extraction).resolve(); rec = verify_bundle(folder, 'atlas_bold_timeseries_v1')
     required = {'atlas_on_bold_grid.nii.gz', 'roi_coverage.tsv'}
     if not required <= set(rec['outputs_sha256']): raise ValueError('Missing extraction evidence')
-    paths = [Path(__file__).with_name('_04_10_atlas_contracts.py'), folder / 'artifact.json', *[folder / n for n in sorted(required)], mask, boldref, t1w, gm_probability, anatomical_mask]
+    paths = [Path(__file__).resolve().parents[2] / 'internal/atlas_bold/_04_10_atlas_contracts.py', folder / 'artifact.json', *[folder / n for n in sorted(required)], mask, boldref, t1w, gm_probability, anatomical_mask]
     output = new_output(output_dir, paths); hashes = snapshot(paths)
     if hashes[str(Path(mask).resolve())] not in rec['inputs_sha256'].values():
         raise ValueError('Diagnostic mask was not used by extraction')

@@ -10,7 +10,7 @@ from support.start._events import Cancelled, ExecutionEvents
 from support.start._step_paths import check_conversion_output, default_folder, study_lock
 from support.start._study import STEP2_DIR, STEP2_DIRS, STEP3_DIR, parser, run
 
-source = import_module('🔴03-bids.code._02_25_original_to_bids')
+source = import_module('🔴03-bids.code.internal._02_25_original_to_bids')
 
 
 def input_folder(study, explicit):

@@ -24,7 +24,7 @@
     "random_seed": 1123,
     "work_revision": "local-v1"
   },
-  "xcpd_template": "/ABS/adni-data-pipeline/RS-fMRI+T1/🔴05-postprocessing-XCP-D/code/xcpd_linc.example.json",
+  "xcpd_template": "/ABS/adni-data-pipeline/RS-fMRI+T1/🔴05-postprocessing-XCP-D/code/config/xcpd_linc.example.json",
   "xcpd_resources": {"cpus": 2, "omp_nthreads": 2, "mem_mb": 4000, "docker_memory": "16g"},
   "cpu_quota": 1.5,
   "disk_floor_gib": 20,

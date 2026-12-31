@@ -97,7 +97,7 @@ def test_reject_invalid_manager_run_id(stream, monkeypatch, value):
 
 
 def test_legacy_discovery_does_not_read_manager_environment(study, stream):
-    source = import_module('🔴03-bids.code._02_25_original_to_bids')
+    source = import_module('🔴03-bids.code.internal._02_25_original_to_bids')
     assert len(source.discover_rows(study / 'Step02_dicom-to-nifti')) == 3
     assert not stream[1].read_bytes()
 

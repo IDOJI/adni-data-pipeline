@@ -59,25 +59,25 @@
         "source": "pipeline.py",
         "source_group": "s10_xcpd_integrated_qc",
         "source_sha256": "387247282adc4e9ea12e7115186527ea294b8ef253a4a40429b148a8a9d081cb",
-        "destination": "🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/_04_02_run_xcpd.py"
+        "destination": "🔴05-postprocessing-XCP-D/code/internal/xcpd_integrated_qc/_04_02_run_xcpd.py"
       },
       {
         "source": "container_entry.py",
         "source_group": "s10_xcpd_integrated_qc",
         "source_sha256": "2df57b51b1fc4224fc81068e9e522eff2fe401ae29700e3dd6a5f4ed815e86db",
-        "destination": "🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/_04_03_container_entry.py"
+        "destination": "🔴05-postprocessing-XCP-D/code/internal/xcpd_integrated_qc/_04_03_container_entry.py"
       },
       {
         "source": "slurm_task.py",
         "source_group": "s10_xcpd_integrated_qc",
         "source_sha256": "5288953f6aa0e2b154a1aa98bfe90a379d29ffcad10da59a86bf01bcdd7fde90",
-        "destination": "🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/04_04_slurm_task.py"
+        "destination": "🔴05-postprocessing-XCP-D/slurm/04_04_slurm_task.py"
       },
       {
         "source": "offload_completed.py",
         "source_group": "continuous5",
         "source_sha256": "d5bf11f39261a56e8670aa8ece04d7a2ae00265ff96f50cbab2981c6dd310614",
-        "destination": "🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/_04_06_offload_completed.py"
+        "destination": "🔴05-postprocessing-XCP-D/code/optional/xcpd_integrated_qc/04_06_offload_completed.py"
       },
       {
         "source": "test_audit_outputs.py",

@@ -11,7 +11,7 @@
 Conversion finds the series automatically. For a separate inventory, specify the folder immediately above the participants. The path must be writable and contain no spaces. **This script replaces the previous inventory there.**
 
 ```sh
-bash "$REPO/RS-fMRI+T1/🔴03-bids/code/02_01_create_dicom_dir_csv.sh" \
+bash "$REPO/RS-fMRI+T1/🔴03-bids/code/optional/02_01_create_dicom_dir_csv.sh" \
   --path2dicom "$ADNI_WORK_DIR/Step01_selection/3.downloaded-dcm/batch-a/ADNI"
 ```
 

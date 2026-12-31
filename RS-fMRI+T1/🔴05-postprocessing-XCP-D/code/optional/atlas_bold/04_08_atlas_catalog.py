@@ -12,9 +12,9 @@ import nibabel as nb
 import numpy as np
 
 if not __package__:
-    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 
-_atlas_sources = import_module('🔴05-postprocessing-XCP-D.code.atlas_bold._04_07_atlas_sources')
+_atlas_sources = import_module('🔴05-postprocessing-XCP-D.code.optional.atlas_bold.04_07_atlas_sources')
 ROOT = _atlas_sources.ROOT
 digest = _atlas_sources.digest
 verify = _atlas_sources.verify

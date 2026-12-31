@@ -33,7 +33,7 @@ def imaging():
 
 @pytest.fixture
 def postprocessing():
-    return import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_17_postprocessing')
+    return import_module('🔴05-postprocessing-XCP-D.code.internal.xcpd_integrated_qc._04_17_postprocessing')
 
 
 @pytest.mark.parametrize('already_running', [True, False])
@@ -107,7 +107,7 @@ def test_imaging_checks_docker_before_creating_processing_settings(imaging, monk
 
 @pytest.mark.parametrize('custom_cache', [False, True])
 def test_imaging_split_keeps_independent_resource_settings(imaging, postprocessing, monkeypatch, tmp_path, custom_cache):
-    xcpd = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_01_seeded_xcpd')
+    xcpd = import_module('🔴05-postprocessing-XCP-D.code.optional.xcpd_integrated_qc.04_01_seeded_xcpd')
 
     folder = tmp_path / '03-imaging'
     folder.mkdir()
@@ -575,7 +575,7 @@ def test_xcpd_work_cleanup_cli(postprocessing, tmp_path, monkeypatch, capsys, sc
         pytest.importorskip('rich')
         monkeypatch.setattr(sys.stdout, 'isatty', lambda: True)
         monkeypatch.setenv('TERM', 'xterm-256color')
-    xcpd = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_01_seeded_xcpd')
+    xcpd = import_module('🔴05-postprocessing-XCP-D.code.optional.xcpd_integrated_qc.04_01_seeded_xcpd')
     folder = tmp_path / '03-imaging'
     folder.mkdir()
     license_file = tmp_path / 'license.txt'

@@ -133,7 +133,7 @@ def deployment(plan):
     if binding['s8_sha256'] != {s:sha(qc_script(protocol, s)) for s in steps}:
         raise ValueError('S8 behavior differs from the historical deployment')
     result = {**old, 'legacy_preprocessing':str(LAB/'🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing'),
-              'legacy_xcpd':str(LAB/'🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc'), 'legacy_subjects':[],
+              'legacy_xcpd':str(LAB/'🔴05-postprocessing-XCP-D/code/internal/xcpd_integrated_qc'), 'legacy_subjects':[],
               'active_xcpd':{}, 'legacy_sources_sha256':{}, 'repository_binding':binding}
     result['integrated_sources_sha256'] = {
         str(LAB/path):sha(LAB/path) for path in plan['bound_sources']}

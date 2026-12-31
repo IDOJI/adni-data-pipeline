@@ -80,7 +80,7 @@ def expected_destinations(dataset='bids'):
 def test_documented_run_needs_only_bids_code_and_shared_helpers(tmp_path, input_name, destination):
     repo = tmp_path / 'checkout with spaces'
     module = repo / MODULE.name
-    for path in (STEP / 'code', MODULE / 'support/start', MODULE / 'support/pipeline'):
+    for path in (STEP / 'code', STEP / 'code/internal', MODULE / 'support/start', MODULE / 'support/pipeline'):
         dst = module / path.relative_to(MODULE)
         dst.mkdir(parents=True)
         for script in path.glob('*.py'):
@@ -484,7 +484,7 @@ def test_ambiguous_folders_require_an_explicit_input(tmp_path):
 def test_failed_copy_never_publishes_or_changes_inputs(tmp_path, monkeypatch, problem):
     from importlib import import_module
 
-    source = import_module('🔴03-bids.code._02_25_original_to_bids')
+    source = import_module('🔴03-bids.code.internal._02_25_original_to_bids')
     study = tmp_path / 'study'
     files = make_inputs(study, False)
     copy = shutil.copyfile
@@ -551,7 +551,7 @@ def test_sibling_dataset_from_study_or_input_directory(tmp_path, input_directory
 def test_interrupted_publication_preserves_a_consistent_dataset(tmp_path, monkeypatch, after_rename, interrupt_report):
     from importlib import import_module
 
-    source = import_module('🔴03-bids.code._02_25_original_to_bids')
+    source = import_module('🔴03-bids.code.internal._02_25_original_to_bids')
     study = tmp_path / 'study'
     make_inputs(study, False)
     (study / '02-bids').mkdir()
@@ -660,7 +660,7 @@ def test_dataset_description_only_in_each_checksummed_subject(tmp_path):
 def test_step3_checks_the_finished_session_before_publication(tmp_path, monkeypatch, damage):
     from importlib import import_module
 
-    source = import_module('🔴03-bids.code._02_25_original_to_bids')
+    source = import_module('🔴03-bids.code.internal._02_25_original_to_bids')
     original = tmp_path / STEP2_DIR
     files = make_inputs(original, False)
     build = source.prepare_layout

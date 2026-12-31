@@ -466,7 +466,7 @@ class Batch:
         # One S10 owner protects the shared pilot gate and manual-review table.
         with self.post_lock:
             self.check_sources()
-            s10 = module('s10', '🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/_04_02_run_xcpd.py')
+            s10 = module('s10', '🔴05-postprocessing-XCP-D/code/internal/xcpd_integrated_qc/_04_02_run_xcpd.py')
             pipeline = s10.Pipeline(self.root / 'config/xcpd.json')
             with (pipeline.hub / 'worker.lock').open('a') as lock:
                 fcntl.flock(lock, fcntl.LOCK_EX)

@@ -22,12 +22,12 @@ Preliminary QC screens the entire run. Mean framewise displacement (FD) above 0.
 
 ## What the XCP-D options do
 
-The [command builder](../code/xcpd_integrated_qc/_04_02_run_xcpd.py) combines `xcpd.json` with fixed options for each run. [XCP-D 26.2.0 option reference](https://xcp-d.readthedocs.io/en/26.2.0/usage.html) · [Denoising workflows](https://xcp-d.readthedocs.io/en/26.2.0/workflows.html)
+The [command builder](../code/internal/xcpd_integrated_qc/_04_02_run_xcpd.py) combines `xcpd.json` with fixed options for each run. [XCP-D 26.2.0 option reference](https://xcp-d.readthedocs.io/en/26.2.0/usage.html) · [Denoising workflows](https://xcp-d.readthedocs.io/en/26.2.0/workflows.html)
 
 | Select the input | Meaning in this profile |
 |---|---|
 | `--mode linc`, `--input-type fmriprep`, `--file-format nifti` | Use LINC with the 2 mm MNI152NLin6Asym NIfTI from sessionwise fMRIPrep. |
-| `--participant-label`, `--session-id` (when present), `--task-id rest`, `--bids-filter-file /job/bids_filter.json` | Select the identified participant, visit, task, run and spatial grid. The [container check](../code/xcpd_integrated_qc/_04_03_container_entry.py) requires exactly the expected BOLD and verifies the atlas before starting XCP-D. |
+| `--participant-label`, `--session-id` (when present), `--task-id rest`, `--bids-filter-file /job/bids_filter.json` | Select the identified participant, visit, task, run and spatial grid. The [container check](../code/internal/xcpd_integrated_qc/_04_03_container_entry.py) requires exactly the expected BOLD and verifies the atlas before starting XCP-D. |
 | `--combine-runs n` | Keep a separate censor mask, duration and connectivity matrix for each run. |
 
 | Denoise the BOLD | Meaning in this profile |
@@ -50,7 +50,7 @@ The [command builder](../code/xcpd_integrated_qc/_04_02_run_xcpd.py) combines `x
 
 ## Profile changes
 
-The [seeded study profile](../code/xcpd_linc.seeded.example.json) and [standalone example](../code/xcpd_linc.example.json) use pipeline version 1.1.0 and require `qc_policy_version: sessionwise-euler-nss-v1`. For changes to `fd_threshold`, `min_time`, `dummy_scans`, `lower_bpf`, `upper_bpf`, `bpf_order` or `smoothing`, start a new analysis directory and run ID. Keep historical configurations and results with their recorded implementation.
+The [seeded study profile](../code/config/xcpd_linc.seeded.example.json) and [standalone example](../code/config/xcpd_linc.example.json) use pipeline version 1.1.0 and require `qc_policy_version: sessionwise-euler-nss-v1`. For changes to `fd_threshold`, `min_time`, `dummy_scans`, `lower_bpf`, `upper_bpf`, `bpf_order` or `smoothing`, start a new analysis directory and run ID. Keep historical configurations and results with their recorded implementation.
 
 Set `global_signal_regression` to match `nuisance_regressors` (true for 36P). Setting `bandpass` to false adds `--disable-bandpass-filter`. The seeded runner checks XCP-D’s `seeds.master` against `random_seed` (1123 by default). [Runtime options](../../🔴00-installation/docs/00_02_manual_setup.md#read-a-docker-preview)
 
@@ -68,7 +68,7 @@ Set `global_signal_regression` to match `nuisance_regressors` (true for 36P). Se
 
 ## Evidence for the 0.3 mm cutoff
 
-The 2024 XCP-D methods paper reports 0.3 mm as the default. In version 26.2.0, `--fd-thresh auto` is the default. It disables FD censoring in LINC mode and selects 0.3 mm in ABCD and HBCD modes. This profile explicitly passes `--mode linc --fd-thresh 0.3`. [Mehta et al., §2.13](https://doi.org/10.1162/imag_a_00257) · [26.2.0 option reference](https://xcp-d.readthedocs.io/en/26.2.0/usage.html#censoring-and-scrubbing-options) · [26.2.0 mode defaults](https://github.com/PennLINC/xcp_d/blob/26.2.0/xcp_d/cli/parser.py) · [Seeded study profile](../code/xcpd_linc.seeded.example.json)
+The 2024 XCP-D methods paper reports 0.3 mm as the default. In version 26.2.0, `--fd-thresh auto` is the default. It disables FD censoring in LINC mode and selects 0.3 mm in ABCD and HBCD modes. This profile explicitly passes `--mode linc --fd-thresh 0.3`. [Mehta et al., §2.13](https://doi.org/10.1162/imag_a_00257) · [26.2.0 option reference](https://xcp-d.readthedocs.io/en/26.2.0/usage.html#censoring-and-scrubbing-options) · [26.2.0 mode defaults](https://github.com/PennLINC/xcp_d/blob/26.2.0/xcp_d/cli/parser.py) · [Seeded study profile](../code/config/xcpd_linc.seeded.example.json)
 
 | Study | Individual frames | Whole scans or participants |
 |---|---|---|

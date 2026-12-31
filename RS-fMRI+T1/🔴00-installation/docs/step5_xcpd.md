@@ -19,7 +19,7 @@ docker info &&
 .venv/bin/python 🔴00-installation/code/00_01_load_images.py --stage step5
 ```
 
-Look for one `Verified` line ending in `(linux/amd64)`. The loader checks the image digest against the [XCP-D profile](../../🔴05-postprocessing-XCP-D/code/xcpd_linc.seeded.example.json), which specifies XCP-D 26.2.0.
+Look for one `Verified` line ending in `(linux/amd64)`. The loader checks the image digest against the [XCP-D profile](../../🔴05-postprocessing-XCP-D/code/config/xcpd_linc.seeded.example.json), which specifies XCP-D 26.2.0.
 
 ## 🟩 Prepare for the first run
 

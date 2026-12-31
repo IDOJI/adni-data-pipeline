@@ -35,7 +35,7 @@
 | File | Role | Used by |
 |---|---|---|
 | [_shared.py](pipeline/_shared.py) | Read tables, hash inputs and verify output bundles. | [Steps 1–9 · study methods](../🔴02-dicom-to-nifti/code/_02_03_convert_dicom.py) |
-| [_scan_contract.py](pipeline/_scan_contract.py) | Normalize scan identities and verify BIDS sidecar evidence. | [Steps 1–9 · scan identity](../🔴03-bids/code/_02_25_original_to_bids.py) |
+| [_scan_contract.py](pipeline/_scan_contract.py) | Normalize scan identities and verify BIDS sidecar evidence. | [Steps 1–9 · scan identity](../🔴03-bids/code/internal/_02_25_original_to_bids.py) |
 | [_qc_tables.py](pipeline/_qc_tables.py) | Read source QC tables and match NFQ rows to acquisitions. | [Steps 1 and 4A · source QC](../🔴04-preprocessing-fMRIPrep/a-preparation/code/_02_28_recover_timing.py) |
 | [_scanner_evidence.py](pipeline/_scanner_evidence.py) | Normalize and compare scanner metadata. | [Steps 1 and 4A · scan identity](../🔴04-preprocessing-fMRIPrep/a-preparation/code/bids_identity/_02_20_bind_images.py) |
 | [_phase_evidence.py](pipeline/_phase_evidence.py) | Compare phase directions with acquisition records and voxel orientation. | [Steps 4A and 7 · phase encoding](../🔴04-preprocessing-fMRIPrep/a-preparation/code/_02_27_restore_phase_encoding.py) |
@@ -45,9 +45,9 @@
 | [_export_selection.py](pipeline/_export_selection.py) | Verify final eligibility and copy selected BIDS sessions. | [Step 8](../🔴08-export/README.md) |
 | [_session_mapping.py](pipeline/_session_mapping.py) | Check session labels, Image IDs and dates against the selected pairs. | [Steps 4B–9 · session checks](../🔴08-export/code/_05_01_analysis_tables.py) |
 | [_completed_pair.py](pipeline/_completed_pair.py) | Verify recorded inputs, execution receipts and published pair identities. | [Steps 4B–5 · completion checks](../🔴04-preprocessing-fMRIPrep/b-preprocessing/code/internal/bids_identity/_02_23_verify_continuation.py) |
-| [_preprocessed_pairs.py](pipeline/_preprocessed_pairs.py) | Verify the preprocessing receipt, archive links and derivative hashes. | [Steps 4B–5 · handoff verification](../🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/_04_17_postprocessing.py) |
+| [_preprocessed_pairs.py](pipeline/_preprocessed_pairs.py) | Verify the preprocessing receipt, archive links and derivative hashes. | [Steps 4B–5 · handoff verification](../🔴05-postprocessing-XCP-D/code/internal/xcpd_integrated_qc/_04_17_postprocessing.py) |
 | [_imaging_metrics.py](pipeline/_imaging_metrics.py) | Calculate motion and assess Euler numbers by session. | [Steps 5 and 7 · imaging metrics](../🔴07-quality-control/code/_06_04_finalize_inclusion.py) |
-| [_xcpd_contract.py](pipeline/_xcpd_contract.py) | Read run identities, configuration hashes and derivative tables. | [Steps 5–9 · XCP-D records](../🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/_04_02_run_xcpd.py) |
+| [_xcpd_contract.py](pipeline/_xcpd_contract.py) | Read run identities, configuration hashes and derivative tables. | [Steps 5–9 · XCP-D records](../🔴05-postprocessing-XCP-D/code/internal/xcpd_integrated_qc/_04_02_run_xcpd.py) |
 | [_xcpd_review.py](pipeline/_xcpd_review.py) | Reopen completed runs and combine cohort flags with visual decisions. | [Steps 5 and 7 · cohort QC](../🔴07-quality-control/code/_06_11_cohort_review.py) |
 | [_imaging.py](start/_imaging.py) | Check resources, read cohort records and verify phase evidence. | [Steps 4B–5 and 7 · imaging checks](../🔴07-quality-control/code/_06_11_cohort_review.py) |
 | [\_\_init\_\_.py](pipeline/utils/__init__.py) | Expose the protocol utilities package. | [Step 4A · Philips slice timing](../🔴04-preprocessing-fMRIPrep/a-preparation/code/_02_04_insert_philips_slicetiming.py) |

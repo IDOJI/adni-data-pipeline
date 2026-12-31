@@ -63,7 +63,7 @@ Use these limits independently or together for a new run. Each limit applies to 
 - `--max-memory-gib 32` limits the total memory budget to 32 GiB.
 - `--max-jobs 2` lets the scheduler run up to two jobs concurrently.
 
-For a new run, leave `--max-cpus` and `--max-memory-gib` commented to share the available CPUs and RAM across XCP-D jobs. The scheduler respects host, Docker, cgroup and Slurm limits, reserves 25% of memory for overhead and accounts for other workloads. It rechecks CPU, memory and disk space before starting each job.
+For a new run, leave `--max-cpus` and `--max-memory-gib` commented to share the available CPUs and RAM across XCP-D jobs. The scheduler respects host, Docker, cgroup and scheduler limits, reserves 25% of memory for overhead and accounts for other workloads. It rechecks CPU, memory and disk space before starting each job.
 
 For example, with 32 CPUs, 96 GiB of RAM and two pending pairs, the scheduler can allocate 16 CPUs and 36 GiB per container. The first pair runs alone to measure resource use. Retries reuse the saved per-job allocation. Each process uses one computational thread under the fixed-seed profile.
 
@@ -93,11 +93,11 @@ Yellow nodes mark project scripts. Gray nodes mark data and external tools. Soli
 
 ### XCP-D
 
-The study command checks the Step 4B receipt and published files before scheduling XCP-D. Docker and Slurm share the run backend. The motion and Euler calculations adapt the [statMIND protocol](https://github.com/statMINDlab/ADNI_fMRI_protocol/tree/e8ed72ce1bd4e471a422ec4886ea536f5bb6f5c3).
+The study command checks the Step 4B receipt and published files before scheduling XCP-D. The motion and Euler calculations adapt the [statMIND protocol](https://github.com/statMINDlab/ADNI_fMRI_protocol/tree/e8ed72ce1bd4e471a422ec4886ea536f5bb6f5c3).
 
 [![The Step 5 coordinator verifies the preprocessing receipt and starts the seeded XCP-D runner. The backend launches the container and writes QC reports.](../../../.github/diagrams/04_00_code_xcpd.png)](../../../.github/diagrams/04_00_code_xcpd.png)
 
-[Mermaid source](../../../.github/diagrams/04_00_code_xcpd.mmd) · [Postprocessing coordinator](../code/xcpd_integrated_qc/_04_17_postprocessing.py) · [Receipt verification](../../support/pipeline/_preprocessed_pairs.py)
+[Mermaid source](../../../.github/diagrams/04_00_code_xcpd.mmd) · [Postprocessing coordinator](../code/internal/xcpd_integrated_qc/_04_17_postprocessing.py) · [Receipt verification](../../support/pipeline/_preprocessed_pairs.py)
 
 ### Optional atlas analysis
 

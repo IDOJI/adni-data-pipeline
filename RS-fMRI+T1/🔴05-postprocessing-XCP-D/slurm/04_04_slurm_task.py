@@ -8,9 +8,9 @@ import shutil
 import subprocess
 
 if not __package__:
-    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-_run_xcpd = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_02_run_xcpd')
+_run_xcpd = import_module('🔴05-postprocessing-XCP-D.code.internal.xcpd_integrated_qc._04_02_run_xcpd')
 Pipeline = _run_xcpd.Pipeline
 bids_filter = _run_xcpd.bids_filter
 exact_one = _run_xcpd.exact_one
@@ -54,7 +54,7 @@ def main():
              'file_format':p.cfg['file_format'], 'atlases':p.cfg['atlases'], 'expected_rois':p.cfg['expected_rois'], 'space':p.cfg['space'],
              'duration_settings':{k:p.cfg[k] for k in ('fd_threshold','min_time','dummy_scans','motion_filter_type','head_radius','censor_between')},
              'tr':row['tr'],'n_original_volumes':row['n_original_volumes']})
-        shutil.copy2(Path(__file__).with_name('_04_03_container_entry.py'), attempt / 'container_entry.py')
+        shutil.copy2(Path(_run_xcpd.__file__).with_name('_04_03_container_entry.py'), attempt / 'container_entry.py')
         image=Path(p.cfg['slurm']['image']).resolve()
         if not image.is_file():raise ValueError('Apptainer image missing')
         cmd=['apptainer','exec','--cleanenv','--env','TEMPLATEFLOW_HOME=/templateflow',
@@ -64,7 +64,7 @@ def main():
         for path,h in row['input_files'].items():
             if sha(path)!=h:raise ValueError('Input changed before Apptainer')
         record={'status':'running','backend':'apptainer','config_id':p.config_id,'row':row,'command':cmd,
-                'started_at':now(),'sif_sha256':sha(image),'pipeline_sha256':sha(Path(__file__).with_name('_04_02_run_xcpd.py'))}
+                'started_at':now(),'sif_sha256':sha(image),'pipeline_sha256':sha(Path(_run_xcpd.__file__))}
         save(attempt/'execution.json',record)
         with (attempt/'container.log').open('w') as log:
             status=subprocess.run(cmd,stdout=log,stderr=subprocess.STDOUT).returncode

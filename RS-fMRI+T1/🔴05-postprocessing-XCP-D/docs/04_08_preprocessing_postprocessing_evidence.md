@@ -10,7 +10,7 @@ The profile uses 36P with global signal regression (GSR), despiking and automati
 
 The 0.01–0.08 Hz Butterworth filter uses order parameter 2. A separate denoised image uses 6 mm smoothing. The minimum parcel coverage for 4S256Parcels is 0.5. Per-run outputs include regional time series, Pearson functional connectivity (FC), ALFF, ReHo and QC.
 
-[fMRIPrep options](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_04_process_sessionwise.md#what-the-fmriprep-options-do) · [XCP-D options](04_01_denoise_and_check_results.md#what-the-xcp-d-options-do) · [Seeded profile](../code/xcpd_linc.seeded.example.json)
+[fMRIPrep options](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_04_process_sessionwise.md#what-the-fmriprep-options-do) · [XCP-D options](04_01_denoise_and_check_results.md#what-the-xcp-d-options-do) · [Seeded profile](../code/config/xcpd_linc.seeded.example.json)
 
 ## Check functional-to-anatomical alignment
 

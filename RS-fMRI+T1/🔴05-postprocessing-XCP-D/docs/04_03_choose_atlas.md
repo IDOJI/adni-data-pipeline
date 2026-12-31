@@ -13,10 +13,10 @@ The extractor supports discrete volume labels. CIFTI, fsLR, fsaverage, probabili
 From `RS-fMRI+T1/`, list matching [catalog](../code/atlas_bold/catalog.json) entries, then install the selected source. This example uses CBIG.
 
 ```sh
-atlas_code=🔴05-postprocessing-XCP-D/code/atlas_bold
-python "$atlas_code/_04_11_extract_atlas_signals.py" list --space MNI152NLin6Asym --source CBIG
-python "$atlas_code/_04_07_atlas_sources.py" install --source CBIG
-python "$atlas_code/_04_07_atlas_sources.py" status --source CBIG
+atlas_code=🔴05-postprocessing-XCP-D/code/optional/atlas_bold
+python "$atlas_code/04_11_extract_atlas_signals.py" list --space MNI152NLin6Asym --source CBIG
+python "$atlas_code/04_07_atlas_sources.py" install --source CBIG
+python "$atlas_code/04_07_atlas_sources.py" status --source CBIG
 ```
 
 The catalog lists source and expected label counts. Check `pinned_clean` before extraction. Source checkout uses the commits and sparse patterns in [sources.lock.json](../code/atlas_bold/sources.lock.json) under `code/atlas_bold/01_sources/`. For TemplateFlow, [fetch the label files](04_04_cache_public_atlases.md) separately.

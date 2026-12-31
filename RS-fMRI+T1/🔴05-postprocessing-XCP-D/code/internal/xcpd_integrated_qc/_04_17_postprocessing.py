@@ -28,7 +28,7 @@ def planned_xcpd_work(app, row):
     resuming = bool(record and record['status'] in ('prepared', 'running'))
     if not resuming:
         attempt, _ = app.plan_attempt(row)
-    attempt_work = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_02_run_xcpd').attempt_work
+    attempt_work = import_module('🔴05-postprocessing-XCP-D.code.internal.xcpd_integrated_qc._04_02_run_xcpd').attempt_work
     return attempt, attempt_work(app.cfg, row, attempt), resuming
 
 
@@ -60,7 +60,7 @@ def run_xcpd_case(app, row, errors):
 
 def cleanup_xcpd_work(app, pair, completed, verified):
     """Remove only this session's newly successful XCP-D work mounts."""
-    xcpd = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_01_seeded_xcpd')
+    xcpd = import_module('🔴05-postprocessing-XCP-D.code.optional.xcpd_integrated_qc.04_01_seeded_xcpd')
     meta = xcpd.load(pair / 'pair_metadata.json')
     ready = xcpd.load(app.stage_dir(pair) / 'archive_ready.json')
     if any((app.stage_dir(pair).parents[1] / relative).is_symlink() for relative in ready['evidence']):
@@ -152,7 +152,7 @@ def xcpd_cleanup_worker(app, prepared, pending, worker):
 
 
 def postprocess(args, folder):
-    xcpd = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_01_seeded_xcpd')
+    xcpd = import_module('🔴05-postprocessing-XCP-D.code.optional.xcpd_integrated_qc.04_01_seeded_xcpd')
 
     dry_run = getattr(args, 'dry_run', False)
     events = getattr(args, 'events', None)
@@ -205,7 +205,7 @@ def postprocess(args, folder):
     existing(license_file)
     if tf.exists() and not tf.is_dir():
         raise ValueError(f'XCP-D TemplateFlow path must be a directory: {tf}')
-    cli = [sys.executable, LAB / '🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/_04_01_seeded_xcpd.py', '--config', config]
+    cli = [sys.executable, LAB / '🔴05-postprocessing-XCP-D/code/optional/xcpd_integrated_qc/04_01_seeded_xcpd.py', '--config', config]
     cache_mounts = writable_paths([tf, folder / 'postprocessing/cache'])
     remaining = list(expected)
     mounts = [postprocessing_pair(folder, pair) / 's10' for pair in remaining]
@@ -330,7 +330,7 @@ def postprocess(args, folder):
 
 
 def verified_xcpd_rows(app, pair):
-    xcpd = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_01_seeded_xcpd')
+    xcpd = import_module('🔴05-postprocessing-XCP-D.code.optional.xcpd_integrated_qc.04_01_seeded_xcpd')
 
     ready = json.loads(existing(app.stage_dir(pair) / 'archive_ready.json').read_text())
     if (ready.get('status') != 'postprocessing_complete_final_QC_pending'

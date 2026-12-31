@@ -9,7 +9,7 @@
 | [test_date_pairing.py](test_date_pairing.py) | Date-based EPI–T1w proposals and participant boundaries. | [Step 1 · scan pairing](../../🔴01-selection/code/image_selection/_01_07_pair_scans.py) |
 | [test_direct_conversion.py](test_direct_conversion.py) | DICOM identity, repeated acquisitions and partial conversions. | [Step 2 · DICOM conversion](../../🔴02-dicom-to-nifti/code/02_00_convert_dicom.py) |
 | [test_dicom_sidecars.py](test_dicom_sidecars.py) | Byte preservation, conversion provenance and invalid sources. | [Step 2 · DICOM sidecars](../../🔴02-dicom-to-nifti/code/_02_03_convert_dicom.py) |
-| [test_bids_rename.py](test_bids_rename.py) | BIDS names, conflicting inputs, shared T1w scans and recovery after interruption. | [Step 3 · BIDS conversion](../../🔴03-bids/code/_02_25_original_to_bids.py) |
+| [test_bids_rename.py](test_bids_rename.py) | BIDS names, conflicting inputs, shared T1w scans and recovery after interruption. | [Step 3 · BIDS conversion](../../🔴03-bids/code/internal/_02_25_original_to_bids.py) |
 | [test_execution_events.py](test_execution_events.py) | Shared progress counts, stop points and terminal output. | [Step 3 · events](../start/_events.py) |
 | [test_step3_manager.py](test_step3_manager.py) | Detached runs, history, output protection and interruption. | [Step 3 · run manager](../gui/_runs.py) |
 | [test_step3_gui.py](test_step3_gui.py) | Settings, command preview, run selection and console controls. | [Step 3 · local interface](../gui/00_31_pipeline_manager.py) |
@@ -38,13 +38,13 @@
 | [test_volume_qc_images.py](volume_workflow/test_volume_qc_images.py) | Voxel checks, review images and invalid inputs. | [Legacy · image QC](../../legacy/volume_workflow/code/03_22_qc_images.py) |
 | [test_volume_audit_outputs.py](volume_workflow/test_volume_audit_outputs.py) | Temporal alignment, provenance and incomplete outputs. | [Legacy · volume audit](../../legacy/volume_workflow/code/_03_23_audit_outputs.py) |
 | [test_volume_repair_xcpd_metadata.py](volume_workflow/test_volume_repair_xcpd_metadata.py) | Metadata repair and unchanged voxel data. | [Legacy · volume metadata](../../legacy/volume_workflow/code/_03_24_repair_xcpd_metadata.py) |
-| [test_xcpd_integrated.py](test_xcpd_integrated.py) | XCP-D run discovery, QC status and mixed configurations. | [Step 5 · XCP-D](../../🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/_04_02_run_xcpd.py) |
-| [test_xcpd_consolidation.py](test_xcpd_consolidation.py) | Runtime paths, integrated source and explicit settings. | [Step 5 · XCP-D configuration](../../🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/_04_02_run_xcpd.py) |
-| [test_xcpd_runtime_recovery.py](test_xcpd_runtime_recovery.py) | Execution overrides, failure monitoring and provenance. | [Step 5 · XCP-D recovery](../../🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/_04_02_run_xcpd.py) |
-| [test_xcpd_offload.py](test_xcpd_offload.py) | Archive checks, safe transfer and retained evidence. | [Step 5 · verified transfer](../../🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/_04_06_offload_completed.py) |
+| [test_xcpd_integrated.py](test_xcpd_integrated.py) | XCP-D run discovery, QC status and mixed configurations. | [Step 5 · XCP-D](../../🔴05-postprocessing-XCP-D/code/internal/xcpd_integrated_qc/_04_02_run_xcpd.py) |
+| [test_xcpd_consolidation.py](test_xcpd_consolidation.py) | Runtime paths, integrated source and explicit settings. | [Step 5 · XCP-D configuration](../../🔴05-postprocessing-XCP-D/code/internal/xcpd_integrated_qc/_04_02_run_xcpd.py) |
+| [test_xcpd_runtime_recovery.py](test_xcpd_runtime_recovery.py) | Execution overrides, failure monitoring and provenance. | [Step 5 · XCP-D recovery](../../🔴05-postprocessing-XCP-D/code/internal/xcpd_integrated_qc/_04_02_run_xcpd.py) |
+| [test_xcpd_offload.py](test_xcpd_offload.py) | Archive checks, safe transfer and retained evidence. | [Step 5 · verified transfer](../../🔴05-postprocessing-XCP-D/code/optional/xcpd_integrated_qc/04_06_offload_completed.py) |
 | [test_s8_review_qc.py](test_s8_review_qc.py) | Per-session Euler review and incomplete QC evidence. | [Steps 5 and 7 · imaging metrics](../pipeline/_imaging_metrics.py) |
-| [test_atlas_adapters.py](test_atlas_adapters.py) | Acquisition frame gaps and UID-backed BIDS links. | [Step 5 · atlas inputs](../../🔴05-postprocessing-XCP-D/code/atlas_bold/_04_09_atlas_inputs.py) |
-| [test_atlas_bold.py](test_atlas_bold.py) | Parcel means, image space, coverage and missing parcels. | [Step 5 · atlas signals](../../🔴05-postprocessing-XCP-D/code/atlas_bold/_04_11_extract_atlas_signals.py) |
+| [test_atlas_adapters.py](test_atlas_adapters.py) | Acquisition frame gaps and UID-backed BIDS links. | [Step 5 · atlas inputs](../../🔴05-postprocessing-XCP-D/code/optional/atlas_bold/04_09_atlas_inputs.py) |
+| [test_atlas_bold.py](test_atlas_bold.py) | Parcel means, image space, coverage and missing parcels. | [Step 5 · atlas signals](../../🔴05-postprocessing-XCP-D/code/optional/atlas_bold/04_11_extract_atlas_signals.py) |
 | [test_thread_reproducibility.py](test_thread_reproducibility.py) | Thread trials, resource reservations and numerical comparisons. | [Thread reproducibility](../reproducibility/thread_trials/00_27_test_threads.py) |
 | [test_analysis_export.py](test_analysis_export.py) | Frame identity, missing values, FC matrix shape and source hashes. | [Step 8 · analysis tables](../../🔴08-export/code/_05_01_analysis_tables.py) |
 | [test_metrics_summary.py](test_metrics_summary.py) | Per-scan metrics, HTML reports and incomplete archives. | [Step 8 · scan summary](../../🔴08-export/code/_05_03_summarize_scans.py) |
@@ -82,7 +82,7 @@ Clinica-specific tests and conversion-review materials are archived under [`lega
 | Test | Checks | Method |
 |---|---|---|
 | [test_config_tools.py](../pipeline/utils/tests/test_config_tools.py) | YAML loading and nested settings. | [Setup · configuration](../pipeline/utils/_00_02_config_tools.py) |
-| [test_create_dicom_dir_csv.py](../pipeline/utils/tests/test_create_dicom_dir_csv.py) | DICOM inventory rows and missing configuration. | [Step 3 · DICOM inventory](../../🔴03-bids/code/02_01_create_dicom_dir_csv.sh) |
+| [test_create_dicom_dir_csv.py](../pipeline/utils/tests/test_create_dicom_dir_csv.py) | DICOM inventory rows and missing configuration. | [Step 3 · DICOM inventory](../../🔴03-bids/code/optional/02_01_create_dicom_dir_csv.sh) |
 | [test_insert_philips_slicetiming.py](../pipeline/utils/tests/test_insert_philips_slicetiming.py) | Philips slice timing, matching and sidecars. | [Step 4A · slice timing](../../🔴04-preprocessing-fMRIPrep/a-preparation/code/_02_04_insert_philips_slicetiming.py) |
 | [test_run_session_heuristics.py](../pipeline/utils/tests/test_run_session_heuristics.py) | Expected session QC report outputs. | [Step 4B · session QC](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/code/internal/session_qc/create_report/_02_14_run_session_heuristics.py) |
 | [test_mriqc_scripts.py](../pipeline/utils/tests/test_mriqc_scripts.py) | MRIQC Slurm settings, inputs and job commands. | [Step 4B · MRIQC Slurm](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/slurm/03_07_mriqc_participant.slurm) |

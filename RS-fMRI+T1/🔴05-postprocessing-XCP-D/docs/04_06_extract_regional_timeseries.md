@@ -23,7 +23,7 @@ image, = [path for path, digest in record["inputs_sha256"].items()
 print(image)
 PY
 ) &&
-python 🔴05-postprocessing-XCP-D/code/atlas_bold/_04_11_extract_atlas_signals.py extract \
+python 🔴05-postprocessing-XCP-D/code/optional/atlas_bold/04_11_extract_atlas_signals.py extract \
   --bold "$bold" --mask "$mask" --input-kind denoised \
   --atlas cbig_Schaefer2018_400Parcels_7Networks_order_FSLMNI152_2mm \
   --space MNI152NLin6Asym --resample-labels --min-coverage 0.5 \
@@ -38,7 +38,7 @@ python 🔴05-postprocessing-XCP-D/code/atlas_bold/_04_11_extract_atlas_signals.
 
 Review `timeseries.tsv` with `labels.tsv` for parcel names and `frames.tsv` for acquisition indices. Inspect `atlas_on_bold_grid.nii.gz` and `roi_coverage.tsv`. The 0.5 threshold applies to both mask coverage on the BOLD grid and the masked fraction of the source parcel volume.
 
-Check `artifact.json` for `extracted_qc_pass` and the separate `inclusion_status`. A `failed_qc` result writes evidence and exits with code 2. For low coverage, [compare BOLD and anatomical masks](../code/atlas_bold/04_12_diagnose_coverage.py) on the same grid. The diagnostic preserves the original QC decision.
+Check `artifact.json` for `extracted_qc_pass` and the separate `inclusion_status`. A `failed_qc` result writes evidence and exits with code 2. For low coverage, [compare BOLD and anatomical masks](../code/optional/atlas_bold/04_12_diagnose_coverage.py) on the same grid. The diagnostic preserves the original QC decision.
 
 ## Evidence
 

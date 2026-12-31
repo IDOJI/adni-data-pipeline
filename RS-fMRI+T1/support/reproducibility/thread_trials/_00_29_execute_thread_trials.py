@@ -280,7 +280,7 @@ def run_trial(root, plan, case, threads, repeat):
         record["executions"]["fmriprep"]["application_threads"] = verify_application_threads(
             trial / "preprocess/derivatives/fmriprep", "fmriprep.toml", threads, plan["workflow_cpus"])
         save(trial / "trial.json", record)
-        post = module("🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/_04_02_run_xcpd.py")
+        post = module("🔴05-postprocessing-XCP-D/code/internal/xcpd_integrated_qc/_04_02_run_xcpd.py")
         xcfg = copy.deepcopy(plan["xcpd_settings"])
         xcfg["resources"] = {"cpus": plan["workflow_cpus"], "omp_nthreads": threads,
                              "mem_mb": plan["workflow_memory_mb"], "docker_memory": plan["docker_memory"]}

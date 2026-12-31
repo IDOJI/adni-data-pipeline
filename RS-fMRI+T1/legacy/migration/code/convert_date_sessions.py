@@ -15,7 +15,7 @@ if not __package__:
 from support.pipeline._scan_contract import bids_sidecar
 from support.pipeline._shared import new_output, proof_files, sha
 
-source = import_module('🔴03-bids.code._02_25_original_to_bids')
+source = import_module('🔴03-bids.code.internal._02_25_original_to_bids')
 from legacy.migration.code import _02_03_convert_dicom as _convert_dicom
 AUDIT_FIELDS = _convert_dicom.AUDIT_FIELDS
 EVIDENCE = _convert_dicom.EVIDENCE

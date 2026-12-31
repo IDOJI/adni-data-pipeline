@@ -11,8 +11,8 @@ import numpy as np
 import pytest
 from test_atlas_bold import a, fixture, save
 
-STEP = Path(__file__).resolve().parents[2] / '🔴05-postprocessing-XCP-D/code/atlas_bold'
-spec = importlib.util.spec_from_file_location('atlas_adapters', STEP / '_04_09_atlas_inputs.py')
+STEP = Path(__file__).resolve().parents[2] / '🔴05-postprocessing-XCP-D/code/optional/atlas_bold'
+spec = importlib.util.spec_from_file_location('atlas_adapters', STEP / '04_09_atlas_inputs.py')
 ad = importlib.util.module_from_spec(spec); spec.loader.exec_module(ad)
 
 
@@ -84,7 +84,7 @@ def test_link_and_frame_map_cannot_be_reused_for_other_payload(tmp_path):
 
 
 def test_coverage_diagnostics_describe_signal_loss_without_rescue(tmp_path):
-    diagnose = import_module('🔴05-postprocessing-XCP-D.code.atlas_bold.04_12_diagnose_coverage').diagnose
+    diagnose = import_module('🔴05-postprocessing-XCP-D.code.optional.atlas_bold.04_12_diagnose_coverage').diagnose
     b,m,c=fixture(tmp_path)
     brain=np.ones((4,4,4),dtype=np.uint8);brain[2:,:3]=0
     mask=tmp_path/b.name.replace('desc-denoised_bold','desc-brain_mask');save(mask,brain)

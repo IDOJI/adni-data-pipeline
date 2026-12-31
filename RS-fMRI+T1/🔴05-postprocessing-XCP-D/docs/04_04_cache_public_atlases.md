@@ -3,7 +3,7 @@
 From `RS-fMRI+T1/`, install the pinned TemplateFlow archive and its two template datasets, then fetch the public 2 mm label images.
 
 ```sh
-source_tool=🔴05-postprocessing-XCP-D/code/atlas_bold/_04_07_atlas_sources.py
+source_tool=🔴05-postprocessing-XCP-D/code/optional/atlas_bold/04_07_atlas_sources.py
 python "$source_tool" install --source templateflow &&
 python "$source_tool" fetch-templateflow &&
 python "$source_tool" status --source templateflow

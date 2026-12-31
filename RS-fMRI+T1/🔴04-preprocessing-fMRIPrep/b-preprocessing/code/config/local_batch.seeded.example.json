@@ -40,7 +40,7 @@
     "work_revision": "fixed-seed-v1",
     "seed_policy": "fixed-seed-v1"
   },
-  "xcpd_template": "/ABS/adni-data-pipeline/RS-fMRI+T1/🔴05-postprocessing-XCP-D/code/xcpd_linc.seeded.example.json",
+  "xcpd_template": "/ABS/adni-data-pipeline/RS-fMRI+T1/🔴05-postprocessing-XCP-D/code/config/xcpd_linc.seeded.example.json",
   "xcpd_resources": {
     "cpus": 2,
     "omp_nthreads": 1,

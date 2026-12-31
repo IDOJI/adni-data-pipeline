@@ -7,7 +7,7 @@ For [optional atlas extraction](04_06_extract_regional_timeseries.md), map censo
 Work from `RS-fMRI+T1/`. Replace the synthetic paths and IDs below. Use matching subject, session, task and run entities across BIDS, fMRIPrep and XCP-D. Keep any run or acquisition suffix in `stem`. Use the exact template space in the derivatives.
 
 ```sh
-mapper=🔴05-postprocessing-XCP-D/code/atlas_bold/_04_09_atlas_inputs.py
+mapper=🔴05-postprocessing-XCP-D/code/optional/atlas_bold/04_09_atlas_inputs.py
 stem=sub-ADNI999S9999_ses-M000_task-rest
 func=sub-ADNI999S9999/ses-M000/func
 raw="/DATA/bids/$func/$stem"

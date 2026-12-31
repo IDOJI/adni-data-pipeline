@@ -14,7 +14,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'support/pipeline'))
 from support.pipeline._shared import finish, read, sha, write
-s10 = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_02_run_xcpd')
+s10 = import_module('🔴05-postprocessing-XCP-D.code.internal.xcpd_integrated_qc._04_02_run_xcpd')
 connectome = import_module('🔴09-harmonization.code.fc_harmonization._07_02_connectome')
 model = import_module('🔴09-harmonization.code.fc_harmonization._07_03_combat_model')
 stage = import_module('🔴09-harmonization.code.fc_harmonization._07_01_harmonize_cohort')
@@ -81,7 +81,7 @@ def archive(base, profile, index, *, merged=False):
 
 
 def profile():
-    cfg = json.loads((ROOT / '🔴05-postprocessing-XCP-D/code/xcpd_linc.seeded.example.json').read_text())
+    cfg = json.loads((ROOT / '🔴05-postprocessing-XCP-D/code/config/xcpd_linc.seeded.example.json').read_text())
     return {**cfg, '_config_id':cfg['run_id'] + '-' + s10.digest(cfg)[:12]}
 
 
