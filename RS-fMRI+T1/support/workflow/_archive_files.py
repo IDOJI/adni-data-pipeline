@@ -100,18 +100,20 @@ def destination(path, sources, *, participants=()):
             stage.rename(path)
 
 
-def stream(source, target=None):
+def stream(source, target=None, *, progress=None):
     digest = sha256()
     while block := source.read(1024 * 1024):
         digest.update(block)
         if target is not None:
             target.write(block)
+        if progress:
+            progress.advance(len(block))
     return digest.hexdigest()
 
 
-def digest(path):
+def digest(path, *, progress=None):
     with path.open('rb') as source:
-        return stream(source)
+        return stream(source, progress=progress)
 
 
 def fingerprint(path):
@@ -134,38 +136,47 @@ class Bundle:
             return
         self.files[name] = path, fingerprint(path)
 
-    def write(self, directory):
+    def write(self, directory, *, progress=None):
         name = self.meta['subject'] + '.zip'
         target = directory / name
         distinct([*self.files, 'manifest.json'])
         require(self.expected.keys() <= self.files.keys(), 'Missing bound BIDS input.')
         files, hashes, seen = {}, {}, {}
         with ZipFile(target, 'x', allowZip64=True, compression=ZIP_DEFLATED, compresslevel=3) as z:
-            for rel, (path, identity) in sorted(self.files.items()):
+            for index, (rel, (path, identity)) in enumerate(sorted(self.files.items()), 1):
                 require(fingerprint(path) == identity, f'File changed before packing: {path}')
                 if identity not in hashes:
-                    hashes[identity] = digest(path)
+                    if progress:
+                        progress.file('Hashing input', path, index, len(self.files), identity[2])
+                    hashes[identity] = digest(path, progress=progress)
                 h = hashes[identity]
                 require(h == self.expected.get(rel, h), f'Bound BIDS input changed: {rel}')
                 if h not in seen:
                     method = ZIP_STORED if path.suffix.lower() in ('.gz', '.zip', '.png', '.xlsx') else ZIP_DEFLATED
                     item = ZipInfo(rel)
                     item.compress_type = method
+                    if progress:
+                        progress.file('Writing ZIP member', path, index, len(self.files), identity[2])
                     with path.open('rb') as src, z.open(item, 'w', force_zip64=True) as output:
-                        require(stream(src, output) == h, f'File changed while packing: {path}')
+                        require(stream(src, output, progress=progress) == h, f'File changed while packing: {path}')
                     seen[h] = rel
                 files[rel] = dict(sha256=h, size=identity[2], member=seen[h])
+            if progress:
+                progress.stage(f'Writing manifest · {len(files):,} paths · {len(seen):,} unique files')
             raw = encoded(dict(self.meta, files=files))
             z.writestr('manifest.json', raw)
             z.comment = sha256(raw).hexdigest().encode()
-        return name, dict(sha256=digest(target), files=len(files), unique_files=len(seen))
+        if progress:
+            progress.stage('Computing ZIP checksum')
+            progress.file('SHA-256', name, 1, 1, target.stat().st_size)
+        return name, dict(sha256=digest(target, progress=progress), files=len(files), unique_files=len(seen))
 
     def stable(self):
         for path, identity in self.files.values():
             require(fingerprint(path) == identity, f'Source changed during pack: {path}')
 
 
-def unpack(path, install=None):
+def unpack(path, install=None, *, progress=None, restoring=False):
     """Read each stored member exactly once. Never ask ZIP to choose a destination."""
     before = fingerprint(path)
     with ZipFile(path) as z:
@@ -192,13 +203,18 @@ def unpack(path, install=None):
                     f'Missing or conflicting manifest record: {name}')
             members.setdefault(member, []).append(name)
         require(set(z.namelist()) == {*members, 'manifest.json'}, 'Unexpected or missing ZIP members.')
-        for member, paths in members.items():
+        if progress:
+            action = 'Checking and restoring' if restoring else 'Checking'
+            progress.stage(f'{action} {len(members):,} ZIP members · SHA-256')
+        for index, (member, paths) in enumerate(members.items(), 1):
+            if progress:
+                progress.file('Reading member', member, index, len(members), files[member]['size'])
             expected = files[member]['sha256']
             with z.open(member) as src:
                 if install:
                     actual = install(manifest, paths, expected, src)
                 else:
-                    actual = stream(src)
+                    actual = stream(src, progress=progress)
             require(actual == expected, f'Checksum failed: {member}')
     require(before == fingerprint(path), f'Archive changed during verification: {path}')
     return manifest

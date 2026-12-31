@@ -132,7 +132,7 @@ class Cohort:
                     self.report_copies.add((f'{base}/{rel}', expected))
         return records
 
-    def install(self, batch, data, names, expected, src):
+    def install(self, batch, data, names, expected, src, *, progress=None):
         new = []
         if not self.reprocess and self.report_records is None:
             self.report_records = self.report_files(data)
@@ -166,17 +166,20 @@ class Cohort:
             if self.output:
                 new.append(self.output / rel)
         if not new:
-            return stream(src)
+            return stream(src, progress=progress)
         first = new[0]
         first.parent.mkdir(parents=True, exist_ok=True)
         with first.open('xb') as output:
-            actual = stream(src, output)
+            actual = stream(src, output, progress=progress)
         require(actual == expected, f'Checksum failed: {first.name}')
-        for other in new[1:]:
+        for index, other in enumerate(new[1:], 2):
+            if progress:
+                progress.file('Restoring copy', other.relative_to(self.output), index, len(new),
+                              data['files'][names[0]]['size'])
             other.parent.mkdir(parents=True, exist_ok=True)
             # A restored BIDS edit must never change a Step 2 input or another session.
             with first.open('rb') as source, other.open('xb') as output:
-                require(stream(source, output) == expected, f'Copy failed: {other}')
+                require(stream(source, output, progress=progress) == expected, f'Copy failed: {other}')
         return actual
 
     def check_description(self, rel, description):
@@ -356,8 +359,6 @@ class Cohort:
         total = sum(len(paths) for _, paths in batches)
         completed = 0
         phase = 'merge' if self.output else 'verify'
-        if rich and total:
-            events.emit(phase, 'Checking ZIPs', completed=0, total=total)
         for number, (source, paths) in enumerate(batches, 1):
             batch = f'batch-{number:04d}'
             participants = []
@@ -370,7 +371,11 @@ class Cohort:
             for path in paths:
                 self.metadata = {}
                 self.report_records = None
-                data = unpack(path, lambda m, names, h, src: self.install(batch, m, names, h, src))
+                progress = events.console.begin_zip(path.stem, path, completed, total) if rich else None
+                data = unpack(path, lambda m, names, h, src: self.install(batch, m, names, h, src, progress=progress),
+                              progress=progress, restoring=bool(self.output))
+                if progress:
+                    progress.stage('Checking scan identities and registering records')
                 self.register(batch, data)
                 standalone.append(data['format'] in SUBJECT_FORMATS)
                 if data['subject'] == SHARED:
@@ -399,6 +404,8 @@ class Cohort:
                     events.emit(phase, 'Checking ZIPs', completed=completed, total=total)
                 else:
                     print(f'Verified {path.name} ({len(data["files"])} paths)', flush=True)
+            if rich:
+                events.emit('work', 'Checking participant inventories and dataset descriptions')
             require(all(standalone) or not any(standalone), 'Do not mix legacy sets with standalone ZIPs.')
             if shared:
                 self.shared_sets = True
@@ -417,6 +424,8 @@ class Cohort:
                         'Shared and participant batch metadata disagree.')
             if not any(standalone):
                 self.policies.append(shared.get('policy') if shared else None)
+        if rich:
+            events.emit('work', 'Checking preprocessing settings and review compatibility')
         require(self.subjects, 'No participants to process.')
         if not self.reprocess:
             check_preprocessing([*self.batches, *self.profiles])
@@ -431,6 +440,9 @@ class Cohort:
         return completed
 
     def publish(self, *, events=None):
+        rich = events is not None and events.console is not None
+        if rich:
+            events.emit('work', 'Rebuilding report links and derivative descriptions')
         root = self.output
         for name, sessions in self.report_indexes.items():
             path = root / name
@@ -459,13 +471,19 @@ class Cohort:
                     info['DatasetLinks']['preprocessed'] = '../fmriprep'
             path.write_bytes(encoded(info))
         if bids_count:
+            if rich:
+                events.emit('work', 'Rebuilding BIDS metadata and participant mappings')
             self.publish_bids()
         if self.reprocess:
             return
+        if rich:
+            events.emit('work', 'Writing session mappings and processing workbook')
         rows = [{k: row.get(k, '') for k in MAPPING_FIELDS} for data in subjects for row in data['pairs']]
         write(root / 'bids_session_mapping.tsv', rows, MAPPING_FIELDS)
         master(root, subjects)
         from support.workflow._archive_review import publish
+        if rich:
+            events.emit('work', 'Combining review evidence and clinical records')
         review = publish(root, self.policies, self.subjects)
         receipt = dict(participants=len(subjects), bids_participants=bids_count, pairs=len(rows), imaging_review=review,
                        files={path.as_posix(): h for path, h in self.paths.values()})
@@ -481,6 +499,8 @@ class Cohort:
             receipt['review_sha256'] = digest(root / '03-imaging/merged-review.json')
         from support.workflow._review_records import write_records
 
+        if rich:
+            events.emit('work', 'Writing participant records and merge receipt')
         write_records(root / 'archive-records', 'Step06', 'merge',
                       {data['subject']: dict(pairs=data['pairs'], status=data['status'],
                                              review=data['review'], processing=data.get('processing', {}))
@@ -565,6 +585,8 @@ def process(inputs, output=None, *, reprocess=False, events=None):
         count = cohort.consume(inputs, events=events)
         if stage:
             cohort.publish(events=events)
+            if events is not None and events.console is not None:
+                events.emit('work', 'Publishing restored study' if reprocess else 'Publishing merged cohort')
     if events is not None and events.console is not None:
         record = None
         message = '✓ Archive integrity and participant identities verified'

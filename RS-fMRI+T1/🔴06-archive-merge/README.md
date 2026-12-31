@@ -64,6 +64,12 @@ ADNI_STEP6
 )
 ```
 
+### 🟨 Read live progress
+
+In an interactive terminal with Rich, the cyan heading identifies Step 6. Each purple divider identifies a participant. Check the input and output paths before following the yellow timer. During a large transfer, the display shows the current file, its position and the bytes processed in the current pass. Hashing and writing the same file each start at zero.
+
+The percentage counts finished ZIPs. After the last ZIP, watch for source checks during packing or BIDS reconstruction and review records during a cohort merge. Wait for the green success summary before using the results. Verification reads the ZIPs without creating an output directory.
+
 <a id="output"></a>
 
 ## 🟩 Output

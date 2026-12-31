@@ -137,9 +137,9 @@ class Terminal:
             self.milestone(event, clock)
 
     def summary(self, status, elapsed_seconds, style, *, errors=0):
-        self.console.rule(characters='━', style='#A78BFA' if self.step in ('4B', '05') else 'rule.line')
+        self.console.rule(characters='━', style='#A78BFA' if self.step in ('4B', '05', '06') else 'rule.line')
         self.console.print(f' {status}', style=style)
-        self.console.rule(characters='━', style='#A78BFA' if self.step in ('4B', '05') else 'rule.line')
+        self.console.rule(characters='━', style='#A78BFA' if self.step in ('4B', '05', '06') else 'rule.line')
         if self.participants is not None:
             self.console.print(f' 📊 Participants  {self.participants:>8,}', style='body')
         self.console.print(f' ⚠️ Warnings      {self.warnings:>8,}', style='running' if self.warnings else 'body')
@@ -147,7 +147,7 @@ class Terminal:
         self.console.print(f' ⏱️ Elapsed       {duration(elapsed_seconds)}', style='body')
         if style == 'success' and self.destination is not None:
             self.console.print(f' 📦 Saved to      {self.destination}', style='body', soft_wrap=True)
-        self.console.rule(characters='━', style='#A78BFA' if self.step in ('4B', '05') else 'rule.line')
+        self.console.rule(characters='━', style='#A78BFA' if self.step in ('4B', '05', '06') else 'rule.line')
 
     def finish(self, elapsed_seconds):
         self.summary(f'✅ Success · {self.operation} completed', elapsed_seconds, 'success')
@@ -199,9 +199,38 @@ class ProcessingTerminal(ImagingTerminal):
             super().finish(elapsed_seconds)
 
 
-class LiveProcessingTerminal(ProcessingTerminal):
+class LiveTerminal:
     live = None
 
+    def timed_work(self, event):
+        from rich.live import Live
+        from rich.text import Text
+
+        started = time.monotonic()
+
+        def current():
+            elapsed = duration(int(time.monotonic() - started))
+            return Text(f"   › {elapsed}  {event['message']}", style='running')
+
+        self.live = Live(console=self.console, get_renderable=current, refresh_per_second=2)
+        self.live.start(refresh=True)
+
+    def begin_display(self, display):
+        from rich.live import Live
+
+        self.stop_progress()
+        self.sessions = display
+        self.live = Live(console=self.console, get_renderable=self.sessions.render, refresh_per_second=2)
+        self.live.start(refresh=True)
+        return self.sessions
+
+    def stop_progress(self):
+        if self.live is not None:
+            self.live.stop()
+            self.live = None
+
+
+class LiveProcessingTerminal(LiveTerminal, ProcessingTerminal):
     def banner(self, event):
         self.destination = event['destination']
         self.console.rule(characters='━')
@@ -222,21 +251,6 @@ class LiveProcessingTerminal(ProcessingTerminal):
             for role in ('BOLD', 'T1w', 'Confounds', 'Run output'):
                 if pair.get(role):
                     self.console.print(f" {role:<12} {pair[role]}", style='body')
-
-    def begin_display(self, display):
-        from rich.live import Live
-
-        self.stop_progress()
-        self.sessions = display
-        self.live = Live(console=self.console, get_renderable=self.sessions.render, refresh_per_second=2)
-        self.live.start(refresh=True)
-        return self.sessions
-
-    def stop_progress(self):
-        if self.live is not None:
-            self.live.stop()
-            self.live = None
-
 
 class PreprocessingTerminal(LiveProcessingTerminal):
     step = '4B'
@@ -423,17 +437,7 @@ class PostprocessingTerminal(LiveProcessingTerminal):
     def milestone(self, event, clock):
         if event['kind'] != 'work':
             return super().milestone(event, clock)
-        from rich.live import Live
-        from rich.text import Text
-
-        started = time.monotonic()
-
-        def current():
-            elapsed = duration(int(time.monotonic() - started))
-            return Text(f"   › {elapsed}  {event['message']}", style='running')
-
-        self.live = Live(console=self.console, get_renderable=current, refresh_per_second=2)
-        self.live.start(refresh=True)
+        self.timed_work(event)
 
     def inputs(self, prepared, app):
         self.stop_progress()
@@ -456,21 +460,82 @@ class PostprocessingTerminal(LiveProcessingTerminal):
             self.console.print(f" 📂 Derivatives  {event['derivatives']}", style='body', soft_wrap=True)
 
 
-class ArchiveTerminal(Terminal):
+class ArchiveDisplay:
+    """One live row per ZIP. File transfers update counters without printing per block."""
+    def __init__(self, completed, total):
+        self.completed = completed
+        self.total = total
+        self.started = time.monotonic()
+        self.history = ()
+        self.detail = None
+
+    def stage(self, label):
+        self.detail = None
+        self.history += ((label, time.monotonic()),)
+
+    def file(self, action, path, index, count, size):
+        self.detail = (action, path, index, count, size, 0, time.monotonic())
+
+    def advance(self, amount):
+        action, path, index, count, size, done, since = self.detail
+        self.detail = (action, path, index, count, size, done + amount, since)
+
+    def render(self):
+        from rich.text import Text
+        history, detail = self.history, self.detail
+        now = time.monotonic()
+        done, total = self.completed, self.total
+        text = Text(f' {done}/{total} ZIPs ({100 * done // total}%)', style='bold #A78BFA')
+        text.append(f'   ZIP elapsed {duration(int(now - self.started))}', style='body')
+        for index, (label, start) in enumerate(history):
+            current = index == len(history) - 1
+            end = now if current else history[index + 1][1]
+            marker = '›' if current else '·'
+            text.append(f'\n   {marker} {duration(int(end - start))}  {label}', style='running' if current else 'stamp')
+        if detail:
+            action, path, index, count, size, done, since = detail
+            text.append(f'\n     {duration(int(now - since))}  {action} · {index:,}/{count:,} · {done:,}/{size:,} bytes', style='body')
+            text.append(f'\n     {path}', style='stamp')
+        return text
+
+
+class ArchiveTerminal(LiveTerminal, Terminal):
     step = '06'
     title = 'Participant ZIPs and Cohort Merge'
-    phases = {'pack': ('Writing participant ZIPs', 'ZIPs'),
-              'verify': ('Checking ZIP contents and scan identities', 'ZIPs'),
-              'merge': ('Verifying and restoring archive contents', 'ZIPs')}
+    phases = ('pack', 'verify', 'merge')
 
     def banner(self, event):
         self.operation = event['operation']
-        super().banner(event)
+        self.destination = event['destination']
+        self.console.rule(characters='━')
+        self.console.print(f' 🧠 ADNI Pipeline | Step {self.step} · {self.title}', style='heading')
+        self.console.rule(characters='━')
+        self.console.print(f" Workspace    {event['study']}", style='body', soft_wrap=True)
+        for path in [event['original'], *event.get('additional_inputs', ())]:
+            self.console.print(f' Input        {path}', style='body', soft_wrap=True)
+        if self.destination:
+            self.console.print(f' Results      {self.destination}', style='body', soft_wrap=True)
+        self.console.rule(style='#64748B')
 
-    def phase_completed(self, event, clock):
-        self.log(clock, 'Checking archive records and participant inventories', 'running')
+    def begin_zip(self, subject, source, completed, total, *, packing=False):
+        self.stop_progress()
+        label = 'Shared metadata' if subject == 'cohort_metadata' else f'Participant  {subject}'
+        self.console.rule(label, style='#A78BFA', align='left')
+        self.console.print(f' Input        {source}', style='body', soft_wrap=True)
+        if self.destination:
+            target = f'{self.destination}/{subject}.zip' if packing else self.destination
+            self.console.print(f' Output       {target}', style='body', soft_wrap=True)
+        display = ArchiveDisplay(completed, total)
+        display.stage('Creating participant ZIP' if packing else 'Checking ZIP manifest and identity')
+        return self.begin_display(display)
+
+    def show_progress(self, event, clock):
+        self.sessions.completed = event['completed']
+        self.stop_progress()
 
     def milestone(self, event, clock):
+        if event['kind'] == 'work':
+            return self.timed_work(event)
         if event['kind'] == 'plan':
             self.participants = event['participants']
             for subject, status, pairs in event['inventory']:

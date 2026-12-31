@@ -98,6 +98,10 @@ def test_step6_terminal_reports_archives_and_verified_outputs(tmp_path, monkeypa
     packed = run('pack', study, '--output', first)
     assert packed.index('1/1 ZIPs (100%)') < packed.index('Participant ZIPs saved') < packed.index('Success')
     assert 'Saved to' in packed
+    assert person in packed and str(first / (person + '.zip')) in packed
+    assert 'Creating participant ZIP' in packed and 'Writing manifest' in packed
+    assert 'Computing ZIP checksum' in packed and 'ZIP elapsed' in packed
+    assert 'Publishing participant ZIPs' in packed
     assert [path.name for path in first.iterdir()] == [person + '.zip']
     with zipfile.ZipFile(first / (person + '.zip')) as package:
         manifest = json.loads(package.read('manifest.json'))
@@ -107,16 +111,57 @@ def test_step6_terminal_reports_archives_and_verified_outputs(tmp_path, monkeypa
                                                          'processing_master.xlsx'))
     checked = run('verify', first)
     assert '1/1 ZIPs (100%)' in checked and 'Success' in checked and 'Saved to' not in checked
+    assert str(first / (person + '.zip')) in checked
+    assert 'Checking ZIP manifest' in checked and 'SHA-256' in checked
+    assert 'Output       ' not in checked
     study_b = tmp_path / 'Study B'
     sample(study_b, '9998', '201', '101')
     run('pack', study_b, '--output', second)
     merged = run('merge', first, second, '--step-dir', step)
+    assert person in merged and '999_S_9998' in merged
+    assert 'Checking and restoring' in merged and 'Rebuilding BIDS' in merged
+    assert merged.index('Writing session mappings') < merged.index('Publishing merged cohort')
     assert '2/2 ZIPs (100%)' in merged and 'Mapped pairs 2' in merged
     assert str(step / 'cohort/archive-merge.json') in merged and 'Success' in merged
     assert (step / 'cohort/processing_master.xlsx').is_file()
     (first / (person + '.zip')).write_bytes(b'damaged')
     failed = run('verify', first, fail=True)
     assert 'Failed' in failed and 'Success' not in failed and 'Saved to' not in failed
+
+
+def test_step6_live_transfer_timer_and_counters(monkeypatch):
+    pytest.importorskip('rich')
+    from io import BytesIO
+    from types import SimpleNamespace
+    from support.start import _console
+    from support.workflow._archive_files import stream
+
+    clock = [100]
+    monkeypatch.setattr(_console, 'time', SimpleNamespace(monotonic=lambda: clock[0]))
+    display = _console.ArchiveDisplay(1, 3)
+    display.stage('Creating participant ZIP')
+    clock[0] += 2
+    block = b'x' * (1024 * 1024)
+    display.file('Writing ZIP member', 'scan [A].nii', 2, 5, len(block) + 1)
+
+    class Source(BytesIO):
+        def read(self, size):
+            if self.tell() == len(block):
+                clock[0] += 9
+                text = display.render().plain
+                assert '1/3 ZIPs (33%)' in text and 'ZIP elapsed 00:00:11' in text
+                assert '00:00:09  Writing ZIP member' in text and 'scan [A].nii' in text
+                assert '2/5 · 1,048,576/1,048,577 bytes' in text
+            return super().read(size)
+
+    target = BytesIO()
+    assert stream(Source(block + b'y'), target, progress=display) == sha256(block + b'y').hexdigest()
+    assert target.getvalue() == block + b'y'
+    display.stage('Writing manifest')
+    clock[0] += 3
+    text = display.render().plain
+    assert '00:00:11  Creating' in text and '00:00:03  Writing manifest' in text
+    assert 'scan [A]' not in text
 
 
 def test_legacy_pack_keeps_holds_and_deduplicates(tmp_path):

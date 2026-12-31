@@ -657,6 +657,8 @@ def master(directory, subjects):
 
 def pack(root, output, *, subjects=None, include_work=False, include_clinical=False, dry_run=False,
          original=None, dataset=None, events=None):
+    if events is not None and events.console is not None:
+        events.emit('work', 'Locating participant folders and checking study inputs')
     participant = dataset or root
     if participant.name.startswith('sub-'):
         subject = ptid(participant.name)
@@ -720,6 +722,8 @@ def pack(root, output, *, subjects=None, include_work=False, include_clinical=Fa
                     subjects.update(ptid(p.name) for p in directories(bids) if p.name.startswith('sub-'))
             groups = {}
             for subject in sorted(subjects):
+                if events is not None and events.console is not None:
+                    events.emit('work', f'{subject} · Checking input folders and mappings')
                 with processing_subject(subject):
                     groups[subject] = discover(root, original, dataset, selected={subject})
             info = ({s: group[0][s] for s, group in groups.items()},
@@ -766,6 +770,8 @@ def pack_study(root, output, info, include_work, dry_run, *, subjects=None, incl
         inventories = []
         if groups:
             for subject, group in groups.items():
+                if rich:
+                    events.emit('work', f'{subject} · Checking processing records and QC evidence')
                 with processing_subject(subject):
                     shared = populate(root, group, include_work, selected=True)
                     add_profiles(group[3], group[0], shared.meta.get('policy', {}))
@@ -797,24 +803,31 @@ def pack_study(root, output, info, include_work, dry_run, *, subjects=None, incl
         for bundle in people.values():
             for row in bundle.meta['pairs']:
                 row.setdefault('status', bundle.meta['status'])
-        if rich:
-            events.emit('pack', 'Writing archives', completed=0, total=len(people))
         for i, (subject, bundle) in enumerate(sorted(people.items()), 1):
             require(all(Path(key).name.casefold() != 'participants.tsv'
                         and source.resolve().name.casefold() != 'participants.tsv'
                         for key, (source, _) in bundle.files.items()),
                     'A cohort participant table cannot be packed in a participant ZIP.')
-            name, record = bundle.write(stage)
+            progress = None
+            if rich:
+                dataset = info[1].get(subject)
+                source = dataset / bundle.meta['bids_subject'] if dataset and bundle.meta['bids_subject'] else root
+                progress = events.console.begin_zip(subject, source, i - 1, len(people), packing=True)
+            name, record = bundle.write(stage, progress=progress)
             if rich:
                 events.emit('pack', 'Writing archives', completed=i, total=len(people))
             else:
                 print(f'{name}: {record["files"]} paths, {record["unique_files"]} unique files', flush=True)
+        if rich:
+            events.emit('work', 'Rechecking source checksums and file identities')
         for shared in inventories:
             for name, expected in shared.expected.items():
                 require(name in shared.files and digest(shared.files[name][0]) == expected,
                         f'Bound input changed: {name}')
         for bundle in [*people.values(), *inventories]:
             bundle.stable()
+        if rich:
+            events.emit('work', 'Publishing participant ZIPs')
     if rich:
         events.emit('verified', '✓ Participant ZIPs saved', participants=len(people),
                     archives=len(people), pairs=sum(len(b.meta['pairs']) for b in people.values()),
