@@ -2,7 +2,42 @@
 
 ## 🟩 Study folders and paths
 
-Set `REPO` to the full repository path and `ADNI_WORK_DIR` to the private study folder. Each Run block sets `STEP_NAME` for its output folder under the study. Steps 4B and 5 publish one folder per participant. Step 6 packs independent ZIPs. For joint review, collect selected ZIPs in a separate analysis workspace and use that workspace for Steps 6–9. [Resume an existing study](🔴00-installation/docs/00_01_environment.md#existing-study) or [see the folder layout](support/docs/00_18_study_folder_by_stage.md).
+Set `REPO` to the repository path. Keep study data outside the repository. This example uses two private folders, `processing/` for Steps 0–5 and `analysis/` for pooled review and export. Each Run block sets `STEP_NAME` for its output folder.
+
+```text
+adni-work/
+├── processing/                            # ADNI_WORK_DIR for Steps 0–5
+│   ├── 01-collections/
+│   ├── 02-sourcedata/
+│   ├── shared-clindata/
+│   ├── shared-review/
+│   ├── shared-metadata/
+│   ├── work/
+│   ├── Step00_installation/
+│   ├── Step01_selection/
+│   ├── Step02_dicom-to-nifti/
+│   ├── Step03_BIDS/
+│   ├── Step04A_preparation/               # Optional
+│   ├── Step04B_preprocessing-fMRIPrep/
+│   │   └── <PTID>/
+│   └── Step05_postprocessing-XCP-D/
+│       └── <PTID>/
+└── analysis/                              # ADNI_WORK_DIR for Steps 6–9
+    ├── shared-clindata/                   # If clinical tables are needed
+    ├── shared-review/
+    ├── shared-metadata/
+    ├── Step06_archive-merge/
+    │   ├── archives/
+    │   │   └── <PTID>.zip
+    │   └── cohort/
+    ├── Step07_quality-control/
+    ├── Step08_export/
+    └── Step09_harmonization/              # Optional
+```
+
+At [Step 6](🔴06-archive-merge/README.md#run), set `SOURCE_STUDY` to the completed processing folder and switch `ADNI_WORK_DIR` to the analysis folder. Collect one ZIP per participant from any processing study in `archives/`. Verify the selected ZIPs and merge them into `cohort/` before Step 7.
+
+[Resume an existing study](🔴00-installation/docs/00_01_environment.md#existing-study) · [Detailed folder trees by step](support/docs/00_18_study_folder_by_stage.md)
 
 <a id="archive-commands"></a>
 <a id="steps-and-commands"></a>
