@@ -2,7 +2,7 @@
 
 ## Bind an existing dataset
 
-For a current Step 3 dataset, pass `--bids` with the complete folder. Step 4A reads the participant mappings and the selected scan and QC records in each `subject.json`. It indexes the verified evidence in `binding/records/` and writes repaired copies and `preparation.json` under `binding/metadata/`.
+For a current Step 3 dataset, pass `--bids` with the complete folder. Step 4A reads the selected scan and QC records from each `sub-*_mapping.json` or its legacy `subject.json`. It indexes the verified evidence in `binding/records/` and writes repaired copies and `preparation.json` under `binding/metadata/`.
 
 For a dataset assembled from complete participant folders, pass the study folder and `--bids` pointing to the folder containing the `sub-*` directories. Step 4A can verify their records without a root `dataset_description.json`. If the description is present, it must contain `Name` and `BIDSVersion`.
 

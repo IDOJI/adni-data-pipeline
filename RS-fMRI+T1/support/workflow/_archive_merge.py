@@ -9,8 +9,8 @@ from pathlib import Path
 from support.start._step_paths import merge_receipt
 from support.pipeline._shared import write
 from support.pipeline._participant_metadata import (MAPPING_IGNORE, VERIFICATION, mapping_path, session_identity,
-                                                    step3_inventory, step3_selection, validate_participant,
-                                                    write_subject)
+                                                    session_mapping, step3_mapping, step3_selection,
+                                                    validate_participant)
 from support.pipeline._scan_contract import MAPPING_FIELDS, image_id
 from support.start._derivatives import report_index
 from support.workflow._archive_batch import check_preprocessing
@@ -259,7 +259,10 @@ class Cohort:
             hashes = {name: entry['sha256'] for name, entry in data['files'].items()}
             validate_archive_participant(data, participant, info, hashes)
             validate_sidecars(participant, self.metadata)
+            embedded = 'mapping_version' in participant
+            selection = participant.get('selection')
             if 'evidence/Step03/subject.json' in self.metadata:
+                require(not embedded, 'Conflicting Step 3 participant records in archive.')
                 from support.pipeline._participant_metadata import selection_digest
 
                 evidence = dict(self.metadata['evidence/Step03/subject.json'])
@@ -267,15 +270,16 @@ class Cohort:
                         and evidence['subject'] == subject and evidence['step'] == 'Step03'
                         and evidence['version'] == 1, 'Invalid Step 3 participant evidence.')
                 selection = step3_selection(evidence, participant, hashes[mapping_name])
-                if selection and data['format'] == SUBJECT_FORMAT:
-                    saved = data.get('step4a', {})
-                    # Merge can re-key timing sources. The participant's scan
-                    # identities, QC and ages must still match the source.
-                    fields = ('ages', 'quality', 'images', 'epi', 'pairs') if saved.get('version') == 2 else selection
-                    require(all(saved.get(k) == selection[k] for k in fields),
-                            'Step 4A evidence differs from the Step 3 participant record.')
-                if self.output:
-                    self.source_records.setdefault(subject, (records_root(batch, data), mapping_name))
+                if 'dataset_description' in evidence:
+                    participant = step3_mapping(participant, selection, evidence['dataset_description'])
+            if selection and data['format'] == SUBJECT_FORMAT:
+                saved = data.get('step4a', {})
+                # A merge can re-key timing sources. Scan identities, QC and ages stay fixed.
+                fields = ('ages', 'quality', 'images', 'epi', 'pairs') if saved.get('version') == 2 else selection
+                require(all(saved.get(k) == selection[k] for k in fields),
+                        'Step 4A evidence differs from the Step 3 participant record.')
+            if self.output and embedded:
+                self.source_records.setdefault(subject, (records_root(batch, data), mapping_name))
             if 'step4a' in data:
                 validate_inputs(data['step4a'], participant, hashes[mapping_name], self.metadata)
                 self.inputs.append((data['step4a'], tuple(participant['Sessions'])))
@@ -344,6 +348,10 @@ class Cohort:
                 require(session_identity(session) == session_identity(sessions[ses]),
                         f'Conflicting session metadata: {ses}')
             else:
+                if 'mapping_version' in mapping:
+                    # A new visit invalidates the original participant checksum.
+                    mapping = session_mapping(mapping, list(mapping['Sessions']))
+                    self.participants[subject] = mapping
                 mapping['Sessions'].append(session)
         validate_participant(mapping)
 
@@ -519,48 +527,36 @@ class Cohort:
         dataset.mkdir(parents=True, exist_ok=True)
         mappings = {}
         ignore = MAPPING_IGNORE
+        info = dict(Name='Merged ADNI study', BIDSVersion='1.10.0', DatasetType='raw',
+                    GeneratedBy=[{'Name': 'ADNI participant archive merge'}])
+        merged = None
+        if self.complete_inputs and self.inputs and (not self.shared_sets or self.profiles):
+            # Seal the participant mappings first. Only the root description
+            # references the verification file, which in turn pins their bytes.
+            merged = merged_inputs(self.inputs, {})
         for subject, participant in self.participants.items():
             sub = participant['BIDSSubjectID']
             rel = Path('bids') / mapping_path(sub)
             path = self.output / rel
             path.parent.mkdir(parents=True, exist_ok=True)
+            if merged and 'mapping_version' not in participant:
+                selection = dict(version=2, **participant_inputs(merged, participant))
+                participant = step3_mapping(participant, selection, info)
             content = encoded(participant)
             if subject in self.source_records:
                 records, name = self.source_records[subject]
-                source = self.output / records
-                original = (source / name).read_bytes()
-                # A participant snapshot pins the exact mapping bytes. A union of
-                # visits has a new mapping and keeps every source in archive-records.
+                original = (self.output / records / name).read_bytes()
                 if json.loads(original) == participant:
                     content = original
-                    snapshot = rel.parent / 'subject.json'
-                    (self.output / snapshot).write_bytes((source / 'evidence/Step03/subject.json').read_bytes())
-                    self.paths[key(snapshot.as_posix())] = snapshot, digest(self.output / snapshot)
-                    ignore = MAPPING_IGNORE + 'sub-*/subject.json\n'
             path.write_bytes(content)
             mappings[sub] = digest(path)
             self.paths[key(rel.as_posix())] = rel, mappings[sub]
-        info = dict(Name='Merged ADNI study', BIDSVersion='1.10.0', DatasetType='raw',
-                    GeneratedBy=[{'Name': 'ADNI participant archive merge'}])
-        if self.complete_inputs and self.inputs and (not self.shared_sets or self.profiles):
+        if merged:
+            merged['mappings'] = mappings
             record = dataset / VERIFICATION
-            merged = merged_inputs(self.inputs, mappings)
             record.write_bytes(encoded(merged))
             fingerprint = digest(record)
             info['ADNIVerificationSHA256'] = fingerprint
-            # Combined visits need a new participant snapshot so they can be
-            # backed up again without any root files or the original ZIPs.
-            for subject, participant in self.participants.items():
-                sub = participant['BIDSSubjectID']
-                snapshot = Path('bids') / sub / 'subject.json'
-                if (self.output / snapshot).exists():
-                    continue
-                selection = dict(version=2, **participant_inputs(merged, participant))
-                write_subject(dataset / sub, 'Step03', subject, mapping_sha256=mappings[sub],
-                              sessions=participant['Sessions'], selection=selection, dataset_description=info,
-                              files_sha256=step3_inventory(participant, mappings[sub]))
-                self.paths[key(snapshot.as_posix())] = snapshot, digest(self.output / snapshot)
-                ignore = MAPPING_IGNORE + 'sub-*/subject.json\n'
             ignore += VERIFICATION + '\n'
             self.paths[key('bids/' + VERIFICATION)] = Path('bids') / VERIFICATION, fingerprint
         elif self.reprocess:

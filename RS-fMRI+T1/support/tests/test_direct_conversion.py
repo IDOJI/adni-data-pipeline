@@ -495,6 +495,12 @@ def test_v4_pair_layout_preserves_cross_date_and_reused_t1(tmp_path, direct_dico
         assert len(data['Sessions']) == 2
         data['Sessions'][0]['FMRI']['ImageID'] = '201'
         participant.write_text(json.dumps(data))
+        with pytest.raises(ValueError, match='Participant record changed'):
+            metadata.verify_conversion(dataset, receipt)
+        from support.pipeline._participant_metadata import selection_digest
+        data.pop('record_sha256')
+        data['record_sha256'] = selection_digest(data)
+        participant.write_text(json.dumps(data))
         with pytest.raises(ValueError, match='SessionID disagrees'):
             metadata.verify_conversion(dataset, receipt)
         participant.write_bytes(saved)
@@ -552,7 +558,8 @@ def test_numbered_selection_and_preparation_from_participant_records(tmp_path):
     cli('🔴03-bids/code/02_00_prepare_bids.py', study)
     dataset = study / STEP3_DIR
     participant = dataset / 'sub-999S9999'
-    record = read_subject(participant, 'Step03', ptid)
+    manifest, = participant.glob('*_mapping.json')
+    record = json.loads(manifest.read_text())
     assert record['selection']['pairs'] == first['selection']['pairs']
     shutil.rmtree(step1)
     shutil.rmtree(study / STEP2_DIR)
@@ -564,7 +571,6 @@ def test_numbered_selection_and_preparation_from_participant_records(tmp_path):
         assert ready['plans'][0]['epi_image_id'] == '200'
         assert not (study / 'shared-metadata').exists()
         shutil.rmtree(step4a)
-    manifest = participant / 'subject.json'
     manifest.write_text(manifest.read_text().replace('I200', 'I999'))
     result = cli(prepare, study, success=False)
     assert 'Participant record changed' in result.stderr
@@ -685,11 +691,11 @@ def test_rebuild_step3_from_step2_with_no_original_selection(tmp_path):
     shutil.rmtree(study / 'Step01_selection')
     cli('🔴03-bids/code/02_00_prepare_bids.py', study)
     bids = study / STEP3_DIR / 'sub-999S9999'
-    assert read_subject(bids, 'Step03', participant.name)['selection'] == converted['selection']
+    assert json.loads((bids / (bids.name + '_mapping.json')).read_text())['selection'] == converted['selection']
     shutil.rmtree(study / STEP3_DIR)
     (study / STEP2_DIR / 'conversion-audit.tsv').unlink()
     cli('🔴03-bids/code/02_00_prepare_bids.py', study)
-    assert read_subject(bids, 'Step03', participant.name)['selection'] == converted['selection']
+    assert json.loads((bids / (bids.name + '_mapping.json')).read_text())['selection'] == converted['selection']
     shutil.rmtree(study / STEP3_DIR)
     (participant / 'subject.json').write_text('{}')
     result = cli('🔴03-bids/code/02_00_prepare_bids.py', study, success=False)

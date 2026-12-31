@@ -1472,7 +1472,7 @@ def test_all_missing_slice_timing_skips_before_docker(tmp_path):
     assert not (folder / 'cohort.json').exists() and not (folder / 'cases').exists()
     subject = folder / '999_S_9999'
     assert list(folder.iterdir()) == [subject]
-    assert json.loads((subject / 'subject.json').read_text())['sessions'][0]['reason'] == 'Missing SliceTiming'
+    assert json.loads((subject / '999_S_9999_preprocessing.json').read_text())['sessions'][0]['reason'] == 'Missing SliceTiming'
     assert json.loads((subject / 'images/I200.json').read_text())['decision'] == 'skipped'
     digest = sha(report)
     import shutil
@@ -1647,7 +1647,7 @@ def test_bind_reports_unsigned_epi_and_restores_matched_mayo_direction(tmp_path,
         with pytest.raises(ValueError, match='changed'):
             common.phase_checks(folder, {folder: key})
     if unresolved == '':
-        for path in (bold, effective, metadata / 'preparation.json', study / 'bids/sub-999S9999/subject.json',
+        for path in (bold, effective, metadata / 'preparation.json',
                      study / 'bids/sub-999S9999/sub-999S9999_mapping.json'):
             saved = path.read_bytes()
             path.write_bytes(saved + b'\n')
@@ -1954,14 +1954,14 @@ def test_named_dataset_only_uses_per_scan_metadata(tmp_path, imaging, monkeypatc
     for file in (task, participants):
         file.write_text('ignored dataset-level file')
     prepare = '🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py'
-    participant = dataset / 'sub-999S9999/subject.json'
+    participant = dataset / 'sub-999S9999/sub-999S9999_mapping.json'
     (study / 'Step01_selection/2.selected-data/07.run-manifest.json').write_text('{}')
     shutil.rmtree(study / STEP2_DIR)
     direct, _ = imaging.inputs.step3_inputs(dataset, None, 'on')
-    assert direct['inputs']['record_sub-999S9999'] == dict(path=str(participant), sha256=sha(participant))
+    assert direct['inputs']['sub-999S9999_mapping'] == dict(path=str(participant), sha256=sha(participant))
     assert direct['plans'][0]['phase'] != 'unknown'
     saved = participant.read_bytes()
-    participant.write_text('{}')
+    participant.write_text(json.dumps(dict(json.loads(saved), selection=None)))
     with pytest.raises(ValueError, match='Participant record changed'):
         imaging.inputs.step3_inputs(dataset, None, 'on')
     participant.write_bytes(saved)
@@ -2002,7 +2002,8 @@ def test_named_dataset_only_uses_per_scan_metadata(tmp_path, imaging, monkeypatc
         imaging.cohort_plans(older, None)
 
 
-def test_step4a_copied_participants_use_only_step3_records(tmp_path, imaging):
+@pytest.mark.parametrize('legacy', [False, True])
+def test_step4a_copied_participants_use_only_step3_records(tmp_path, imaging, legacy_step3, legacy):
     study = tmp_path / 'study'
     study_inputs(study)
     make_existing_original(tmp_path, study / STEP2_DIR)
@@ -2012,14 +2013,30 @@ def test_step4a_copied_participants_use_only_step3_records(tmp_path, imaging):
     dataset = copied / STEP3_DIR
     participant = 'sub-999S9999'
     shutil.copytree(study / STEP3_DIR / participant, dataset / participant)
+    if legacy:
+        legacy_step3(dataset / participant)
+    direct, _ = imaging.inputs.step3_inputs(dataset, None, 'on')
+    record = direct['inputs']['record_' + participant]
+    name = 'subject.json' if legacy else participant + '_mapping.json'
+    assert record == dict(path=str(dataset / participant / name), sha256=sha(dataset / participant / name))
+    assert direct['plans'][0]['phase'] != 'unknown'
     prepare = '🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py'
-    for _ in range(2):
-        assert 'Verified pairs: 1' in cli(prepare, copied, '--bids', dataset).stdout
+    target = copied / 'Step04A_preparation/999_S_9999'
+    current = target / '999_S_9999_preparation.json'
+    old = target / 'subject.json'
+    assert 'Verified pairs: 1' in cli(prepare, copied, '--bids', dataset).stdout
+    assert current.is_file() and not old.exists()
+    saved = current.read_bytes()
+    if legacy:
+        current.rename(old)
+    assert 'Verified pairs: 1' in cli(prepare, copied, '--bids', dataset).stdout
+    assert (old if legacy else current).read_bytes() == saved
+    assert not (current if legacy else old).exists()
     receipt = copied / 'Step04A_preparation/binding/07.binding-receipt.json'
     plans = imaging.cohort_plans(receipt, None, dataset)
     assert [p['epi_image_id'] for p in plans] == ['200']
     assert not (dataset / 'dataset_description.json').exists()
-    subject = dataset / participant / 'subject.json'
+    subject = dataset / participant / ('subject.json' if legacy else participant + '_mapping.json')
     subject.unlink()
     with pytest.raises(ValueError, match='File unavailable'):
         imaging.cohort_plans(receipt, None, dataset)
@@ -2177,11 +2194,11 @@ def test_step4b_restarts_one_subject_without_republishing_another(tmp_path):
         record = (target / '.execution/Step04B/step3-inputs.json').read_text()
         assert target.name in record and other.name not in record
         assert other.name.replace('_', '') not in record
-    saved = (first / 'subject.json').stat().st_mtime_ns
+    saved = (first / '999_S_9999_preprocessing.json').stat().st_mtime_ns
     shutil.rmtree(second)
     cli(command, study)
     assert (second / 'images/I201.json').is_file()
-    assert (first / 'subject.json').stat().st_mtime_ns == saved
+    assert (first / '999_S_9999_preprocessing.json').stat().st_mtime_ns == saved
     assert not list(study.glob('shared-*'))
 
 
@@ -2237,17 +2254,19 @@ def test_step4b_external_participant_folders_without_dataset_description(tmp_pat
     cli('🔴03-bids/code/02_00_prepare_bids.py', source)
     dataset = source / STEP3_DIR
     assert not (dataset / 'dataset_description.json').exists()
-    subject = dataset / 'sub-999S9999/subject.json'
+    subject = dataset / 'sub-999S9999/sub-999S9999_mapping.json'
     args = SimpleNamespace(study=output, bids=dataset, pairs=None, binding=None,
                            epi_correction='off', slice_timing_correction='off')
     destination = output / 'Step04B_preprocessing-fMRIPrep'
     for current in (True, False):
         if not current:
-            subject.unlink()  # An earlier Step 3 only supplied the mapping.
+            data = json.loads(subject.read_text())
+            subject.write_text(json.dumps({k: data[k] for k in ('SubjectID', 'BIDSSubjectID', 'Sessions')}))
         (ptid, (_, plans, record, _)), = imaging.participant_inputs(args, destination, {})
         assert ptid == '999_S_9999' and len(plans) == 1
         assert record['bids_root'] == str(dataset)
         assert ('record_sub-999S9999' in record['inputs']) == current
+        assert record['inputs'][subject.stem]['sha256'] == sha(subject)
         assert 'description' not in record['inputs']
         assert not (dataset / 'dataset_description.json').exists()
         assert not destination.exists()

@@ -52,6 +52,36 @@ def _verify_shared_t1(row, copies, mapping):
     row.update({field: copies[0][field] for field in scanner.FIELDS})
 
 
+def described_root(root):
+    """Accept rootless imports only when each participant has a verified description."""
+    from support.pipeline._participant_metadata import (mapping_files, read_participant, read_subject,
+                                                       step3_record_path, step3_selection)
+
+    root = Path(root).resolve()
+    description = root / 'dataset_description.json'
+    if resident(description):
+        return True
+    if description.is_symlink() or description.exists():
+        return False
+    paths = mapping_files(root)
+    if not paths or {path.parent for path in paths} != set(root.glob('sub-*')):
+        return False
+    for path in paths:
+        if not resident(path):
+            return False
+        mapping = read_participant(path)
+        if 'mapping_version' in mapping:
+            continue
+        source = step3_record_path(path, mapping)
+        if not source or not resident(source):
+            return False
+        record = read_subject(path.parent, 'Step03', mapping['SubjectID'])
+        if 'dataset_description' not in record:
+            return False
+        step3_selection(record, mapping, sha(path))
+    return True
+
+
 def bind_pairs(proof, images, epis, roots, expected, *, prepared=None, progress=None):
     from support.pipeline import _scan_contract as _convert_dicom
     EVIDENCE = _convert_dicom.EVIDENCE
@@ -64,6 +94,11 @@ def bind_pairs(proof, images, epis, roots, expected, *, prepared=None, progress=
     inputs = proof.get('inputs', {})
     participant_only = ('verification' in inputs and 'description' not in inputs
                         and any(name.startswith('record_sub-') for name in inputs))
+    # Recognize embedded descriptions at intake, keeping the receipt validator
+    # unchanged so earlier binding receipts remain verifiable.
+    if not participant_only:
+        roots = [root for root in roots if described_root(root)]
+        participant_only = any(not resident(Path(root) / 'dataset_description.json') for root in roots)
     image_rows, files, _, _ = legacy.bind(images, [], roots, expected, prepared=prepared,
                                            participant_only=participant_only)
     by_id = {r['IMAGE_ID']: r for r in images}

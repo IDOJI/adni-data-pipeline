@@ -10,7 +10,7 @@
 
 Use the complete [Step 3 dataset](../../../🔴03-bids/README.md#output) or a [Step 6 reprocessing study](../../../🔴06-archive-merge/docs/06_00_archive.md#reprocess-from-participant-zips). For [external BIDS imports](02_08_verify_image_pairs.md#bind-an-existing-dataset), follow the separate evidence requirements.
 
-1. Check each Step 3 participant mapping against the selected pairs and conversion evidence in `subject.json`. Step 4A restores a missing series UID only when the selected scan and the recorded DICOM series evidence agree.
+1. Verify the selected pairs and conversion evidence in `sub-*_mapping.json`. Older inputs keep their evidence in the adjacent `subject.json`. Step 4A restores a missing series UID only when the selected scan and the recorded DICOM series evidence agree.
 2. Verify each BOLD–T1w pair against the selected Image IDs, acquisition dates, series UIDs and file hashes. Record the verified inputs in a binding receipt.
 3. [Read the decision](02_08_verify_image_pairs.md#read-the-decision) for each pair. Step 4B uses only pairs marked `PREPROCESSING_READY`.
 
@@ -25,6 +25,10 @@ Step 4A uses the Mayo and Philips rows retained in Step 3. Missing or ambiguous 
 Step 4A checks the recorded Mayo GO/2 and MRIQC rows against the Image ID, participant, acquisition date, LONI series and DICOM series UID. It maps a unique AP or PA direction to the NIfTI voxel axis. An invalid existing value or conflicting evidence leaves the pair on hold.
 
 [Mayo QC specification](https://adni.bitbucket.io/reference/docs/MAYOADIRL_MRI_IMAGEQC/ADNI_data_file_specifications_quality.pdf#page=3) · [BIDS direction convention](https://bids-specification.readthedocs.io/en/stable/modality-specific-files/magnetic-resonance-imaging-data.html#in-plane-spatial-encoding)
+
+## Participant record
+
+Check `<PTID>/<PTID>_preparation.json` for decisions and repair hashes. Keep an existing `subject.json` in place when resuming an older run.
 
 ## Source
 

@@ -13,6 +13,24 @@ HASHES = ('NiftiSHA256', 'OriginalJSONSHA256', 'BIDSJSONSHA256')
 SOURCE_FIELDS = ('Step2Root', 'SelectionReceipt', 'SelectionSHA256')
 MAPPING_IGNORE = 'sub-*/sub-*_mapping.json\n'
 SUBJECT = 'subject.json'
+MAPPING_FIELDS = ('SubjectID', 'BIDSSubjectID', 'Sessions')
+STEP3_FIELDS = ('mapping_version', 'selection', 'dataset_description', 'record_sha256')
+
+
+def subject_path(folder, step):
+    """Use PTID filenames for new Step 4 records and keep existing paths on resume."""
+    legacy = folder / SUBJECT
+    suffix = {'Step04A': 'preparation', 'Step04B': 'preprocessing'}.get(step)
+    if not suffix:
+        return legacy
+    current = folder / f'{folder.name}_{suffix}.json'
+    if legacy.is_symlink() or current.is_symlink():
+        raise ValueError(f'Redirected participant record in {folder}.')
+    if legacy.exists():
+        if current.exists():
+            raise ValueError(f'Conflicting participant records in {folder}.')
+        return legacy
+    return current
 
 
 def write_subject(folder, step, subject, **data):
@@ -21,7 +39,7 @@ def write_subject(folder, step, subject, **data):
     if not PARTICIPANT.fullmatch(subject) or folder.resolve() != folder:
         raise ValueError('Invalid or redirected participant output folder.')
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-    path = folder / SUBJECT
+    path = subject_path(folder, step)
     if path.is_symlink():
         raise ValueError(f'Redirected participant record: {path}')
     value = dict(version=1, subject=subject, step=step, **data)
@@ -29,7 +47,7 @@ def write_subject(folder, step, subject, **data):
 
 
 def read_subject(folder, step, subject):
-    path = folder / SUBJECT
+    path = subject_path(folder, step)
     if path.resolve() != path:
         raise ValueError(f'Redirected participant record: {path}')
     data = read_json(path)
@@ -87,11 +105,38 @@ def selection_from_stage(receipt, ptid, selection_hash):
     return entry['selection']
 
 
+def session_mapping(mapping, sessions):
+    """Return just the selected sessions, without copying evidence for other visits."""
+    return dict(SubjectID=mapping['SubjectID'], BIDSSubjectID=mapping['BIDSSubjectID'], Sessions=sessions)
+
+
+def step3_mapping(mapping, selection, description):
+    """Seal the mapping once. Sessions already contain the image and sidecar digests."""
+    data = session_mapping(mapping, mapping['Sessions'])
+    data.update(mapping_version=2, selection=selection, dataset_description=description)
+    data['record_sha256'] = selection_digest(data)
+    validate_participant(data)
+    return data
+
+
+def step3_record_path(path, mapping):
+    """Locate the evidence in a validated mapping or beside a legacy mapping."""
+    legacy = path.parent / SUBJECT
+    if legacy.exists() or legacy.is_symlink():
+        if 'mapping_version' in mapping:
+            raise ValueError(f'Conflicting Step 3 participant records: {path}')
+        return legacy
+    return path if 'mapping_version' in mapping else None
+
+
 def step3_subject(path, mapping):
-    """Check the participant snapshot against its mapping before using its selection."""
-    ptid = mapping['SubjectID']
-    record = read_subject(path.parent, 'Step03', ptid)
-    return step3_selection(record, mapping, sha(path))
+    """Read verified selection evidence without requiring the original study."""
+    record = step3_record_path(path, mapping)
+    if record == path:
+        return mapping['selection']
+    if record is None:
+        return None
+    return step3_selection(read_subject(path.parent, 'Step03', mapping['SubjectID']), mapping, sha(path))
 
 
 def step3_inventory(mapping, fingerprint):
@@ -111,14 +156,21 @@ def step3_selection(record, mapping, fingerprint):
     ptid = mapping['SubjectID']
     if record['mapping_sha256'] != fingerprint or record['sessions'] != mapping['Sessions']:
         raise ValueError(f'Step 3 participant mapping changed for {ptid}.')
+    if record['files_sha256'] != step3_inventory(mapping, fingerprint):
+        raise ValueError(f'Step 3 participant file inventory differs from the mapping for {ptid}.')
+    return checked_selection(record, mapping)
+
+
+def checked_selection(record, mapping):
+    ptid = mapping['SubjectID']
     if 'dataset_description' in record:
         description = record['dataset_description']
         if (not isinstance(description, dict) or not description.get('Name') or not description.get('BIDSVersion')
                 or description.get('DatasetType') != 'raw' or not description.get('GeneratedBy')):
             raise ValueError(f'Invalid Step 3 dataset description for {ptid}.')
-    if record['files_sha256'] != step3_inventory(mapping, fingerprint):
-        raise ValueError(f'Step 3 participant file inventory differs from the mapping for {ptid}.')
     selected = record['selection']
+    if selected is not None and (not isinstance(selected, dict) or not selected):
+        raise ValueError(f'Invalid Step 3 selection for {ptid}.')
     if selected and selected.get('version') == 2:
         # A union of visits can have a different selection source for every EPI.
         sources = selected['sources']
@@ -142,8 +194,6 @@ def step3_selection(record, mapping, fingerprint):
 def subject_evidence(dataset):
     """Reconstruct the Step 1 inputs from this dataset's participant records alone."""
     paths = mapping_files(dataset)
-    if not any((path.parent / SUBJECT).exists() or (path.parent / SUBJECT).is_symlink() for path in paths):
-        return None
     records = []
     for path in paths:
         records.append(step3_subject(path, read_participant(path)))
@@ -222,7 +272,12 @@ def _fields(data, names):
 
 def validate_participant(data):
     """Check canonical IDs, relative stems and source identity across a participant's sessions."""
-    _fields(data, ('SubjectID', 'BIDSSubjectID', 'Sessions'))
+    current = isinstance(data, dict) and 'mapping_version' in data
+    _fields(data, MAPPING_FIELDS + STEP3_FIELDS if current else MAPPING_FIELDS)
+    if current:
+        payload = {k: v for k, v in data.items() if k != 'record_sha256'}
+        if data['mapping_version'] != 2 or data['record_sha256'] != selection_digest(payload):
+            raise ValueError('Participant record changed or unsupported Step 3 mapping version.')
     ptid, sub, sessions = data['SubjectID'], data['BIDSSubjectID'], data['Sessions']
     if (not isinstance(ptid, str) or not PARTICIPANT.fullmatch(ptid)
             or sub != 'sub-' + ptid.replace('_', '') or not isinstance(sessions, list) or not sessions):
@@ -284,6 +339,8 @@ def validate_participant(data):
             if scan['BIDSJSONSHA256'] in bids_hashes:
                 raise ValueError('Duplicate BIDS JSON hash across paired scans.')
             bids_hashes.add(scan['BIDSJSONSHA256'])
+    if current:
+        checked_selection(data, data)
 
 
 def participant_records(evidence, batch_id, *, source=None):
@@ -322,6 +379,7 @@ def read_participant(path):
     data = read_json(path)
     validate_participant(data)
     sub = data['BIDSSubjectID']
+    step3_record_path(path, data)
     if path.parts[-2:] not in (mapping_path(sub).parts, ('sourcedata', f'{sub}.json')):
         raise ValueError(f'Participant mapping filename mismatch: {path}')
     return data

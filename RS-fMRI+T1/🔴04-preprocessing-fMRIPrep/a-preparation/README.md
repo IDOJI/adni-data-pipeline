@@ -19,9 +19,9 @@ Hold the pair if any of these checks fail
 
 ## 🟩 Input
 
-Use the complete [Step 3 dataset](../../🔴03-bids/README.md#output). Step 4A checks each participant’s `subject.json` against their mapping and verifies the BIDS images and sidecars. The participant records contain the selected scans, QC decisions and metadata needed for repairs. For a [BIDS dataset rebuilt from participant ZIPs](../../🔴06-archive-merge/docs/06_00_archive.md#reprocess-from-participant-zips), use the verification records in that dataset.
+Use the complete [Step 3 dataset](../../🔴03-bids/README.md#output). Step 4A checks each `sub-*_mapping.json` checksum and verifies the BIDS images and sidecars. The participant records contain the selected scans, QC decisions and metadata needed for repairs. For a [BIDS dataset rebuilt from participant ZIPs](../../🔴06-archive-merge/docs/06_00_archive.md#reprocess-from-participant-zips), use the verification records in that dataset.
 
-To prepare copied participants, place their complete `sub-*` folders directly inside `Step03_BIDS/`. Each folder needs its mapping, `subject.json` with selection evidence, and all recorded images and sidecars.
+To prepare copied participants, place their complete `sub-*` folders directly inside `Step03_BIDS/`. Keep the mapping with its selection evidence and all recorded images and sidecars. For older two-file inputs, include `subject.json` too.
 
 ### 🟨 How Step 4A fills missing metadata
 
@@ -63,7 +63,7 @@ PREVIOUS_STEP="Step03_BIDS"
 
 ## 🟩 Output
 
-Each participant’s `subject.json` records their readiness decisions, file hashes and execution plans. Keep the BIDS dataset and the entire binding folder (`Step04A_preparation/binding/` by default) in place. Step 4B automatically uses the matching `07.binding-receipt.json` to select approved pairs and their JSON files.
+Each participant’s `<PTID>_preparation.json` records readiness decisions, file hashes and execution plans. Existing runs keep their `subject.json` on resume. Keep the BIDS dataset and the entire binding folder (`Step04A_preparation/binding/` by default) in place. Step 4B automatically uses the matching `07.binding-receipt.json` to select approved pairs and their JSON files.
 
 ### 🟨 Folder Tree
 
@@ -71,7 +71,7 @@ Each participant’s `subject.json` records their readiness decisions, file hash
 $ADNI_WORK_DIR/
 └── Step04A_preparation/
     ├── 999_S_0001/
-    │   └── subject.json
+    │   └── 999_S_0001_preparation.json
     └── binding/
         ├── 02.image-validation.csv
         ├── 03.file-audit.csv

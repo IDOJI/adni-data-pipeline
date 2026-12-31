@@ -8,7 +8,7 @@ Copy each BOLD–T1w pair into a BIDS session and add study details to the new J
 
 [Step 2 Results](../🔴02-dicom-to-nifti/README.md#output)
 
-Keep the participant folders with their `subject.json`, NIfTI images and matching JSON files. Step 3 reads the recorded pairs from Step 2 and checks each BIDS copy before saving the dataset. The original clinical CSV files and DICOM downloads can be offline.
+Keep the Step 2 participant folders with their `subject.json`, NIfTI images and matching JSON files. Step 3 reads the recorded pairs from Step 2 and checks each BIDS copy before saving the dataset. The original clinical CSV files and DICOM downloads can be offline.
 
 ### 🟨 Folder Tree
 
@@ -67,7 +67,9 @@ PREVIOUS_STEP="Step02_dicom-to-nifti"
 
 ### 🟨 Folder Tree
 
-`Step03_BIDS/` contains one folder per participant. The checksummed `subject.json` records that participant’s files, available Step 1 evidence and the dataset description. Step 3 stores the description only in each participant’s `subject.json`. Each `_mapping.json` links the original scans to their BIDS sessions. Step 3 copies the BOLD image from `EPI/` to `func/` as `*_bold.nii.gz` and the T1w image from `T1/` to `anat/` as `*_T1w.nii.gz`.
+Each `sub-*` folder has **one participant record**, `sub-<id>_mapping.json`. It links the scans to their sessions and stores the dataset description, available selection evidence and file hashes. Keep the session folders with the mapping. For older outputs, keep the existing `subject.json` beside the mapping.
+
+Step 3 copies the BOLD image from `EPI/` to `func/` as `*_bold.nii.gz` and the T1w image from `T1/` to `anat/` as `*_T1w.nii.gz`.
 
 ```text
 $ADNI_WORK_DIR/
@@ -77,7 +79,6 @@ $ADNI_WORK_DIR/
 └── Step03_BIDS/
     ├── .bidsignore                     # Excludes pipeline records from BIDS validation
     ├── sub-999S0001/
-    │   ├── subject.json
     │   ├── sub-999S0001_mapping.json
     │   └── ses-EPII801449T1I902451/
     │       ├── func/
@@ -87,7 +88,6 @@ $ADNI_WORK_DIR/
     │           ├── sub-999S0001_ses-EPII801449T1I902451_T1w.json
     │           └── sub-999S0001_ses-EPII801449T1I902451_T1w.nii.gz
     └── sub-999S0002/
-        ├── subject.json
         ├── sub-999S0002_mapping.json
         └── ses-EPII803672T1I904673/
             ├── func/

@@ -55,7 +55,7 @@ Uncomment any combination of the following options in the `clinical` section of 
 
 When every participant ZIP contains the optional clinical records from Step 6, `clinical` can use the merged participant rows and any available auxiliary tables. Explicit `--tables` and `--st-absence` paths take precedence, followed by existing workspace inputs and then the merged copies.
 
-For direct review after Step 5, Step 7 reads scan ages and source QC from the participant records verified by Step 4B or the matching Step 4A binding. Use `--scan-links` and `--source-qc` to supply reviewed inputs when the study lacks this evidence.
+For direct review after Step 5, Step 7 reads scan ages and source QC from the Step 3 mapping verified by Step 4B, a legacy participant record or the matching Step 4A binding. Use `--scan-links` and `--source-qc` to supply reviewed inputs when the study lacks this evidence.
 
 | Option | Input |
 |---|---|

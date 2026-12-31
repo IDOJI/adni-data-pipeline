@@ -12,7 +12,7 @@ import sys
 from support.pipeline import _scan_contract as conversion
 from support.pipeline._participant_metadata import (MAPPING_IGNORE, SUBJECT, mapping_path, paired_metadata,
                                                     participant_records, participant_rows, read_participant, read_subject,
-                                                    selection_from_stage, write_subject)
+                                                    selection_from_stage, step3_mapping)
 from support.pipeline._shared import REPO, new_output, read_json, resident, sha
 from support.start._error_log import failure_folder, new_error_sheet
 from support.start._events import ExecutionEvents
@@ -297,7 +297,7 @@ def dataset_description():
 
 
 def write_bidsignore(dataset):
-    (dataset / '.bidsignore').write_text(MAPPING_IGNORE + 'sub-*/subject.json\n')
+    (dataset / '.bidsignore').write_text(MAPPING_IGNORE)
 
 
 def session_metadata(sidecars, row, partner, source):
@@ -324,13 +324,9 @@ def verify_layout(dataset, pairs, sources, sidecars, participants, events):
     inventory = {Path('.bidsignore')}
     for sub, data in participants.items():
         mapping = mapping_path(sub)
-        inventory.update((mapping, mapping.parent / SUBJECT))
+        inventory.add(mapping)
         path = dataset / mapping
-        subject = read_subject(path.parent, 'Step03', data['SubjectID'])
-        files = {path.name: sha(path)}
-        if (read_participant(path) != data or subject['sessions'] != data['Sessions']
-                or subject.get('dataset_description') != description
-                or subject['mapping_sha256'] != files[path.name]):
+        if read_participant(path) != data or data['dataset_description'] != description:
             raise ValueError(f'Staged participant mapping differs for {sub}.')
         for record in participant_rows(path):
             events.checkpoint()
@@ -352,10 +348,6 @@ def verify_layout(dataset, pairs, sources, sidecars, participants, events):
             digest = hashlib.sha256(raw).hexdigest()
             if record != dict(source, BIDS_NIFTI=str(image), CONVERTED_JSON_SHA256=digest):
                 raise ValueError(f'BIDS mapping differs from the Step 2 scan: {image}')
-            files[str(image.relative_to(sub))] = image_hash
-            files[str(sidecar.relative_to(sub))] = digest
-        if subject['files_sha256'] != files:
-            raise ValueError(f'Staged file hashes differ for {sub}.')
     if expected or set(layout_files(dataset)) != inventory:
         raise ValueError('Staged BIDS files differ from the expected session inventory.')
 
@@ -388,7 +380,6 @@ def prepare_layout(original, dataset, pairs, sources, sidecars, step2, batch_id,
     participants = participant_records(records, batch_id, source=source)
     for sub, data in participants.items():
         path = dataset / mapping_path(sub)
-        conversion.save(path, data)
         ptid = data['SubjectID']
         prior = original / ptid
         evidence = None
@@ -401,15 +392,8 @@ def prepare_layout(original, dataset, pairs, sources, sidecars, step2, batch_id,
             evidence = previous['selection']
         elif source['SelectionReceipt']:
             evidence = selection_from_stage(source['SelectionReceipt'], ptid, source['SelectionSHA256'])
-        files = {path.name: sha(path)}
-        for session in data['Sessions']:
-            for role in ('FMRI', 'T1'):
-                scan = session[role]
-                stem = str(Path(scan['BIDSStem']).relative_to(sub))
-                files[stem + '.nii.gz'] = scan['NiftiSHA256']
-                files[stem + '.json'] = scan['BIDSJSONSHA256']
-        write_subject(path.parent, 'Step03', ptid, sessions=data['Sessions'], selection=evidence,
-                      files_sha256=files, mapping_sha256=sha(path), dataset_description=dataset_description())
+        participants[sub] = step3_mapping(data, evidence, dataset_description())
+        conversion.save(path, participants[sub])
     return participants
 
 

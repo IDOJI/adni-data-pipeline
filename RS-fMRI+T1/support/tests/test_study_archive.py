@@ -386,12 +386,15 @@ def test_step4b_image_decisions_follow_each_participant_across_batches(tmp_path)
     assert 'image record changed' in changed or 'participant output changed' in changed
 
 
-def test_pack_uses_verified_participant_evidence_without_step1_inputs(tmp_path):
+@pytest.mark.parametrize('legacy', [False, True])
+def test_pack_uses_verified_participant_evidence_without_step1_inputs(tmp_path, legacy_step3, legacy):
     study = tmp_path / 'study'
     study_inputs(study)
     make_existing_original(tmp_path, study / STEP2_DIR)
     cli('🔴01-selection/code/01_00_select_scans.py', study)
     cli('🔴03-bids/code/02_00_prepare_bids.py', study)
+    if legacy:
+        legacy_step3(study / STEP3_DIR / 'sub-999S9999')
     (study / 'collections/EPI.csv').unlink()
     target = tmp_path / 'packed'
     archive('pack', study, '--output', target)
@@ -418,9 +421,12 @@ def test_pack_uses_verified_participant_evidence_without_step1_inputs(tmp_path):
     assert 'differs from the Step 3 participant record' in archive('verify', altered, fail=True)
 
     subject = study / STEP3_DIR / 'sub-999S9999'
-    for path in (subject / 'subject.json', subject / 'sub-999S9999_mapping.json'):
+    for path in subject.glob('*.json'):
         content = path.read_bytes()
-        path.write_bytes(content + b' ' if path.name.endswith('_mapping.json') else b'{}')
+        if legacy:
+            path.write_bytes(content + b' ' if path.name.endswith('_mapping.json') else b'{}')
+        else:
+            path.write_text(json.dumps(dict(json.loads(content), selection=None)))
         assert 'changed' in archive('pack', study, '--output', tmp_path / 'invalid', fail=True).lower()
         path.write_bytes(content)
 
@@ -446,7 +452,7 @@ def test_real_study_entrypoints_archive(tmp_path):
     cli('🔴03-bids/code/02_00_prepare_bids.py', study)
     # Simulate a legacy dataset whose root description was pinned before removal.
     description = study / STEP3_DIR / 'dataset_description.json'
-    record, = description.parent.glob('sub-*/subject.json')
+    record, = description.parent.glob('sub-*/sub-*_mapping.json')
     put(description, json.loads(record.read_text())['dataset_description'])
     cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study)
     description.unlink()
@@ -785,7 +791,7 @@ def test_merge_accepts_installation_scaffold_and_rejects_selection(tmp_path):
     assert not step.exists()
 
 
-def test_step3_participant_only_archives_merge_offline_and_reprocess(tmp_path):
+def test_step3_participant_only_archives_merge_offline_and_reprocess(tmp_path, legacy_step3):
     import shutil
 
     studies = [tmp_path / 'study A', tmp_path / 'study B']
@@ -813,7 +819,9 @@ def test_step3_participant_only_archives_merge_offline_and_reprocess(tmp_path):
         cli('🔴03-bids/code/02_00_prepare_bids.py', build)
         sub = 'sub-999S' + number
         source = build / STEP3_DIR / sub
-        descriptions[sub] = json.loads((source / 'subject.json').read_text())['dataset_description']
+        descriptions[sub] = json.loads((source / (sub + '_mapping.json')).read_text())['dataset_description']
+        if number == '9998':
+            legacy_step3(source)
         destination = studies[index] / STEP3_DIR / sub
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(source, destination)
@@ -851,7 +859,11 @@ def test_step3_participant_only_archives_merge_offline_and_reprocess(tmp_path):
             manifest = json.loads(package.read('manifest.json'))
             assert 'bids/dataset_description.json' not in manifest['files']
             assert not any(name.endswith('dataset_description.json') for name in package.namelist())
-            entry = manifest['files']['evidence/Step03/subject.json']
+            sub = manifest['bids_subject']
+            legacy = sub == 'sub-999S9998'
+            assert ('evidence/Step03/subject.json' in manifest['files']) == legacy
+            name = 'evidence/Step03/subject.json' if legacy else f'bids/{sub}/{sub}_mapping.json'
+            entry = manifest['files'][name]
             snapshot = json.loads(package.read(entry['member']))
             assert snapshot['dataset_description'] == descriptions[manifest['bids_subject']]
             for record in manifest['files'].values():
@@ -874,9 +886,10 @@ def test_step3_participant_only_archives_merge_offline_and_reprocess(tmp_path):
         assert not (bids / 'participants.tsv').exists()
         assert not (bids / 'task-rest_bold.json').exists()
         for sub, files in expected.items():
-            snapshot = json.loads((bids / sub / 'subject.json').read_text())
+            assert not (bids / sub / 'subject.json').exists()
+            snapshot = json.loads((bids / sub / (sub + '_mapping.json')).read_text())
             assert snapshot['dataset_description'] == descriptions[sub]
-            assert snapshot['mapping_sha256'] == sha(bids / sub / (sub + '_mapping.json'))
+            assert json.loads(verification.read_text())['mappings'][sub] == sha(bids / sub / (sub + '_mapping.json'))
             for rel, digest in files.items():
                 assert sha(bids / sub / rel) == digest
         if not reprocess:
@@ -890,13 +903,13 @@ def test_step3_participant_only_archives_merge_offline_and_reprocess(tmp_path):
                 assert 'bids/dataset_description.json' not in json.loads(package.read('manifest.json'))['files']
 
 
-def test_step3_legacy_mapping_alone_is_an_independent_backup(tmp_path):
+def test_step3_legacy_mapping_alone_is_an_independent_backup(tmp_path, legacy_step3):
     study = tmp_path / 'study'
     make_existing_original(tmp_path, study / STEP2_DIR)
     cli('🔴03-bids/code/02_00_prepare_bids.py', study)
     bids = study / STEP3_DIR
     subject = bids / 'sub-999S9999'
-    (subject / 'subject.json').unlink()
+    legacy_step3(subject, separate=False)
     (bids / 'dataset_description.json').write_text('invalid shared file')
     (study / STEP2_DIR).rename(tmp_path / 'offline')
     packages = tmp_path / 'packages'

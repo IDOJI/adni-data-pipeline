@@ -87,8 +87,7 @@ $ADNI_WORK_DIR/
 ├── Step02_dicom-to-nifti/                              # Original inputs remain here
 └── Step03_BIDS/
     ├── .bidsignore
-    ├── sub-999S9999/subject.json              # Includes dataset_description
-    ├── sub-999S9999/sub-999S9999_mapping.json
+    ├── sub-999S9999/sub-999S9999_mapping.json  # Includes dataset_description and selection
     └── sub-999S9999/ses-EPII901234T1I902345/
         ├── func/
         │   ├── sub-999S9999_ses-EPII901234T1I902345_task-rest_bold.nii.gz
@@ -104,7 +103,7 @@ $ADNI_WORK_DIR/
 
 Step 4A checks the selected participant and each scan’s date, Image ID and series UID against the BIDS files, conversion hashes and image headers. It reads QC evidence from the Step 1 selection receipt to recover missing BOLD phase encoding and Philips slice timing when the evidence is unambiguous, saving repaired JSON copies under the binding folder with their original BIDS paths. The execution manifest gives the readiness decision and any reason for holding the pair. The example below shows a paired Step 3 conversion. Binding a standalone BIDS import also requires the reviewed selection and independent conversion evidence. [Pair verification guide](../../🔴04-preprocessing-fMRIPrep/a-preparation/docs/02_08_verify_image_pairs.md)
 
-Step 4A saves the participant’s plans, decisions and repair hashes in `Step04A_preparation/<PTID>/subject.json`. It writes its receipt to `Step04A_preparation/binding/07.binding-receipt.json`. Legacy studies may retain `02-bids/binding/`.
+Step 4A saves the participant’s plans, decisions and repair hashes in `Step04A_preparation/<PTID>/<PTID>_preparation.json`. It writes its receipt to `Step04A_preparation/binding/07.binding-receipt.json`. Legacy studies may retain `02-bids/binding/`.
 
 ```text
 $ADNI_WORK_DIR/Step04A_preparation/binding/
@@ -131,7 +130,7 @@ New runs publish only PTID folders in each output directory. Step 4B records dir
 $ADNI_WORK_DIR/
 └── Step04B_preprocessing-fMRIPrep/
     └── 999_S_9999/
-        ├── subject.json
+        ├── 999_S_9999_preprocessing.json
         ├── .execution/Step04B/           # Verified inputs, logs, work and derivatives
         ├── images/I901234.json          # Direct Step 3 input
         └── sessions/EPII901234T1I902345/

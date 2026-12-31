@@ -118,7 +118,8 @@ def direction_rows(proof, ids):
             phase = selection['phase']
             for iid in ids & {row['IMAGE_ID'] for row in selection['ages']}:
                 if phase:
-                    tables[iid] = selection['phase_sources']
+                    source = selection['sources'][iid] if selection.get('version') == 2 else selection
+                    tables[iid] = source['phase_sources']
                 mayo[iid].extend(phase.get('GO2_QC', {}).get(iid, []))
                 mriqc[iid].extend(phase.get('MRIQC', {}).get(iid, []))
         return tables, {}, mayo, mriqc

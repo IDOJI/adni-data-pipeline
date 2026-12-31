@@ -7,7 +7,7 @@ Back up each participant in one ZIP and combine selected ZIPs for cohort review.
 ## 🟩 Input
 
 - For a processed backup, set `SOURCE_STUDY` to the study containing the Step 3, Step 4B and Step 5 participant folders. Keep the files until you have verified the ZIPs.
-- For an input-only backup, use a copy of the desired Step 3 participant folders or a single `sub-*` folder containing the mapping and scans. The participant's `subject.json` carries the original BIDS description and selection evidence when available. Packing and verifying do not require the Step 3 root `dataset_description.json`.
+- For an input-only backup, use a copy of the desired Step 3 participant folders or a single `sub-*` folder containing the mapping and scans. The mapping carries the BIDS description and available selection evidence. Keep `subject.json` alongside older mappings that use it. Packing and verifying do not require the Step 3 root `dataset_description.json`.
 - To merge, use individual `<PTID>.zip` files or a directory containing them. A new analysis workspace can be on a different computer.
 
 <a id="run"></a>
@@ -89,7 +89,6 @@ $ADNI_WORK_DIR/
         │   ├── .bidsignore
         │   ├── README
         │   └── sub-999S0001/
-        │       ├── subject.json             # Original or rebuilt from verified visits
         │       ├── sub-999S0001_mapping.json
         │       └── ses-EPII200T1I100/
         │           ├── anat/
@@ -103,7 +102,7 @@ $ADNI_WORK_DIR/
         │   ├── subject.json
         │   └── source-0001/
         │       ├── manifest.json
-        │       └── evidence/Step03/subject.json
+        │       └── bids/sub-999S0001/sub-999S0001_mapping.json
         ├── archived-clinical/               # If every ZIP includes clinical records
         ├── bids_session_mapping.tsv
         ├── processing_master.xlsx

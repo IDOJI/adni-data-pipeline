@@ -4,7 +4,7 @@
 
 Step 3 reads the verified scan list and BOLD–T1w pairs in each Step 2 `subject.json`. It checks each participant, modality, Image ID, acquisition date, series UID and file hash. If `conversion-audit.tsv` is present, it must agree with the participant records. The original pairs remain intact across acquisition dates and when two BOLD scans share a T1w scan.
 
-Step 3 can run from the complete Step 2 participant folders alone. It does not reopen the original clinical CSVs or DICOM files. A new Step 1 selection in the same study cannot replace the pairs in those records.
+Step 3 can run from the complete Step 2 participant folders alone. It does not reopen the original clinical CSVs or DICOM files. A new Step 1 selection in the same study cannot replace the pairs in those records. Step 3 writes the available selection evidence and the dataset description into the [participant mapping](02_03_bids_output.md#participant-mapping).
 
 For older conversions and standalone imports without recorded pairs, Step 3 can use an existing selection manifest and its candidate, download and mapping tables. It checks the files used for pairing. If no mapping is available, it uses the filename rules below.
 
