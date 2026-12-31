@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 if not __package__:
-    sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
 
 from support.pipeline import _bound_plans
 from support.pipeline._bound_plans import (LEGACY_VERSION as VERSION, NAMES, bind, identity_fields, iid,

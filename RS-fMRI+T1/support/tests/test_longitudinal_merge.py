@@ -128,7 +128,7 @@ def test_reprocess_uses_only_selected_zip_inputs(tmp_path):
     assert (dest / 'bids/README').is_file()
     assert (dest / 'bids/.bidsignore').read_text().endswith('adni_verification.json\n')
     assert not (dest / '03-imaging').exists()
-    prepare = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code._02_29_prepare_metadata')
+    prepare = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.internal.metadata._02_29_prepare_metadata')
     binding = dest / 'Step04A/binding'
     binding.mkdir(parents=True)
     receipt, proof = prepare.local_receipt(dest / 'bids', binding, data)

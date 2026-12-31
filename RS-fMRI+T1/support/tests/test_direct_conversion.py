@@ -21,8 +21,8 @@ from support.start._study import STEP2_DIR, STEP3_DIR
 from legacy.migration.code import _02_03_convert_dicom as direct
 from support.pipeline._scan_contract import bids_sidecar
 from support.pipeline._participant_metadata import read_subject
-metadata = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code._02_29_prepare_metadata')
-phase_axis = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code._02_27_restore_phase_encoding').phase_axis
+metadata = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.internal.metadata._02_29_prepare_metadata')
+phase_axis = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.internal.metadata._02_27_restore_phase_encoding').phase_axis
 
 
 @pytest.mark.parametrize('sign,direction,expected', [(1, 'AP', 'j-'), (-1, 'PA', 'j-'), (-1, 'AP', 'j')])
@@ -720,7 +720,7 @@ def test_philips_repair_is_pinned_to_mapped_epi_and_stage_one_nfq(tmp_path, use_
     from test_image_selection import collection, selection
     from test_source_qc import quality, spine, step
 
-    binding = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_26_bind_pairs')
+    binding = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.internal.bids_identity._02_26_bind_pairs')
     _, _, _, _, template = fixture(tmp_path)
     original = tmp_path / 'nifti_from_dicom'
     scans, grades, collection_rows = [], [], []

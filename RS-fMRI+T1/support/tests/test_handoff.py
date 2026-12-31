@@ -15,7 +15,7 @@ def load(name, path):
     return module
 
 
-handoff = load('handoff', '🔴04-preprocessing-fMRIPrep/a-preparation/code/02_19_validate_handoff.py')
+handoff = load('handoff', '🔴04-preprocessing-fMRIPrep/a-preparation/code/optional/02_19_validate_handoff.py')
 upstream = load('upstream_filters', '🔴04-preprocessing-fMRIPrep/b-preprocessing/slurm/03_10_make_bids_filters.py')
 
 

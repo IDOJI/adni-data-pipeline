@@ -16,9 +16,9 @@ from support.pipeline._shared import proof_files, read, read_json, resident, sha
 EVIDENCE = conversion.EVIDENCE
 HASH_FIELDS = conversion.HASH_FIELDS
 image_id = conversion.image_id
-phase = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code._02_27_restore_phase_encoding')
+phase = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.internal.metadata._02_27_restore_phase_encoding')
 phase_repairs = phase.phase_repairs
-timing_source = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code._02_28_recover_timing')
+timing_source = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.internal.metadata._02_28_recover_timing')
 philips_repairs = timing_source.philips_repairs
 
 

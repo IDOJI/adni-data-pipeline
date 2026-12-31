@@ -6,7 +6,7 @@ Use this optional check for a `final_heuristics.tsv` with `Subject_ID` and `VISC
 
 ```sh
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
-  "$REPO/RS-fMRI+T1/🔴04-preprocessing-fMRIPrep/a-preparation/code/02_19_validate_handoff.py" \
+  "$REPO/RS-fMRI+T1/🔴04-preprocessing-fMRIPrep/a-preparation/code/optional/02_19_validate_handoff.py" \
   --input "/path/to/final_heuristics.tsv" \
   --source-qc "$ADNI_WORK_DIR/Step01_selection/2.selected-data/source-qc" --require-confirmed-qc \
   --output-dir "$ADNI_WORK_DIR/Step04A_preparation/session-lists"

@@ -12,7 +12,7 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-b = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_26_bind_pairs')
+b = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.internal.bids_identity._02_26_bind_pairs')
 g = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.internal.bids_identity._02_21_prepare_pair')
 seeded = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.optional.sessionwise.02_22_prepare_seeded_pair')
 
@@ -333,7 +333,7 @@ def test_v4_binds_each_epi_to_its_own_cross_date_session(tmp_path, missing_secon
 def test_historical_binding_api_remains_available():
     import inspect
     # Both historical module paths are used in private pipeline scripts.
-    packaged = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_26_bind_pairs')
+    packaged = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.internal.bids_identity._02_26_bind_pairs')
     released = {name for name, fn in inspect.getmembers(b.legacy, inspect.isfunction)
                 if fn.__module__ == b.legacy.__name__ and not name.startswith('_')}
     for api in (b, packaged):

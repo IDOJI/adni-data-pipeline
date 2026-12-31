@@ -10,7 +10,7 @@ import re
 import sys
 
 if not __package__:
-    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 
 from support.pipeline._shared import read as read_table, verify_bundle
 
@@ -38,7 +38,7 @@ def write(path, rows, fields, delimiter=','):
 
 def process(source, output, source_qc=None, require_confirmed=False):
     source, output = Path(source).resolve(), Path(output).resolve()
-    repo = Path(__file__).resolve().parents[4]
+    repo = Path(__file__).resolve().parents[5]
     if output == repo or repo in output.parents or output in repo.parents:
         raise ValueError('Handoff results must be outside the repository')
     if output == source or output in source.parents:
