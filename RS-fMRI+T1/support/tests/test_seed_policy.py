@@ -251,10 +251,22 @@ def test_actual_session_receipt_cache_and_transport_include_seed_controls(tmp_pa
     signatures = list(Path(cfg['runtime']).glob('work/**/.cache-signature.json'))
     assert json.loads(signatures[0].read_text())['command'] == commands[0]
     before = signatures[0].read_bytes()
+    # A receipt without the version field remains valid when resuming with v2.
+    previous = records[0].read_bytes()
+    monkeypatch.setattr(base, 'inspect_protocol', lambda *a: {
+        'upstream_commit': 'synthetic', 'protocol_source_version': 2,
+        'uncommitted_documentation_files': ['code/README.md']})
+    seeded.run_stage(cfg, 'fmriprep', case, 'strict')
+    assert records[0].read_bytes() == previous and signatures[0].read_bytes() == before
+    assert len(commands) == 2
+    signatures[0].write_text('{}')
+    with pytest.raises(ValueError, match='Cache identity differs'):
+        seeded.run_stage(cfg, 'fmriprep', case, 'strict')
+    signatures[0].write_bytes(before)
     cfg['random_seed'] = 358
     with pytest.raises(ValueError, match='Seed policy changed'):
         seeded.run_stage(cfg, 'fmriprep', case, 'strict')
-    assert len(commands) == 1 and signatures[0].read_bytes() == before
+    assert len(commands) == 2 and signatures[0].read_bytes() == before
 
 
 def test_volume_and_xcpd_real_builders_propagate_fixed_seed(tmp_path):

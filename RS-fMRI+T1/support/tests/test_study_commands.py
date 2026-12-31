@@ -18,6 +18,7 @@ import yaml
 from test_bids_binding import fixture as make_bids
 from test_clinical_validation import fixture as clinical_fixture
 from test_image_selection import collection
+from test_protocol_source import checkout as protocol_checkout
 from test_source_qc import spine, quality, write
 from test_fc_harmonization import archive, config, profile
 from support.pipeline._shared import read, sha
@@ -1244,7 +1245,7 @@ def test_step4b_metadata_record_values():
 
 @pytest.mark.parametrize('timing', ['on', 'off'])
 @pytest.mark.parametrize('epi', ['on', 'off'])
-def test_preprocess_step3_only(tmp_path, imaging, monkeypatch, capsys, timing, epi):
+def test_preprocess_step3_only(tmp_path, imaging, monkeypatch, capsys, timing, epi, protocol_checkout):
     import nibabel as nib
     import numpy as np
 
@@ -1292,8 +1293,11 @@ def test_preprocess_step3_only(tmp_path, imaging, monkeypatch, capsys, timing, e
     backend = imaging.gate.backend()
     monkeypatch.setattr(backend, 'image_record', lambda tag: dict(resolved=digests[tag]))
     monkeypatch.setattr(imaging.gate, 'backend', lambda: backend)
-    # Exercise the real acquisition checks without requiring a deployed Git revision or Docker.
-    monkeypatch.setitem(backend.intake.__globals__, 'inspect_protocol', lambda root: {'upstream_commit': 'synthetic'})
+    # Exercise real source inspection in a private repository with an edited guide.
+    _, checkout_root = protocol_checkout
+    monkeypatch.setitem(backend.intake.__globals__, 'REPO', checkout_root / 'support/pipeline')
+    guide = checkout_root / 'support/pipeline/00_11_troubleshooting.md'
+    guide.write_text('# Local notes')
     commands = []
 
     def schedule(stage, root, plans, allocation, worker, *, prepare_first, **kwargs):
@@ -1307,6 +1311,10 @@ def test_preprocess_step3_only(tmp_path, imaging, monkeypatch, capsys, timing, e
             assert run['phase'] == 'unknown'
             assert sha(backend.paths_for(cfg, run)['bold_json']) == baseline[Path(plan['epi']['BIDS_JSON_PATH'])]
             backend.intake(cfg)
+            provenance = Path(cfg['runtime']) / 'results/step5/intake_provenance.json'
+            source = json.loads(provenance.read_text())['protocol_source']
+            assert source['protocol_clean'] and source['protocol_source_version'] == 2
+            assert source['uncommitted_documentation_files'] == ['RS-fMRI+T1/support/pipeline/00_11_troubleshooting.md']
             eligible, decisions = common.intake_status(case, plan, run['session'])
             assert eligible and read(decisions)[0]['strict_upstream_eligible'] == 'False'
             commands.append(backend.command(cfg, 'fmriprep', run, batch['pinned_images']['fmriprep'])[0])

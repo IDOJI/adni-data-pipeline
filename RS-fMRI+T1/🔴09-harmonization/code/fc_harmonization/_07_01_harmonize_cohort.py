@@ -249,6 +249,7 @@ def run(config, audit_only=False, *, events=None):
                'minimum_per_batch': minimum, 'batch_counts': dict(Counter(frame.batch)),
                'design_terms': terms, 'design_rank': int(np.linalg.matrix_rank(matrix)) if frame.shape[0] else 0,
                'repository_commit': source['repository_commit'], 'protocol_sha256': source['protocol_source_sha256'],
+               'protocol_source_version': source['protocol_source_version'],
                'package_versions': {k: version(k) for k in ('numpy', 'pandas', 'scipy')}}
     if sources is not None:
         summary['source_config_ids'] = sorted(set(sources.values()))
