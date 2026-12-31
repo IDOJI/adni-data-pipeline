@@ -33,7 +33,8 @@ STEP4A = '🔴04-preprocessing-fMRIPrep/a-preparation'
 STEP4B = '🔴04-preprocessing-fMRIPrep/b-preprocessing'
 STEP5 = '🔴05-postprocessing-XCP-D'
 STEP6 = '🔴06-archive-merge'
-SPLIT_INDEX_STAGES = {'🔴03-bids', STEP4A, STEP4B, STEP5, STEP6}
+STEP7 = '🔴07-quality-control'
+SPLIT_INDEX_STAGES = {'🔴03-bids', STEP4A, STEP4B, STEP5, STEP6, STEP7}
 
 
 def tracked_paths(root):
@@ -638,7 +639,7 @@ def test_numbered_layout_and_current_paths():
         STEP4A: {'optional', 'internal'},
         STEP4B: {'config', 'optional', 'internal'},
         STEP5: {'config', 'optional', 'internal', 'atlas_bold', 'slurm'},
-        STEP6: {'internal'}, '🔴07-quality-control': set(), '🔴08-export': set(),
+        STEP6: {'internal'}, STEP7: {'optional', 'internal'}, '🔴08-export': set(),
         '🔴09-harmonization': {'fc_harmonization'},
     }
     for name, script in STAGES.items():
@@ -686,6 +687,20 @@ def test_numbered_layout_and_current_paths():
                 code / 'internal/README.md',
                 code / 'internal/_06_01_pack.py', code / 'internal/_06_02_merge.py',
                 code / 'internal/_06_03_batch.py', code / 'internal/_06_04_subjects.py'}
+        if name == STEP7:
+            assert {p for p in members if p.is_relative_to(code / 'internal')} == {
+                code / 'internal/README.md', code / 'internal/_06_11_cohort_review.py',
+                code / 'internal/06_08_mriqc_outliers.R'}
+            assert {p for p in members if p.is_relative_to(code / 'optional')} == {
+                code / 'optional/imaging/06_01_motion_duration.py',
+                code / 'optional/imaging/06_02_summarize_motion_from_confounds.py',
+                code / 'optional/imaging/06_03_extract_euler_from_freesurfer.py',
+                code / 'optional/imaging/06_04_finalize_inclusion.py',
+                code / 'optional/clinical_review/06_05_build_imaging_input.py',
+                code / 'optional/clinical_review/06_06_validate_clinical.py',
+                code / 'optional/clinical_review/06_07_validate_inclusion.py',
+                code / 'optional/clinical_review/06_10_plot_clinical_visits.py',
+                code / 'optional/cohort_reports/06_09_make_sample_size_table.py'}
         if name == STEP5:
             assert {p for p in members if p.is_relative_to(code / 'slurm')} == {
                 code / 'slurm/04_04_slurm_task.py'}
@@ -859,7 +874,7 @@ def test_stage_guides_credit_the_pinned_protocol_and_identify_script_origins(scr
             links = list(local_links(code / 'README.md'))
             assert code / 'internal/README.md' in links
             assert code / 'README.md' in set(local_links(code / 'internal/README.md'))
-            if stage in (STEP4A, STEP6):
+            if stage in (STEP4A, STEP6, STEP7):
                 _, *groups = (code / 'internal/README.md').read_text().split('\n\n## 🟩 ')
                 assert groups
                 for group in groups:

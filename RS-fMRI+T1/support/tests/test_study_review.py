@@ -17,7 +17,7 @@ from support.start._study import LAB, PIPELINE, settings
 
 @pytest.fixture
 def review_module():
-    return import_module('🔴07-quality-control.code._06_11_cohort_review')
+    return import_module('🔴07-quality-control.code.internal._06_11_cohort_review')
 
 
 @pytest.fixture

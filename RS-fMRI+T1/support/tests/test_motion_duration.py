@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-source = Path(__file__).resolve().parents[2] / '🔴07-quality-control/code/06_01_motion_duration.py'
+source = Path(__file__).resolve().parents[2] / '🔴07-quality-control/code/optional/imaging/06_01_motion_duration.py'
 spec = importlib.util.spec_from_file_location('paper_motion_qc', source)
 paper = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(paper)

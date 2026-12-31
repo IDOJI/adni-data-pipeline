@@ -207,8 +207,8 @@ def inspect_protocol(root=None, *, require_clean=True):
 def qc_script(protocol, name):
     """Locate the historical QC sources for archived migration hash checks."""
     scripts = {
-        'summarize_motion_from_confounds': '_06_02_summarize_motion_from_confounds.py',
-        'extract_euler_from_freesurfer': '_06_03_extract_euler_from_freesurfer.py',
-        'finalize_inclusion': '_06_04_finalize_inclusion.py',
+        'summarize_motion_from_confounds': '06_02_summarize_motion_from_confounds.py',
+        'extract_euler_from_freesurfer': '06_03_extract_euler_from_freesurfer.py',
+        'finalize_inclusion': '06_04_finalize_inclusion.py',
     }
-    return Path(protocol).parents[1] / '🔴07-quality-control/code' / scripts[name]
+    return Path(protocol).parents[1] / '🔴07-quality-control/code/optional/imaging' / scripts[name]

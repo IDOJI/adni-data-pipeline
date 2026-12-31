@@ -20,7 +20,7 @@ nearest dated scan using the ADNI month offset (~30.44 days/month) and are
 flagged as "date imputed" in the hover text.
 
 Usage:
-    python 🔴07-quality-control/code/06_10_plot_clinical_visits.py \\
+    python 🔴07-quality-control/code/optional/clinical_review/06_10_plot_clinical_visits.py \\
         --imaging  included_sessions_merged.csv \\
         --adas     ADAS.csv \\
         --mmse     MMSE.csv \\

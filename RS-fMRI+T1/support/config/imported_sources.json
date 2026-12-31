@@ -2,7 +2,7 @@
   "motion_duration_qc": {
     "source": "Existing local ADNI_fMRI_protocol/local_mac/paper_motion_qc.py",
     "sha256": "428f3e79a8d0f43be24cdc823caf62b35742420cd422734b54188abdd6198b8c",
-    "destination": "🔴07-quality-control/code/06_01_motion_duration.py",
+    "destination": "🔴07-quality-control/code/optional/imaging/06_01_motion_duration.py",
     "copy": "byte-identical at initial import",
     "date": "2026-10-31"
   },
@@ -23,7 +23,7 @@
   "research_clinical_rules": {
     "source": "Research clinical validation rules (2026-10-30-preserve-all-v1)",
     "source_sha256": "2b62570c96bb9211b45efdece0d3d72476ef0b7d8795837512807bde5d2b2dae",
-    "destination": "🔴07-quality-control/code/_06_06_validate_clinical.py",
+    "destination": "🔴07-quality-control/code/optional/clinical_review/06_06_validate_clinical.py",
     "adaptation": "Selected clinical policies reimplemented for explicit CSV/run inputs; no RDS/snapshot discovery and no full numerical equivalence claim",
     "date": "2026-11-01"
   },
@@ -132,7 +132,7 @@
   "research_ptdemog_static_rules": {
     "source": "Research PTDEMOG participant-static preprocessing rules",
     "source_sha256": "ef4ade47b940e3ff51595328725c3ac8be449f06b1410d3bab767d5be2575b20",
-    "destination": "🔴07-quality-control/code/_06_06_validate_clinical.py",
+    "destination": "🔴07-quality-control/code/optional/clinical_review/06_06_validate_clinical.py",
     "adaptation": "Raw eligible same-scope PTGENDER consensus fills structural missing values only; TEAM/QC errors excluded and source rows retained",
     "date": "2026-11-01"
   },

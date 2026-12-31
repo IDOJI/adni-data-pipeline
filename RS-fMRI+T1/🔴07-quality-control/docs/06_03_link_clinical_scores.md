@@ -17,7 +17,7 @@ Use one verified date per subject and visit.
 
 ```sh
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
-  "$REPO/RS-fMRI+T1/🔴07-quality-control/code/06_05_build_imaging_input.py" \
+  "$REPO/RS-fMRI+T1/🔴07-quality-control/code/optional/clinical_review/06_05_build_imaging_input.py" \
   --included "$ADNI_WORK_DIR/Step01_selection/1.clinical-data/included_sessions.tsv" \
   --mastersheet "$ADNI_WORK_DIR/Step01_selection/1.clinical-data/scan-visits.csv" \
   --dxsum "$ADNI_WORK_DIR/Step01_selection/1.clinical-data/DXSUM.csv" \
@@ -30,7 +30,7 @@ Plot inputs · DXSUM with `PTID`, `VISCODE2`, `EXAMDATE`. Optional `--adas`, `--
 
 ```sh
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
-  "$REPO/RS-fMRI+T1/🔴07-quality-control/code/06_10_plot_clinical_visits.py" \
+  "$REPO/RS-fMRI+T1/🔴07-quality-control/code/optional/clinical_review/06_10_plot_clinical_visits.py" \
   --imaging "$ADNI_WORK_DIR/Step01_selection/1.clinical-data/imaging-visits.csv" \
   --dxsum "$ADNI_WORK_DIR/Step01_selection/1.clinical-data/DXSUM.csv" \
   --output "$ADNI_WORK_DIR/Step01_selection/1.clinical-data/timeline.html" \

@@ -109,7 +109,7 @@ Green · [statMIND ADNI fMRI protocol](https://github.com/statMINDlab/ADNI_fMRI_
 
 [![The cohort review command prepares IQM flags, previews or finalizes imaging decisions, and checks clinical eligibility against matched visits.](../../../.github/diagrams/06_00_code_commands.png)](../../../.github/diagrams/06_00_code_commands.png)
 
-[Mermaid source](../../../.github/diagrams/06_00_code_commands.mmd) · [Cohort review](../code/_06_11_cohort_review.py) · [MRIQC flags](../code/06_08_mriqc_outliers.R) · [Imaging decisions](../../support/pipeline/_xcpd_review.py)
+[Mermaid source](../../../.github/diagrams/06_00_code_commands.mmd) · [Cohort review](../code/internal/_06_11_cohort_review.py) · [MRIQC flags](../code/internal/06_08_mriqc_outliers.R) · [Imaging decisions](../../support/pipeline/_xcpd_review.py)
 
 ### Standalone QC and reporting tools
 

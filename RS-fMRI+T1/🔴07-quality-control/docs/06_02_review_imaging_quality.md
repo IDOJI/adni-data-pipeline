@@ -7,7 +7,7 @@ After [preprocessing](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/0
 Use the [manual paths](../../🔴00-installation/docs/00_02_manual_setup.md#paths-for-a-manual-run) and the fMRIPrep root containing `sub-*/ses-*/func/`.
 
 ```sh
-python 🔴07-quality-control/code/_06_02_summarize_motion_from_confounds.py \
+python 🔴07-quality-control/code/optional/imaging/06_02_summarize_motion_from_confounds.py \
   --derivatives-dir "$CASE/derivatives/fmriprep" --output-dir "$RESULTS/qc/motion"
 ```
 
@@ -18,7 +18,7 @@ Run from the QC directory to keep temporary FreeSurfer files there.
 ```sh
 (
   cd "$RESULTS/qc/motion" &&
-  python "$RSFMRI_ROOT/🔴07-quality-control/code/_06_03_extract_euler_from_freesurfer.py" \
+  python "$RSFMRI_ROOT/🔴07-quality-control/code/optional/imaging/06_03_extract_euler_from_freesurfer.py" \
     --freesurfer-dir "$CASE/derivatives/fmriprep/sourcedata/freesurfer" \
     --output-tsv "$RESULTS/qc/motion/euler_summary.tsv"
 )
@@ -32,7 +32,7 @@ Run from the QC directory to keep temporary FreeSurfer files there.
 
 ## Standalone decisions
 
-`_06_04_finalize_inclusion.py` reads CSV or TSV MRIQC flags and writes `included_sessions.tsv`, `excluded_sessions.tsv` and `pending_review.tsv`. Missing matches or incomplete metrics stay pending. Missing explicit files raise errors. Complete source and clinical checks separately.
+[06_04_finalize_inclusion.py](../code/optional/imaging/06_04_finalize_inclusion.py) reads CSV or TSV MRIQC flags and writes `included_sessions.tsv`, `excluded_sessions.tsv` and `pending_review.tsv`. Missing matches or incomplete metrics stay pending. Missing explicit files raise errors. Complete source and clinical checks separately.
 
 ## Sources
 

@@ -19,7 +19,7 @@ def process(args):
         requested = args.input_dir.expanduser()
         if requested.is_symlink() or not requested.is_dir() or requested.resolve() != expected:
             raise ValueError(f'--input-dir must match the study’s Step 6 cohort or Step 5 folder: {expected}')
-    review = import_module('🔴07-quality-control.code._06_11_cohort_review')
+    review = import_module('🔴07-quality-control.code.internal._06_11_cohort_review')
     with step_folder(args) as folder:
         if args.events.console:
             merged = merge_receipt(merged_study(args.study))

@@ -48,10 +48,10 @@
 | [test_thread_reproducibility.py](test_thread_reproducibility.py) | Thread trials, resource reservations and numerical comparisons. | [Thread reproducibility](../reproducibility/thread_trials/00_27_test_threads.py) |
 | [test_analysis_export.py](test_analysis_export.py) | Frame identity, missing values, FC matrix shape and source hashes. | [Step 8 · analysis tables](../../🔴08-export/code/_05_01_analysis_tables.py) |
 | [test_metrics_summary.py](test_metrics_summary.py) | Per-scan metrics, HTML reports and incomplete archives. | [Step 8 · scan summary](../../🔴08-export/code/_05_03_summarize_scans.py) |
-| [test_mriqc_nonfinite.py](test_mriqc_nonfinite.py) | Missing or nonfinite IQMs and invalid cohort thresholds. | [Step 7 · cohort IQM review](../../🔴07-quality-control/code/06_08_mriqc_outliers.R) |
-| [test_motion_duration.py](test_motion_duration.py) | Motion thresholds, retained time and overlapping excluded frames. | [Step 7 · motion review](../../🔴07-quality-control/code/06_01_motion_duration.py) |
-| [test_clinical_validation.py](test_clinical_validation.py) | Visit ties, conflicting diagnoses and longitudinal matches. | [Step 7 · clinical validation](../../🔴07-quality-control/code/_06_06_validate_clinical.py) |
-| [test_final_inclusion.py](test_final_inclusion.py) | Source QC, clinical evidence and confirmed exclusions. | [Step 7 · final inclusion](../../🔴07-quality-control/code/_06_07_validate_inclusion.py) |
+| [test_mriqc_nonfinite.py](test_mriqc_nonfinite.py) | Missing or nonfinite IQMs and invalid cohort thresholds. | [Step 7 · cohort IQM review](../../🔴07-quality-control/code/internal/06_08_mriqc_outliers.R) |
+| [test_motion_duration.py](test_motion_duration.py) | Motion thresholds, retained time and overlapping excluded frames. | [Step 7 · motion review](../../🔴07-quality-control/code/optional/imaging/06_01_motion_duration.py) |
+| [test_clinical_validation.py](test_clinical_validation.py) | Visit ties, conflicting diagnoses and longitudinal matches. | [Step 7 · clinical validation](../../🔴07-quality-control/code/optional/clinical_review/06_06_validate_clinical.py) |
+| [test_final_inclusion.py](test_final_inclusion.py) | Source QC, clinical evidence and confirmed exclusions. | [Step 7 · final inclusion](../../🔴07-quality-control/code/optional/clinical_review/06_07_validate_inclusion.py) |
 | [test_fc_harmonization.py](test_fc_harmonization.py) | Connectome selection, ComBat agreement and insufficient evidence. | [Step 9 · FC harmonization](../../🔴09-harmonization/code/fc_harmonization/_07_01_harmonize_cohort.py) |
 | [test_study_commands.py](test_study_commands.py) | Study entry points, stage handoffs and older result layouts. | [Steps 4B–5 · handoff verification](../pipeline/_preprocessed_pairs.py) |
 | [test_study_archive.py](test_study_archive.py) | Legacy holds, portable ZIPs, conflicting evidence and joint imaging review. | [Archive commands](../../🔴06-archive-merge/code/06_00_archive.py) |
@@ -60,7 +60,7 @@
 | [test_merged_export.py](test_merged_export.py) | Relocated batches, joint QC and eligible-only matrix and BIDS exports. | [Step 8](../../🔴08-export/README.md) |
 | [test_study_derivatives.py](test_study_derivatives.py) | Per-session publication, distinct anatomy and incomplete runs. | [Steps 4B–5 · study derivatives](../start/_derivatives.py) |
 | [test_pipeline_error_workbook.py](test_pipeline_error_workbook.py) | Shared workbook, concurrent appends and evidence for skips or failures. | [Steps 1–9 · error reporting](../start/_error_log.py) |
-| [test_study_review.py](test_study_review.py) | Revised binding selection, repeatable preview, deferred reviews and finalization. | [Step 7 · cohort review](../../🔴07-quality-control/code/_06_11_cohort_review.py) |
+| [test_study_review.py](test_study_review.py) | Revised binding selection, repeatable preview, deferred reviews and finalization. | [Step 7 · cohort review](../../🔴07-quality-control/code/internal/_06_11_cohort_review.py) |
 | [test_layout.py](test_layout.py) | Numbered stage files, links, commands and cross-stage code dependencies. | [Step 0 · repository layout check](../../🔴00-installation/code/00_00_check_layout.py) |
 | [test_protocol_source.py](test_protocol_source.py) | Source hashes, original attribution and modified checkouts. | [Setup · provenance](../workflow/_protocol_source.py) |
 | [test_reproducibility.py](test_reproducibility.py) | Execution identity, numerical differences and missing data. | [Output comparison](../reproducibility/00_23_compare_outputs.py) |
@@ -87,5 +87,5 @@ Clinica-specific tests and conversion-review materials are archived under [`lega
 | [test_run_session_heuristics.py](../pipeline/utils/tests/test_run_session_heuristics.py) | Expected session QC report outputs. | [Step 4B · session QC](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/code/internal/session_qc/create_report/_02_14_run_session_heuristics.py) |
 | [test_mriqc_scripts.py](../pipeline/utils/tests/test_mriqc_scripts.py) | MRIQC Slurm settings, inputs and job commands. | [Step 4B · MRIQC Slurm](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/slurm/03_07_mriqc_participant.slurm) |
 | [test_fmriprep_scripts.py](../pipeline/utils/tests/test_fmriprep_scripts.py) | Filtered fMRIPrep Slurm jobs and required inputs. | [Step 4B · fMRIPrep Slurm](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/slurm/03_11_run_fmriprep_bids_filter_array_all.sh) |
-| [test_finalize_inclusion.py](../pipeline/utils/tests/test_finalize_inclusion.py) | MRIQC flags and sitewise Euler QC. | [Step 7 · imaging inclusion](../../🔴07-quality-control/code/_06_04_finalize_inclusion.py) |
-| [test_make_sample_size_table.py](../pipeline/utils/tests/test_make_sample_size_table.py) | Manual counts, derived attrition and table rendering. | [Step 7 · sample-size table](../../🔴07-quality-control/code/_06_09_make_sample_size_table.py) |
+| [test_finalize_inclusion.py](../pipeline/utils/tests/test_finalize_inclusion.py) | MRIQC flags and sitewise Euler QC. | [Step 7 · imaging inclusion](../../🔴07-quality-control/code/optional/imaging/06_04_finalize_inclusion.py) |
+| [test_make_sample_size_table.py](../pipeline/utils/tests/test_make_sample_size_table.py) | Manual counts, derived attrition and table rendering. | [Step 7 · sample-size table](../../🔴07-quality-control/code/optional/cohort_reports/06_09_make_sample_size_table.py) |
