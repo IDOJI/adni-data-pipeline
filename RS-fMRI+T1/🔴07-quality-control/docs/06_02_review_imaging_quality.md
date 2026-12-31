@@ -1,10 +1,10 @@
 # Review motion and anatomical quality
 
-The motion script reads framewise displacement (FD) and DVARS from fMRIPrep confounds. The Euler script reads left and right hemisphere values from FreeSurfer reconstruction logs. Run these after [preprocessing](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_04_process_sessionwise.md) succeeds.
+After [preprocessing](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_04_process_sessionwise.md), check FD and DVARS in fMRIPrep confounds and both hemispheres’ Euler values in FreeSurfer logs.
 
 ## Motion
 
-`--derivatives-dir` is the fMRIPrep dataset root containing `sub-*/ses-*/func/`. `--output-dir` receives the summary and per-frame table. The paths below follow the [manual run layout](../../🔴00-installation/docs/00_02_manual_setup.md#paths-for-a-manual-run).
+Use the [manual paths](../../🔴00-installation/docs/00_02_manual_setup.md#paths-for-a-manual-run) and the fMRIPrep root containing `sub-*/ses-*/func/`.
 
 ```sh
 python 🔴07-quality-control/code/_06_02_summarize_motion_from_confounds.py \
@@ -13,7 +13,7 @@ python 🔴07-quality-control/code/_06_02_summarize_motion_from_confounds.py \
 
 ## Euler values
 
-`--freesurfer-dir` is the parent of the reconstructed subjects. `--output-tsv` is a file. Run from the QC directory so temporary files from the optional FreeSurfer fallback stay there.
+Run from the QC directory to keep temporary FreeSurfer files there.
 
 ```sh
 (
@@ -26,13 +26,13 @@ python 🔴07-quality-control/code/_06_02_summarize_motion_from_confounds.py \
 
 ## Review the QC results
 
-- Compare `motion_summary.tsv` and `motion_timeseries.tsv` with the expected session. Only the first undefined FD counts as zero. Later missing or nonfinite values, negative FD and an empty series stop the summary. [Check retained duration](06_01_check_retained_duration.md)
-- Review missing values in `euler_summary.tsv`. The session-specific default requires ten distinct reference participants per site. For the standalone check, `--euler-min-reference-subjects` accepts at least three.
+- Check `motion_summary.tsv` and `motion_timeseries.tsv` against the session. Only the first undefined FD counts as zero. Later missing or nonfinite values, negative FD or an empty series stop the summary. [Retained duration](06_01_check_retained_duration.md)
+- Check missing values in `euler_summary.tsv`. Default · ten distinct participants per site. Standalone `--euler-min-reference-subjects` accepts three or more.
 - [XCP-D QC](../../🔴05-postprocessing-XCP-D/docs/04_01_denoise_and_check_results.md) combines the metrics with MRIQC and visual review. For small sites, complete the [cohort review fields](06_00_review_cohort.md#review-options).
 
 ## Standalone decisions
 
-`_06_04_finalize_inclusion.py` accepts CSV or TSV MRIQC flags and writes `included_sessions.tsv`, `excluded_sessions.tsv` and `pending_review.tsv`. Missing matches and incomplete metrics remain pending. An explicitly supplied missing file raises an error. Source and clinical checks still apply.
+`_06_04_finalize_inclusion.py` reads CSV or TSV MRIQC flags and writes `included_sessions.tsv`, `excluded_sessions.tsv` and `pending_review.tsv`. Missing matches or incomplete metrics stay pending. Missing explicit files raise errors. Complete source and clinical checks separately.
 
 ## Sources
 

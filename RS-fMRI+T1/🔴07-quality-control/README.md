@@ -2,20 +2,24 @@
 
 ## 🟩 Purpose
 
-Review imaging quality across the pooled cohort and assess clinical eligibility for included scans.
+Review imaging quality and clinical eligibility for each scan.
 
 ## 🟩 Input
 
-- Imaging — use the cohort created in [Step 6](../🔴06-archive-merge/README.md) from one or more participant ZIPs. Check that `archive-merge.json` reports `imaging_review=pending_review`. You can also review a single study directly after Step 5. Both routes need MRIQC measures, XCP-D results, the pair mapping, [phase-encoding evidence](docs/06_00_review_cohort.md#phase-encoding-review) and [R packages](../🔴00-installation/docs/step7_r_packages.md).
-- Clinical review — use scan ages and source QC evidence from the merged cohort or the original study. Supply `DXSUM.csv` and `PTDEMOG.csv` in `Step01_selection/1.clinical-data/` and prepare [`Step01_selection/1.clinical-data/confirmed-st-absence.csv`](docs/06_00_review_cohort.md#slice-timing-evidence) under `$ADNI_WORK_DIR`. If every participant ZIP includes these records through Step 6 `pack --include-clinical`, Step 7 can use the merged copies automatically.
+- **Imaging** · [Step 6 cohort](../🔴06-archive-merge/README.md) with `imaging_review=pending_review` in `archive-merge.json`, or one Step 5 study. Check MRIQC, XCP-D, pair mappings, [phase encoding](docs/06_00_review_cohort.md#phase-encoding-review) and [R packages](../🔴00-installation/docs/step7_r_packages.md).
+- **Clinical** · Scan ages, source QC, `DXSUM.csv`, `PTDEMOG.csv` and [confirmed slice timing absences](docs/06_00_review_cohort.md#slice-timing-evidence). Use [workspace or archived records](docs/06_00_review_cohort.md#clinical-inputs).
 
 <a id="run"></a>
 
 ## 🟩 Run 💝
 
-[Run options](docs/06_00_review_cohort.md#run-options) · [Review decisions](docs/06_00_review_cohort.md#review-options) · [Phase encoding](docs/06_00_review_cohort.md#phase-encoding-review) · [Clinical inputs](docs/06_00_review_cohort.md#clinical-inputs) · [Clinical eligibility](docs/06_05_audit_eligibility.md)
+- [Run options](docs/06_00_review_cohort.md#run-options)
+- [Review decisions](docs/06_00_review_cohort.md#review-options)
+- [Phase encoding](docs/06_00_review_cohort.md#phase-encoding-review)
+- [Clinical inputs](docs/06_00_review_cohort.md#clinical-inputs)
+- [Clinical eligibility](docs/06_05_audit_eligibility.md)
 
-Set `REPO` and use the Step 6 analysis workspace as `ADNI_WORK_DIR`. For direct review after Step 5, use the original study folder. Uncomment only the options you need. Run the block in one shell, then run each review command separately as you reach it. **Finalization cannot be undone.**
+Set `REPO` and `ADNI_WORK_DIR` to the repository and Step 6 workspace or original Step 5 study. Run the block once. After preview, run each review command separately in the same shell. **Finalization cannot be undone.**
 
 ```sh
 REPO="/path/to/adni-data-pipeline"
@@ -58,7 +62,7 @@ review_cohort iqms && review_cohort preview
 # Edit visual_review.tsv and repeat the preview after each edit
 # review_cohort preview
 
-# After reviewing the full cohort, choose one finalization command
+# After full review, choose one. Allow pending only to exclude unresolved runs.
 # review_cohort finalize --cohort-complete
 # review_cohort finalize --cohort-complete --allow-pending
 
@@ -90,9 +94,8 @@ $ADNI_WORK_DIR/
     └── inclusion/inclusion_audit.tsv
 ```
 
-Open [`Step07_quality-control/cross-date-pairs.tsv`](docs/06_00_review_cohort.md#cross-date-pairs) for all pairs with different acquisition dates. A negative `interval_days` means the T1w came first. A positive value means it came later. If every pair was acquired on the same day, the terminal reports zero and no file is created. Date differences alone do not exclude scans.
-
-Match EPI Image IDs to [`Step07_quality-control/inclusion/inclusion_audit.tsv`](docs/06_05_audit_eligibility.md). Keep only included runs with `INCLUSION_STATUS=eligible`. The metadata audit leaves `ANALYSIS_READY=False`.
+- [Cross-date pairs](docs/06_00_review_cohort.md#cross-date-pairs) appear only when dates differ.
+- Match EPI Image IDs in the [inclusion audit](docs/06_05_audit_eligibility.md). Keep imaging inclusions with `INCLUSION_STATUS=eligible`. Metadata review leaves `ANALYSIS_READY=False`.
 
 ## 🟩 Next
 

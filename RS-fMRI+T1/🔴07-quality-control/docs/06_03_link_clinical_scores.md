@@ -6,9 +6,14 @@ For Image ID sessions, save `Step01_selection/1.clinical-data/imaging-visits.csv
 
 ### Link visit labels to dates
 
-Use the linker only for visit-based sessions. Supply a reviewed `included_sessions.tsv` with `sub` and `ses`. The linker converts `ses-M000` and `ses-M006` to `bl` and `m06`.
+For visit labels only, supply reviewed `included_sessions.tsv` with `sub` and `ses`. The linker maps `ses-M000` to `bl` and `ses-M006` to `m06`.
 
-Prepare `scan-visits.csv` with `Subject_ID`, `VISCODE` and `Scan_Date`. Keep one verified scan date per subject and visit. The diagnosis table needs `RID`, `EXAMDATE` and `DIAGNOSIS`.
+Use one verified date per subject and visit.
+
+| Input | Columns |
+|---|---|
+| `scan-visits.csv` | `Subject_ID`, `VISCODE`, `Scan_Date` |
+| `DXSUM.csv` | `RID`, `EXAMDATE`, `DIAGNOSIS` |
 
 ```sh
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
@@ -21,7 +26,7 @@ Prepare `scan-visits.csv` with `Subject_ID`, `VISCODE` and `Scan_Date`. Keep one
 
 ## Plot clinical visits
 
-The plot uses `PTID`, `VISCODE2` and `EXAMDATE` from DXSUM. Add `--adas`, `--mmse`, `--cdr` or `--moca` with the corresponding score CSVs. Each needs `PTID`, `VISCODE2` and `VISDATE`.
+Plot inputs · DXSUM with `PTID`, `VISCODE2`, `EXAMDATE`. Optional `--adas`, `--mmse`, `--cdr` or `--moca` CSVs need `PTID`, `VISCODE2`, `VISDATE`.
 
 ```sh
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
@@ -33,6 +38,6 @@ The plot uses `PTID`, `VISCODE2` and `EXAMDATE` from DXSUM. Add `--adas`, `--mms
   --combined-output "$ADNI_WORK_DIR/Step01_selection/1.clinical-data/combined.html"
 ```
 
-The timeline uses a 180-day matching window by default. For cohort decisions, use the [clinical eligibility checks](06_05_audit_eligibility.md).
+Default plot window · 180 days. Use the [eligibility audit](06_05_audit_eligibility.md) for cohort decisions.
 
 [ADNI visit codes](https://adni.loni.usc.edu/support/experts-knowledge-base/question/?QID=2126) · [Diagnosis dates](https://adni.loni.usc.edu/support/experts-knowledge-base/question/?QID=2401) · [Clinical evidence](../../support/docs/00_09_stage_evidence.md#stage-9)
