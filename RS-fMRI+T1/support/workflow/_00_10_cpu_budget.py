@@ -8,7 +8,7 @@ import re
 import subprocess
 import time
 
-NAMES = re.compile(r'^(?:statmind-(?:fmriprep|mriqc)-ADNI\d+S\d+-|(?:adni|statmind)-xcpd-ADNI\d+S\d+-)')
+NAMES = re.compile(r'^(?:(?:CoNISM-ADNI|statmind)-(?:fmriprep|mriqc)-ADNI\d+S\d+-|(?:CoNISM-ADNI|adni|statmind)-xcpd-ADNI\d+S\d+-)')
 
 
 def now():return dt.datetime.now(dt.timezone.utc).isoformat()

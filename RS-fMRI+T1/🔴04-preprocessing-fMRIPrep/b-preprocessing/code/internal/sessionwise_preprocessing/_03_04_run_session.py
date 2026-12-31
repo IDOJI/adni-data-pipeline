@@ -29,6 +29,7 @@ if not __package__:
 VERSION = "1.0.0"
 REPO = Path(__file__).resolve().parents[5] / "support/pipeline"
 from support.pipeline._completed_pair import paths_for
+from support.workflow import _compute_slots
 from support.workflow._protocol_source import inspect_protocol
 _processing_time = import_module('support.workflow._00_12_processing_time')
 add_timing = _processing_time.add_timing
@@ -237,7 +238,7 @@ def command(cfg, stage, case, image):
     filt = filter_path(cfg, case, stage)
     for directory in (work, output):
         directory.mkdir(parents=True, exist_ok=True)
-    args = ["docker", "run", "--rm", "--name", f"statmind-{stage}-{case['subject']}-{case['session']}",
+    args = ["docker", "run", "--rm", "--name", _compute_slots.session_name(stage, case),
             "--platform", "linux/amd64", "--cpus", str(r["cpus"]), "--memory", r["docker_memory"]]
     for source, dest, readonly in [(root / "bids", "/data", True), (output, "/out", False),
                                     (work, "/work", False), (filt, "/config/filter.json", True)]:
@@ -287,6 +288,7 @@ def run_stage(cfg, stage, case, profile):
     os.close(fd)
     record = None
     try:
+        _compute_slots.check_legacy_session(stage, case)
         im = image_record(cfg["images"][stage])
         argv, work = command(cfg, stage, case, im["resolved"])
         inputs = selected_inputs(cfg, case)

@@ -28,7 +28,7 @@ if not __package__:
 from support.workflow._duration_display import format_duration
 
 VERSION = '1.1.1'
-NAMES = re.compile(r'^(?:statmind-(mriqc|fmriprep)-(ADNI\d+S\d+)-.+|(?:adni|statmind)-xcpd-(ADNI\d+S\d+)-.+)$')
+NAMES = re.compile(r'^(?:(?:CoNISM-ADNI|statmind)-(mriqc|fmriprep)-(ADNI\d+S\d+)-.+|(?:CoNISM-ADNI|adni|statmind)-xcpd-(ADNI\d+S\d+)-.+)$')
 SELFTEST = 'adni.processing_timing.selftest'
 
 

@@ -26,7 +26,7 @@ def timestamp():
 
 def managed_containers(runner=subprocess.run):
     result=runner(['docker','ps','--format','{{.Names}}'],capture_output=True,text=True,check=True,timeout=30)
-    return [n for n in result.stdout.splitlines() if n.startswith(('statmind-','adni-xcpd-'))]
+    return [n for n in result.stdout.splitlines() if n.startswith(('CoNISM-ADNI-', 'statmind-', 'adni-xcpd-'))]
 
 
 def ready(cfg, runner=subprocess.run):

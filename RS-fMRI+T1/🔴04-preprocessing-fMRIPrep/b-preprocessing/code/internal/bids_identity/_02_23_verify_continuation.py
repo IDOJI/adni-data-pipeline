@@ -116,7 +116,7 @@ def dispatch(registry, subject, stage, runner=subprocess.run):
         raise ValueError('Existing runtime is locked; do not duplicate work')
     names = runner(['docker', 'ps', '--format', '{{.Names}}'], capture_output=True,
                    text=True, timeout=30, check=True).stdout.splitlines()
-    if any(n.startswith('statmind-') and f'-{subject}-' in n for n in names):
+    if any(n.startswith(('CoNISM-ADNI-', 'statmind-', 'adni-xcpd-')) and f'-{subject}-' in n for n in names):
         raise ValueError('An existing container owns this subject')
     if record and record.get('status') != 'failed':
         raise ValueError('Existing execution must be observed, not relaunched')

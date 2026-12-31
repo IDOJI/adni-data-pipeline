@@ -61,7 +61,7 @@ def activate(cfg, validation, runner=subprocess.run):
     settings = json.loads(settings_path.read_text())
     if settings['archive'] != cfg['archive']:
         names = runner(['docker','ps','--format','{{.Names}}'],capture_output=True,text=True,check=True,timeout=30).stdout.splitlines()
-        if any(n.startswith(('statmind-','adni-xcpd-')) for n in names):
+        if any(n.startswith(('CoNISM-ADNI-', 'statmind-', 'adni-xcpd-')) for n in names):
             return 'validated_waiting_for_idle'
         listing = runner(['launchctl','list'],capture_output=True,text=True,check=True,timeout=30).stdout.splitlines()
         if any(v.split()[-1]=='com.codex.adni-sb-queue-five' and v.split()[0]!='-' for v in listing if v.split()):

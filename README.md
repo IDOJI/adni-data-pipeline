@@ -2,6 +2,8 @@
 
 ## 🟩 Overview
 
+**CoNISM (Computational Neuroimaging and Statistical Modeling)** curated and adapted this ADNI pipeline.
+
 Choose [resting-state fMRI and T1w](RS-fMRI+T1/README.md) to trace each functional scan from its ADNI Image ID to a connectivity matrix and review decision. Choose [SNP processing](SNP/README.md) to check genotyping arrays, coordinate imputation and merge reviewed batches. Each workflow runs independently.
 
 [Quick start](#quick-start) · [Use your own data](#choose-your-starting-point) · [Check the evidence](#validation-and-benchmarks)
