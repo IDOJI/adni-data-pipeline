@@ -13,6 +13,21 @@ TARGET_BATCH_CPUS = 4
 MAX_JOB_MEMORY_GIB = 32
 
 
+def docker_versions():
+    """Read the selected engine and client at launch. Desktop is optional on Linux."""
+    try:
+        raw = subprocess.check_output(['docker', 'version', '--format', '{{json .}}'],
+                                      text=True, timeout=10, stderr=subprocess.DEVNULL)
+        info = json.loads(raw)
+        client, server = info['Client'], info['Server']
+        platform = (server.get('Platform') or {}).get('Name', '')
+        desktop = re.match(r'^Docker Desktop\s+([\w.+-]+)', platform)
+        return dict(desktop=desktop.group(1) if desktop else None,
+                    engine=server['Version'], cli=client['Version'])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError):
+        return dict(desktop=None, engine=None, cli=None)
+
+
 def docker_capacity():
     try:
         result = subprocess.run(

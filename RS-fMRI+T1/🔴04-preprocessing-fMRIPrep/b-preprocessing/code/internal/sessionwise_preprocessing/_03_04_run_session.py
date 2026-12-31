@@ -29,7 +29,7 @@ if not __package__:
 VERSION = "1.0.0"
 REPO = Path(__file__).resolve().parents[5] / "support/pipeline"
 from support.pipeline._completed_pair import paths_for
-from support.workflow import _compute_slots
+from support.workflow import _compute_slots, _imaging_resources
 from support.workflow._protocol_source import inspect_protocol
 _processing_time = import_module('support.workflow._00_12_processing_time')
 add_timing = _processing_time.add_timing
@@ -314,6 +314,7 @@ def run_stage(cfg, stage, case, profile):
                   "input_before": inputs, "protocol_source": inspect_protocol(REPO.parents[1]), "upstream_commit": inspect_protocol(REPO.parents[1])["upstream_commit"]}
         dump(folder / "run.json", record)
         print(f"Running {stage}: {folder}", flush=True)
+        record["docker"] = _imaging_resources.docker_versions()
         record["execution_started_at"] = now()
         dump(folder / "run.json", record)
         with (folder / "console.log").open("w") as log:

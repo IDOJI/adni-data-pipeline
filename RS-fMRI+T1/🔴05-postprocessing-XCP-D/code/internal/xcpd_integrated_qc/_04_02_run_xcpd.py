@@ -28,6 +28,7 @@ import pandas as pd
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 
+from support.workflow import _imaging_resources
 from support.workflow._compute_slots import PREFIX
 from support.pipeline import _completed_pair, _imaging_metrics, _xcpd_contract, _xcpd_review
 from support.pipeline._imaging_metrics import parse_euler_from_log, process_confounds
@@ -353,8 +354,10 @@ def validate_outputs(attempt, row, cfg, exit_code):
         return out
     try:
         dd = load(root / 'dataset_description.json')
-        if not any(g.get('Version') == cfg['xcpd_version'] and 'xcp' in g.get('Name', '').lower() for g in dd.get('GeneratedBy', [])):
+        versions = {g.get('Version') for g in dd.get('GeneratedBy', []) if 'xcp' in g.get('Name', '').lower()}
+        if versions != {cfg['xcpd_version']}:
             raise ValueError('XCP-D version missing/mismatched')
+        out['xcpd_version'] = next(iter(versions))
         toml_file=exact_one(root.glob('**/xcp_d.toml'),'Actual XCP-D configuration')
         actual=tomllib.loads(toml_file.read_text())
         if cfg.get('seed_policy') == 'fixed-seed-v1':
@@ -657,6 +660,16 @@ class Pipeline(XcpdReview):
             for p, expected in row.get('input_files', {}).items():
                 if sha(p) != expected:
                     raise ValueError('Input changed before XCP-D: ' + p)
+            record['docker'] = _imaging_resources.docker_versions()
+            reference = self.cfg['image']
+            image = load_json_command(['docker', 'image', 'inspect', reference])[0]
+            if reference not in image.get('RepoDigests', []):
+                raise ValueError('XCP-D image digest differs from the configured reference')
+            repo = reference.split('@', 1)[0]
+            tags = sorted(t for t in image.get('RepoTags') or [] if t.startswith(repo + ':'))
+            record['image'] = dict(resolved=reference, image_id=image['Id'], tags=tags,
+                                   tag=tags[0] if len(tags) == 1 else None)
+            save(attempt / 'execution.json', record)
             cid = subprocess.check_output(record['command'], text=True).strip()
             record['container_id'] = cid
             save(attempt / 'execution.json', record)
@@ -665,6 +678,8 @@ class Pipeline(XcpdReview):
             info = json.loads(result.stdout)[0]
         if info['Config'].get('Labels', {}).get('adni.config_id') != self.config_id or info['Config']['Labels'].get('adni.run_key') != run_key(row):
             raise ValueError('Container identity collision')
+        if 'image' in record and info.get('Image') != record['image']['image_id']:
+            raise ValueError('XCP-D container image differs from the recorded image')
         if info['State']['Status'] == 'created':
             subprocess.check_call(['docker', 'start', name], stdout=subprocess.DEVNULL)
         record.update(status='running', started_at=record.get('started_at', now()))

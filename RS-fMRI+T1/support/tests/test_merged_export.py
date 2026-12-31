@@ -19,7 +19,7 @@ from support.pipeline._xcpd_review import XcpdReview
 QC = '🔴07-quality-control/code/06_00_review_cohort.py'
 
 
-def make_batch(tmp, iid, *, separate=False):
+def make_batch(tmp, iid, *, separate=False, software=False):
     work = tmp / ('source-' + iid)
     work.mkdir()
     study = work / ('Batch_' + iid)
@@ -50,13 +50,48 @@ def make_batch(tmp, iid, *, separate=False):
     _, _, original = study_fixture(work, approved=False, study=study, plan=plan, separate=separate)
     if separate:
         pair, = (imaging / 'results').glob('*/*')
+        executions = {}
+        if software:
+            for tool, version, tag in [('fmriprep', '25.2.7', '25.2.7'), ('mriqc', '24.1.0.dev0', '24.0.2')]:
+                path, = (imaging / 'cases').glob(f'*/runs/*/logs/*_{tool}_*/run.json')
+                record = json.loads(path.read_text())
+                record['image'] = dict(tag=f'nipreps/{tool}:{tag}', resolved=f'nipreps/{tool}@sha256:' + 'a' * 64)
+                record['docker'] = dict(desktop='4.90.0', engine='29.7.2', cli='29.6.0')
+                record['command'] = ['private-path']
+                put(path, record)
+                executions[tool] = dict(record=str(path), sha256=sha(path))
+                put(pair / tool / 'dataset_description.json', dict(Name=tool, BIDSVersion='1.10.0',
+                    DatasetType='derivative', GeneratedBy=[dict(Name=tool, Version=version)]))
+            meta = json.loads((pair / 'pair_metadata.json').read_text())
+            meta['execution_identity'] = {k: json.loads(Path(v['record']).read_text()) for k, v in executions.items()}
+            put(pair / 'pair_metadata.json', meta)
+            stem = f"sub-{plan['subject']}_ses-{plan['session']}"
+            put(pair / 'fmriprep/sourcedata/freesurfer' / stem / 'scripts/build-stamp.txt',
+                'freesurfer-linux-ubuntu22_x86_64-7.3.2-20220804-6354275')
         files = {str(f.relative_to(pair)): sha(f) for folder in ('mriqc', 'fmriprep')
                  for f in (pair / folder).rglob('*') if f.is_file()}
         case = dict(plan, pair=str(pair), status='published', artifacts_sha256=files,
                     metadata_sha256=sha(pair / 'pair_metadata.json'))
+        if software:
+            case['executions'] = executions
         _subject_outputs.preprocessing(imaging, {'acquisitions': [case]}, {}, persist=True)
         app = XcpdReview.completed_study(post / 'xcpd.json')
         rows = app.merge(json.loads((app.stage_dir(pair) / 'pre_qc.json').read_text())['rows'])
+        if software:
+            attempt = Path(rows[0]['xcpd_attempt'])
+            path = attempt / 'execution.json'
+            record = json.loads(path.read_text())
+            record.update(docker=dict(desktop=None, engine='29.8.0', cli='29.8.0'),
+                          image=dict(tag='pennlinc/xcp_d:26.2.0', resolved=app.cfg['image']))
+            put(path, record)
+            validation = attempt / 'output_validation.json'
+            put(validation, dict(json.loads(validation.read_text()), xcpd_version='26.2.0'))
+            ready = app.stage_dir(pair) / 'archive_ready.json'
+            receipt = json.loads(ready.read_text())
+            for source in (path, validation):
+                receipt['evidence'][str(source.relative_to(ready.parents[2]))] = sha(source)
+            put(ready, receipt)
+            rows = app.merge(json.loads((app.stage_dir(pair) / 'pre_qc.json').read_text())['rows'])
         _subject_outputs.postprocessing(post, app, [(pair, rows)], persist=True)
     return study, sha(original)
 
@@ -279,6 +314,36 @@ def test_documented_skips_do_not_hide_reviewable_participants(tmp_path):
     review = json.loads((merged / '03-imaging/merged-review.json').read_text())
     assert list(review['pairs']) == ['results/999_S_9999/EPII200T1I100']
     assert set(json.loads((merged / 'bids/adni_verification.json').read_text())['sources']) == {'200', '205'}
+
+
+def test_software_evidence_survives_standalone_zip_and_merge(tmp_path):
+    study, _ = make_batch(tmp_path, '200', separate=True, software=True)
+    pre = study / 'Preprocessed scans/999_S_9999/999_S_9999_preprocessing.json'
+    post = study / 'Denoised scans/999_S_9999/999_S_9999_postprocessing.json'
+    inputs = json.loads(pre.read_text())['sessions'][0]['software']
+    tools = json.loads(post.read_text())['sessions'][0]['software']
+    assert inputs['mriqc']['version'] == '24.1.0.dev0'
+    assert inputs['mriqc']['image']['tag'] == 'nipreps/mriqc:24.0.2'
+    assert inputs['fmriprep']['image']['sha256'] == 'a' * 64
+    assert inputs['freesurfer']['version'] == '7.3.2'
+    assert inputs['freesurfer']['image'] == inputs['fmriprep']['image']
+    assert inputs['fmriprep']['docker']['cli'] == '29.6.0'
+    assert all(tools[k] == v for k, v in inputs.items())
+    assert tools['xcpd']['version'] == '26.2.0' and tools['xcpd']['docker']['engine'] == '29.8.0'
+    assert len(tools['xcpd']['image']['sha256']) == 64
+    assert 'private-path' not in json.dumps(tools)
+    output = tmp_path / 'backup'
+    archive('pack', study, '--output', output)
+    package = output / '999_S_9999.zip'
+    with ZipFile(package) as z:
+        assert z.read('evidence/Step04B/999_S_9999_preprocessing.json') == pre.read_bytes()
+        assert z.read('evidence/Step05/999_S_9999_postprocessing.json') == post.read_bytes()
+    study.rename(study.with_name('offline'))
+    archive('verify', package)
+    root = tmp_path / 'restored'
+    archive('merge', package, '--output', root)
+    evidence = root / 'archive-records/999_S_9999/source-0001/evidence'
+    assert json.loads((evidence / 'Step05/999_S_9999_postprocessing.json').read_text())['sessions'][0]['software'] == tools
 
 
 def test_legacy_processing_records_in_zip(tmp_path):

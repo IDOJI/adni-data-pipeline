@@ -92,6 +92,8 @@ $ADNI_WORK_DIR/Step05_postprocessing-XCP-D/
 
 Check `<PTID>_postprocessing.json` for run status. Older runs keep `subject.json` for retries. Only successful runs publish `xcp_d/` with regional signals and connectivity.
 
+Each run's `software` includes its Step 4B inputs and, when launched, XCP-D. Read the actual program version separately from the image tag and SHA-256. Docker versions belong to the corresponding launch. If the XCP-D digest has multiple local tags, `image.tags` lists them and `image.tag` is `null`.
+
 [Detailed example](../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_13_participant_output_tree.md#step5-tree) · [Print your full tree](../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_13_participant_output_tree.md#local-tree)
 
 [Restart a participant](docs/04_00_postprocess.md#restart)

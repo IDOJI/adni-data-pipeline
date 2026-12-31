@@ -39,6 +39,8 @@ def test_real_session_logging_batch_transport_and_recovery(tmp_path, monkeypatch
     from support.workflow import _compute_slots
     monkeypatch.setattr(_compute_slots, 'check_legacy_session', lambda *args: None)
     backend = session._backend
+    docker = dict(desktop='4.90.0', engine='29.7.2', cli='29.6.0')
+    monkeypatch.setattr(backend._imaging_resources, 'docker_versions', lambda: docker)
     monkeypatch.setattr(backend, 'image_record', lambda value: {'resolved':value})
     monkeypatch.setattr(backend, 'selected_inputs', lambda *a: {'synthetic':'fixed'})
     monkeypatch.setattr(backend, 'inspect_protocol', lambda *a: {'upstream_commit':'synthetic'})
@@ -75,6 +77,7 @@ def test_real_session_logging_batch_transport_and_recovery(tmp_path, monkeypatch
         assert '--skull-strip-fixed-seed' in actual and actual[-1] == '--skull-strip-fixed-seed'
     record_path = next(root.glob('logs/*/run.json'))
     record = json.loads(record_path.read_text())
+    assert record['docker'] == docker
     folder = record_path.parent
     proof = json.loads((folder/'local_execution.json').read_text())
     logging_proof = json.loads((folder/'ants_logging.json').read_text())

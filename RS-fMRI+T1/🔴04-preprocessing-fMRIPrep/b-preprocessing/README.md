@@ -104,6 +104,8 @@ The live display shows the reason for a resource wait, input preparation, intake
 
 Check `<PTID>_preprocessing.json` for session outcomes, settings and file hashes. Older runs keep `subject.json` when resumed.
 
+Each published session records `software` for fMRIPrep, MRIQC and FreeSurfer. Check `version` for the program, `image.tag` and `image.sha256` for its container, and `docker` for Desktop, Engine and CLI versions at launch. FreeSurfer shares the fMRIPrep image and records its build stamp. Unavailable values are `null`.
+
 ### 🟨 Folder Tree
 
 ```text

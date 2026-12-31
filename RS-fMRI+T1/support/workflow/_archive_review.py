@@ -184,6 +184,7 @@ def participant_policy(data, metadata):
     require(pairs and pairs == {f"03-imaging/results/{subject}/{r['pair']}" for r in data['review']},
             'Incomplete participant review inventory.')
     runs = []
+    executions, validations = {}, {}
     for item in data['review']:
         cid = item['source_config_id']
         require(re.fullmatch(r'[\w.-]+', cid) and cid not in ('.', '..'), 'Invalid source configuration.')
@@ -205,6 +206,10 @@ def participant_policy(data, metadata):
                 for output, value in metadata[rel].items():
                     entry = rel.removesuffix('output_manifest.json') + 'derivatives/' + checked(output)
                     require(entry in files and files[entry]['sha256'] == value, 'Incomplete XCP-D derivative inventory.')
+            if name.endswith('/execution.json') and rel in metadata:
+                executions[item['pair'], Path(name).parent.parent.name] = metadata[rel]
+            if name.endswith('/output_validation.json') and rel in metadata:
+                validations[item['pair'], Path(name).parent.parent.name] = metadata[rel]
         config = metadata.get(stage + '/configuration.json')
         if config is not None:
             base = {k: v for k, v in config.items() if k != '_config_id'}
@@ -216,6 +221,24 @@ def participant_policy(data, metadata):
         recorded = [(row['session'], row['run'], row['status'], str(row['epi_image_id']), str(row['t1_image_id']))
                     for row in post['sessions']]
         require(sorted(recorded) == sorted(runs), 'Step 5 participant runs differ from completion receipts.')
+        pre = processing_record(data, metadata, 'Step04B') or {}
+        inputs = {row['session']: row.get('software', {}) for row in pre.get('sessions', [])}
+        for row in post['sessions']:
+            software = row.get('software', {})
+            for tool, details in inputs.get(row['session'], {}).items():
+                require(software.get(tool) == details, 'Step 5 software differs from Step 4B evidence.')
+            key = row['session'], row['run']
+            execution = executions.get(key)
+            if execution and 'docker' in execution and 'image' in execution:
+                from support.start._subject_outputs import _software
+
+                version = software.get('xcpd', {}).get('version')
+                require(version == validations.get(key, {}).get('xcpd_version'),
+                        'Archived XCP-D version differs from validation evidence.')
+                if row['status'] == 'success':
+                    require(version == policy['xcpd_version'], 'Archived XCP-D version differs from policy.')
+                require(software.get('xcpd') == _software(execution, version),
+                        'Step 5 software differs from the XCP-D execution record.')
     return policy
 
 
