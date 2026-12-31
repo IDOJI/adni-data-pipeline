@@ -4,7 +4,7 @@
 
 ## Export a pair
 
-The exporter matches final imaging and clinical decisions to the completed runs. It can copy [eligible BIDS images](05_01_load_analysis_outputs.md#eligible-bids-images) or verify each connectivity matrix against its regional time series. [Check the exported files and load a matrix](05_01_load_analysis_outputs.md)
+Step 8 checks eligibility and source hashes before copying [BIDS images](05_01_load_analysis_outputs.md#eligible-bids-images) or verifying [FC matrices](05_01_load_analysis_outputs.md#load-an-atlas-matrix) against regional time series.
 
 [![The export command calls the analysis tables module, which reads scan metadata and calls R for RDS output.](../../../.github/diagrams/05_00_code_export.png)](../../../.github/diagrams/05_00_code_export.png)
 
