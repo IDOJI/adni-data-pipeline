@@ -9,7 +9,9 @@ Convert the DICOM files for each BOLD EPI or T1w scan selected in Step 1 into on
 In your study folder, check that you have both of these from Step 1.
 
 - [The downloaded scans](../🔴01-selection/README.md#output) in `Step01_selection/3.downloaded-dcm/`. Each scan can span several DICOM files (`.dcm`).
-- `Step01_selection/2.selected-data/07.run-manifest.json`, which tells the script which scans to convert.
+- The selection in `Step01_selection/2.selected-data/`. Keep `07.run-manifest.json` with `00.candidate-images.csv`, `09.download-candidates.txt`, `bids_session_mapping.tsv` and the participant folders.
+
+Step 1 checks the original CSV files. Step 2 can run without `1.clinical-data/`. It [checks the downloaded DICOMs and the resulting NIfTI files](docs/02_04_convert_dicom.md#review-source-and-conversion-evidence) for the selected Image IDs.
 
 The script uses [dcm2niix](../🔴00-installation/docs/step2_dcm2niix.md), the conversion tool you installed in Step 0.
 
@@ -70,6 +72,8 @@ $ADNI_WORK_DIR/
 ```
 
 With the default name in the Run block, each [participant folder](docs/02_00_convert_dicom.md#participant-folders) is under `Step02_dicom-to-nifti/<PTID>/`. Replace `<PTID>` with the Subject ID.
+
+For each converted Image ID, `subject.json` records the DICOM instance count, frame layout and NIfTI dimensions under `conversion_checks`.
 
 Look for `I801449` in `EPI/`. From the four DICOM files in the screenshot, you get one NIfTI image and a matching JSON file. Both filenames start with `999_S_0001_EPI_2020-01-01_I801449`. Step 2 keeps the JSON unchanged, exactly as dcm2niix wrote it.
 

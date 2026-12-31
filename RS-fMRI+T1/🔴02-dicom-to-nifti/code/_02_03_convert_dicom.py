@@ -8,24 +8,40 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import zlib
 from tempfile import TemporaryDirectory
 
+import nibabel as nib
 import pydicom
 
 from support.start._step_paths import study_folders
 from support.pipeline._scan_contract import (
     AUDIT_FIELDS, PARTICIPANT, STEP2_AUDIT, HeldSeries, image_id, original_stem, pair_mapping,
     check_failure_folder, publish_failure_report, read_step2_audit, scan_date, selected_rows,
-    validate_image, write_step2_audit,
+    validate_image, verify_payload, write_step2_audit,
 )
-from support.pipeline._shared import new_output, proof_files, sha
+from support.pipeline._shared import new_output, read_json, resident_sha, sha
 from support.pipeline._participant_metadata import selection_from_stage, write_subject
 from support.start._error_log import append_errors, failure_folder, new_error_sheet
 from support.start._events import ExecutionEvents
-from support.start._study import selection_receipt
+from support.start._study import existing
 
 HEADER_TAGS = ['SeriesInstanceUID', 'SOPInstanceUID', 'Modality', 'PatientID', 'StudyDate',
-               'AcquisitionDate', 'AcquisitionDateTime']
+               'AcquisitionDate', 'AcquisitionDateTime', 'Rows', 'Columns', 'NumberOfFrames',
+               'ImageType', 'NumberOfTemporalPositions']
+
+
+def conversion_selection(receipt):
+    """Check only the published tables consumed by conversion. Step 1 owns raw CSV validation."""
+    proof = read_json(receipt)
+    outputs = proof['outputs']
+    for name in ('candidates', 'download', 'mapping'):
+        if name == 'mapping' and name not in outputs:
+            continue  # Older selections list individual scans only.
+        item = outputs[name]
+        if resident_sha(item['path']) != item['sha256']:
+            raise ValueError(f"Step 2 selection file changed: {item['path']}")
+    return proof
 
 
 def source_index(root, ids):
@@ -66,11 +82,8 @@ def check_source_path(root, src, row):
         raise HeldSeries('Missing, conflicting or mismatched acquisition date in the source path')
 
 
-def snapshot_series(src, inputs, row):
-    """Stage the exact bytes to convert and check every instance against the source registry."""
-    inputs.mkdir()
-    evidence = []
-    instances = set()
+def series_files(src):
+    """Enumerate the same source instances before and after conversion."""
     for path in sorted(src.rglob('*')):
         if any(p.startswith('.') for p in path.relative_to(src).parts) or path.name.upper() == 'DICOMDIR':
             continue
@@ -80,6 +93,16 @@ def snapshot_series(src, inputs, row):
             raise HeldSeries('Nested Image ID folder inside the source series')
         if not path.is_file() or path.suffix.lower() in ('.txt', '.xml', '.json', '.csv'):
             continue
+        yield path
+
+
+def snapshot_series(src, inputs, row):
+    """Stage each instance and collect its frame layout independently of the converter."""
+    inputs.mkdir()
+    evidence = []
+    instances = set()
+    layouts = Counter()
+    for path in series_files(src):
         staged = inputs / f'{len(evidence):07}.dcm'
         shutil.copyfile(path, staged)
         try:
@@ -101,11 +124,50 @@ def snapshot_series(src, inputs, row):
         filename_id = re.search(r'(?:^|_)I(\d+)(?:\.|$)', path.name, re.I)
         if filename_id and image_id(filename_id[1]) != row['IMAGE_ID']:
             raise HeldSeries('DICOM filename Image ID differs from its IDA folder')
+        try:
+            rows, columns = int(header.Rows), int(header.Columns)
+            frames = int(header.get('NumberOfFrames', 1))
+            count = header.get('NumberOfTemporalPositions')
+            positions = int(count) if count is not None else None
+            if min(rows, columns, frames) < 1 or (positions is not None and positions < 1):
+                raise ValueError
+        except (AttributeError, TypeError, ValueError, OverflowError) as exc:
+            raise HeldSeries(f'Invalid DICOM frame dimensions in {path.name}') from exc
+        mosaic = 'MOSAIC' in (header.get('ImageType') or [])
+        layouts[rows, columns, mosaic, positions] += frames
         instances.add(instance)
         evidence.append(dict(file=str(path.relative_to(src)), sop_instance_uid=instance, sha256=sha(staged)))
     if not evidence:
         raise HeldSeries('No DICOM instances')
-    return evidence
+    if len(layouts) != 1:
+        raise HeldSeries('Inconsistent DICOM frame dimensions or temporal positions')
+    (rows, columns, mosaic, positions), frames = next(iter(layouts.items()))
+    return evidence, dict(rows=rows, columns=columns, frames=frames, mosaic=mosaic, temporal_positions=positions)
+
+
+def check_conversion(nii, meta, row, layout):
+    """Read the full payload and compare it with the DICOM frame inventory."""
+    try:
+        verify_payload(nii)
+        validate_image(nii, meta, row)
+        shape = tuple(int(n) for n in nib.load(nii).shape)
+    except (OSError, EOFError, zlib.error, nib.filebasedimages.ImageFileError) as exc:
+        raise HeldSeries('Unreadable or truncated NIfTI payload') from exc
+    volumes = shape[3] if len(shape) == 4 else 1
+    if layout['temporal_positions'] is not None and volumes != layout['temporal_positions']:
+        raise HeldSeries('NIfTI volume count differs from DICOM temporal positions')
+    if layout['mosaic']:
+        # One mosaic frame encodes a volume including padded tiles.
+        if layout['frames'] != volumes:
+            raise HeldSeries('NIfTI volume count differs from DICOM mosaic count')
+    else:
+        slices, extra = divmod(layout['frames'], volumes)
+        # dcm2niix may reorder the three spatial axes when orienting a T1w scan.
+        expected = sorted((layout['rows'], layout['columns'], slices))
+        if extra or sorted(shape[:3]) != expected:
+            raise HeldSeries(f"NIfTI shape {shape} disagrees with {layout['frames']} DICOM frames "
+                             f"of {layout['rows']} x {layout['columns']}")
+    return dict(dicom=layout, nifti_shape=shape)
 
 
 def reject_nonfinite(value):
@@ -114,7 +176,7 @@ def reject_nonfinite(value):
 
 def convert_one(exe, src, row, work, dataset, stem, options):
     inputs, products = work / 'inputs', work / 'outputs'
-    files = snapshot_series(src, inputs, row)
+    files, layout = snapshot_series(src, inputs, row)
     products.mkdir()
     result = subprocess.run([exe, *options, '-o', products, inputs], stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True, errors='replace')
@@ -129,14 +191,22 @@ def convert_one(exe, src, row, work, dataset, stem, options):
     nii = images[0]
     sidecar = nii.with_suffix('').with_suffix('.json')
     # %j is read independently by dcm2niix from the input DICOMs.
-    if (not re.fullmatch(re.escape(row['SERIES_UID']) + r'(?:_[A-Za-z0-9_-]+)?', nii.name[:-7])
+    if (nii.is_symlink() or sidecar.is_symlink()
+            or not re.fullmatch(re.escape(row['SERIES_UID']) + r'(?:_[A-Za-z0-9_-]+)?', nii.name[:-7])
             or set(products.glob('*.json')) != {sidecar}):
         raise HeldSeries('Converter output UID or matching sidecar is ambiguous')
     try:
         meta = json.loads(sidecar.read_text(encoding='utf-8'), parse_constant=reject_nonfinite)
     except ValueError as exc:
         raise HeldSeries('Invalid converter sidecar JSON') from exc
-    validate_image(nii, meta, row)
+    check = check_conversion(nii, meta, row, layout)
+    check['instances'] = len(files)
+    try:
+        current = {str(path.relative_to(src)): sha(path) for path in series_files(src)}
+    except OSError as exc:
+        raise HeldSeries('Cannot re-read DICOM files after conversion') from exc
+    if current != {item['file']: item['sha256'] for item in files}:
+        raise HeldSeries('DICOM files changed during conversion')
     # Hash the same DICOM manifest as older batches without publishing it.
     source = dict(image_id=row['IMAGE_ID'], source_dir=str(src), series_uid=row['SERIES_UID'],
                   options=options, instances=files)
@@ -145,8 +215,9 @@ def convert_one(exe, src, row, work, dataset, stem, options):
     output.parent.mkdir(parents=True, exist_ok=True)
     nii.rename(output)
     json_output = sidecar.rename(dataset / (str(stem) + '.json'))
-    return dict(original_nifti=str(output.relative_to(dataset)), NIFTI_SHA256=sha(output),
-                CONVERTED_JSON_SHA256=sha(json_output), DICOM_MANIFEST_SHA256=digest)
+    record = dict(original_nifti=str(output.relative_to(dataset)), NIFTI_SHA256=sha(output),
+                  CONVERTED_JSON_SHA256=sha(json_output), DICOM_MANIFEST_SHA256=digest)
+    return record, check
 
 
 def failed_pairs(audits, pairs):
@@ -175,7 +246,7 @@ def convert(receipt, dicom, destination, *, events=None):
     if events is None:
         events = ExecutionEvents()
     selection_hash = sha(receipt)
-    proof = proof_files(receipt)
+    proof = conversion_selection(receipt)
     rows = selected_rows(proof)
     pairs = pair_mapping(proof, rows) if 'mapping' in proof['outputs'] else None
     new_output(destination, [dicom, receipt.parent])
@@ -192,7 +263,7 @@ def convert(receipt, dicom, destination, *, events=None):
                 epi=epi, t1=len(rows) - epi, version=match.group())
     uids = Counter(r['SERIES_UID'] for r in rows)
     options = ['-g', 'i', '-b', 'y', '-ba', 'y', '-z', 'y', '-w', '2', '-f', '%j']
-    converted, audits = 0, []
+    converted, audits, checks = 0, [], {}
     destination.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=destination.parent, prefix='.adni-convert-') as tmp:
         dataset = Path(tmp) / 'dataset'
@@ -217,10 +288,11 @@ def convert(receipt, dicom, destination, *, events=None):
                 if not row['SERIES_UID'] or uids[row['SERIES_UID']] != 1:
                     raise HeldSeries('Stage 1 series UID missing or ambiguous')
                 with TemporaryDirectory(dir=tmp) as work:
-                    record = convert_one(exe, src, row, Path(work), dataset, original_stem(row), options)
+                    record, check = convert_one(exe, src, row, Path(work), dataset, original_stem(row), options)
             except HeldSeries as exc:
                 report['reason'] = str(exc)
             else:
+                checks[iid] = check
                 converted += 1
                 report.update(status='converted', **record)
             events.emit('convert', 'Converting DICOM series', completed=len(audits), total=len(rows),
@@ -234,7 +306,13 @@ def convert(receipt, dicom, destination, *, events=None):
                     image = Path(record['original_nifti']).relative_to(ptid)
                     files[str(image)] = record['NIFTI_SHA256']
                     files[str(image.with_suffix('').with_suffix('.json'))] = record['CONVERTED_JSON_SHA256']
+            for name, expected in files.items():
+                path = dataset / ptid / name
+                if path.resolve() != path or resident_sha(path) != expected:
+                    raise ValueError(f'Converted file changed before publication: {path}')
             write_subject(dataset / ptid, 'Step02', ptid, scans=records, files_sha256=files,
+                          conversion_checks={r['IMAGE_ID']: checks[r['IMAGE_ID']] for r in records
+                                             if r['status'] == 'converted'},
                           selection=selection_from_stage(receipt, ptid, selection_hash),
                           selection_sha256=selection_hash)
         report = Path(tmp) / 'report'
@@ -246,9 +324,9 @@ def convert(receipt, dicom, destination, *, events=None):
                                     (20, 18, 18, 85))
             append_errors(sheet, failed_pairs(audits, pairs), 4)
             sheet.parent.save(report / 'failed_scans.xlsx')
-        proof_files(receipt)
         if sha(receipt) != selection_hash or destination.exists():
             raise ValueError('Selection changed or output already exists. Use a fresh conversion directory.')
+        conversion_selection(receipt)
         events.emit('publish', 'Publish NIfTI images and JSON sidecars')
         publication = publish_failure_report(report, target) if converted < len(rows) else nullcontext()
         with publication:
@@ -261,7 +339,7 @@ def convert_images(args, destination, selection):
     events = args.events
     events.emit('start', 'Convert DICOM to NIfTI', study=str(args.study), original=str(dicom),
                 destination=str(destination), batch_id=args.study.name, selection=str(selection))
-    receipt, _ = selection_receipt(args.study, selection)
+    receipt = existing(selection)
     done, total = convert(receipt, dicom, destination, events=events)
     audit = destination / STEP2_AUDIT
     rows = read_step2_audit(destination)

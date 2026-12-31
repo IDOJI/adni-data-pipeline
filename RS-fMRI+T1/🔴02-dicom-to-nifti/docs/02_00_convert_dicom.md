@@ -23,6 +23,7 @@ The [Step 2 Run command](../README.md#run) writes to `$ADNI_WORK_DIR/Step02_dico
 Step02_dicom-to-nifti/
 ├── conversion-audit.tsv
 └── 123_S_4567/
+    ├── subject.json
     ├── EPI/
     │   ├── 123_S_4567_EPI_2020-01-01_I801449.nii.gz
     │   └── 123_S_4567_EPI_2020-01-01_I801449.json
