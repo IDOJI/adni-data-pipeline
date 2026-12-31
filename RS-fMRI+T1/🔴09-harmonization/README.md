@@ -6,17 +6,20 @@ Optionally adjust connectivity for scanner effects using one eligible scan per p
 
 ## 🟩 Input
 
-Use the [Step 8 export](../🔴08-export/README.md#output), [Step 7 imaging and clinical decisions](../🔴07-quality-control/README.md#output), archived XCP-D 4S256 connectivity and coverage, and [`Step01_selection/1.clinical-data/scanners.tsv`](docs/07_01_fit_fc_harmonization.md#prepare-private-inputs). Each of at least two scanner groups needs five or more selected participants.
-
-Keep `Step01_selection/1.clinical-data/scanners.tsv` under the analysis workspace used in Steps 7 and 8. For a cohort merged from participant ZIPs, use the joint Step 7 finalization and the original XCP-D results in the merged study. Step 9 verifies each source configuration against the common processing policy before reading connectivity.
+- [Step 7 decisions](../🔴07-quality-control/README.md#output) and the matching [Step 8 export](../🔴08-export/README.md#output).
+- Original XCP-D 4S256 connectivity and coverage from the study or merged cohort.
+- [Reviewed scanner map](docs/07_01_fit_fc_harmonization.md#prepare-private-inputs) at `Step01_selection/1.clinical-data/scanners.tsv`. Require at least two site/scanner groups with five or more selected participants each.
 
 <a id="run"></a>
 
 ## 🟩 Run 💝
 
-[Scanner labels](docs/07_01_fit_fc_harmonization.md#prepare-private-inputs) · [Audit checks](docs/07_01_fit_fc_harmonization.md#review-the-audit) · [Interpret the fit](docs/07_01_fit_fc_harmonization.md#outputs-and-interpretation)
+- [Run options](docs/07_01_fit_fc_harmonization.md#run-options)
+- [Scanner labels](docs/07_01_fit_fc_harmonization.md#prepare-private-inputs)
+- [Audit checks](docs/07_01_fit_fc_harmonization.md#review-the-audit)
+- [Interpret the fit](docs/07_01_fit_fc_harmonization.md#outputs-and-interpretation)
 
-Run the block in one shell. It stops after `audit`. Review the results before running the commented `fit` command in the same shell.
+Set `REPO` and reuse Step 8’s `ADNI_WORK_DIR`. The block stops after `audit`. Run `fit` separately in the same shell after approval.
 
 ```sh
 REPO="/path/to/adni-data-pipeline"
@@ -49,23 +52,13 @@ harmonize_fc audit
 # harmonize_fc --help
 ```
 
-- `REPO` — Repository path.
-- `ADNI_WORK_DIR` — Analysis workspace used in Step 8. For direct review after Step 5, use the original study folder.
-- `PREVIOUS_STEP` / `--export-dir` — Step 8 folder containing the export for the selected QC configuration.
-- `STEP_NAME` / `--step-dir` — Step 9 output folder containing separate `audit/` and `fit/` directories.
-
-**Run in order**
-
-1. `audit` — Check eligible scans, scanner groups and model design, then review the decisions and group counts.
-2. `fit` — Fit ComBat after `audit_passed` and manual approval of the scanner groups.
-
-**Options**
-
-- `--inclusion` — Select the Step 7 folder containing `inclusion_audit.tsv` and `artifact.json`.
-- `--final-qc` — Select a finalized `final_qc_master.tsv` with its adjacent `summary.json`.
-- `--scanners` — Specify the reviewed scanner map, normally `Step01_selection/1.clinical-data/scanners.tsv`.
-- `--output` — Choose a new result directory for the current command.
-- `--help` — Show command usage and exit.
+- `--export-dir` — Step 8 export.
+- `--step-dir` — Step 9 folder.
+- `--inclusion` — Step 7 inclusion folder.
+- `--final-qc` — Final QC master.
+- `--scanners` — Scanner map.
+- `--output` — Fresh directory for one command.
+- `--help` — Show usage.
 
 <a id="output"></a>
 
@@ -79,16 +72,18 @@ $ADNI_WORK_DIR/
     ├── audit/
     │   ├── <PTID>/<PTID>_harmonization_audit.json  # Participant audit evidence
     │   ├── decisions.tsv
-    │   └── batch_design.tsv
+    │   ├── batch_design.tsv
+    │   └── artifact.json
     └── fit/
         ├── <PTID>/<PTID>_harmonization_fit.json  # Participant fit evidence
         ├── decisions.tsv
         ├── batch_design.tsv
         ├── fc.npz
-        └── diagnostics.json
+        ├── diagnostics.json
+        └── artifact.json
 ```
 
-`Step09_harmonization/fit/fc.npz` contains the original and adjusted connectivity. [Check `diagnostics.json`](docs/07_01_fit_fc_harmonization.md#outputs-and-interpretation) for changes in scanner effects and biological associations.
+Check `fit/artifact.json` for `fitted`. Compare original and adjusted FC in `fc.npz` and [review diagnostics](docs/07_01_fit_fc_harmonization.md#outputs-and-interpretation).
 
 ## 🟩 Next
 
