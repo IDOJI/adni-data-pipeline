@@ -14,7 +14,7 @@
 
 The `--bids` path must point to the parent of the `sub-*` folders. If the input and output studies differ, supply the absolute input path. Step 4B does not search neighboring studies.
 
-For a subset, keep each participant’s complete session folders, `sub-*_mapping.json` and, when available, `subject.json`. A participant-only copy can omit the root `dataset_description.json`. Step 4B creates a description inside each isolated input dataset for MRIQC and fMRIPrep. Keep the root files for a full BIDS export or a merged dataset with shared verification records.
+For a subset, keep each participant’s complete session folders and `sub-*_mapping.json`. Include `subject.json` for older two-file inputs. A participant-only copy can omit the root `dataset_description.json`. Step 4B creates a description inside each isolated input dataset for MRIQC and fMRIPrep. Keep the root files for a full BIDS export or a merged dataset with shared verification records.
 
 ## Check the BIDS session
 
@@ -74,7 +74,7 @@ Keep each complete participant folder, including `.execution/`, until Step 6 has
 
 Direct Step 3 runs write `<STEP_NAME>_❌fail/failed_scans.xlsx` beside the output folder before Docker starts if the [table](#correction-table) yields any rows. Each row lists the participant, Image IDs, dates, batch and reason.
 
-Only missing metadata for enabled corrections qualifies. Dry runs write nothing. Retries reuse the selection. Each participant’s `subject.json` lists the session outcomes. Each successful session has its own output folder. Held or skipped sessions have no successful output folder. Resume receipts and other execution state live under `$ADNI_WORK_DIR/Step04B_preprocessing-fMRIPrep/<PTID>/.execution/Step04B/`.
+Only missing metadata for enabled corrections qualifies. Dry runs write nothing. Retries reuse the selection. Each participant’s `<PTID>_preprocessing.json` lists the session outcomes. Each successful session has its own output folder. Held or skipped sessions have no successful output folder. Resume receipts and other execution state live under `$ADNI_WORK_DIR/Step04B_preprocessing-fMRIPrep/<PTID>/.execution/Step04B/`.
 
 <a id="processing-order"></a>
 
@@ -100,12 +100,12 @@ Retry the original command with the same corrections. Use `--dry-run` to [previe
 
 ## Locate the published pair
 
-Each participant folder is named by PTID and contains `subject.json`. The following example shows a published pair.
+Each participant folder is named by PTID and contains `<PTID>_preprocessing.json`. Earlier runs continue to use `subject.json`. Keep the existing name and contents for verification and retries. The following example shows a published pair.
 
 ```text
 Step04B_preprocessing-fMRIPrep/
 └── 999_S_9999/
-    ├── subject.json
+    ├── 999_S_9999_preprocessing.json
     ├── images/I901234.json              # Direct Step 3 run only
     └── sessions/EPII901234T1I902345/
         ├── pair_metadata.json
@@ -115,7 +115,7 @@ Step04B_preprocessing-fMRIPrep/
             └── sub-999S9999/ses-EPII901234T1I902345/
 ```
 
-`subject.json` records participant-level status and session outcomes. Only successful pairs have a `sessions/<pair>/` output. The pair key combines both Image IDs. `fmriprep/` contains the session’s BIDS derivatives and report, including anatomical, functional and [FreeSurfer outputs](https://github.com/nipreps/fmriprep/blob/25.2.7/fmriprep/workflows/base.py). Internal receipts, logs, locks, caches and resource schedules stay inside the participant folder under `$ADNI_WORK_DIR/Step04B_preprocessing-fMRIPrep/<PTID>/.execution/Step04B/`.
+`<PTID>_preprocessing.json` records participant-level status and session outcomes. Only successful pairs have a `sessions/<pair>/` output. The pair key combines both Image IDs. `fmriprep/` contains the session’s BIDS derivatives and report, including anatomical, functional and [FreeSurfer outputs](https://github.com/nipreps/fmriprep/blob/25.2.7/fmriprep/workflows/base.py). Internal receipts, logs, locks, caches and resource schedules stay inside the participant folder under `$ADNI_WORK_DIR/Step04B_preprocessing-fMRIPrep/<PTID>/.execution/Step04B/`.
 
 For clinical joins, use the Step 3 EPI Image ID and date. Intake `VISCODE` holds the execution label. Get clinical codes from study records.
 

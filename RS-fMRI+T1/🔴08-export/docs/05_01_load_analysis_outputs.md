@@ -19,7 +19,7 @@ In the [Run block](../README.md#run), set `REPO` to the absolute repository path
 
 Uncomment `--format bids` in the [Run block](../README.md#run) to create `Step08_export/analysis/<config-id>/bids/`. This optional export makes independent copies of the Step 3 BOLD and matching T1w NIfTI and JSON files, records only the included sessions in each participant JSON and writes a scan list per session. It needs the participant records created in Step 3 and enough space for the copies.
 
-The files retain their original Step 3 bytes. Step 4A corrections and processed derivatives stay in the study. Keep the participant ZIPs for restoration.
+The image files and sidecars retain their original Step 3 bytes. The export creates a smaller mapping with participant IDs and eligible sessions only. It omits the study selection and QC history. Step 4A corrections and processed derivatives stay in the study. Keep the participant ZIPs for restoration.
 
 ## Choose a table format
 

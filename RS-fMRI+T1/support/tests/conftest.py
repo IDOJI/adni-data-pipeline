@@ -95,3 +95,22 @@ def _make_inputs(root, ids=None):
     table(tables / 'MAYO_GO2.csv', [], ['LONI_IMAGE', 'PTID'])
     table(tables / 'DELMRSCANS.csv', [], ['IMAGEID', 'SUBJECTID', 'SCANDATE', 'DELETEDATE'])
     table(tables / 'NFQ.csv', nfq)
+
+
+@pytest.fixture
+def legacy_step3():
+    """Recreate earlier on-disk formats from a synthetic current conversion."""
+    from support.pipeline._participant_metadata import step3_inventory, write_subject
+    from support.pipeline._shared import sha
+
+    def convert(folder, *, separate=True):
+        path = folder / (folder.name + '_mapping.json')
+        current = json.loads(path.read_text())
+        mapping = {k: current[k] for k in ('SubjectID', 'BIDSSubjectID', 'Sessions')}
+        write_json(path, mapping)
+        if separate:
+            write_subject(folder, 'Step03', mapping['SubjectID'], selection=current['selection'],
+                          dataset_description=current['dataset_description'], sessions=mapping['Sessions'],
+                          files_sha256=step3_inventory(mapping, sha(path)), mapping_sha256=sha(path))
+
+    return convert

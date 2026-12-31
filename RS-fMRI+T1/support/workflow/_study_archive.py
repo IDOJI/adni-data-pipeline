@@ -9,7 +9,7 @@ import re
 from support.workflow._archive_batch import add_profiles, load_mapping, record_versions
 from support.workflow._archive_files import Bundle, PTID, SHARED, SUBJECT_FORMAT, checked, destination, digest, require
 from support.pipeline._shared import archiving_step3, read, write
-from support.pipeline._participant_metadata import VERIFICATION, mapping_path, read_participant, step3_subject
+from support.pipeline._participant_metadata import VERIFICATION, mapping_path, read_participant, step3_subject, subject_path
 from support.pipeline import _scan_contract as _selection_identity
 from support.start._step_paths import (derivative_root, postprocessing_pair, processing_path, processing_subject,
                                        processing_subjects, public_output, step_path, study_folders)
@@ -421,7 +421,7 @@ def add_public_records(folder, people, *, selected=False):
         require(subject in people, f'Unknown participant in {public}: {subject}')
         name = f'evidence/{folder.name}/subject.json'
         bundle = people[subject]
-        record = public / subject / 'subject.json'
+        record = subject_path(public / subject, folder.name)
         bundle.add(name, record)
         bundle.expected[name] = digest_value
         if folder.name == 'Step04B':
@@ -683,7 +683,8 @@ def pack(root, output, *, subjects=None, include_work=False, include_clinical=Fa
         if original is None and root.name in STEP2_DIRS:
             original = root
         raw, bids = study_inputs(root.parent, original, dataset, selected=subjects)
-        if bids and (raw or (bids / VERIFICATION).is_file() or any(bids.glob('sub-*/subject.json'))):
+        if bids and (raw or (bids / VERIFICATION).is_file() or any(bids.glob('sub-*/subject.json'))
+                     or any(bids.glob('sub-*/sub-*_mapping.json'))):
             require(root in (raw, bids), 'This is not the active input. Specify the study, --original and --bids.')
             root = root.parent
     for source in (original, dataset):

@@ -99,7 +99,10 @@ def step3_inputs(dataset, keys, correction, timing='on'):
     for path in mappings:
         participant = read_participant(path)
         ptid = participant['SubjectID']
-        if path in records:
+        if 'mapping_version' in participant:
+            # Phase QC and clinical review follow the record key in saved receipts.
+            inputs['record_' + path.parent.name] = inputs[path.stem]
+        if path in records or 'mapping_version' in participant:
             selection = step3_subject(path, participant)
             if selection:
                 phases.update({row['IMAGE_ID']: row['SEARCH_PHASE'].replace(' ', '') for row in selection['images']})

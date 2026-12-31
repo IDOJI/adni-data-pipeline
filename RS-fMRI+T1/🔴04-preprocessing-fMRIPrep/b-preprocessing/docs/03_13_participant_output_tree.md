@@ -6,7 +6,7 @@
 
 ## 🟩 Show every recorded file for one participant
 
-Use the study folder and a PTID from [Step 4B](../README.md#output) or [Step 5](../../../🔴05-postprocessing-XCP-D/README.md#output). Set `STEP_NAME` to the folder you used. The command reads only `subject.json` and prints its own name and each path recorded in `files_sha256`. It includes all visits and runs. The listing describes the published inventory. Use Step 6 to verify the files before archiving or transfer.
+Use the study folder and a PTID from [Step 4B](../README.md#output) or [Step 5](../../../🔴05-postprocessing-XCP-D/README.md#output). Set `STEP_NAME` to the folder you used. The command reads only the participant record (`<PTID>_preprocessing.json` for Step 4B, `subject.json` for older runs and Step 5) and prints its own name and each path recorded in `files_sha256`. It includes all visits and runs. The listing describes the published inventory. Use Step 6 to verify the files before archiving or transfer.
 
 ```sh
 ADNI_WORK_DIR="/path/to/adni-work"
@@ -20,8 +20,12 @@ import sys
 from pathlib import Path
 
 folder = Path(sys.argv[1])
-record = json.loads((folder / "subject.json").read_text(encoding="utf-8"))
-tree = {"subject.json": {}}
+paths = [folder / f"{folder.name}_preprocessing.json", folder / "subject.json"]
+records = [path for path in paths if path.is_file()]
+if len(records) != 1 or records[0].is_symlink():
+    raise SystemExit("Expected one participant record")
+record = json.loads(records[0].read_text(encoding="utf-8"))
+tree = {records[0].name: {}}
 for filename in record["files_sha256"]:
     branch = tree
     for part in Path(filename).parts:
@@ -44,7 +48,7 @@ PYTHON
 
 ## 🟩 Step 4B · MRIQC and fMRIPrep
 
-This example follows one participant and one successful visit from Step 3. The image decision file appears only with direct Step 3 input. The example uses SyN distortion correction, FreeSurfer surfaces and 91k CIFTI output. Correction settings and software versions can change the files. Each participant’s `subject.json` lists the exact relative paths and SHA-256 hashes in `files_sha256`. In log paths, `<run-id>` identifies the execution. [FreeSurfer files](#freesurfer) follow this tree.
+This example follows one participant and one successful visit from Step 3. The image decision file appears only with direct Step 3 input. The example uses SyN distortion correction, FreeSurfer surfaces and 91k CIFTI output. Correction settings and software versions can change the files. Each participant’s `<PTID>_preprocessing.json` lists the exact relative paths and SHA-256 hashes in `files_sha256`. In log paths, `<run-id>` identifies the execution. [FreeSurfer files](#freesurfer) follow this tree.
 
 ```text
 $ADNI_WORK_DIR/
@@ -58,7 +62,7 @@ $ADNI_WORK_DIR/
         │   ├── results/
         │   ├── derivatives/
         │   └── work/
-        ├── subject.json
+        ├── 999_S_0001_preprocessing.json
         ├── images/
         │   └── I801449.json
         └── sessions/

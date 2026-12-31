@@ -4,7 +4,8 @@ import json
 from pathlib import Path
 import shutil
 
-from support.pipeline._participant_metadata import MAPPING_IGNORE, is_mapping, mapping_path, validate_participant
+from support.pipeline._participant_metadata import (MAPPING_IGNORE, is_mapping, mapping_path, session_mapping,
+                                                    validate_participant)
 
 from support.pipeline import _xcpd_contract as runs
 from support.pipeline._scan_contract import image_id, participant, scan_date
@@ -171,7 +172,7 @@ def export_bids(folder, selected, archived, target, evidence, *, progress=None):
         sessions = [s for s in participant['Sessions'] if s['SessionID'] in approved]
         check(participant['BIDSSubjectID'] == sub and len(sessions) == len(approved),
               'An approved session is missing from the participant record.')
-        emit(relative, content=encoded(dict(participant, Sessions=sessions)))
+        emit(relative, content=encoded(session_mapping(participant, sessions)))
         for session in sessions:
             ses = session['SessionID']
             row = approved[ses]

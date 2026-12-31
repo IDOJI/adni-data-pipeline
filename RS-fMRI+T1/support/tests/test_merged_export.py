@@ -126,7 +126,8 @@ def test_merged_export_is_limited_to_eligible_runs(tmp_path, workspace):
             assert not (study / '03-imaging').exists()
             for label in ('Preprocessed scans', 'Denoised scans'):
                 assert [path.name for path in (study / label).iterdir()] == ['999_S_9999']
-                assert (study / label / '999_S_9999/subject.json').is_file()
+                record = '999_S_9999_preprocessing.json' if label == 'Preprocessed scans' else 'subject.json'
+                assert (study / label / '999_S_9999' / record).is_file()
         sets.append(target)
         study.rename(study.with_name('offline'))
     dest = tmp_path / 'merged cohort'
@@ -189,6 +190,7 @@ def verify_bids_subset(study, source):
     assert result.returncode == 0, result.stdout + result.stderr
     root, = (step_path(study, 'Step08') / 'analysis').glob('*/bids')
     data = json.loads((root / 'sub-999S9999/sub-999S9999_mapping.json').read_text())
+    assert set(data) == {'SubjectID', 'BIDSSubjectID', 'Sessions'}
     session, = data['Sessions']
     assert session['SessionID'] == 'ses-EPII200T1I100'
     assert {p.name for p in root.glob('sub-*/ses-*')} == {session['SessionID']}

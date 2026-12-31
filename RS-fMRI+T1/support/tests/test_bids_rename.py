@@ -139,7 +139,7 @@ def test_standalone_run_retains_inputs_and_makes_independent_copies(tmp_path, ne
     bids = study / 'bids'
     assert not (bids / 'sourcedata').exists()
     assert not (study / '02-bids/current.json').exists()
-    assert (bids / '.bidsignore').read_text() == 'sub-*/sub-*_mapping.json\nsub-*/subject.json\n'
+    assert (bids / '.bidsignore').read_text() == 'sub-*/sub-*_mapping.json\n'
     assert not (bids / 'README').exists()
     assert not (bids / 'adni_verification.json').exists()
     assert not list(bids.rglob('*_scans.tsv'))
@@ -640,8 +640,8 @@ def test_incomplete_participant_is_excluded_from_bids(tmp_path, layout, status):
     assert not (study / 'Step 3_❌fail').exists()
 
 
-def test_dataset_description_only_in_each_checksummed_subject(tmp_path):
-    from support.pipeline._participant_metadata import read_subject
+def test_dataset_description_only_in_each_checksummed_mapping(tmp_path):
+    from support.pipeline._participant_metadata import read_participant
 
     make_inputs(tmp_path, False)
     result = run_step(tmp_path)
@@ -652,7 +652,19 @@ def test_dataset_description_only_in_each_checksummed_subject(tmp_path):
                        DatasetType='raw', GeneratedBy=[{'Name': 'ADNI Image ID conversion'}])
     for participant, *_ in PAIRS:
         folder = bids / ('sub-' + participant.replace('_', ''))
-        assert read_subject(folder, 'Step03', participant)['dataset_description'] == description
+        path = folder / (folder.name + '_mapping.json')
+        assert list(folder.glob('*.json')) == [path]
+        record = read_participant(path)
+        assert record['mapping_version'] == 2 and record['dataset_description'] == description
+        assert record['selection'] is None and 'sessions' not in record
+        for key in ('record_sha256', 'selection', 'dataset_description', 'mapping_version'):
+            path.write_text(json.dumps({k: v for k, v in record.items() if k != key}))
+            with pytest.raises(ValueError):
+                read_participant(path)
+        path.write_text(json.dumps(record))
+        (folder / 'subject.json').write_text('{}')
+        with pytest.raises(ValueError, match='Conflicting'):
+            read_participant(path)
 
 
 @pytest.mark.parametrize('damage', ['image', 'metadata', 'pair', 'extra', 'record',
@@ -678,7 +690,7 @@ def test_step3_checks_the_finished_session_before_publication(tmp_path, monkeypa
             (dataset / 'dataset_description.json').write_text('{}')
         elif damage == 'participant-description':
             from support.pipeline._participant_metadata import selection_digest
-            path = scan.parents[2] / 'subject.json'
+            path, = scan.parents[2].glob('*_mapping.json')
             record = json.loads(path.read_text())
             record.pop('record_sha256')
             record['dataset_description']['Name'] = 'Altered'
@@ -692,7 +704,7 @@ def test_step3_checks_the_finished_session_before_publication(tmp_path, monkeypa
 
     monkeypatch.setattr(source, 'prepare_layout', alter_staged_files)
     expected = ('Copy differs|BIDS JSON differs|inventory|Participant record changed|dataset description'
-                '|participant mapping differs')
+                '|Conflicting Step 3|participant mapping differs')
     with pytest.raises(ValueError, match=expected):
         source.copy_to_bids(tmp_path, original, tmp_path / STEP3_DIR)
     assert snapshot(original) == files

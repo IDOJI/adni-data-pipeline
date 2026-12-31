@@ -211,7 +211,7 @@ def test_direct_clinical_uses_step4b_participant_evidence(tmp_path):
     assert row['MRI_AGE_YEARS'] == '70.0' and row['SOURCE_QC_STATUS'] == 'pass'
     assert row['INCLUSION_STATUS'] == 'eligible'
     cli(*args)
-    (study / STEP3_DIR / 'sub-999S9999/subject.json').write_text('{}')
+    (study / STEP3_DIR / 'sub-999S9999/sub-999S9999_mapping.json').write_text('{}')
     assert 'changed' in cli(*args, success=False).stderr.lower()
 
 

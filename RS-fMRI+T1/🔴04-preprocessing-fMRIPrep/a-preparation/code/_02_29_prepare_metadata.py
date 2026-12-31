@@ -7,9 +7,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from support.pipeline import _scan_contract as conversion
-from support.pipeline._participant_metadata import (SUBJECT, VERIFICATION, mapping_files, paired_metadata,
+from support.pipeline._participant_metadata import (VERIFICATION, mapping_files, paired_metadata,
                                                     participant_records, participant_rows, participant_source,
-                                                    subject_evidence, verification_record, write_subject)
+                                                    read_participant, step3_record_path, subject_evidence,
+                                                    verification_record, write_subject)
 from support.pipeline._shared import proof_files, read, read_json, resident, sha, unchanged
 
 EVIDENCE = conversion.EVIDENCE
@@ -247,7 +248,7 @@ def local_receipt(dataset, out, data):
             inputs['description'] = dict(path=str(description), sha256=sha(description))
         if local:
             for path in mapping_files(dataset):
-                record = path.parent / SUBJECT
+                record = step3_record_path(path, read_participant(path))
                 inputs['record_' + path.parent.name] = dict(path=str(record), sha256=sha(record))
         outputs = {k: dict(path=str(folder / name), sha256=sha(stage / name)) for k, name in files.items()}
         settings(stage / receipt.name, dict(kind=conversion.VERSION, selection_sha256=data['selection_sha256'],

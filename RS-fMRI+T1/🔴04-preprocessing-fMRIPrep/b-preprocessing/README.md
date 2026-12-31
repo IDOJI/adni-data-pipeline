@@ -7,7 +7,7 @@ Run MRIQC and fMRIPrep on BOLD–T1w pairs.
 ## 🟩 Input
 
 - [Step 3 BIDS dataset](../../🔴03-bids/README.md#output) with participant mappings. A matching [Step 4A receipt](docs/03_00_preprocess.md#input-paths) selects approved pairs and repaired JSON files.
-- For a subset, copy complete `sub-*` folders into one input folder. Keep each participant’s mapping, `subject.json` when present, and session files together. Step 4B can process these folders without a root `dataset_description.json`.
+- For a subset, copy complete `sub-*` folders into one input folder. Keep `sub-*_mapping.json` and the session files together. Include `subject.json` for older two-file inputs. Step 4B can process these folders without a root `dataset_description.json`.
 - [MRIQC and fMRIPrep images](../../🔴00-installation/docs/step4b_mriqc_fmriprep.md) and [FreeSurfer license](../../🔴00-installation/docs/step4b_freesurfer.md) at `$ADNI_WORK_DIR/license.txt`.
 
 <a id="run"></a>
@@ -102,12 +102,14 @@ The live display shows the reason for a resource wait, input preparation, intake
 
 ## 🟩 Output
 
+Check `<PTID>_preprocessing.json` for session outcomes, settings and file hashes. Older runs keep `subject.json` when resumed.
+
 ### 🟨 Folder Tree
 
 ```text
 $ADNI_WORK_DIR/Step04B_preprocessing-fMRIPrep/
 └── 999_S_0001/
-    ├── subject.json
+    ├── 999_S_0001_preprocessing.json
     ├── .execution/Step04B/             # Local receipts, logs, work and verified derivatives
     ├── images/I801449.json                 # Direct Step 3 input only
     └── sessions/EPII801449T1I902451/

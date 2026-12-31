@@ -1,7 +1,7 @@
 """Keep each participant's Step 4A inputs portable across archive batches."""
 from pathlib import Path
 
-from support.pipeline._participant_metadata import (ROLES, VERIFICATION, mapping_path,
+from support.pipeline._participant_metadata import (ROLES, VERIFICATION, mapping_path, read_participant,
                                                    selection_digest, selection_records, step3_subject, verification_record)
 from support.pipeline._shared import read_json, sha, true
 from support.workflow._archive_files import require
@@ -125,10 +125,10 @@ def add_inputs(dataset, people, *, selected=False, isolated=False):
         name = 'bids/' + mapping_path(sub).as_posix()
         if not sub or name not in bundle.files:
             continue
-        participant = read_json(bundle.files[name][0])
+        participant = read_participant(bundle.files[name][0])
         if data:
             evidence = participant_inputs(data, participant)
-        elif 'evidence/Step03/subject.json' in bundle.files:
+        elif 'mapping_version' in participant or 'evidence/Step03/subject.json' in bundle.files:
             evidence = step3_subject(dataset / mapping_path(sub), participant)
         elif isolated:
             continue

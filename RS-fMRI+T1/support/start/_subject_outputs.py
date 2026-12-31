@@ -5,6 +5,7 @@ import re
 import shutil
 from tempfile import NamedTemporaryFile
 
+from support.pipeline._participant_metadata import subject_path
 from support.pipeline._shared import read_json, resident_sha
 from support.start._step_paths import public_output
 from support.start._study import settings
@@ -28,7 +29,7 @@ def _inventory(root, subjects):
             f'Participant folders differ from the verified inventory: {root}')
 
 
-def _verify_files(folder, record):
+def _verify_files(folder, record, manifest):
     expected = record['files_sha256']
     folders = {parent for key in expected for parent in (folder / key).parents if parent.is_relative_to(folder)}
     actual = set()
@@ -41,7 +42,7 @@ def _verify_files(folder, record):
             if item.is_dir():
                 require(item in folders, f'Unexpected participant directory: {item}')
                 pending.append(item)
-            elif item != folder / 'subject.json':
+            elif item != manifest:
                 name = item.relative_to(folder).as_posix()
                 require(name in expected and resident_sha(item) == expected[name],
                         f'Participant output changed: {item}')
@@ -63,7 +64,7 @@ def verified_subjects(folder):
         _inventory(root, subjects)
     for ptid, expected in subjects.items():
         target = participant(root, ptid)
-        manifest = target / 'subject.json'
+        manifest = subject_path(target, folder.name)
         require(not manifest.is_symlink() and resident_sha(manifest) == expected,
                 f'Participant record changed: {manifest}')
         record = read_json(manifest)
@@ -71,7 +72,7 @@ def verified_subjects(folder):
                 f'Participant record identity mismatch: {target}')
         for name, digest in record.get('execution_sha256', {}).items():
             require(resident_sha(folder / checked(name)) == digest, 'Participant execution record changed.')
-        _verify_files(target, record)
+        _verify_files(target, record, manifest)
     return subjects
 
 
@@ -103,7 +104,8 @@ def _publish(folder, sessions, files, options, *, persist):
     for ptid, rows in sorted(sessions.items()):
         target = participant(root, ptid)
         sources = files[ptid]
-        distinct([*sources, 'subject.json'])
+        manifest = subject_path(target, folder.name)
+        distinct([*sources, manifest.name])
         record = dict(version=1, subject=ptid, step=folder.name, settings=options, sessions=rows,
                       files_sha256={name: value for name, (_, value) in sources.items()})
         if scoped:
@@ -111,17 +113,16 @@ def _publish(folder, sessions, files, options, *, persist):
                 name: resident_sha(folder / name) for name in
                 ('cohort.json', 'step3-inputs.json', 'preprocessing.yaml', 'verified-inputs.json', 'xcpd.json')
                 if (folder / name).is_file()})
-        manifest = target / 'subject.json'
         require(not manifest.is_symlink(), f'Redirected participant record: {manifest}')
         if persist and not frozen and not manifest.exists():
             target.mkdir(mode=0o700, parents=True, exist_ok=True)
             for name, (source, _) in sources.items():
                 _install(source, target / checked(name))
-            _verify_files(target, record)
+            _verify_files(target, record, manifest)
             settings(manifest, record)
         else:
             require(read_json(manifest) == record, f'Participant record changed: {manifest}')
-            _verify_files(target, record)
+            _verify_files(target, record, manifest)
         subjects[ptid] = resident_sha(manifest)
     if not scoped:
         _inventory(root, subjects)

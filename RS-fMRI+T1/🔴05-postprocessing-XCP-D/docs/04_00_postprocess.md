@@ -34,13 +34,13 @@ set -- "$@" --dry-run
 
 ## Study folder
 
-Step 5 checks Step 4B outputs, receipts and BIDS copies against recorded hashes. Each job mounts one fMRIPrep session read-only at `/input` and selects one resting BOLD run.
+Step 5 checks Step 4B outputs, receipts and BIDS copies against recorded hashes. It accepts `<PTID>_preprocessing.json` or the original `subject.json` from an older run. Keep the existing file in place. Each job mounts one fMRIPrep session read-only at `/input` and selects one resting BOLD run.
 
 ```text
 $ADNI_WORK_DIR/
 ├── Step04B_preprocessing-fMRIPrep/
 │   └── <PTID>/
-│       ├── subject.json
+│       ├── <PTID>_preprocessing.json
 │       └── sessions/<pair>/
 │           ├── pair_metadata.json
 │           ├── mriqc/
