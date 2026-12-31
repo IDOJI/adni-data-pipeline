@@ -1,6 +1,6 @@
 # XCP-D on published pairs
 
-Use the [study command](../README.md#run) for a standard study. If several acquisitions share a dated output, select the reviewed EPI keys at [Step 4B](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/README.md#run) using `--pairs` with one verified key per line. Step 5 processes the resulting handoff.
+Use the [study command](../README.md#run) for standard runs. For shared dated outputs, select reviewed EPI keys with `--pairs` at [Step 4B](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/README.md#run).
 
 For the optional manual route, start with a [published sessionwise pair](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_04_process_sessionwise.md#publish-the-completed-pair) or [batch output](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_09_run_local_batch.md). The runner checks BOLD, confounds, MRIQC measures, FreeSurfer evidence and execution receipts.
 
@@ -40,9 +40,9 @@ xcpd_run() {
 xcpd_run preflight && xcpd_run dry-run
 ```
 
-Open the `mapping` path printed by the preview, `postprocessing/<config-id>/dry_run.json`. Expect one candidate per eligible run. Check the `bids_filter` and the `command` arguments after `/input /job/derivatives participant`. For zero candidates, inspect the pair’s `s10/<config-id>/pre_qc.json` and the controller’s `events.jsonl`. [XCP-D options](04_01_denoise_and_check_results.md#what-the-xcp-d-options-do)
+Check `postprocessing/<config-id>/dry_run.json` for one candidate per eligible run, `bids_filter` and [command options](04_01_denoise_and_check_results.md#what-the-xcp-d-options-do). For zero candidates, inspect `s10/<config-id>/pre_qc.json` and `events.jsonl`.
 
-Run the first candidate and collect results. The manual runner keeps validated images under each attempt’s `derivatives/`.
+Run the pilot. Validated images appear under each attempt’s `derivatives/`.
 
 ```sh
 xcpd_run pilot && xcpd_run collect
@@ -52,13 +52,13 @@ Check [run-level evidence](04_01_denoise_and_check_results.md#verify) and `postp
 
 ## Finalize manual imaging QC
 
-Stop the watcher. Check the complete cohort and resolve all visual reviews before finalizing with the reviewed MRIQC flags.
+Stop the watcher and complete all visual reviews before finalizing.
 
 ```sh
 xcpd_run finalize --cohort-complete --mriqc-flags "$DATA/Step07_quality-control/cohort-mriqc-flags.tsv"
 ```
 
-Use `final_included_runs.tsv` and `clinical_scan_links.tsv` from the same `finalizations/<timestamp>/` for [clinical validation](../../🔴07-quality-control/docs/06_04_validate_clinical_matches.md). Repeat validation whenever the imaging list changes. For [study-level clinical checks](../../🔴07-quality-control/README.md), existing evidence can be supplied with `--final-qc`, `--source-qc` and `--scan-links` for the finalized master table, source QC directory and audited image-date links with ages.
+Use `final_included_runs.tsv` and `clinical_scan_links.tsv` from one `finalizations/<timestamp>/` for [clinical validation](../../🔴07-quality-control/docs/06_04_validate_clinical_matches.md). Repeat after imaging changes. [Step 7](../../🔴07-quality-control/README.md) accepts `--final-qc`, `--source-qc` and `--scan-links`.
 
 ## Separate execution paths
 

@@ -4,7 +4,7 @@ For [optional atlas extraction](04_06_extract_regional_timeseries.md), map censo
 
 ## Select one run
 
-Work from `RS-fMRI+T1/`. Replace the synthetic paths and IDs below. Use matching subject, session, task and run entities across BIDS, fMRIPrep and XCP-D. Keep any run or acquisition suffix in `stem`. Use the exact template space in the derivatives.
+From `RS-fMRI+T1/`, replace the examples. Match BIDS entities, suffixes and template space across stages.
 
 ```sh
 mapper=🔴05-postprocessing-XCP-D/code/optional/atlas_bold/04_09_atlas_inputs.py
@@ -19,11 +19,11 @@ image_id=999999999
 audit="/DATA/audit/run-001"
 ```
 
-For a standard study, use the verified pair’s Step 4B subject output at `Step04B_preprocessing-fMRIPrep/<PTID>/sessions/<pair>/fmriprep/`, with matching session labels. Read the successful Step 5 run output from `Step05_postprocessing-XCP-D/<PTID>/sessions/<pair>/runs/<run-key>/xcp_d/`. Use `$ADNI_WORK_DIR/Step07_quality-control/inclusion` for the audit. Choose a new output directory for each run.
+Use the matching participant and session in Step 4B `sessions/<pair>/fmriprep/`, Step 5 `sessions/<pair>/runs/<run-key>/xcp_d/` and Step 7 `inclusion/`. Choose a fresh audit folder per run.
 
 ## Map censored frames
 
-Set `--dummy-volumes` to the actual `n_removed_dummy_volumes` in [output validation](04_01_denoise_and_check_results.md#verify). This example assumes zero. The mapper verifies the outlier rows, binary censor flags, repetition time and retained volume count.
+Replace zero with `n_removed_dummy_volumes` from [output validation](04_01_denoise_and_check_results.md#verify). The mapper checks outliers, binary flags, TR and retained counts.
 
 ```sh
 python "$mapper" frames \
@@ -36,7 +36,7 @@ Check `acquisition_frames.tsv` and `artifact.json`. The table maps each retained
 
 ## Link the Image ID
 
-Use the source EPI Image ID from the audit. The mapper checks the series UID, date, participant, BIDS entities and declared `Sources` chain from raw BOLD through fMRIPrep to XCP-D. Stop if any link is ambiguous.
+Use the audited EPI ID. Verify UID, date, participant, BIDS entities and the `Sources` chain through XCP-D. Stop on ambiguity.
 
 ```sh
 python "$mapper" link-run \

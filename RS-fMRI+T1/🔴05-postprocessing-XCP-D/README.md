@@ -2,21 +2,25 @@
 
 ## 🟩 Purpose
 
-Use XCP-D to denoise eligible preprocessed BOLD runs from Step 4B and compute regional measures and functional connectivity.
+Use XCP-D to denoise Step 4B BOLD runs and compute regional signals and connectivity.
 
 ## 🟩 Input
 
-Use the [Step 4B participant folders](docs/04_00_postprocess.md#input) under `Step04B_preprocessing-fMRIPrep/`. Step 5 reads verified fMRIPrep sessions and execution records from the study. Load the [XCP-D image](../🔴00-installation/docs/step5_xcpd.md) before running Step 5.
+- [Step 4B participant folders](docs/04_00_postprocess.md#input) with verified fMRIPrep sessions and execution records.
+- [XCP-D image](../🔴00-installation/docs/step5_xcpd.md)
 
 <a id="run"></a>
 
 ## 🟩 Run 💝
 
-[Run options](docs/04_00_postprocess.md#input-paths) · [XCP-D settings](docs/04_00_postprocess.md#pipeline-settings) · [Resource limits](docs/04_00_postprocess.md#resources) · [Work cleanup](docs/04_00_postprocess.md#cleanup-work)
+- [Run options](docs/04_00_postprocess.md#input-paths)
+- [XCP-D settings](docs/04_00_postprocess.md#pipeline-settings)
+- [Resource limits](docs/04_00_postprocess.md#resources)
+- [Work cleanup](docs/04_00_postprocess.md#cleanup-work)
 
 <a id="cleanup-work"></a>
 
-Set `REPO` and `ADNI_WORK_DIR`. Uncomment only the options you need, including the path options if you change the folder names. Leave the CPU and memory options commented to share available resources across XCP-D jobs. **Cleanup permanently deletes new XCP-D work files after each verified session.**
+Start Docker and set absolute paths for `REPO` and `ADNI_WORK_DIR`. Remove `#` from the options you need. **Cleanup permanently deletes new work files.**
 
 ```sh
 REPO="/path/to/adni-data-pipeline"
@@ -40,7 +44,7 @@ PREVIOUS_STEP="Step04B_preprocessing-fMRIPrep"
   # set -- "$@" --max-memory-gib 32
   # set -- "$@" --max-jobs 2
 
-  # Run controls
+  # Preview with --dry-run, then comment it out to process
   # set -- "$@" --dry-run
   # set -- "$@" --cleanup-xcpd-work
 
@@ -77,13 +81,11 @@ $ADNI_WORK_DIR/Step05_postprocessing-XCP-D/
                 └── …_stat-pearsoncorrelation_relmat.tsv
 ```
 
-Check `subject.json` for each run’s status. Only successful runs have an `xcp_d/` folder. The last two tables contain regional time series and the connectivity matrix.
+Check `subject.json` for run status. Only successful runs publish `xcp_d/` with regional signals and connectivity.
 
 [Detailed example](../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_13_participant_output_tree.md#step5-tree) · [Print your full tree](../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_13_participant_output_tree.md#local-tree)
 
-Step 5 processes one participant at a time. Step 5 receipts, logs, locks, execution derivatives and review records stay under `$ADNI_WORK_DIR/Step05_postprocessing-XCP-D/<PTID>/.execution/Step05/`.
-
-To restart one participant, remove that participant’s entire output folder after backing it up. Removing the whole stage output resets all its participants. Rerun the same command with the previous stage available. Failure history beside the stage does not control retries. Rebuild affected downstream outputs if inputs or settings changed.
+[Restart a participant](docs/04_00_postprocess.md#restart)
 
 ## 🟩 Next
 

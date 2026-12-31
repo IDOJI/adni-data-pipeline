@@ -1,10 +1,10 @@
 # Choosing a volume atlas
 
-XCP-D already computes 4S256 regional signals and connectivity. For another parcellation, use the [optional extractor](04_06_extract_regional_timeseries.md) on reviewed BOLD.
+For an atlas beyond 4S256, [extract signals](04_06_extract_regional_timeseries.md) from reviewed BOLD.
 
 ## Match the template
 
-Choose the exact template space in the BOLD filename. The sessionwise XCP-D profile uses `MNI152NLin6Asym`. Matching dimensions and affines alone cannot establish registration. Grid resampling requires a shared template.
+Match the BOLD template exactly (`MNI152NLin6Asym` for sessionwise XCP-D). Verify registration before resampling.
 
 The extractor supports discrete volume labels. CIFTI, fsLR, fsaverage, probabilistic maps and coordinate spheres require separate validated methods.
 
@@ -19,7 +19,7 @@ python "$atlas_code/04_07_atlas_sources.py" install --source CBIG
 python "$atlas_code/04_07_atlas_sources.py" status --source CBIG
 ```
 
-The catalog lists source and expected label counts. Check `pinned_clean` before extraction. Source checkout uses the commits and sparse patterns in [sources.lock.json](../code/atlas_bold/sources.lock.json) under `code/atlas_bold/01_sources/`. For TemplateFlow, [fetch the label files](04_04_cache_public_atlases.md) separately.
+Check label counts and `pinned_clean` against [sources.lock.json](../code/atlas_bold/sources.lock.json). [Fetch TemplateFlow labels](04_04_cache_public_atlases.md) separately.
 
 | Source | Purpose | Pin and payload policy |
 |---|---|---|
@@ -30,7 +30,7 @@ The catalog lists source and expected label counts. Check `pinned_clean` before 
 
 ## Review a source update
 
-Change the pin on a test branch. Review licenses, metadata and observed versus expected labels. Rebuild the catalog to a new path with `python "$atlas_code/04_08_atlas_catalog.py" --output /ABS/new-catalog.json`. Repeat synthetic and actual-atlas tests. Review registration separately. Keep private BOLD, IDs, time series and execution files outside Git. Public validation records aggregate counts only.
+On a test branch, check licenses, metadata and label counts. Run `python "$atlas_code/04_08_atlas_catalog.py" --output /ABS/new-catalog.json`. Repeat synthetic and atlas tests. Review registration separately. Publish aggregate counts only.
 
 ## Evidence
 

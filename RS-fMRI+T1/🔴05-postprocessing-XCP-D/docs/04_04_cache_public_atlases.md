@@ -11,6 +11,6 @@ python "$source_tool" status --source templateflow
 
 ## Verify the cache
 
-Check that `verified_sha256_files` equals `expected_files` and the source reports `pinned_clean`. The fetcher verifies byte size, annex digest and SHA-256 against [templateflow_payloads.json](../code/atlas_bold/templateflow_payloads.json), which records filenames and dataset pins. Git-annex or LFS pointers cannot serve as label images.
+Require `pinned_clean` and `verified_sha256_files` equal to `expected_files`. Check size, annex digest and SHA-256 against [templateflow_payloads.json](../code/atlas_bold/templateflow_payloads.json). Use actual images, not pointers.
 
-TemplateFlow payloads live in the ignored `code/atlas_bold/02_atlases/` cache. Neuroparc and CBIG images remain in their [source submodules](04_03_choose_atlas.md). Keep ADNI images, time series and extraction outputs outside the repository.
+TemplateFlow uses the ignored `code/atlas_bold/02_atlases/` cache. Neuroparc and CBIG use [submodules](04_03_choose_atlas.md). Keep private data and outputs outside Git.
