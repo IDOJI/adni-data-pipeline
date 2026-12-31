@@ -9,7 +9,7 @@ from support.workflow._archive_files import digest, require
 from support.workflow._archive_subjects import validate_archive_participant, validate_sidecars
 
 
-def load_mapping(dataset, people):
+def load_mapping(dataset, people, *, selected=False):
     """Resolve acquisition names even when the study started with Step 2 files."""
     folder = dataset / 'sourcedata'
     receipt = folder / 'conversion/conversion.json'
@@ -18,9 +18,18 @@ def load_mapping(dataset, people):
     description = dataset / 'dataset_description.json'
     if (dataset / VERIFICATION).is_file() or (description.is_file() and
             'ADNIVerificationSHA256' in json.loads(description.read_text())):
-        signed = verification_record(dataset)['mappings']
+        if selected:
+            record = dataset / VERIFICATION
+            require(record.resolve() == record and digest(record) == json.loads(description.read_text()).get(
+                    'ADNIVerificationSHA256'), 'Step 3 verification record changed or unsupported.')
+            signed = json.loads(record.read_text())['mappings']
+        else:
+            signed = verification_record(dataset)['mappings']
     paths = {path.stem.removesuffix('_mapping'): path for path in mapping_files(dataset)}
     subjects = {b.meta['bids_subject']: b for b in people.values() if b.meta['bids_subject']}
+    if selected:
+        paths = {sub: path for sub, path in paths.items() if sub in subjects}
+        signed = {sub: fingerprint for sub, fingerprint in signed.items() if sub in subjects}
     if signed or conversion.get('sidecar_fields_version') == 2:
         require(signed and signed.keys() == paths.keys() == subjects.keys(),
                 'Participant mappings differ from the Step 3 conversion.')
@@ -115,7 +124,11 @@ def add_profiles(imaging, people, policy):
                 if identity.get('started_at'):
                     dates.add(identity['started_at'][:10])
         for item in data.get('review', []):
-            path = imaging / 'results' / subject / item['pair'] / 's10' / item['source_config_id'] / 'provenance.json'
+            from support.start._step_paths import postprocessing_pair, processing_path, processing_study
+
+            pair = imaging / 'results' / subject / item['pair']
+            stage = postprocessing_pair(processing_path(processing_study(imaging), 'Step05'), pair)
+            path = stage / 's10' / item['source_config_id'] / 'provenance.json'
             if path.is_file():
                 commit = json.loads(path.read_text()).get('repo_commit')
                 if commit:

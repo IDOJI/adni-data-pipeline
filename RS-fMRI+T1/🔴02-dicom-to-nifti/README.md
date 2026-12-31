@@ -8,8 +8,8 @@ Convert the DICOM files for each BOLD EPI or T1w scan selected in Step 1 into on
 
 In your study folder, check that you have both of these from Step 1.
 
-- [The downloaded scans](../🔴01-selection/README.md#output) in `02-sourcedata/`. Each scan can span several DICOM files (`.dcm`).
-- `Step01_selection/images/07.run-manifest.json`, which tells the script which scans to convert.
+- [The downloaded scans](../🔴01-selection/README.md#output) in `Step01_selection/3.downloaded-dcm/`. Each scan can span several DICOM files (`.dcm`).
+- `Step01_selection/2.selected-data/07.run-manifest.json`, which tells the script which scans to convert.
 
 The script uses [dcm2niix](../🔴00-installation/docs/step2_dcm2niix.md), the conversion tool you installed in Step 0.
 
@@ -30,7 +30,7 @@ Here's how to read the example under `ADNI_raw_dcm/` in the screenshot. The IDs 
 Replace the two example paths with your own, then run the whole block in your terminal.
 
 - `REPO` is the full path to the `adni-data-pipeline/` folder from Step 0.
-- `ADNI_WORK_DIR` is the full path to your private study folder, the one containing `Step01_selection/` and `02-sourcedata/`.
+- `ADNI_WORK_DIR` is the full path to your private study folder, the one containing `Step01_selection/`.
 - `STEP_NAME` names the new folder inside your study folder. You can keep the name shown below.
 
 ```sh
@@ -57,6 +57,7 @@ This example uses `STEP_NAME="Step02"`. Step 2 creates a failure folder beside `
 $ADNI_WORK_DIR/
 ├── Step02/
 │   ├── 999_S_0001/
+│   │   ├── subject.json
 │   │   ├── EPI/
 │   │   │   ├── 999_S_0001_EPI_2020-01-01_I801449.nii.gz
 │   │   │   └── 999_S_0001_EPI_2020-01-01_I801449.json
@@ -74,7 +75,7 @@ Look for `I801449` in `EPI/`. From the four DICOM files in the screenshot, you g
 
 ### 🟨 Check your results
 
-Open `conversion-audit.tsv` in the output folder. There's one row per selected Image ID. Check the `status` column.
+Each participant’s `subject.json` records the conversion status and hashes for their own scans. Open `conversion-audit.tsv` in the output folder. There's one row per selected Image ID. Check the `status` column.
 
 - `converted` means the scan was saved successfully.
 - `missing_dicom` means the script couldn't find the scan. Check that you downloaded and extracted the files for that Image ID.

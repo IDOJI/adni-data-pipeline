@@ -7,14 +7,14 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from support.start._events import run_imaging
-from support.start._step_paths import merged_study, processing_path, step_path, study_folders
+from support.start._step_paths import merge_receipt, merged_study, processing_path, step_path, study_folders
 from support.start._study import parser, step_folder
 
 
 def process(args):
     if args.input_dir is not None:
         cohort = merged_study(args.study)
-        merged = study_folders(cohort).metadata / 'archive-merge.json'
+        merged = merge_receipt(cohort)
         expected = cohort if merged.is_file() else step_path(args.study, 'Step05')
         requested = args.input_dir.expanduser()
         if requested.is_symlink() or not requested.is_dir() or requested.resolve() != expected:
@@ -22,7 +22,7 @@ def process(args):
     review = import_module('🔴07-quality-control.code._06_11_cohort_review')
     with step_folder(args) as folder:
         if args.events.console:
-            merged = study_folders(merged_study(args.study)).metadata / 'archive-merge.json'
+            merged = merge_receipt(merged_study(args.study))
             if args.action == 'clinical':
                 inputs = [args.final_qc or folder / 'finalization.json',
                           args.tables or study_folders(args.study).tables]

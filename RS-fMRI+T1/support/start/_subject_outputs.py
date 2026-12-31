@@ -36,6 +36,8 @@ def _verify_files(folder, record):
     while pending:
         for item in _children(pending.pop()):
             require(not item.is_symlink(), f'Redirected participant output: {item}')
+            if item == folder / '.execution' and item.is_dir():
+                continue
             if item.is_dir():
                 require(item in folders, f'Unexpected participant directory: {item}')
                 pending.append(item)
@@ -55,7 +57,10 @@ def verified_subjects(folder):
     path = folder / 'subjects.json'
     require(not path.is_symlink() and path.is_file(), f'Complete the participant publication in {root}.')
     subjects = read_json(path)
-    _inventory(root, subjects)
+    if folder.parent.name == '.execution':
+        require(set(subjects) == {folder.parents[1].name}, 'Participant inventory mismatch.')
+    else:
+        _inventory(root, subjects)
     for ptid, expected in subjects.items():
         target = participant(root, ptid)
         manifest = target / 'subject.json'
@@ -64,6 +69,8 @@ def verified_subjects(folder):
         record = read_json(manifest)
         require(record['subject'] == ptid and record['step'] == folder.name,
                 f'Participant record identity mismatch: {target}')
+        for name, digest in record.get('execution_sha256', {}).items():
+            require(resident_sha(folder / checked(name)) == digest, 'Participant execution record changed.')
         _verify_files(target, record)
     return subjects
 
@@ -87,7 +94,10 @@ def _install(source, path):
 def _publish(folder, sessions, files, options, *, persist):
     root = public_output(folder)
     frozen = (folder / 'subjects.json').exists()
-    if frozen or not persist:
+    scoped = folder.parent.name == '.execution'
+    if scoped:
+        require(set(sessions) == {folder.parents[1].name}, 'Participant inventory mismatch.')
+    elif frozen or not persist:
         _inventory(root, sessions)
     subjects = {}
     for ptid, rows in sorted(sessions.items()):
@@ -96,6 +106,11 @@ def _publish(folder, sessions, files, options, *, persist):
         distinct([*sources, 'subject.json'])
         record = dict(version=1, subject=ptid, step=folder.name, settings=options, sessions=rows,
                       files_sha256={name: value for name, (_, value) in sources.items()})
+        if scoped:
+            record.update(status='complete', execution_sha256={
+                name: resident_sha(folder / name) for name in
+                ('cohort.json', 'step3-inputs.json', 'preprocessing.yaml', 'verified-inputs.json', 'xcpd.json')
+                if (folder / name).is_file()})
         manifest = target / 'subject.json'
         require(not manifest.is_symlink(), f'Redirected participant record: {manifest}')
         if persist and not frozen and not manifest.exists():
@@ -108,7 +123,8 @@ def _publish(folder, sessions, files, options, *, persist):
             require(read_json(manifest) == record, f'Participant record changed: {manifest}')
             _verify_files(target, record)
         subjects[ptid] = resident_sha(manifest)
-    _inventory(root, subjects)
+    if not scoped:
+        _inventory(root, subjects)
     path = folder / 'subjects.json'
     require(not path.is_symlink(), f'Redirected participant inventory: {path}')
     if persist and not frozen:

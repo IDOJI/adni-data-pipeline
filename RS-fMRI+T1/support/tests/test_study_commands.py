@@ -540,7 +540,6 @@ def test_xcpd_checks_step4b_path_before_registering_output(tmp_path):
 
     entry = '🔴05-postprocessing-XCP-D/code/04_00_postprocess.py'
     source = register_step(tmp_path, 'Step04B', tmp_path / 'Preprocessed scans')
-    source.mkdir()
     output = tmp_path / 'Denoised scans'
     result = cli(entry, tmp_path, '--preprocessing-dir', tmp_path / 'Other scans',
                  '--step-dir', output, success=False)
@@ -1030,7 +1029,7 @@ def test_step1_terminal_counts_reused_t1_and_verifies_retry(tmp_path, monkeypatc
     assert 'ADNI Pipeline | Step 01' in text and str(output) in text
     assert 'Selected pairs  2' in text and 'Download IDs    3' in text and 'EPI 2  ·  T1w 1' in text
     assert text.index('2/2 EPIs (100%)') < text.index('download list verified') < text.index('Success')
-    (output / 'images/09.download-candidates.txt').write_text('')
+    (output / '2.selected-data/09.download-candidates.txt').write_text('')
     with pytest.raises(SystemExit) as exc:
         cli.main()
     assert exc.value.code == 1
@@ -1059,7 +1058,7 @@ def test_scan_deletions_are_optional_and_study_exclusions_are_separate(tmp_path)
                 options = ['--deleted', path]
         result = cli(script, study, *options)
         assert 'has no DELMRSCANS.csv' not in result.stdout
-        ids = (study / 'Step01_selection/images/09.download-candidates.txt').read_text().split()
+        ids = (study / 'Step01_selection/2.selected-data/09.download-candidates.txt').read_text().split()
         assert set(ids) == ({'I100', 'I200'} if variant == 'absent' else set())
 
 
@@ -1071,7 +1070,7 @@ def test_study_select_convert_bind_clinical(tmp_path, imaging, external_bids, ea
     managed = study / 'bids'
     for location in (study, managed):
         cli('🔴01-selection/code/01_00_select_scans.py', location)
-    assert set((study / 'Step01_selection/images/09.download-candidates.txt').read_text().split()) == {'I100', 'I200'}
+    assert set((study / 'Step01_selection/2.selected-data/09.download-candidates.txt').read_text().split()) == {'I100', 'I200'}
     _, _, _, _, bids = make_bids(tmp_path)
     # Simulate anonymized converter sidecars without series UIDs.
     for sidecar in bids.glob('sub-*/ses-*/*/*.json'):
@@ -1109,7 +1108,7 @@ for ext in ('.nii.gz', '.json'):
     if external_bids:
         external_receipts = tmp_path / 'separate receipts'
         external_receipts.mkdir()
-        moved = (study / 'Step01_selection/images/07.run-manifest.json').rename(external_receipts / 'other.json')
+        moved = (study / 'Step01_selection/2.selected-data/07.run-manifest.json').rename(external_receipts / 'other.json')
         selection_args = ['--selection', moved]
     cli('🔴02-dicom-to-nifti/code/02_00_convert_dicom.py', study, nifti, *selection_args, env=env)
     assert len(list(nifti.glob('999_S_9999/*/*.nii.gz'))) == 2
@@ -1138,7 +1137,7 @@ for ext in ('.nii.gz', '.json'):
         r['SOURCE_IMAGE_ID'].lstrip('I'): r['NIFTI_SHA256'] for r in read(tmp_path / 'hashes.csv')}
     assert 'Verified pairs: 1' in cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study, *bids_args).stdout
     assert 'Verified pairs: 1' in cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', managed).stdout
-    receipt = study / '02-bids/binding/07.binding-receipt.json'
+    receipt = study / 'Step04A_preparation/binding/07.binding-receipt.json'
     plans = imaging.cohort_plans(receipt, None, rawdata)
     assert plans == imaging.cohort_plans(receipt, None)
     plan, = plans
@@ -1165,7 +1164,7 @@ for ext in ('.nii.gz', '.json'):
     index = session_index(study, [plan['session']])
     label = ('sub-' + plan['subject'], 'ses-' + plan['session'])
     assert mapped_scan(index, *label, '200', plan['date'], t1_id='100', t1_date=plan['t1_date']) == read(
-        study / ('metadata' if earlier else 'shared-metadata') / 'bids_session_mapping.tsv')[0]
+        study / 'Step01_selection/2.selected-data/bids_session_mapping.tsv')[0]
     qc_folder = study / '03-imaging'
     qc_folder.mkdir(exist_ok=True)
     pair = qc_folder / 'results' / plan['ptid'] / plan['session']
@@ -1436,7 +1435,16 @@ def test_all_missing_slice_timing_skips_before_docker(tmp_path):
     assert json.loads((subject / 'subject.json').read_text())['sessions'][0]['reason'] == 'Missing SliceTiming'
     assert json.loads((subject / 'images/I200.json').read_text())['decision'] == 'skipped'
     digest = sha(report)
+    import shutil
+    shutil.rmtree(folder)
+    stale = study / 'shared-metadata/imaging/Step04B'
+    stale.mkdir(parents=True)
+    (stale / 'cohort.json').write_text('{"receipt":"missing"}')
+    (stale.parent.parent / 'step-folders.json').write_text(json.dumps({'Step04B': folder.name}))
     cli(command, study)
+    assert (subject / 'images/I200.json').is_file()
+    assert (subject / '.execution/Step04B/step3-inputs.json').is_file()
+    assert (stale / 'cohort.json').read_text() == '{"receipt":"missing"}'
     assert sha(report) == digest
     report.unlink()
     cli(command, study)
@@ -1458,7 +1466,8 @@ def test_step4b_report_uses_custom_folder_only_for_missing_timing(tmp_path, time
     cli(command, study, '--step-dir', study / 'custom')
     report = study / 'custom_❌fail' / 'failed_scans.xlsx'
     if times:
-        assert not report.parent.exists()
+        assert not report.exists()
+        assert list((report.parent / '999_S_9999').glob('*.json'))
         assert 'SliceTiming count/type mismatch' in (study / 'custom/999_S_9999/images/I200.json').read_text()
     else:
         assert report.is_file()
@@ -1484,8 +1493,8 @@ def test_only_epi_lacks_direction_no_preprocessing_plan(tmp_path, invalid):
     cli('🔴03-bids/code/02_00_prepare_bids.py', study)
     failed = cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study, success=False)
     assert 'No pairs are ready for imaging' in failed.stderr
-    assert json.loads((study / '02-bids/binding/05.execution-plans.json').read_text()) == []
-    sheet = load_workbook(study / 'metadata/pipeline_errors.xlsx')['Errors']
+    assert json.loads((study / 'Step04A_preparation/binding/05.execution-plans.json').read_text()) == []
+    sheet = load_workbook(study / 'Step04A_preparation_❌fail/pipeline_errors.xlsx')['Errors']
     headers, *rows = sheet.values
     skipped, = [r for r in (dict(zip(headers, row)) for row in rows) if r['Status'] == 'Skipped']
     assert skipped['Participant'] == '999_S_9999' and skipped['EPI Image ID'] == '200'
@@ -1529,18 +1538,18 @@ def test_bind_reports_unsigned_epi_and_restores_matched_mayo_direction(tmp_path,
     assert 'PhaseEncodingDirection' not in json.loads(missing.read_text())
     assert not (study / 'bids/sourcedata').exists()
     before = {p: sha(p) for p in (study / 'bids').rglob('*') if p.is_file()}
-    assert not (study / '02-bids/binding').exists()
+    assert not (study / 'Step04A_preparation/binding').exists()
     prepare = '🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py'
     if not recover:
         wrong = cli(prepare, study, '--mayo-qc', tables / 'MRIQC.csv', success=False)
         assert 'Mayo GO/2 QC table recorded by Step 1' in wrong.stderr
-        assert not (study / '02-bids/binding').exists()
+        assert not (study / 'Step04A_preparation/binding').exists()
     for _ in range(2):
         bound = cli(prepare, study)
         assert 'Verified pairs: 1' in bound.stdout
         assert 'EPI I201: missing or invalid PhaseEncodingDirection' in bound.stderr
     assert {p: sha(p) for p in (study / 'bids').rglob('*') if p.is_file()} == before
-    metadata = study / '02-bids/binding/metadata'
+    metadata = study / 'Step04A_preparation/binding/metadata'
     phase = json.loads((metadata / 'preparation.json').read_text())['phase_encoding']
     assert '201' in phase['unresolved']
     if recover:
@@ -1549,7 +1558,7 @@ def test_bind_reports_unsigned_epi_and_restores_matched_mayo_direction(tmp_path,
     else:
         assert phase['repairs'] == {}
     assert not list(metadata.rglob('*.nii*'))
-    plans = json.loads((study / '02-bids/binding/05.execution-plans.json').read_text())
+    plans = json.loads((study / 'Step04A_preparation/binding/05.execution-plans.json').read_text())
     assert [plan['epi_image_id'] for plan in plans] == ['200']
     effective = Path(plans[0]['epi']['BIDS_JSON_PATH'])
     assert effective == (metadata / bold.relative_to(study / 'bids') if recover else bold)
@@ -1560,9 +1569,9 @@ def test_bind_reports_unsigned_epi_and_restores_matched_mayo_direction(tmp_path,
     published = json.loads(bold.read_text())
     assert published == (expected if recover else {**expected, 'PhaseEncodingDirection': 'j'})
     assert json.loads(effective.read_text()) == {**expected, 'PhaseEncodingDirection': 'j'}
-    assert imaging.inputs.verify_plan(study / '02-bids/binding/07.binding-receipt.json', plans[0]['epi_key']) == plans[0]
+    assert imaging.inputs.verify_plan(study / 'Step04A_preparation/binding/07.binding-receipt.json', plans[0]['epi_key']) == plans[0]
     from openpyxl import load_workbook
-    sheet = load_workbook(study / 'metadata/pipeline_errors.xlsx')['Errors']
+    sheet = load_workbook(study / 'Step04A_preparation_❌fail/pipeline_errors.xlsx')['Errors']
     headers, *rows = sheet.values
     errors = [dict(zip(headers, row)) for row in rows]
     if not recover:
@@ -1574,7 +1583,7 @@ def test_bind_reports_unsigned_epi_and_restores_matched_mayo_direction(tmp_path,
     assert all(reason in r['Reason'] for r in errors)
     folder = study / '03-imaging'
     folder.mkdir()
-    receipt = study / '02-bids/binding/07.binding-receipt.json'
+    receipt = study / 'Step04A_preparation/binding/07.binding-receipt.json'
     args = SimpleNamespace(study=study, bids=study / 'bids', binding=None, pairs=None)
     chosen, ready, record, _ = imaging.preprocessing_inputs(args, folder, {}, 'on', 'on')
     assert chosen == receipt and ready == plans and record is None
@@ -1590,7 +1599,7 @@ def test_bind_reports_unsigned_epi_and_restores_matched_mayo_direction(tmp_path,
         with pytest.raises(ValueError, match='changed'):
             common.phase_checks(folder, {folder: key})
     if unresolved == '':
-        for path in (bold, effective, metadata / 'preparation.json', study / 'Step01_selection/images/07.run-manifest.json',
+        for path in (bold, effective, metadata / 'preparation.json', study / 'Step01_selection/2.selected-data/07.run-manifest.json',
                      study / 'bids/sub-999S9999/sub-999S9999_mapping.json'):
             saved = path.read_bytes()
             path.write_bytes(saved + b'\n')
@@ -1610,7 +1619,7 @@ def test_new_bids_destination_keeps_previous_binding(tmp_path):
         shutil.copytree(original, tmp_path / f'input {number}')
     cli('🔴01-selection/code/01_00_select_scans.py', study)
     command = '🔴03-bids/code/02_00_prepare_bids.py'
-    folder = study / '02-bids'
+    folder = study / 'Step04A_preparation'
     saved = {}
     for number in range(1, 4):
         dataset = study / 'bids' if number == 1 else tmp_path / f'reviewed BIDS {number}'
@@ -1638,7 +1647,7 @@ def test_new_bids_destination_keeps_previous_binding(tmp_path):
         for role in ('FMRI', 'T1'):
             scan = session[role]
             assert sha(dataset / (scan['BIDSStem'] + '.json')) == scan['BIDSJSONSHA256']
-        assert Path(evidence['pairing_receipt']['path']) == study / 'Step01_selection/images/07.run-manifest.json'
+        assert Path(evidence['pairing_receipt']['path']) == study / 'Step01_selection/2.selected-data/07.run-manifest.json'
         assert not (output / 'records').exists()
         assert not (folder / 'current.json').exists()
         assert any(item['path'] == str(mapping) for item in evidence.values())
@@ -1652,16 +1661,17 @@ def test_preparation_preserves_previous_binding_and_follows_the_new_receipt(tmp_
     make_existing_original(tmp_path, study / 'nifti_from_dicom')
     cli('🔴01-selection/code/01_00_select_scans.py', study)
     cli('🔴03-bids/code/02_00_prepare_bids.py', study)
-    previous = study / '02-bids/binding'
+    from support.start._step_paths import register_step
+    previous = register_step(study, 'Step04A') / 'binding'
     previous.mkdir()
     (previous / 'settings.json').write_text(json.dumps({'bids_roots': [str(study / 'bids')]}))
     old = previous / '07.binding-receipt.json'
     old.write_text('{}')
     prepare = '🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py'
     assert 'Step 1 QC input' in cli(prepare, study, '--philips-nfq', tables / 'MRIQC.csv', success=False).stderr
-    assert not (study / '02-bids/binding-2').exists()
+    assert not (study / 'Step04A_preparation/binding-2').exists()
     cli(prepare, study, '--mayo-qc', tables / 'MAYO_GO2.csv', '--philips-nfq', tables / 'NFQ.csv')
-    current = study / '02-bids/binding-2/07.binding-receipt.json'
+    current = study / 'Step04A_preparation/binding-2/07.binding-receipt.json'
     before = sha(current)
     cli(prepare, study)
     assert old.read_text() == '{}' and sha(current) == before
@@ -1679,7 +1689,7 @@ def test_revised_bids_and_binding_follow_the_study(tmp_path, imaging, monkeypatc
     prepare = '🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py'
     cli(convert, study)
     cli(prepare, study)
-    default = study / '02-bids/binding/07.binding-receipt.json'
+    default = study / 'Step04A_preparation/binding/07.binding-receipt.json'
     original = sha(default)
     dataset = tmp_path / 'external BIDS'
     revised = tmp_path / 'revised binding'
@@ -1847,7 +1857,7 @@ def test_existing_original_to_bids(tmp_path, identity):
     assert not (managed / 'participants.tsv').exists()
     bind = cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', managed, success=identity == 'complete')
     assert all(sha(path) == digest for path, digest in moved.items())
-    binding = study / '02-bids/binding'
+    binding = study / 'Step04A_preparation/binding'
     if identity != 'complete':
         assert 'SeriesInstanceUID' in bind.stderr
         assert not (binding / '07.binding-receipt.json').exists()
@@ -1865,7 +1875,7 @@ def test_incomplete_preparation_never_falls_back_to_step3(tmp_path):
     study = tmp_path.resolve()
     bids = study / 'bids'
     assert common.preparation_receipt(study, bids) is None
-    binding = study / '02-bids/binding'
+    binding = study / 'Step04A_preparation/binding'
     binding.mkdir(parents=True)
     with pytest.raises(ValueError, match='Incomplete Step 4A'):
         common.preparation_receipt(study, bids)
@@ -1946,7 +1956,7 @@ def test_current_conversion_uses_bids_alongside_legacy_rawdata(tmp_path):
     cli('🔴03-bids/code/02_00_prepare_bids.py', study, original)
     assert description.read_text() == '{"Name":"Historical BIDS","BIDSVersion":"1.10.0"}'
     assert list(legacy.iterdir()) == [description]
-    assert (study / 'bids/sub-999S9999/ses-EPII200T1I100').is_dir()
+    assert (study / STEP3_DIR / 'sub-999S9999/ses-EPII200T1I100').is_dir()
     assert 'Verified pairs: 1' in cli('🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py', study).stdout
 
 
@@ -1964,7 +1974,7 @@ def test_standalone_original_without_stage_one(tmp_path):
         assert sha(source_json) == scan['OriginalJSONSHA256'] == source_hashes[source_json]
     prepare = '🔴04-preprocessing-fMRIPrep/a-preparation/code/03_00_prepare.py'
     assert '07.run-manifest.json' in cli(prepare, study, success=False).stderr
-    assert not (study / '02-bids/binding').exists()
+    assert not (study / 'Step04A_preparation/binding').exists()
     study_inputs(study, earlier=False)
     cli('🔴01-selection/code/01_00_select_scans.py', study)
     assert 'Verified pairs: 1' in cli(prepare, study).stdout
@@ -2055,3 +2065,82 @@ def test_study_routes_visit_to_its_own_execution_records(tmp_path, separate):
 
 def test_finalize_requires_explicit_review(tmp_path):
     assert '--cohort-complete' in cli('🔴07-quality-control/code/06_00_review_cohort.py', tmp_path, 'finalize', success=False).stderr
+
+
+def test_step4b_restarts_one_subject_without_republishing_another(tmp_path):
+    study = tmp_path / 'study'
+    original = study / STEP2_DIR
+    make_existing_original(tmp_path, original)
+    for source in list((original / '999_S_9999').glob('*/*')):
+        name = source.name.replace('999_S_9999', '998_S_8888').replace('_I100', '_I101').replace('_I200', '_I201')
+        target = original / '998_S_8888' / source.parent.name / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if source.suffix == '.json':
+            meta = json.loads(source.read_text())
+            meta.pop('SliceTiming', None)
+            source.write_text(json.dumps(meta))
+            meta['SeriesInstanceUID'] += '.2'
+            target.write_text(json.dumps(meta))
+        else:
+            shutil.copyfile(source, target)
+    cli('🔴03-bids/code/02_00_prepare_bids.py', study)
+    shutil.rmtree(original)
+    command = '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/03_00_preprocess.py'
+    cli(command, study)
+    root = study / 'Step04B_preprocessing-fMRIPrep'
+    first, second = root / '999_S_9999', root / '998_S_8888'
+    assert set(root.iterdir()) == {first, second}
+    for target, other in ((first, second), (second, first)):
+        record = (target / '.execution/Step04B/step3-inputs.json').read_text()
+        assert target.name in record and other.name not in record
+        assert other.name.replace('_', '') not in record
+    saved = (first / 'subject.json').stat().st_mtime_ns
+    shutil.rmtree(second)
+    cli(command, study)
+    assert (second / 'images/I201.json').is_file()
+    assert (first / 'subject.json').stat().st_mtime_ns == saved
+    assert not list(study.glob('shared-*'))
+
+
+def test_step5_checks_isolated_inputs_after_original_binding_removed(imaging, tmp_path):
+    from support.pipeline._preprocessed_pairs import verified_handoff
+    from support.start._step_paths import processing_subject, register_processing, postprocessing_pair
+    from support.pipeline._xcpd_review import XcpdReview
+
+    ptid = '001_S_0001'
+    with processing_subject(ptid):
+        folder = register_processing(tmp_path, 'Step04B')
+        post = register_processing(tmp_path, 'Step05')
+    prep = imaging.template('local_batch.seeded.example.json')['preprocessing_template']
+    (folder / 'preprocessing.yaml').write_text(yaml.safe_dump(prep))
+    plan = dict(subject='ADNI001S0001', session='01', ptid=ptid, date='2000-01-01',
+                epi_image_id='1', t1_image_id='11', epi_key='key1',
+                epi={'MRI_STUDY_DATE': '2000-01-01'}, t1={'MRI_STUDY_DATE': '2000-01-01'})
+    pp = imaging.settings(tmp_path / 'plans.json', [plan])
+    receipt = imaging.settings(tmp_path / 'binding.json', {'outputs': {'plans': {'path': pp, 'sha256': sha(pp)}}})
+    imaging.settings(folder / 'cohort.json', dict(receipt=receipt, sha256=sha(receipt), epi_keys=['key1']))
+    runtime = imaging.case_path(folder, plan) / 'pair/processing'
+    intake = runtime / 'results/step5/intake_decisions.tsv'
+    intake.parent.mkdir(parents=True)
+    intake.write_text('sub\tses\tstrict_upstream_eligible\nsub-ADNI001S0001\tses-01\tFalse\n')
+    cfg = dict(prep, binding_receipt=str(receipt), binding_receipt_sha256=sha(receipt),
+               runtime=str(runtime), epi_key='key1',
+               runs=[dict(subject=plan['subject'], session='01', ptid=ptid, bold_image_id='1', t1_image_id='11')])
+    (runtime.parent / 'verified-config.yaml').write_text(yaml.safe_dump(cfg))
+    expected = imaging.verified_handoff(folder)
+    pp.unlink()
+    receipt.unlink()
+    assert verified_handoff(folder) == expected
+    app = XcpdReview()
+    app.root, app.config_id = post, 'test'
+    pair = folder / 'results' / ptid / 'visit'
+    stage = app.stage_dir(pair)
+    assert stage == postprocessing_pair(post, pair) / 's10/test'
+    stage.mkdir(parents=True)
+    (stage / 'archive_ready.json').touch()
+    shutil.rmtree(post.parents[2])
+    assert not stage.exists() and not (pair / 's10').exists()
+    assert verified_handoff(folder) == expected
+    (folder / 'verified-inputs.json').write_text('{}')
+    with pytest.raises(ValueError, match='execution record changed'):
+        verified_handoff(folder)

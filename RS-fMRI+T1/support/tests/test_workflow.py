@@ -52,7 +52,10 @@ def test_config_does_not_mutate_source_and_uses_external_outputs(tmp_path):
     for group in ('paths', 'mriqc', 'fmriprep'):
         assert cfg[group]['bids_dir'] == str(tmp_path / 'data/bids')
     assert cfg['sample_size'] == {'manifest': str(tmp_path / 'data/qc/step8/sample_size_stages.tsv')}
-    assert 'clinica' not in Path(result['config']).read_text().lower()
+    selection = tmp_path / 'data/Step01_selection'
+    assert cfg['paths']['raw_metadata_dir'] == str(selection / '1.clinical-data')
+    assert cfg['paths']['raw_dicom_dir'] == str(selection / '3.downloaded-dcm')
+    assert 'clinica' not in Path(result['config']).read_text().lower().replace('/1.clinical-data', '')
     assert cfg['slice_timing']['report_tsv'].startswith(str(tmp_path))
     assert cfg['qc']['final_inclusion_table'].startswith(str(tmp_path))
     assert source.read_bytes() == before

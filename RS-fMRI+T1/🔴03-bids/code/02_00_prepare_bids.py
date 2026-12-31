@@ -7,8 +7,8 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from support.start._events import Cancelled, ExecutionEvents
-from support.start._step_paths import check_conversion_output, default_folder, study_folders
-from support.start._study import STEP2_DIR, STEP2_DIRS, STEP3_DIR, bids_state_dir, parser, run, stage_folder
+from support.start._step_paths import check_conversion_output, default_folder, study_lock
+from support.start._study import STEP2_DIR, STEP2_DIRS, STEP3_DIR, parser, run
 
 source = import_module('🔴03-bids.code._02_25_original_to_bids')
 
@@ -36,11 +36,8 @@ def bids(args):
     if destination is None:
         # A custom input folder does not change an existing study's legacy BIDS layout.
         numbered = original.parent == study and original.name != 'nifti_from_dicom'
-        if numbered and (study / '02-bids').is_dir():
-            numbered = bids_state_dir(study) == study_folders(study).metadata
         destination = default_folder(study, 'Step03') if numbered else study / 'bids'
-    state = bids_state_dir(study, output=destination)
-    with stage_folder(study, state.name):
+    with study_lock(study):
         check_conversion_output(study, 'Step03', destination)
         count, folder = source.copy_to_bids(study, original, destination, events=args.events,
                                             max_pair_days=args.max_pair_days)

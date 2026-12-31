@@ -3,7 +3,7 @@ from collections import defaultdict
 from pathlib import Path
 import json
 
-from support.start._step_paths import study_folders
+from support.start._step_paths import merge_receipt
 from support.pipeline._participant_metadata import (VERIFICATION, is_mapping, mapping_files,
                                                     session_identity, validate_participant, verification_record)
 from support.pipeline._scan_contract import image_id, scan_date, selected_rows, pair_mapping
@@ -120,13 +120,13 @@ def merged_inputs(study, folder, *, need_age=True, need_qc=True):
     """Rebuild evidence only from files covered by the merge receipt."""
     from support.workflow._archive_review import merged_mapping
     study, folder = Path(study).resolve(), Path(folder).resolve()
-    receipt_path = study_folders(study).metadata / 'archive-merge.json'
+    receipt_path = merge_receipt(study)
     receipt = json.loads(receipt_path.read_text())
     if receipt.get('imaging_review') != 'pending_review':
         raise ValueError('Merged clinical review requires completed imaging evidence.')
     mapping = merged_mapping(study)
     files = receipt['files']
-    inputs = [receipt_path, study_folders(study).metadata / 'bids_session_mapping.tsv', study / '03-imaging/merged-review.json']
+    inputs = [receipt_path, merge_receipt(study).with_name('bids_session_mapping.tsv'), study / '03-imaging/merged-review.json']
     if 'bids/' + VERIFICATION in files:
         ages, quality, seen_pairs, hashes = portable_inputs(
             study, files, mapping, inputs, need_age=need_age, need_qc=need_qc)

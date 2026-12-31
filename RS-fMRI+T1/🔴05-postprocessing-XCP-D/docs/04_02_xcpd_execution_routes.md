@@ -55,7 +55,7 @@ Check [run-level evidence](04_01_denoise_and_check_results.md#verify) and `postp
 Stop the watcher. Check the complete cohort and resolve all visual reviews before finalizing with the reviewed MRIQC flags.
 
 ```sh
-xcpd_run finalize --cohort-complete --mriqc-flags "$DATA/shared-review/cohort-mriqc-flags.tsv"
+xcpd_run finalize --cohort-complete --mriqc-flags "$DATA/Step07_quality-control/cohort-mriqc-flags.tsv"
 ```
 
 Use `final_included_runs.tsv` and `clinical_scan_links.tsv` from the same `finalizations/<timestamp>/` for [clinical validation](../../🔴07-quality-control/docs/06_04_validate_clinical_matches.md). Repeat validation whenever the imaging list changes. For [study-level clinical checks](../../🔴07-quality-control/README.md), existing evidence can be supplied with `--final-qc`, `--source-qc` and `--scan-links` for the finalized master table, source QC directory and audited image-date links with ages.

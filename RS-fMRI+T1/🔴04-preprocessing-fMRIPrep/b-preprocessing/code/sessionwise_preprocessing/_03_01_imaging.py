@@ -15,10 +15,10 @@ import yaml
 
 from support.start._error_log import append_errors, failure_folder, new_error_sheet
 from support.start import _subject_outputs
-from support.start._step_paths import derivative_root, processing_study, public_output
+from support.start._step_paths import derivative_root, public_output, work_area
 from support.pipeline import _preprocessing_inputs as inputs
 from support.pipeline._preprocessed_pairs import PINNED_IMAGES, case_evidence, handoff_evidence, pair_link
-from support.pipeline._shared import new_output, read, read_json, sha
+from support.pipeline._shared import read, read_json, sha
 from support.start._study import LAB, existing, fixed_text, settings, template
 from support.start._imaging import (
     case_path, check_bids_root, ensure_docker_ready, intake_status, limits, preparation_receipt, preview, writable_paths,
@@ -106,7 +106,7 @@ def case_session(case, plan):
 
 def session_work(folder, plan, revision, session):
     runtime = case_path(folder, plan) / 'pair/processing'
-    root = processing_study(folder) / 'work' if plan.get('session_scheme') == 'image_ids' else runtime / 'work'
+    root = work_area(folder) if plan.get('session_scheme') == 'image_ids' else runtime / 'work'
     return {stage: root / stage / revision / ('sub-' + plan['subject']) / ('ses-' + session)
             for stage in continuation.STAGES}
 
@@ -299,11 +299,20 @@ def report_missing_metadata(folder, record, paths):
         try:
             if existing_report.sheetnames != list(sheets) or any(
                     list(existing_report[name].values) != [headers, *rows] for name, rows in sheets.items()):
-                raise ValueError(f'Existing failure report differs from the Step 4B selection: {target}')
+                from hashlib import sha256
+                key = sha256(json.dumps(sheets).encode()).hexdigest()[:16]
+                target = target.with_name(f'failed_scans-{key}.xlsx')
+                if target.is_symlink():
+                    raise ValueError(f'Redirected failure report: {target}')
+                if target.exists():
+                    return
+            else:
+                return
         finally:
             existing_report.close()
-        return
-    new_output(target.parent, [record['bids_root']], allow_empty=True)
+    bids = Path(record['bids_root'])
+    if target.parent.is_relative_to(bids) or bids.is_relative_to(target.parent):
+        raise ValueError('Keep failure reports separate from BIDS.')
     workbook = None
     for title, rows in sheets.items():
         sheet = new_error_sheet(headers, (18, 17, 15, 17, 15, 28, 42), workbook=workbook, title=title)
@@ -382,7 +391,42 @@ def waiting_for_memory(folder):
             for row in map(json.loads, stream))
 
 
-def preprocess(args, folder):
+def participant_inputs(args, public, previous):
+    # Preserve each person's own correction options when resuming without flags.
+    defaults = (args.epi_correction or 'on', args.slice_timing_correction or 'on')
+    options = {}
+    for ptid, folder in previous.items():
+        saved = folder / inputs.MANIFEST
+        if saved.is_file():
+            record = read_json(saved)
+            options[ptid] = (args.epi_correction or record['epi_correction'],
+                             args.slice_timing_correction or record.get('slice_timing_correction', 'on'))
+    for correction, timing in sorted({defaults, *options.values()}):
+        receipt, plans, record, files = preprocessing_inputs(args, public, {}, correction, timing)
+        grouped = {}
+        for plan in plans:
+            grouped.setdefault(plan['ptid'], []).append(plan)
+        if record:
+            for item in record['skipped']:
+                grouped.setdefault(item['ptid'], [])
+        for ptid, selected in sorted(grouped.items()):
+            if options.get(ptid, defaults) != (correction, timing):
+                continue
+            if record is None:
+                yield ptid, (receipt, selected, None, {})
+                continue
+            skipped = [item for item in record['skipped'] if item['ptid'] == ptid]
+            rows = selected + skipped
+            names = {f"I{item['epi_image_id']}.json" for item in rows}
+            subject = 'sub-' + rows[0]['subject']
+            sources = {k: v for k, v in record['inputs'].items()
+                       if k in ('description', 'verification', subject, subject + '_mapping')}
+            scoped = dict(record, plans=selected, skipped=skipped, inputs=sources,
+                          image_records={name: record['image_records'][name] for name in names})
+            yield ptid, (None, selected, scoped, {name: files[name] for name in names})
+
+
+def preprocess(args, folder, selection=None):
     dry_run = getattr(args, 'dry_run', False)
     prior = json.loads((folder / 'cohort.json').read_text()) if (folder / 'cohort.json').is_file() else {}
     config = folder / 'preprocessing.yaml'
@@ -396,7 +440,13 @@ def preprocess(args, folder):
     correction = correction_option(args, previous, recorded, 'epi_correction', 'EPI')
     timing = correction_option(args, previous, recorded, 'slice_timing_correction', 'Slice timing')
     legacy = recorded and 'slice_timing_correction' not in recorded
-    receipt, plans, record, files = preprocessing_inputs(args, folder, prior, correction, None if legacy else timing)
+    if selection is None:
+        receipt, plans, record, files = preprocessing_inputs(args, folder, prior, correction, None if legacy else timing)
+    else:
+        receipt, plans, record, files = selection
+        receipt = receipt or saved
+        if prior and (str(receipt) != prior['receipt'] or sha(receipt) != prior['sha256']):
+            raise ValueError('Input record differs from the existing preprocessing study.')
     events = getattr(args, 'events', None)
     rich = events is not None and events.console is not None
     if rich:
@@ -479,7 +529,7 @@ def preprocess(args, folder):
     if not previous or 'slice_timing_correction' in previous:
         prep['slice_timing_correction'] = timing
     if plans[0].get('session_scheme') == 'image_ids':
-        prep['work_root'] = str(args.study / 'work')
+        prep['work_root'] = str(work_area(folder))
     if config.exists():
         prep['resources'] = fixed.copy()
     for stage, expected in batch['pinned_images'].items():

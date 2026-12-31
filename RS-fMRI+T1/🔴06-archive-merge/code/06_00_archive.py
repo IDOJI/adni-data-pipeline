@@ -10,9 +10,25 @@ if not __package__:
 
 from support.start._console import terminal
 from support.start._events import ExecutionEvents
-from support.start._step_paths import STEP_DEFAULTS, reserve_step
+from support.start._step_paths import STEP_DEFAULTS, reserve_step, step_path
 from support.workflow._archive_files import ROOT
 from support.workflow._study_archive import pack
+
+
+def has_processing_outputs(study):
+    # A Step 0 installation may supply clinical inputs and an empty DICOM scaffold.
+    selection = step_path(study, 'Step01')
+    if selection.exists():
+        if any(p.name not in {'1.clinical-data', '3.downloaded-dcm', '.DS_Store', '.stage.json'}
+               or p.is_symlink() for p in selection.iterdir()):
+            return True
+        dicom = selection / '3.downloaded-dcm'
+        if dicom.exists() and (not dicom.is_dir() or any(dicom.iterdir())):
+            return True
+    for step in ('Step02', 'Step03', 'Step04A', 'Step04B', 'Step05'):
+        if (study / STEP_DEFAULTS[step]).exists() or (study / step).exists():
+            return True
+    return any((p / 'dataset_description.json').is_file() for p in study.iterdir() if p.is_dir())
 
 
 def main():
@@ -80,9 +96,9 @@ def main():
                 if (not study.is_dir() or study.is_relative_to(ROOT) or ROOT.is_relative_to(study)
                         or any(study.is_relative_to(src) for src in inputs)
                         or any((study / marker).exists() for marker in (
-                            'metadata/archive-merge.json', 'metadata/current.json', 'shared-metadata/archive-merge.json',
-                            'shared-metadata/current.json', '03-imaging',
-                            'Step01', STEP_DEFAULTS['Step01']))):
+                            'archive-merge.json', 'metadata/archive-merge.json', 'metadata/current.json', 'shared-metadata/archive-merge.json',
+                            'shared-metadata/current.json', '03-imaging'))
+                        or has_processing_outputs(study)):
                     raise ValueError('Use a separate workspace for merged cohorts, outside each source and the repository.')
                 with reserve_step(study, 'Step06', folder) as target:
                     process(inputs, target / 'cohort', events=events)

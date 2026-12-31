@@ -181,8 +181,15 @@ class XcpdReview:
         # The verified pair archives stay with their acquisition and execution evidence.
         root = Path(self.cfg.get('preprocessing_root', self.root))
         if 'preprocessing_root' in self.cfg:
-            from support.start._step_paths import processing_path, processing_study
-            if root != processing_path(processing_study(self.root), 'Step04B'):
+            from support.start._step_paths import processing_path, processing_study, processing_subject
+
+            study = processing_study(self.root)
+            if self.root.parent.name == '.execution':
+                with processing_subject(self.root.parents[1].name):
+                    expected = processing_path(study, 'Step04B')
+            else:
+                expected = processing_path(study, 'Step04B')
+            if root != expected:
                 raise ValueError('XCP-D input differs from the recorded preprocessing folder.')
         return root
 
@@ -190,7 +197,9 @@ class XcpdReview:
         return sorted(p.parent for p in (self.preprocessing_root / 'results').glob('*/*/pair_metadata.json'))
 
     def stage_dir(self, pair):
-        return Path(pair) / 's10' / self.config_id
+        from support.start._step_paths import postprocessing_pair
+
+        return postprocessing_pair(self.root, Path(pair)) / 's10' / self.config_id
 
     def verify_complete_pair(self, pair):
         pair = Path(pair)

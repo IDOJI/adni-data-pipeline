@@ -6,7 +6,7 @@ import json
 import os
 from pathlib import Path
 
-from support.start._step_paths import study_folders
+from support.start._step_paths import merge_receipt
 from support.pipeline._shared import write
 from support.pipeline._participant_metadata import (MAPPING_IGNORE, VERIFICATION, mapping_path, session_identity,
                                                     validate_participant)
@@ -137,7 +137,7 @@ class Cohort:
         # Verify the same JSON identities in verify mode without extracting scan payloads.
         json_names = [name for name in names if name in (
                           PARTICIPANT_BATCH, SHARED_BATCH, DESCRIPTION, VERIFICATION_RECORD,
-                          'evidence/Step04B/subject.json', 'evidence/Step05/subject.json')
+                          'evidence/Step03/subject.json', 'evidence/Step04B/subject.json', 'evidence/Step05/subject.json')
                       or (data['format'] == SUBJECT_FORMAT and name.startswith('03-imaging/results/')
                           and '/s10/' in name
                           and name.endswith(('/archive_ready.json', '/configuration.json', '/output_manifest.json')))
@@ -244,6 +244,15 @@ class Cohort:
             hashes = {name: entry['sha256'] for name, entry in data['files'].items()}
             validate_archive_participant(data, participant, info, hashes)
             validate_sidecars(participant, self.metadata)
+            if 'evidence/Step03/subject.json' in self.metadata:
+                from support.pipeline._participant_metadata import selection_digest
+
+                evidence = dict(self.metadata['evidence/Step03/subject.json'])
+                require(evidence.pop('record_sha256', None) == selection_digest(evidence)
+                        and evidence['subject'] == subject and evidence['step'] == 'Step03'
+                        and evidence['sessions'] == participant['Sessions']
+                        and evidence['mapping_sha256'] == hashes[mapping_name],
+                        'Invalid Step 3 participant evidence.')
             if 'step4a' in data:
                 validate_inputs(data['step4a'], participant, hashes[mapping_name], self.metadata)
                 self.inputs.append((data['step4a'], tuple(participant['Sessions'])))
@@ -440,10 +449,8 @@ class Cohort:
             self.publish_bids(mappings)
         if self.reprocess:
             return
-        metadata = study_folders(root).metadata
-        metadata.mkdir()
         rows = [{k: row.get(k, '') for k in MAPPING_FIELDS} for data in subjects for row in data['pairs']]
-        write(metadata / 'bids_session_mapping.tsv', rows, MAPPING_FIELDS)
+        write(root / 'bids_session_mapping.tsv', rows, MAPPING_FIELDS)
         master(root, subjects)
         from support.workflow._archive_review import publish
         review = publish(root, self.policies, self.subjects)
@@ -459,7 +466,13 @@ class Cohort:
                 print(message)
         if review == 'pending_review':
             receipt['review_sha256'] = digest(root / '03-imaging/merged-review.json')
-        (metadata / 'archive-merge.json').write_bytes(encoded(receipt))
+        from support.workflow._review_records import write_records
+
+        write_records(root / 'archive-records', 'Step06', 'merge',
+                      {data['subject']: dict(pairs=data['pairs'], status=data['status'],
+                                             review=data['review'], processing=data.get('processing', {}))
+                       for data in subjects})
+        (root / 'archive-merge.json').write_bytes(encoded(receipt))
         if events is not None and events.console is not None:
             if review == 'storage_only':
                 events.emit('warning', 'Storage only · No complete imaging review evidence')
@@ -502,7 +515,7 @@ def process(inputs, output=None, *, reprocess=False, events=None):
         message = '✓ Archive integrity and participant identities verified'
         if output:
             root = output.expanduser().resolve()
-            record = root / 'bids' / VERIFICATION if reprocess else study_folders(root).metadata / 'archive-merge.json'
+            record = root / 'bids' / VERIFICATION if reprocess else merge_receipt(root)
             message = '✓ Reprocessing study prepared' if reprocess else '✓ Merged cohort and records saved'
         events.emit('verified', message, participants=len(cohort.subjects), archives=count,
                     pairs=sum(len(data['pairs']) for data in cohort.subjects.values()),

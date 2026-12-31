@@ -6,9 +6,9 @@ Optionally adjust connectivity for scanner effects using one eligible scan per p
 
 ## 🟩 Input
 
-Use the [Step 8 export](../🔴08-export/README.md#output), [Step 7 imaging and clinical decisions](../🔴07-quality-control/README.md#output), archived XCP-D 4S256 connectivity and coverage, and [`shared-review/scanners.tsv`](docs/07_01_fit_fc_harmonization.md#prepare-private-inputs). Each of at least two scanner groups needs five or more selected participants.
+Use the [Step 8 export](../🔴08-export/README.md#output), [Step 7 imaging and clinical decisions](../🔴07-quality-control/README.md#output), archived XCP-D 4S256 connectivity and coverage, and [`Step01_selection/1.clinical-data/scanners.tsv`](docs/07_01_fit_fc_harmonization.md#prepare-private-inputs). Each of at least two scanner groups needs five or more selected participants.
 
-Keep `shared-review/scanners.tsv` under the analysis workspace used in Steps 7 and 8. For a cohort merged from participant ZIPs, use the joint Step 7 finalization and the original XCP-D results in the merged study. Step 9 verifies each source configuration against the common processing policy before reading connectivity.
+Keep `Step01_selection/1.clinical-data/scanners.tsv` under the analysis workspace used in Steps 7 and 8. For a cohort merged from participant ZIPs, use the joint Step 7 finalization and the original XCP-D results in the merged study. Step 9 verifies each source configuration against the common processing policy before reading connectivity.
 
 <a id="run"></a>
 
@@ -27,8 +27,8 @@ PREVIOUS_STEP="Step08_export"
 harmonize_fc() {
   # Optional inputs shared by audit and fit
   # set -- "$@" --inclusion "$ADNI_WORK_DIR/Step07_quality-control/inclusion"
-  # set -- "$@" --final-qc "$ADNI_WORK_DIR/shared-review/final_qc_master.tsv"
-  # set -- "$@" --scanners "$ADNI_WORK_DIR/shared-review/scanners.tsv"
+  # set -- "$@" --final-qc "$ADNI_WORK_DIR/Step01_selection/1.clinical-data/final_qc_master.tsv"
+  # set -- "$@" --scanners "$ADNI_WORK_DIR/Step01_selection/1.clinical-data/scanners.tsv"
 
   "$REPO/RS-fMRI+T1/.venv/bin/python" \
     "$REPO/RS-fMRI+T1/🔴09-harmonization/code/07_00_harmonize.py" \
@@ -63,7 +63,7 @@ harmonize_fc audit
 
 - `--inclusion` — Select the Step 7 folder containing `inclusion_audit.tsv` and `artifact.json`.
 - `--final-qc` — Select a finalized `final_qc_master.tsv` with its adjacent `summary.json`.
-- `--scanners` — Specify the reviewed scanner map, normally `shared-review/scanners.tsv`.
+- `--scanners` — Specify the reviewed scanner map, normally `Step01_selection/1.clinical-data/scanners.tsv`.
 - `--output` — Choose a new result directory for the current command.
 - `--help` — Show command usage and exit.
 
@@ -77,9 +77,11 @@ harmonize_fc audit
 $ADNI_WORK_DIR/
 └── Step09_harmonization/
     ├── audit/
+    │   ├── <PTID>/subject.json            # Participant audit evidence
     │   ├── decisions.tsv
     │   └── batch_design.tsv
     └── fit/
+        ├── <PTID>/subject.json            # Participant fit evidence
         ├── decisions.tsv
         ├── batch_design.tsv
         ├── fc.npz

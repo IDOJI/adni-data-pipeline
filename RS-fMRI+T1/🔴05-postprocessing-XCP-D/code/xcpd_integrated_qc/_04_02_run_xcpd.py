@@ -735,18 +735,18 @@ class Pipeline(XcpdReview):
         sd = self.stage_dir(pair)
         report_spec = importlib.util.spec_from_file_location('individual_qc_report', Path(__file__).with_name('_04_05_qc_report.py'))
         reports = importlib.util.module_from_spec(report_spec); report_spec.loader.exec_module(reports)
-        report_paths = reports.write(Path(pair), clean(merged), self.cfg, self.config_id)
+        report_paths = reports.write(Path(pair), clean(merged), self.cfg, self.config_id, output=sd.parents[1])
         receipt = {'status': 'postprocessing_complete_final_QC_pending', 'config_id': self.config_id,
                    'completed_at': now(), 'subject': load(Path(pair) / 'pair_metadata.json')['subject'],
                    'runs': [{k: r.get(k) for k in list(KEYS) + ['pre_xcpd_qc_status', 'xcpd_status', 'xcpd_attempt', 'functional_outputs_valid']} for r in merged]}
-        receipt['evidence'] = {str(path.relative_to(pair)): sha(path) for path in report_paths}
+        receipt['evidence'] = {str(path.relative_to(sd.parents[1])): sha(path) for path in report_paths}
         for r in merged:
             if r.get('xcpd_status') in ('success', 'skipped_insufficient_time'):
                 names = ('execution.json', 'output_validation.json', 'output_manifest.json') if r['xcpd_status']=='success' else ('execution.json','output_validation.json','duration_gate.json')
                 for name in names:
                     path = Path(r['xcpd_attempt']) / name
-                    receipt['evidence'][str(path.relative_to(pair))] = sha(path)
-        receipt['evidence'][str((sd / 'pre_qc.json').relative_to(pair))] = sha(sd / 'pre_qc.json')
+                    receipt['evidence'][str(path.relative_to(sd.parents[1]))] = sha(path)
+        receipt['evidence'][str((sd / 'pre_qc.json').relative_to(sd.parents[1]))] = sha(sd / 'pre_qc.json')
         p = sd / 'archive_ready.json'
         if not p.exists():
             save(p, receipt)

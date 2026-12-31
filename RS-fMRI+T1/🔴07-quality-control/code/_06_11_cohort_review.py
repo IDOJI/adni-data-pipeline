@@ -18,7 +18,8 @@ from support.pipeline import _xcpd_review as xcpd
 from support.pipeline._scan_contract import image_id, scan_date
 from support.pipeline._session_mapping import mapped_scan, session_index
 from support.pipeline._shared import read, sha, unchanged, verify_bundle
-from support.start._step_paths import imaging_path, merged_study, processing_path, step_path, study_folders
+from support.start._step_paths import merge_receipt, imaging_path, merged_study, processing_path, processing_subjects, step_path, study_folders
+from support.workflow._review_records import review_records
 from support.start._imaging import qc_pairs, phase_checks
 from support.start._study import LAB, existing, finalized_master, fixed_text, settings
 
@@ -76,7 +77,7 @@ def clinical_qc(args, folder):
     tables = (args.tables or defaults.tables).expanduser().resolve()
     absence = args.st_absence or defaults.review / 'confirmed-st-absence.csv'
     inputs = merged_study(args.study)
-    merged = (study_folders(inputs).metadata / 'archive-merge.json').is_file()
+    merged = (merge_receipt(inputs)).is_file()
     age_file, merged_source, mapping = None, None, None
     if merged:
         from support.workflow._archive_review import merged_mapping
@@ -84,7 +85,7 @@ def clinical_qc(args, folder):
         use_tables = not args.tables and not any((tables / name).exists() for name in ('DXSUM.csv', 'PTDEMOG.csv'))
         use_absence = not args.st_absence and not absence.exists()
         if use_tables or use_absence:
-            receipt = json.loads((study_folders(inputs).metadata / 'archive-merge.json').read_text())
+            receipt = json.loads((merge_receipt(inputs)).read_text())
             if any(name.startswith('archived-clinical/') for name in receipt['files']):
                 from support.workflow._archive_clinical import verified_clinical
                 archived = verified_clinical(inputs, receipt)
@@ -135,6 +136,8 @@ def clinical_qc(args, folder):
             compute(out)
             record = verify_bundle(out, kind)
     audit = folder / 'inclusion/inclusion_audit.tsv'
+    review_records(folder, 'clinical', read(audit, ('sub',)), clinical_version='clinical_validation_v2',
+                   inclusion_version=record['kind'])
     if events.console is None:
         print(f'Eligibility by image: {audit}')
         return
@@ -151,9 +154,12 @@ def clinical_qc(args, folder):
 
 def review_inputs(folder, xcpd):
     study = folder.parent
-    if (study_folders(merged_study(study)).metadata / 'archive-merge.json').is_file():
+    if (merge_receipt(merged_study(study))).is_file():
         from support.workflow._archive_review import open_review
         return open_review(imaging_path(study), xcpd, review_dir=folder)
+    if processing_subjects(study, 'Step05'):
+        from support.workflow._archive_review import subject_review
+        return subject_review(study, review_dir=folder)
     from support.start._subject_outputs import verified_subjects
 
     post = processing_path(study, 'Step05')
@@ -246,6 +252,10 @@ def cohort_iqms(args, folder):
             print(exc.stderr, file=sys.stderr, end='')
         raise
     flags = existing(target / 'all_IQMs_with_QC_flags_clean.tsv')
+    rows = read(flags, ('sub', 'ses', 'qc_status_any'))
+    if len(rows) != len(identities) or {(row['sub'], row['ses']) for row in rows} != set(identities.values()):
+        raise ValueError('MRIQC flag identities differ from the verified cohort.')
+    review_records(folder, 'iqms', rows)
     if events.console is None:
         print(f'Review the cohort flags in {flags}')
         return
@@ -256,9 +266,6 @@ def cohort_iqms(args, folder):
             events.emit('warning', line, count=int(match.group(1)))
         elif line.startswith('Warning'):
             events.emit('warning', line)
-    rows = read(flags, ('sub', 'ses', 'qc_status_any'))
-    if len(rows) != len(identities) or {(row['sub'], row['ses']) for row in rows} != set(identities.values()):
-        raise ValueError('MRIQC flag identities differ from the verified cohort.')
     counts = Counter(row['qc_status_any'] for row in rows)
     if counts['missing']:
         events.emit('warning', f"{counts['missing']:,} sessions lack complete MRIQC flags", count=counts['missing'])
@@ -331,6 +338,7 @@ def review_cohort(app, flags, pointer, *, preview, allow_pending, checks, errors
             if preview or (pending and not allow_pending):
                 print(f'Record any required visual and phase decisions in {visual}.')
         if preview:
+            review_records(pointer.parent, 'preview', rows, config_id=app.config_id)
             if rich:
                 events.emit('verified', '✓ Provisional decisions saved',
                             records=[('Preview', str(report)), ('Edit review', str(visual))], **summary)
@@ -349,6 +357,8 @@ def review_cohort(app, flags, pointer, *, preview, allow_pending, checks, errors
             raise ValueError('Review inputs changed before finalization. Repeat preview.')
         result.rename(destination)
         master = destination / 'final_qc_master.tsv'
+        review_records(pointer.parent, 'finalize', read(master), config_id=app.config_id,
+                       allow_pending=allow_pending)
         settings(pointer, dict(final_qc=str(master), sha256=sha(master), pending_reviews=pending,
                                allow_pending=allow_pending, mriqc_flags_sha256=flags_hash, review_sha256=review_hash))
         if rich:

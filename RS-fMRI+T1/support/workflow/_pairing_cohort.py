@@ -9,7 +9,7 @@ import random
 import re
 
 from support.pipeline._shared import read, sha, snapshot, write
-from support.start._step_paths import derivative_root, processing_path, step_path, study_folders
+from support.start._step_paths import derivative_root, processing_path, processing_subjects, selected_data, step_path, study_folders
 selection = import_module('🔴01-selection.code.image_selection._01_04_select_images')
 from support.pipeline import _scan_contract as _selection_identity
 VERSION = _selection_identity.VERSION
@@ -26,7 +26,7 @@ SEED = 1123
 
 
 def selection_path(study):
-    return step_path(study, 'Step01') / 'images/07.run-manifest.json'
+    return selected_data(study) / '07.run-manifest.json'
 
 
 def inventory(study, inputs=None):
@@ -198,6 +198,9 @@ def previous_cases(studies, inputs):
     for study in studies:
         if not study.is_dir():
             raise ValueError('Missing prior study directory.')
+        scoped = processing_subjects(study, 'Step04B')
+        seen.update(scoped)
+        seen.update(processing_subjects(study, 'Step05'))
         folder = processing_path(study, 'Step04B')
         cohort = folder / 'cohort.json'
         if cohort.exists():
@@ -286,15 +289,15 @@ def prepare_arm(proof, plan, arm, root):
     # Only included source rows are copied. Do not relax the original exclusion ledger.
     qc = Path(proof['inputs']['source_qc_receipt']['path']).parent
     folder = step_path(root, 'Step01')
-    cfg = dict(collections=collections, source_qc=str(qc), output_dir=str(folder / 'images'))
+    cfg = dict(collections=collections, source_qc=str(qc), output_dir=str(selected_data(root)))
     if config.get('confirmed_exclusions'):
         excluded = read(proof['inputs']['confirmed_exclusions']['path'])
         if any(image_id(r['IMAGE_ID']) in ids for r in excluded):
             raise ValueError('Pilot selection conflicts with an exclusion.')
     file = folder / 'selection.json'
-    file.parent.mkdir()
+    file.parent.mkdir(exist_ok=True)
     file.write_text(json.dumps(cfg, indent=2) + '\n')
-    selection.run(file, metadata_dir=study_folders(root).metadata)
+    selection.run(file, metadata_dir=selected_data(root))
     receipt = selection_path(root)
     generated = proof_files(receipt)
     actual = {(r['subject_id'], image_id(r['epi_image_id']), image_id(r['t1_image_id']),

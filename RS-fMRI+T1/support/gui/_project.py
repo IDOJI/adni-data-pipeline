@@ -25,8 +25,8 @@ def study_path(value):
     root = locate_study(SimpleNamespace(study=value, action='convert', nifti_dir=None))
     if root != folder.resolve():
         raise ValueError(f'Use the study folder here: {root}')
-    if (root / 'metadata').is_symlink() or (root / 'metadata/runs').is_symlink():
-        raise ValueError('Choose a study with local metadata and run folders.')
+    if (root / 'Step03_BIDS_❌fail').is_symlink() or (root / 'Step03_BIDS_❌fail/runs').is_symlink():
+        raise ValueError('Choose a study with local Step 3 run folders.')
     return root
 
 

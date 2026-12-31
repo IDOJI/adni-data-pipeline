@@ -4,13 +4,13 @@ Match each scan to the nearest diagnosis within 28 days. Check `clinical_validat
 
 ## Run a standalone check
 
-From `RS-fMRI+T1/`, use the [manual paths](../../🔴00-installation/docs/00_02_manual_setup.md#paths-for-a-manual-run) and files from the same [cohort finalization](06_00_review_cohort.md). The example assumes the two reviewed tables are in `$DATA/shared-review/`. Use the original clinical tables for your data freeze.
+From `RS-fMRI+T1/`, use the [manual paths](../../🔴00-installation/docs/00_02_manual_setup.md#paths-for-a-manual-run) and files from the same [cohort finalization](06_00_review_cohort.md). The example assumes the two reviewed tables are in `$DATA/Step01_selection/1.clinical-data/`. Use the original clinical tables for your data freeze.
 
 ```sh
 python 🔴07-quality-control/code/_06_06_validate_clinical.py \
-  --included "$DATA/shared-review/final_included_runs.tsv" --scan-links "$DATA/shared-review/clinical_scan_links.tsv" \
-  --dxsum "$DATA/shared-clindata/DXSUM.csv" \
-  --ptdemog "$DATA/shared-clindata/PTDEMOG.csv" \
+  --included "$DATA/Step01_selection/1.clinical-data/final_included_runs.tsv" --scan-links "$DATA/Step01_selection/1.clinical-data/clinical_scan_links.tsv" \
+  --dxsum "$DATA/Step01_selection/1.clinical-data/DXSUM.csv" \
+  --ptdemog "$DATA/Step01_selection/1.clinical-data/PTDEMOG.csv" \
   --max-dx-days 28 --dx-direction nearest --output-dir "$RESULTS/qc/clinical"
 ```
 

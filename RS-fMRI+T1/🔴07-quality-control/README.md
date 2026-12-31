@@ -7,7 +7,7 @@ Review imaging quality across the pooled cohort and assess clinical eligibility 
 ## 🟩 Input
 
 - Imaging — use the cohort created in [Step 6](../🔴06-archive-merge/README.md) from one or more participant ZIPs. Check that `archive-merge.json` reports `imaging_review=pending_review`. You can also review a single study directly after Step 5. Both routes need MRIQC measures, XCP-D results, the pair mapping, [phase-encoding evidence](docs/06_00_review_cohort.md#phase-encoding-review) and [R packages](../🔴00-installation/docs/step7_r_packages.md).
-- Clinical review — use scan ages and source QC evidence from the merged cohort or the original study. Supply `DXSUM.csv` and `PTDEMOG.csv` in `shared-clindata/` and prepare [`shared-review/confirmed-st-absence.csv`](docs/06_00_review_cohort.md#slice-timing-evidence) under `$ADNI_WORK_DIR`. If every participant ZIP includes these records through Step 6 `pack --include-clinical`, Step 7 can use the merged copies automatically.
+- Clinical review — use scan ages and source QC evidence from the merged cohort or the original study. Supply `DXSUM.csv` and `PTDEMOG.csv` in `Step01_selection/1.clinical-data/` and prepare [`Step01_selection/1.clinical-data/confirmed-st-absence.csv`](docs/06_00_review_cohort.md#slice-timing-evidence) under `$ADNI_WORK_DIR`. If every participant ZIP includes these records through Step 6 `pack --include-clinical`, Step 7 can use the merged copies automatically.
 
 <a id="run"></a>
 
@@ -34,16 +34,16 @@ review_cohort() (
   case "$1" in
     preview|finalize)
       # External MRIQC flags
-      # set -- "$@" --mriqc-flags "$ADNI_WORK_DIR/shared-review/mriqc-flags.tsv"
+      # set -- "$@" --mriqc-flags "$ADNI_WORK_DIR/Step01_selection/1.clinical-data/mriqc-flags.tsv"
       ;;
     clinical)
       # Clinical inputs
-      # set -- "$@" --final-qc "$ADNI_WORK_DIR/shared-review/final_qc_master.tsv"
-      # set -- "$@" --tables "$ADNI_WORK_DIR/shared-clindata"
-      # set -- "$@" --st-absence "$ADNI_WORK_DIR/shared-review/confirmed-st-absence.csv"
-      # set -- "$@" --source-qc "$ADNI_WORK_DIR/shared-review/source-qc"
-      # set -- "$@" --scan-links "$ADNI_WORK_DIR/shared-review/clinical_scan_links.tsv"
-      # set -- "$@" --conversion-failures "$ADNI_WORK_DIR/shared-review/conversion-failures.csv"
+      # set -- "$@" --final-qc "$ADNI_WORK_DIR/Step01_selection/1.clinical-data/final_qc_master.tsv"
+      # set -- "$@" --tables "$ADNI_WORK_DIR/Step01_selection/1.clinical-data"
+      # set -- "$@" --st-absence "$ADNI_WORK_DIR/Step01_selection/1.clinical-data/confirmed-st-absence.csv"
+      # set -- "$@" --source-qc "$ADNI_WORK_DIR/Step01_selection/1.clinical-data/source-qc"
+      # set -- "$@" --scan-links "$ADNI_WORK_DIR/Step01_selection/1.clinical-data/clinical_scan_links.tsv"
+      # set -- "$@" --conversion-failures "$ADNI_WORK_DIR/Step01_selection/1.clinical-data/conversion-failures.csv"
       ;;
   esac
 
@@ -84,6 +84,7 @@ $ADNI_WORK_DIR/
     │   ├── visual_review.tsv
     │   ├── review-preview.tsv
     │   └── finalizations/<id>/final_qc_master.tsv
+    ├── <PTID>/subject.json               # Participant review evidence
     ├── finalization.json
     ├── clinical/
     └── inclusion/inclusion_audit.tsv

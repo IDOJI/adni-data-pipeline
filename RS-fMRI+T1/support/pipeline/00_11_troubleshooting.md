@@ -5,7 +5,7 @@ Use the current [stage READMEs](../../README.md#steps-and-commands) for commands
 ## Setup and inputs
 
 - **A command uses the wrong Python environment.** From `RS-fMRI+T1/`, activate `.venv` with `. .venv/bin/activate`. Recheck setup with `python support/workflow/00_03_inspect_pipeline.py doctor`.
-- **A stage cannot find files.** Pass the same absolute study folder to each stage command. Step 1 reads `01-collections/` and `shared-clindata/`; Step 2 reads extracted series under `02-sourcedata/`. Review the [study-folder guide](../../🔴00-installation/README.md#run) for exact locations.
+- **A stage cannot find files.** Pass the same absolute study folder to each stage command. Step 1 reads scan lists and tables under `Step01_selection/1.clinical-data/`. Step 2 reads extracted series under `Step01_selection/3.downloaded-dcm/`. Review the [study-folder guide](../../🔴00-installation/README.md#run) for exact locations.
 - **Step 2 cannot find dcm2niix.** Follow the [dcm2niix installation guide](../../🔴00-installation/docs/step2_dcm2niix.md), then check `command -v dcm2niix`.
 
 ## Steps 1–3 · Selection, conversion and BIDS
@@ -13,12 +13,12 @@ Use the current [stage READMEs](../../README.md#steps-and-commands) for commands
 - **A selected Image ID is missing or held.** Check the Step 1 download candidates and extracted series folder. Read the `status` and `reason` columns in `conversion-audit.tsv` at the top of the Step 2 folder. Correct the input and use a fresh destination for a new conversion. See the [Step 2 guide](../../🔴02-dicom-to-nifti/docs/02_00_convert_dicom.md).
 ## Step 4A · Input preparation
 
-- **A BIDS pair is on hold.** Review the [Step 4A decision](../../🔴04-preprocessing-fMRIPrep/a-preparation/docs/02_08_verify_image_pairs.md#read-the-decision) and `shared-metadata/pipeline_errors.xlsx`. Check the [phase-encoding evidence](../../🔴04-preprocessing-fMRIPrep/a-preparation/docs/03_00_prepare.md#restore-a-missing-phase-encoding-direction) for the BOLD Image ID.
+- **A BIDS pair is on hold.** Review the [Step 4A decision](../../🔴04-preprocessing-fMRIPrep/a-preparation/docs/02_08_verify_image_pairs.md#read-the-decision) and `Step04A_preparation_❌fail/pipeline_errors.xlsx`. Check the [phase-encoding evidence](../../🔴04-preprocessing-fMRIPrep/a-preparation/docs/03_00_prepare.md#restore-a-missing-phase-encoding-direction) for the BOLD Image ID.
 - **Philips slice timing is missing.** Check the [NFQ match and slice axis](../../🔴04-preprocessing-fMRIPrep/a-preparation/docs/02_05_restore_philips_slice_timing.md) in Step 4A before preprocessing.
 
 ## Steps 4B–5 · Preprocessing and denoising
 
-- **A participant folder is missing or changed.** Preserve the study and `shared-metadata/imaging/`. Check the original stage and restore missing outputs from a trusted source before continuing. Use Step 6 for a portable backup.
+- **A participant folder is missing or changed.** Preserve the participant folders and stage-local execution records. Check the original stage and restore missing outputs from a trusted source before continuing. Use Step 6 for a portable backup.
 - **Docker cannot start or an image is missing.** Check `docker info`, the Step 0 pinned image setup and available disk/memory. The image loader verifies the expected digest and `linux/amd64` architecture.
 - **MRIQC cohort flags fail due to R packages.** Step 7 cohort flags require R with tidyverse, ggrain, shadowtext, patchwork and `rrobot` exposing `SHASH_out(..., iso_seed=...)`. See [fixed-seed settings](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_01_fixed_seed_settings.md).
 - **A session fails in fMRIPrep or XCP-D.** Inspect its execution receipt, crash report and container log. Check the FreeSurfer license, available resources and BIDS inputs before creating a fresh attempt. If TemplateFlow reports missing files, check network access for fMRIPrep or the writable cache path for XCP-D. Do not reuse a working directory after changing scientific settings.

@@ -1,5 +1,6 @@
 """Convert selected DICOM series and preserve dcm2niix sidecars byte for byte."""
 from collections import Counter, defaultdict
+from contextlib import nullcontext
 import hashlib
 import json
 import os
@@ -14,9 +15,11 @@ import pydicom
 from support.start._step_paths import study_folders
 from support.pipeline._scan_contract import (
     AUDIT_FIELDS, PARTICIPANT, STEP2_AUDIT, HeldSeries, image_id, original_stem, pair_mapping,
-    read_step2_audit, scan_date, selected_rows, validate_image, write_step2_audit,
+    check_failure_folder, publish_failure_report, read_step2_audit, scan_date, selected_rows,
+    validate_image, write_step2_audit,
 )
 from support.pipeline._shared import new_output, proof_files, sha
+from support.pipeline._participant_metadata import selection_from_stage, write_subject
 from support.start._error_log import append_errors, failure_folder, new_error_sheet
 from support.start._events import ExecutionEvents
 from support.start._study import selection_receipt
@@ -223,12 +226,21 @@ def convert(receipt, dicom, destination, *, events=None):
             events.emit('convert', 'Converting DICOM series', completed=len(audits), total=len(rows),
                         converted=converted)
         write_step2_audit(dataset, audits)
+        for ptid in {row['PTID'] for row in audits if row['status'] == 'converted'}:
+            records = [r for r in audits if r['PTID'] == ptid]
+            files = {}
+            for record in records:
+                if record['status'] == 'converted':
+                    image = Path(record['original_nifti']).relative_to(ptid)
+                    files[str(image)] = record['NIFTI_SHA256']
+                    files[str(image.with_suffix('').with_suffix('.json'))] = record['CONVERTED_JSON_SHA256']
+            write_subject(dataset / ptid, 'Step02', ptid, scans=records, files_sha256=files,
+                          selection=selection_from_stage(receipt, ptid, selection_hash),
+                          selection_sha256=selection_hash)
         report = Path(tmp) / 'report'
         if converted < len(rows):
             target = failure_folder(destination)
-            if target.is_symlink():
-                raise ValueError(f'Redirected failure report folder: {target}')
-            new_output(target, [dicom, receipt.parent])
+            check_failure_folder(target, [dicom, receipt.parent])
             report.mkdir(mode=0o700)
             sheet = new_error_sheet(('Subject ID', 'EPI Image ID', 'T1 Image ID', 'Error Message'),
                                     (20, 18, 18, 85))
@@ -238,14 +250,9 @@ def convert(receipt, dicom, destination, *, events=None):
         if sha(receipt) != selection_hash or destination.exists():
             raise ValueError('Selection changed or output already exists. Use a fresh conversion directory.')
         events.emit('publish', 'Publish NIfTI images and JSON sidecars')
-        if converted < len(rows):
-            report.rename(target)
-        try:
+        publication = publish_failure_report(report, target) if converted < len(rows) else nullcontext()
+        with publication:
             dataset.rename(destination)
-        except BaseException:
-            if converted < len(rows) and dataset.exists():
-                target.rename(report)
-            raise
     return converted, len(rows)
 
 

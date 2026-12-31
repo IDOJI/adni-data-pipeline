@@ -9,14 +9,11 @@ Set `REPO` to the repository path. Keep study data outside the repository. This 
 ```text
 adni-work/
 ├── processing/                            # ADNI_WORK_DIR for Steps 0–5
-│   ├── 01-collections/
-│   ├── 02-sourcedata/
-│   ├── shared-clindata/
-│   ├── shared-review/
-│   ├── shared-metadata/
-│   ├── work/
 │   ├── Step00_installation/
 │   ├── Step01_selection/
+│   │   ├── 1.clinical-data/
+│   │   ├── 2.selected-data/
+│   │   └── 3.downloaded-dcm/
 │   ├── Step02_dicom-to-nifti/
 │   ├── Step03_BIDS/
 │   ├── Step04A_preparation/               # Optional
@@ -25,9 +22,6 @@ adni-work/
 │   └── Step05_postprocessing-XCP-D/
 │       └── <PTID>/
 └── analysis/                              # ADNI_WORK_DIR for Steps 6–9
-    ├── shared-clindata/                   # If clinical tables are needed
-    ├── shared-review/
-    ├── shared-metadata/
     ├── Step06_archive-merge/
     │   ├── archives/
     │   │   └── <PTID>.zip

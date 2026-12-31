@@ -4,11 +4,15 @@
 
 Each **Run** block sets `ADNI_WORK_DIR` to the private study and `STEP_NAME` to a folder directly inside it. Set `REPO` and `ADNI_WORK_DIR` to their full paths. Choose a name before the first run. Keep it when resuming and leave the saved folders in place.
 
-The CLI uses the Run examples’ folder names for a new study. For an existing study, omit `--step-dir` to use the folders recorded in `shared-metadata/step-folders.json`. Keep the original names when setting `STEP_NAME` explicitly. [Compare new and earlier study paths](../../🔴00-installation/docs/00_01_environment.md#existing-study).
+The CLI uses the Run examples’ folder names for a new study. Keep the original names when setting `STEP_NAME` explicitly. [Compare new and earlier study paths](../../🔴00-installation/docs/00_01_environment.md#existing-study).
 
 Pass the [Step 2](../../🔴02-dicom-to-nifti/README.md#run) output folder to [Step 3](../../🔴03-bids/README.md#run) using `PREVIOUS_STEP`. The CLI and [Step 3 interface](../gui/README.md) also recognize earlier `Step02` and `Step03` folders. If more than one input exists, specify the exact folder. Each Step 3 participant folder contains its own mapping.
 
 [Step 0](../../🔴00-installation/README.md) keeps the Python environment in the checkout and saves a report for each checked revision under `Step00_installation/`. The examples below use the default folder names.
+
+Each stage owns its execution records. A local `.stage.json` identifies a named output directory. Steps 4B and 5 identify their output inside each participant’s hidden `.execution/` directory. Copy hidden files when backing up a working folder. To restart a stage, first back up its output, remove it, then rerun with the previous inputs. Removing one PTID folder in Step 4B or 5 resets just that participant. Failure reports are historical and never select a run.
+
+Keep raw inputs and downloaded scans in Step 1. To repeat selection, remove only `2.selected-data/`. Keep source ZIPs outside any Step 6 folder you intend to reset. Cohort stages also require their analysis settings and any external review or clinical inputs. Regenerate dependent results if their inputs change.
 
 The trees follow the synthetic participant `999_S_9999`. EPI I901234 was acquired on 2020-01-01 and T1 I902345 on 2020-01-04. Their mapping row has `interval_days=3`.
 
@@ -19,23 +23,18 @@ The trees follow the synthetic participant `999_S_9999`. EPI I901234 was acquire
 Step 1 matches the EPI and T1 collection entries to ADNI acquisition and quality records. It writes one approved row per EPI with a unique, QC-qualified anatomical reference. Unresolved candidates stay in the review table. The IDA download list contains each approved Image ID once.
 
 ```text
-$ADNI_WORK_DIR/
-├── 01-collections/                         # IDA collection exports
+$ADNI_WORK_DIR/Step01_selection/
+├── 1.clinical-data/
 │   ├── EPI.csv
-│   └── T1.csv
-├── shared-clindata/
-│   ├── MRIQC.csv                        # ADNI acquisition records
-│   └── …                                # Applicable Mayo, NFQ and other QC tables
-├── shared-metadata/
-│   ├── step-folders.json
-│   ├── selected_subject_list.csv
-│   └── bids_session_mapping.tsv
-└── Step01_selection/
-    ├── source-qc/image_qc.tsv
-    └── images/
-        ├── 05.pairing-review.csv
-        ├── 07.run-manifest.json         # Selection receipt for Step 2
-        └── 09.download-candidates.txt
+│   ├── T1.csv
+│   ├── MRIQC.csv
+│   └── NFQ.csv
+├── 2.selected-data/
+│   ├── 07.run-manifest.json
+│   ├── bids_session_mapping.tsv
+│   ├── source-qc/
+│   └── 999_S_9999/subject.json
+└── 3.downloaded-dcm/
 ```
 
 <a id="stage-02"></a>
@@ -44,10 +43,10 @@ $ADNI_WORK_DIR/
 
 ### 🟨 Download and extract DICOM series
 
-Use `09.download-candidates.txt` in ADNI IDA to download the selected images. Extract the downloads under `02-sourcedata/`. You can keep each batch in its own folder. The Step 2 command searches recursively for each selected Image ID and checks its participant and acquisition date against Step 1.
+Use `09.download-candidates.txt` in ADNI IDA to download the selected images. Extract the downloads under `Step01_selection/3.downloaded-dcm/`. You can keep each batch in its own folder. The Step 2 command searches recursively for each selected Image ID and checks its participant and acquisition date against Step 1.
 
 ```text
-$ADNI_WORK_DIR/02-sourcedata/
+$ADNI_WORK_DIR/Step01_selection/3.downloaded-dcm/
 ├── batch-a/ADNI/999_S_9999/Resting_State/2020-01-01/I901234/
 │   ├── <instance-1>.dcm
 │   └── …
@@ -67,6 +66,7 @@ Steps 2, 3 and 4B create `<STEP_NAME>_❌fail/failed_scans.xlsx` beside their ou
 ```text
 $ADNI_WORK_DIR/Step02_dicom-to-nifti/
 ├── 999_S_9999/
+│   ├── subject.json
 │   ├── EPI/
 │   │   ├── 999_S_9999_EPI_2020-01-01_I901234.nii.gz
 │   │   └── 999_S_9999_EPI_2020-01-01_I901234.json
@@ -88,6 +88,7 @@ $ADNI_WORK_DIR/
 └── Step03_BIDS/
     ├── .bidsignore
     ├── dataset_description.json
+    ├── sub-999S9999/subject.json
     ├── sub-999S9999/sub-999S9999_mapping.json
     └── sub-999S9999/ses-EPII901234T1I902345/
         ├── func/
@@ -104,7 +105,7 @@ $ADNI_WORK_DIR/
 
 Step 4A checks the selected participant and each scan’s date, Image ID and series UID against the BIDS files, conversion hashes and image headers. It reads QC evidence from the Step 1 selection receipt to recover missing BOLD phase encoding and Philips slice timing when the evidence is unambiguous, saving repaired JSON copies under the binding folder with their original BIDS paths. The execution manifest gives the readiness decision and any reason for holding the pair. The example below shows a paired Step 3 conversion. Binding a standalone BIDS import also requires the reviewed selection and independent conversion evidence. [Pair verification guide](../../🔴04-preprocessing-fMRIPrep/a-preparation/docs/02_08_verify_image_pairs.md)
 
-Step 4A writes its receipt to `Step04A_preparation/binding/07.binding-receipt.json`. Legacy studies may retain `02-bids/binding/`.
+Step 4A saves the participant’s plans, decisions and repair hashes in `Step04A_preparation/<PTID>/subject.json`. It writes its receipt to `Step04A_preparation/binding/07.binding-receipt.json`. Legacy studies may retain `02-bids/binding/`.
 
 ```text
 $ADNI_WORK_DIR/Step04A_preparation/binding/
@@ -125,15 +126,14 @@ $ADNI_WORK_DIR/Step04A_preparation/binding/
 
 Step 4B uses matching Step 4A plans when available. Each plan points to the Step 3 images and the appropriate JSON files. Without Step 4A, Step 4B reads the Step 3 participant mappings and sidecars directly. The [preprocessing guide](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_00_preprocess.md#epi-correction) explains both correction settings. [`Step04B_preprocessing-fMRIPrep_❌fail/failed_scans.xlsx`](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_00_preprocess.md#missing-metadata-report) separates pairs skipped for missing slice timing from sessions that continue without EPI correction. Only enabled corrections can produce entries.
 
-New runs publish only PTID folders in each output directory. Step 4B records direct Step 3 decisions in each participant’s `images/` folder. Completed visits include the native MRIQC and fMRIPrep files. The study keeps its resume records, logs, resources and consolidated derivatives in `shared-metadata/imaging/`. Preserve this state until the ZIPs have been verified. Earlier studies resume in their existing layout.
+New runs publish only PTID folders in each output directory. Step 4B records direct Step 3 decisions in each participant’s `images/` folder. Completed visits include the native MRIQC and fMRIPrep files. Each participant folder keeps its own execution records, logs and derivatives. Preserve it until the ZIP has been verified. Earlier studies resume in their existing layout.
 
 ```text
 $ADNI_WORK_DIR/
-├── shared-metadata/imaging/Step04B/
-├── work/fmriprep/
 └── Step04B_preprocessing-fMRIPrep/
     └── 999_S_9999/
         ├── subject.json
+        ├── .execution/Step04B/           # Verified inputs, logs, work and derivatives
         ├── images/I901234.json          # Direct Step 3 input
         └── sessions/EPII901234T1I902345/
             ├── pair_metadata.json
@@ -149,11 +149,10 @@ Step 5 verifies the Step 4B publication and selects the BOLD sessions in the han
 
 ```text
 $ADNI_WORK_DIR/
-├── shared-metadata/imaging/Step05/
-├── work/xcp_d/
 └── Step05_postprocessing-XCP-D/
     └── 999_S_9999/
         ├── subject.json
+        ├── .execution/Step05/            # XCP-D attempts, work and QC evidence
         └── sessions/EPII901234T1I902345/
             ├── archive_ready.json
             ├── pre_qc.json
@@ -166,7 +165,7 @@ $ADNI_WORK_DIR/
 
 [Pack and verify](../../🔴06-archive-merge/README.md) each completed study. Each ZIP can travel on its own. In a separate analysis workspace, merge the selected files before pooled review. If the same participant has additional visits, keep their ZIPs in separate folders and pass both paths. A single study can go directly to Step 7.
 
-For a registered merge, use the analysis workspace as `ADNI_WORK_DIR` for Steps 6–9. Step 7 reads `cohort/` from the recorded Step 6 folder. Keep `shared-review/` and `shared-clindata/` in the workspace if you supply clinical records there. [Clinical records in the ZIPs](../../🔴06-archive-merge/docs/06_00_archive.md#clinical-records) are optional.
+For a registered merge, use the analysis workspace as `ADNI_WORK_DIR` for Steps 6–9. Step 7 reads `cohort/` from the recorded Step 6 folder. Supply clinical and review records in the analysis workspace when they are not included in every ZIP. [Clinical records in the ZIPs](../../🔴06-archive-merge/docs/06_00_archive.md#clinical-records) are optional.
 
 ```text
 $ADNI_WORK_DIR/
@@ -177,7 +176,8 @@ $ADNI_WORK_DIR/
     └── cohort/
         ├── bids/sub-<id>/sub-<id>_mapping.json
         ├── processing_master.xlsx
-        ├── shared-metadata/archive-merge.json
+        ├── archive-merge.json
+        ├── archive-records/999_S_9999/subject.json
         ├── archive-records/999_S_9999/source-0001/
         ├── archived-clinical/            # When provided by every ZIP
         ├── 03-imaging/images/I901234.json
@@ -192,6 +192,7 @@ Run [Step 7](../../🔴07-quality-control/README.md) in order. Check the cohort 
 
 ```text
 $ADNI_WORK_DIR/Step07_quality-control/
+├── 999_S_9999/subject.json
 ├── cross-date-pairs.tsv                 # Only if EPI and T1w dates differ
 ├── cohort-iqms/all_IQMs_with_QC_flags_clean.tsv
 ├── postprocessing/<config-id>/
@@ -207,7 +208,7 @@ $ADNI_WORK_DIR/Step07_quality-control/
 
 ## 🟩 Step 8 · Export eligible scans and analysis results
 
-[Step 8](../../🔴08-export/README.md) exports only runs with `final_qc_status=include` and `INCLUSION_STATUS=eligible`. By default, follow the scan index to the labelled Pearson connectivity matrix for each atlas. [`--format bids`](../../🔴08-export/docs/05_01_load_analysis_outputs.md#eligible-bids-images) copies only eligible Step 3 image pairs to `Step08_export/analysis/<config-id>/bids/`.
+[Step 8](../../🔴08-export/README.md) exports only runs with `final_qc_status=include` and `INCLUSION_STATUS=eligible`. Each participant’s export record is in `Step08_export/<PTID>/subject.json`. By default, follow the scan index to the labelled Pearson connectivity matrix for each atlas. [`--format bids`](../../🔴08-export/docs/05_01_load_analysis_outputs.md#eligible-bids-images) copies only eligible Step 3 image pairs to `Step08_export/analysis/<config-id>/bids/`.
 
 ```text
 $ADNI_WORK_DIR/Step08_export/analysis/<config-id>/tsv/999_S_9999/EPII901234T1I902345/
@@ -225,17 +226,20 @@ The audit uses the reviewed cohort and scanner labels. After the scanner groups 
 
 ```text
 $ADNI_WORK_DIR/
-├── shared-review/scanners.tsv                  # Reviewed scanner labels
+├── Step01_selection/1.clinical-data/scanners.tsv  # Reviewed scanner labels
 └── Step09_harmonization/
     ├── audit/
+    │   ├── 999_S_9999/subject.json
     │   ├── decisions.tsv
     │   └── batch_design.tsv
-    └── fit/fc.npz
+    └── fit/
+        ├── 999_S_9999/subject.json
+        └── fc.npz
 ```
 
 ## Error workbook
 
-The pipeline commands append errors to `$ADNI_WORK_DIR/shared-metadata/pipeline_errors.xlsx` after resolving the study folder. The first error, hold or skip creates the file. The **Errors** sheet records the UTC time, stage, command, participant and Image IDs when available, reason, evidence path and run ID. Filter by run ID to review one invocation. A retry can add a new record for the same scan.
+The pipeline commands append errors to `$ADNI_WORK_DIR/<STEP_NAME>_❌fail/pipeline_errors.xlsx` after resolving the study folder. The first error, hold or skip creates the file. The **Errors** sheet records the UTC time, stage, command, participant and Image IDs when available, reason, evidence path and run ID. Participant-specific errors are also saved in `<PTID>/<run-id>.json` inside the failure folder. Filter by run ID to review one invocation. A retry can add a new record for the same scan.
 
 For a missing or invalid BOLD `PhaseEncodingDirection`, filter by the EPI Image ID and review the recorded reason. Step 7 records JSON–Mayo mismatches as `Held` or `Reviewed` during `preview` and `finalize`. Use `review-preview.tsv` for the current comparison and inclusion status of each run.
 

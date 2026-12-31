@@ -239,9 +239,9 @@ def test_stage_readme_is_a_complete_default_route(stage):
             for line in guides.strip('\n').splitlines():
                 assert re.fullmatch(rf'{indent}  - \[.+\]\(docs/step{label.lower()}_\w+\.md\)', line)
     elif stage == '🔴01-selection':
-        assert '02-sourcedata/' in output and '*.dcm' in output
+        assert 'Step01_selection/3.downloaded-dcm/' in output and '*.dcm' in output
     elif stage == '🔴02-dicom-to-nifti':
-        assert '02-sourcedata/' in inputs and '07.run-manifest.json' in inputs
+        assert 'Step01_selection/3.downloaded-dcm/' in inputs and '07.run-manifest.json' in inputs
         assert all(value in output for value in ('Step02_dicom-to-nifti/<PTID>/', '`EPI/`', '`T1/`', 'matching JSON'))
         assert all(label in inputs for label in ('ADNI_raw_dcm/', 'Subject ID', 'Scan name', 'Acquisition date and time',
                                                   'Image ID', 'DICOM file'))

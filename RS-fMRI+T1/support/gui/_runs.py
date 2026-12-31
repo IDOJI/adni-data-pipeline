@@ -20,7 +20,7 @@ LOGS = ('events.jsonl', 'stdout.log', 'stderr.log')
 
 
 def runs_folder(study):
-    root = study / 'metadata/runs'
+    root = study / 'Step03_BIDS_❌fail/runs'
     if root.resolve() != root:
         raise ValueError('Study run history must not use symbolic links.')
     return root
@@ -30,6 +30,13 @@ def run_folder(study, run_id):
     if not re.fullmatch('[0-9a-f]{32}', run_id):
         raise ValueError('Invalid run ID.')
     path = runs_folder(study) / run_id
+    previous = study / 'metadata/runs' / run_id
+    if previous.resolve() != previous:
+        raise ValueError('Redirected previous run folder.')
+    if previous.exists():
+        if path.exists():
+            raise ValueError('Duplicate run identity in current and previous history.')
+        path = previous
     if path.is_symlink():
         raise ValueError('Redirected run folder.')
     return path
@@ -112,9 +119,13 @@ def read_run(study, run_id):
 
 
 def history(study):
-    root = runs_folder(study)
+    current = runs_folder(study)
+    previous = study / 'metadata/runs'
+    if previous.resolve() != previous:
+        raise ValueError('Previous run history must not use symbolic links.')
     rows = []
-    if root.is_dir():
+    for root in (current, previous):
+      if root.is_dir():
         for path in root.iterdir():
             if path.name.startswith('.'):
                 continue
@@ -143,6 +154,9 @@ def start(project):
             not project.destination.is_dir() or any(project.destination.iterdir())):
         raise ValueError('This output is already in use. Choose a new or empty folder.')
     root = runs_folder(project.study)
+    previous = project.study / 'metadata/runs'
+    if previous.resolve() != previous:
+        raise ValueError('Previous run history must not use symbolic links.')
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     lock = os.open(root / '.manager.lock', os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
     try:
@@ -150,6 +164,8 @@ def start(project):
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as exc:
             raise ValueError('Another Step 3 run is active for this study.') from exc
+        if previous.is_dir() and active_id(previous):
+            raise ValueError('An earlier Step 3 run is active for this study.')
         run_id = uuid4().hex
         if os.fstat(lock).st_nlink != 1:
             raise ValueError('Use a dedicated manager lock file.')

@@ -4,7 +4,7 @@ import json
 import re
 from pathlib import Path
 
-from support.pipeline._shared import read_json, sha
+from support.pipeline._shared import read, read_json, sha
 from support.pipeline._scan_contract import (PARTICIPANT, bids_metadata, image_id, original_stem,
                                              pair_session_id, pair_stem, scan_date)
 
@@ -12,6 +12,119 @@ ROLES = {'FMRI': 'EPI', 'T1': 'T1'}
 HASHES = ('NiftiSHA256', 'OriginalJSONSHA256', 'BIDSJSONSHA256')
 SOURCE_FIELDS = ('Step2Root', 'SelectionReceipt', 'SelectionSHA256')
 MAPPING_IGNORE = 'sub-*/sub-*_mapping.json\n'
+SUBJECT = 'subject.json'
+
+
+def write_subject(folder, step, subject, **data):
+    """Store a checksummed record beside the participant's files."""
+    from support.start._study import settings
+    if not PARTICIPANT.fullmatch(subject) or folder.resolve() != folder:
+        raise ValueError('Invalid or redirected participant output folder.')
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    path = folder / SUBJECT
+    if path.is_symlink():
+        raise ValueError(f'Redirected participant record: {path}')
+    value = dict(version=1, subject=subject, step=step, **data)
+    settings(path, dict(value, record_sha256=selection_digest(value)))
+
+
+def read_subject(folder, step, subject):
+    path = folder / SUBJECT
+    if path.resolve() != path:
+        raise ValueError(f'Redirected participant record: {path}')
+    data = read_json(path)
+    digest = data.pop('record_sha256', None)
+    if (data.get('version') != 1 or data.get('step') != step or data.get('subject') != subject
+            or digest != selection_digest(data)):
+        raise ValueError(f'Participant record changed: {path}')
+    return data
+
+
+def selection_for_subject(data, ptid):
+    """Keep only the participant's own selected scans, source QC and repair evidence."""
+    if not data:
+        return None
+    images = [row for row in data['images'] if row['PTID'] == ptid]
+    if not images:
+        return None
+    ids = {r['IMAGE_ID'] for r in images if r['MODALITY'] == 'EPI'}
+    timing = {iid: data['timing'][iid] for iid in ids if iid in data['timing']}
+    paths = {path for item in timing.values() for path, *_ in item['matches']}
+    return dict(selection_sha256=data['selection_sha256'], images=images,
+                pairs=[r for r in data['pairs'] if r['subject_id'] == ptid],
+                epi=[r for r in data['epi'] if r['PTID'] == ptid],
+                ages=[r for r in data['ages'] if r['PTID'] == ptid],
+                quality=[r for r in data['quality'] if r['IMAGE_ID'] in ids],
+                phase={role: {iid: rows[iid] for iid in ids if iid in rows}
+                       for role, rows in data['phase'].items()},
+                phase_sources=data['phase_sources'], timing=timing,
+                timing_sources={path: data['timing_sources'][path] for path in paths})
+
+
+def publish_selection(folder, receipt, proof):
+    """Keep held decisions alongside accepted pairs, even for a participant with no downloads."""
+    images = read(proof['outputs']['candidates']['path'])
+    decisions = read(proof['outputs']['epi']['path'])
+    pairs = read(proof['outputs']['mapping']['path'])
+    selected = selection_records(receipt) if pairs else None
+    for ptid in {row['PTID'] for row in images}:
+        write_subject(folder / ptid, 'Step01', ptid, selection_sha256=sha(receipt),
+                      images=[r for r in images if r['PTID'] == ptid],
+                      decisions=[r for r in decisions if r['PTID'] == ptid],
+                      pairs=[r for r in pairs if r['subject_id'] == ptid],
+                      policy=read_json(proof['outputs']['policy']['path']),
+                      selection=selection_for_subject(selected, ptid))
+
+
+def selection_from_stage(receipt, ptid, selection_hash):
+    """Use the participant's selection when a current Step 1 record is available."""
+    path = Path(receipt).parent / ptid
+    if not (path / SUBJECT).exists() and not (path / SUBJECT).is_symlink():
+        return None
+    entry = read_subject(path, 'Step01', ptid)
+    if entry['selection_sha256'] != selection_hash:
+        raise ValueError(f'Step 1 selection identity changed for {ptid}.')
+    return entry['selection']
+
+
+def subject_evidence(dataset):
+    """Reconstruct the Step 1 inputs from this dataset's participant records alone."""
+    paths = mapping_files(dataset)
+    if not paths:
+        return None
+    records = []
+    for path in paths:
+        if not (path.parent / SUBJECT).exists():
+            return None
+        mapping = read_participant(path)
+        ptid = mapping['SubjectID']
+        record = read_subject(path.parent, 'Step03', ptid)
+        if record['mapping_sha256'] != sha(path) or record['sessions'] != mapping['Sessions']:
+            raise ValueError(f'Step 3 participant mapping changed for {ptid}.')
+        selected = record['selection']
+        if not selected:
+            return None
+        if (any(row['PTID'] != ptid for key in ('images', 'epi', 'quality', 'ages') for row in selected[key])
+                or any(row['subject_id'] != ptid for row in selected['pairs'])
+                or any(s['Source']['SelectionSHA256'] != selected['selection_sha256']
+                       for s in mapping['Sessions'])):
+            raise ValueError(f'Selection evidence does not belong to {ptid}.')
+        records.append(selected)
+    same = ('selection_sha256', 'phase_sources')
+    if any(record[k] != records[0][k] for record in records for k in same):
+        raise ValueError('Conflicting participant selection sources.')
+    data = {key: records[0][key] for key in same}
+    data['version'] = 1
+    data['mappings'] = {p.parent.name: sha(p) for p in paths}
+    for key in ('images', 'epi', 'quality', 'ages', 'pairs'):
+        data[key] = [row for record in records for row in record[key]]
+    data['timing'] = {iid: row for record in records for iid, row in record['timing'].items()}
+    data['timing_sources'] = {path: digest for record in records for path, digest in record['timing_sources'].items()}
+    data['phase'] = {}
+    for record in records:
+        for role, rows in record['phase'].items():
+            data['phase'].setdefault(role, {}).update(rows)
+    return data
 
 
 def mapping_path(sub):

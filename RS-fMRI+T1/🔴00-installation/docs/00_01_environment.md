@@ -45,34 +45,20 @@ The pipeline uses Python and its installed packages from `$REPO/RS-fMRI+T1/.venv
 
 In `$ADNI_WORK_DIR`, look for `Step00_installation/doctor-<commit>.json`. This report lists the stages and summarizes the source code checks. The filename includes the Git commit ID of the version checked. If you changed `STEP_NAME`, look in that folder instead of `Step00_installation/`.
 
-The `doctor` command prepares these folders for a new study. **Before Step 1, add CSV files to `01-collections/` and `shared-clindata/`.** The step uses them to decide which images to download.
+The `doctor` command prepares these folders for a new study. Before Step 1, add the IDA `EPI.csv` and `T1.csv` lists and the ADNI quality tables to `Step01_selection/1.clinical-data/`.
 
-| Step | Folder in `$ADNI_WORK_DIR` | What goes there |
+| Stage | Folder | Purpose |
 | --- | --- | --- |
-| **0** | `Step00_installation/` | The pipeline saves the installation report. |
-| **0–9** | `shared-metadata/` | The pipeline tracks step folders in `step-folders.json` and saves the scan pairs from Step 1 in `bids_session_mapping.tsv`. |
-| **1** | `01-collections/` | Save the IDA scan lists as `EPI.csv` and `T1.csv`. |
-| **1** | `shared-clindata/` | Save the ADNI quality tables, including `MRIQC.csv` and `NFQ.csv`. |
-| **2** | `02-sourcedata/` | Extract the DICOM images selected in Step 1. |
-| **7** | `shared-clindata/` | Add the clinical tables `DXSUM.csv` and `PTDEMOG.csv`. |
-| **7** | `shared-review/` | Save your findings on missing slice timing in `confirmed-st-absence.csv`. |
-| **9** | `shared-review/` | Save the reviewed scanner labels in `scanners.tsv`. |
+| **0** | `Step00_installation/` | Installation report. |
+| **1** | `Step01_selection/1.clinical-data/` | IDA scan lists and quality tables. |
+| **1** | `Step01_selection/2.selected-data/` | Selection output. |
+| **1–2** | `Step01_selection/3.downloaded-dcm/` | Selected DICOM downloads. |
 
 <a id="existing-study"></a>
 
 ### 🟨 Resume an existing study
 
-Use the same `ADNI_WORK_DIR` and keep each existing output folder name. For example, if your report is in `Step00/`, set `STEP_NAME="Step00"` when repeating setup. The commands recognize the earlier folder names automatically. Keep the files in their original locations and use those paths in any manual commands.
-
-| New study | Earlier study |
-| --- | --- |
-| `01-collections/` | `collections/` |
-| `02-sourcedata/` | `LONI_download/sourcedata/` |
-| `shared-clindata/` | `LONI_download/clindata/` |
-| `shared-metadata/` | `metadata/` |
-| `shared-review/` | `review/` |
-
-If the command reports mixed layouts, check the two paths it prints and use one set of folders per study.
+Keep existing input and output folders in place. Earlier studies may use `collections/`, `LONI_download/`, `metadata/` and `review/`. Specify the existing folder paths when needed. Check the displayed paths if the command reports conflicting layouts.
 
 ## 🟩 Next
 

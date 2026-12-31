@@ -169,7 +169,7 @@ def run(config, audit_only=False, *, events=None):
     config = Path(config).expanduser().resolve()
     cfg = s10.load(config)
     required = {'inclusion_dir', 'final_qc', 'scanner_map', 'config_id', 'min_batch_size', 'output_dir'}
-    require(required <= set(cfg) <= required | {'merged_study'}, 'Use the documented Step 9 config fields')
+    require(required <= set(cfg) <= required | {'merged_study', 'participant_study'}, 'Use the documented Step 9 config fields')
     paths = {k: Path(cfg[k]).expanduser() for k in ('inclusion_dir', 'final_qc', 'scanner_map', 'output_dir')}
     require(all(p.is_absolute() for p in paths.values()), 'Use absolute input and output paths')
     minimum = cfg['min_batch_size']
@@ -211,6 +211,15 @@ def run(config, audit_only=False, *, events=None):
         require(study.is_absolute() and study.resolve() == study, 'Use an absolute merged study path.')
         require(qrows, 'Missing merged QC master.')
         sources = _connectome.verified_merged_sources(study, paths['final_qc'].resolve(), qrows, cid, inputs)
+    elif 'participant_study' in cfg:
+        from support.workflow._archive_review import subject_review
+
+        study = Path(cfg['participant_study']).expanduser()
+        require(study.is_absolute() and study.resolve() == study, 'Use an absolute study path.')
+        app, pairs, _ = subject_review(study)
+        require(app.config_id == cid and {Path(row['source_pair']) for row in qrows} == pairs.keys(),
+                'Participant QC sources differ from Step 5.')
+        sources = app.sources
     mrows = table('scanner_map', SCANNER)
     rich = events is not None and events.console is not None
     if rich:
@@ -291,6 +300,18 @@ def run(config, audit_only=False, *, events=None):
             s10.save(stage / 'diagnostics.json', diagnostic)
             if rich:
                 events.emit('fit', 'Verifying output hashes', completed=2, total=3)
+        from support.workflow._review_records import write_records
+
+        records = defaultdict(list)
+        for row in audit:
+            if row['ptid']:
+                records[row['ptid']].append(row)
+        indices = {row['ptid']: index for index, row in enumerate(cohort)}
+        write_records(stage, 'Step09', 'audit' if audit_only else 'fit',
+                      {ptid: dict(decisions=rows, status=status, atlas=ATLAS, config_id=cid,
+                                  matrix_index=indices.get(ptid) if status == 'fitted' else None,
+                                  protocol_sha256=summary['protocol_sha256'])
+                       for ptid, rows in records.items()})
         result = finish(stage, 'cross_sectional_fc_combat_v1', inputs, summary)
         if rich:
             verify_bundle(stage, 'cross_sectional_fc_combat_v1')

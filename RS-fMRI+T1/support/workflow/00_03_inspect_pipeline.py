@@ -129,7 +129,7 @@ def render_config(config_path, output_dir, handoff=None):
     paths['study_files_dir'] = str(folders.tables)
     for key in ('participants_tsv', 'adni_fmri_metadata_csv'):
         paths[key] = str(folders.tables / Path(paths[key]).name)
-    if folders.collections.name == '01-collections':
+    if folders.collections.name in ('01-collections', '1.clinical-data'):
         paths['raw_metadata_dir'] = str(folders.collections)
         paths['collection_csv'] = str(folders.collections / Path(paths['collection_csv']).name)
         paths['raw_zip_dir'] = str(folders.dicom / 'zipped_imaging_data')
@@ -282,7 +282,8 @@ def main():
                 study.mkdir(parents=True, exist_ok=True)
                 target = register_step(study, 'Step00', a.step_dir)
                 with stage_folder(study, target.name) as folder:
-                    for path in study_folders(study):
+                    folders = study_folders(study)
+                    for path in {folders.collections, folders.dicom, folders.tables, folders.review}:
                         path.mkdir(mode=0o700, parents=True, exist_ok=True)
                     settings(folder / f"doctor-{result['repository_commit']}.json", result)
         elif a.action == 'prepare-config':

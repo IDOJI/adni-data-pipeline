@@ -8,18 +8,17 @@ if not __package__:
 
 from support.start._console import terminal
 from support.start._events import ExecutionEvents
-from support.start._step_paths import check_conversion_output, default_folder, step_path
-from support.start._study import STEP2_DIR, bids_state_dir, parser, run, stage_folder
+from support.start._step_paths import check_conversion_output, default_folder, selected_data, study_lock
+from support.start._study import STEP2_DIR, parser, run
 
 convert_images = import_module('🔴02-dicom-to-nifti.code._02_03_convert_dicom').convert_images
 
 
 def participant_folders(args):
     output = (args.nifti_dir or default_folder(args.study, 'Step02')).expanduser().absolute()
-    state = bids_state_dir(args.study, output=output)
-    with stage_folder(args.study, state.name):
+    with study_lock(args.study):
         check_conversion_output(args.study, 'Step02', output)
-        selection = args.selection or step_path(args.study, 'Step01') / 'images/07.run-manifest.json'
+        selection = args.selection or selected_data(args.study) / '07.run-manifest.json'
         convert_images(args, output.resolve(), selection.expanduser().resolve())
 
 
@@ -27,9 +26,9 @@ def main():
     cli = parser(__doc__)
     cli.add_argument('nifti_dir', metavar='NIFTI_DIR', nargs='?', type=Path,
                      help=f'New NIfTI output folder (default: study/{STEP2_DIR})')
-    cli.add_argument('--dicom', type=Path, help='Extracted DICOM root (default: study/02-sourcedata or the existing download folder)')
+    cli.add_argument('--dicom', type=Path, help='Extracted DICOM root (default: Step01_selection/3.downloaded-dcm)')
     cli.add_argument('--selection', type=Path,
-                     help='Step 1 manifest (default: images/07.run-manifest.json in the selection folder)')
+                     help='Step 1 manifest (default: 2.selected-data/07.run-manifest.json in the selection folder)')
     cli.set_defaults(action='nifti')
     args = cli.parse_intermixed_args()
     args.events = ExecutionEvents(console=terminal(step=2))

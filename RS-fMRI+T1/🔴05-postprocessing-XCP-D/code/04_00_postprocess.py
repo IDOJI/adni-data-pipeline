@@ -7,7 +7,7 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from support.start._events import run_imaging
-from support.start._step_paths import step_path
+from support.start._step_paths import step_path, processing_subject, processing_subjects
 from support.start._study import parser, processing_folder
 from support.start._imaging import resource_options
 
@@ -19,8 +19,29 @@ def process(args):
         if requested.is_symlink() or requested.resolve() != expected:
             raise ValueError(f'--preprocessing-dir must match the study’s Step 4B folder: {expected}')
     workflow = import_module('🔴05-postprocessing-XCP-D.code.xcpd_integrated_qc._04_17_postprocessing')
-    with processing_folder(args) as folder:
-        workflow.postprocess(args, folder)
+    subjects = processing_subjects(args.study, 'Step04B')
+    if not subjects:
+        with processing_folder(args) as folder:
+            workflow.postprocess(args, folder)
+        return
+    from support.pipeline._shared import read_json
+    from support.start._subject_outputs import verified_subjects
+    ready = []
+    for ptid, source in subjects.items():
+        if not (source / 'preprocessed-pairs.json').is_file():
+            if (source / 'step3-inputs.json').is_file() and not read_json(source / 'step3-inputs.json')['plans']:
+                verified_subjects(source)
+                continue
+            raise ValueError(f'Complete Step 4B for {ptid} before postprocessing.')
+        if read_json(source / 'preprocessed-pairs.json')['pairs']:
+            ready.append(ptid)
+        else:
+            workflow.verified_handoff(source)
+    if not ready:
+        raise ValueError('No published fMRIPrep inputs for XCP-D.')
+    for ptid in ready:
+        with processing_subject(ptid), processing_folder(args) as folder:
+            workflow.postprocess(args, folder)
 
 
 def main():

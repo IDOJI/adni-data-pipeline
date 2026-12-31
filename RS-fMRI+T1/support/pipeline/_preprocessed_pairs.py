@@ -18,7 +18,7 @@ from support.start._study import existing
 PINNED_IMAGES = read_json(Path(__file__).resolve().parents[1] / 'config/preprocessing_images.json')
 
 
-def _verify_inputs(plan, runtime, paths):
+def _verify_inputs(plan, runtime, paths, *, isolated=False):
     # Old receipts can describe archived sessions without a resident runtime.
     root = runtime / 'bids'
     if root.exists() or 'BIDS_NIFTI_PATH' in plan['epi']:
@@ -30,7 +30,7 @@ def _verify_inputs(plan, runtime, paths):
             if path.resolve() != path or resident_sha(path) != plan[role][field]:
                 raise ValueError('Isolated inputs differ from the verified EPI and T1.')
             source = plan[role].get('BIDS_' + field.removesuffix('_SHA256') + '_PATH')
-            if source and resident_sha(source) != plan[role][field]:
+            if source and not isolated and resident_sha(source) != plan[role][field]:
                 raise ValueError('Verified source BIDS changed after binding.')
 
 
@@ -38,12 +38,12 @@ def pair_link(folder, plan):
     return folder / 'results' / plan['ptid'] / archive_id(plan, verified_pair_dates(plan))
 
 
-def case_evidence(folder, receipt, plan, prep, compare_runtime):
+def case_evidence(folder, receipt, plan, prep, compare_runtime, *, recorded_digest=None):
     case = case_path(folder, plan)
     runtime = case / 'pair/processing'
     cfg_path = case / 'pair/verified-config.yaml'
     cfg = yaml.safe_load(existing(cfg_path).read_text())
-    if (cfg_path.resolve() != cfg_path or cfg.get('epi_key') != plan['epi_key'] or cfg.get('binding_receipt_sha256') != sha(receipt)
+    if (cfg_path.resolve() != cfg_path or cfg.get('epi_key') != plan['epi_key'] or cfg.get('binding_receipt_sha256') != (recorded_digest or sha(receipt))
             or cfg.get('binding_receipt') != str(receipt) or cfg.get('runtime') != str(runtime)
             or case.resolve() != case or any(cfg.get(k) != v for k, v in prep.items())):
         raise ValueError(f'Preprocessing configuration differs from the bound acquisition: {case}')
@@ -81,7 +81,7 @@ def case_evidence(folder, receipt, plan, prep, compare_runtime):
             plan['ptid'], session, plan['epi_image_id'], plan['t1_image_id'], *verified_pair_dates(plan)):
         raise ValueError(f'Published EPI/T1 identity differs: {link}')
     paths = paths_for(cfg, cfg['runs'][0])
-    _verify_inputs(plan, runtime, paths)
+    _verify_inputs(plan, runtime, paths, isolated=recorded_digest is not None)
     records, artifacts = {}, {}
     for stage, image in PINNED_IMAGES.items():
         record_path, record = continuation.latest(runtime, plan['subject'], stage)
@@ -119,22 +119,41 @@ def case_evidence(folder, receipt, plan, prep, compare_runtime):
     return evidence
 
 
-def handoff_evidence(folder, *, persist=False):
+def handoff_evidence(folder, *, persist=False, sealed=False):
     """Verify every bound case before allowing XCP-D to consume the published derivatives."""
-    receipt, plans = cohort_inputs(folder)
+    # At publication verify the original sources. Step 5 can replay the same
+    # checks against Step 4B's isolated BIDS copies and signed-off input hashes.
+    snapshot = folder / 'verified-inputs.json'
+    scoped = folder.parent.name == '.execution'
+    recorded_digest = None
+    if sealed and scoped:
+        _subject_outputs.verified_subjects(folder)
+        cohort = read_json(folder / 'cohort.json')
+        receipt = Path(cohort['receipt'])
+        recorded_digest = cohort['sha256']
+        plans = read_json(snapshot)['plans']
+        if (not recorded_digest or not plans or [p['epi_key'] for p in plans] != cohort['epi_keys']
+                or any(p['ptid'] != folder.parents[1].name for p in plans)):
+            raise ValueError('Participant input evidence differs from the completed cohort.')
+    else:
+        receipt, plans = cohort_inputs(folder)
+        if scoped and persist:
+            from support.start._study import settings
+            settings(snapshot, dict(plans=plans))
     prep_path = existing(folder / 'preprocessing.yaml')
     prep = yaml.safe_load(prep_path.read_text())
     output = folder / 'preprocessed-pairs.json'
     if output.resolve() != output:
         raise ValueError(f'Redirected preprocessing receipt: {output}')
-    cases = [case_evidence(folder, receipt, plan, prep, compare_runtime=not output.exists()) for plan in plans]
+    cases = [case_evidence(folder, receipt, plan, prep, compare_runtime=not output.exists(),
+                           recorded_digest=recorded_digest) for plan in plans]
     pairs = sorted(item['pair'] for item in cases if item['status'] == 'published')
     actual = sorted(str(p) for p in (folder / 'results').glob('*/*') if p.is_symlink() or p.is_dir())
     if pairs != actual:
         raise ValueError('Published archive entries differ from the bound cohort.')
     result = dict(schema=1, cohort_sha256=sha(folder / 'cohort.json'), preprocessing_sha256=sha(prep_path),
-                  binding_receipt=str(receipt), binding_sha256=sha(receipt), acquisitions=cases, pairs=pairs)
-    record = read_json(receipt)
+                  binding_receipt=str(receipt), binding_sha256=recorded_digest or sha(receipt), acquisitions=cases, pairs=pairs)
+    record = {} if recorded_digest and receipt != folder / inputs.MANIFEST else read_json(receipt)
     if record.get('version') == inputs.VERSION:
         result['skipped'] = record['skipped']
         result['epi_correction'] = record['epi_correction']
@@ -160,7 +179,7 @@ def verified_handoff(folder):
     output = folder / 'preprocessed-pairs.json'
     if not output.is_file():
         raise ValueError(f'Missing {output}. Complete Step 4B before postprocessing.')
-    result = handoff_evidence(folder, persist=False)
+    result = handoff_evidence(folder, persist=False, sealed=True)
     if 'fmriprep_root' in result and (not Path(result['fmriprep_root']).is_dir()
                                      or not (folder / 'fmriprep-publication.json').is_file()):
         raise ValueError('Missing fMRIPrep derivative dataset. Complete Step 4B first.')
