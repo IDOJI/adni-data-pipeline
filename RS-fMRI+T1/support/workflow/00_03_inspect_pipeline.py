@@ -44,8 +44,8 @@ def doctor():
         raise ValueError('Expected Steps 0–9 in order.')
     parts = [ROOT / '🔴04-preprocessing-fMRIPrep' / name for name in ('a-preparation', 'b-preprocessing')]
     for stage in stages + parts:
-        if not (stage / 'README.md').is_file():
-            raise ValueError('Missing stage README: ' + str(stage.relative_to(ROOT)))
+        if stage.is_symlink() or not stage.is_dir():
+            raise ValueError('Missing or redirected stage: ' + str(stage.relative_to(ROOT)))
     result['documented_stages'] = [stage.name for stage in stages]
     result['preprocessing_parts'] = [part.name for part in parts]
     return result
