@@ -14,11 +14,15 @@
 
 ## 🟩 [01_00_select_scans.py](01_00_select_scans.py)
 
+Start here once the ADNI collections and quality tables are in place, before downloading any DICOMs.
+
 Read both collections and the ADNI tables from the study folder. Run source QC before selecting pairs. On a rerun, verify the existing receipts. Step 2 reads the run manifest to identify the scans to convert. Step 3 uses the selected pairs and Step 4A checks the QC evidence referenced by the same manifest.
 
 <a id="script-01-01"></a>
 
 ## 🟩 [_01_01_audit_source_qc.py](source_qc/_01_01_audit_source_qc.py)
+
+Check this part of Step 1 when you need to trace a quality flag back to its source.
 
 Combine Mayo and NFQ evidence in `Step01_selection/2.selected-data/source-qc/image_qc.tsv`. The accompanying `artifact.json` records the source and output hashes.
 
@@ -26,11 +30,15 @@ Combine Mayo and NFQ evidence in `Step01_selection/2.selected-data/source-qc/ima
 
 ## 🟩 [_01_02_qc_registry.py](source_qc/_01_02_qc_registry.py)
 
+Consult this helper when a scan has an unexpected quality grade or appears on the exclusion list.
+
 Use `MRIQC.csv` to identify each acquisition. Match Mayo grades and the optional scan exclusion list by Image ID. A listed ID blocks selection.
 
 <a id="script-01-03"></a>
 
 ## 🟩 [_01_03_nfq_quality.py](source_qc/_01_03_nfq_quality.py)
+
+Check these matching rules when an NFQ grade is missing or could belong to several BOLD scans.
 
 Match `OVERALLQC` to a BOLD scan by Image ID or series UID. Without either identifier, require a unique match on participant, date, series number and time.
 
@@ -38,16 +46,22 @@ Match `OVERALLQC` to a BOLD scan by Image ID or series UID. Without either ident
 
 ## 🟩 [_01_04_select_images.py](image_selection/_01_04_select_images.py)
 
+Look here when a scan appears in the review files instead of the download list.
+
 Join the collections to the QC records using [normalized Image IDs and dates](../../support/pipeline/_scan_contract.py). Write selected pairs, review files and unique download IDs. The receipt records the hashes of these outputs.
 
 <a id="script-01-06"></a>
 
 ## 🟩 [_01_06_series_evidence.py](image_selection/_01_06_series_evidence.py)
 
+Check this helper when the collection and MRIQC records disagree about the scan type or scanner.
+
 Compare IDA descriptions with the MRIQC series type. Require evidence of rest for BOLD and flag conflicting scanner details.
 
 <a id="script-01-07"></a>
 
 ## 🟩 [_01_07_pair_scans.py](image_selection/_01_07_pair_scans.py)
+
+Review these rules when several T1w scans could serve as the reference for one BOLD scan.
 
 Rank each participant’s T1w candidates for each EPI. Prefer an eligible same-day scan. Hold ties and pairs with unresolved checks.
