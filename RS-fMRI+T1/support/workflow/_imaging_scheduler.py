@@ -328,7 +328,7 @@ def release(lease):
 
 def run_jobs(stage, folder, items, plan, worker, *, max_cpus=None, max_memory_gib=None, max_jobs=None,
              scratch=None, cache=None, job_path=None, job_storage=None, profile_ok=lambda outcome: True,
-             progress=None, prepare_first=None):
+             progress=None, prepare_first=None, on_wait=None):
     """Remeasure before dispatch. For a new Step 4B run, save the quota at first admission."""
     started = time.monotonic()
     items = list(items)
@@ -451,6 +451,8 @@ def run_jobs(stage, folder, items, plan, worker, *, max_cpus=None, max_memory_gi
                         slots = max(0, 1 - len(active))
                         reasons = ['first acquisition calibration']
                     state = (slots, tuple(reasons), len(pending), len(active))
+                    if on_wait is not None:
+                        on_wait(reasons if not slots else [])
                     if state != previous:
                         previous = state
                         note(events, event='admission', available_slots=slots, active_jobs=len(active),

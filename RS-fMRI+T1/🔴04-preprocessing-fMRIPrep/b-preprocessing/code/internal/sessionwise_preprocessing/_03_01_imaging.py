@@ -9,6 +9,8 @@ import re
 import shutil
 import subprocess
 import sys
+import time
+from threading import Thread
 from tempfile import NamedTemporaryFile
 
 import yaml
@@ -69,6 +71,17 @@ def check_cohort(plans, bids):
     return plans
 
 
+def report_stage(stage):
+    if status_fd is not None:
+        try:
+            os.write(status_fd, (stage + '\n').encode())
+        except OSError:
+            pass  # A disconnected terminal must not interrupt a scan.
+
+
+status_fd = None
+
+
 def process_pair(receipt, plan, case, prep):
     config = case / 'pair/verified-config.yaml'
     if not config.exists():
@@ -78,6 +91,7 @@ def process_pair(receipt, plan, case, prep):
             or Path(cfg['runtime']) != case / 'pair/processing'
             or any(cfg.get(k) != v for k, v in yaml.safe_load(prep.read_text()).items())):
         raise ValueError(f'Existing case has different inputs or settings: {case}')
+    report_stage('intake')
     gate.dispatch(config, 'intake')
     runtime = Path(cfg['runtime'])
     if not intake_status(case, plan, gate.execution_session(plan, cfg))[0]:
@@ -89,12 +103,15 @@ def process_pair(receipt, plan, case, prep):
         if not continuation.completed(record):
             if record and record.get('status') != 'failed':
                 raise ValueError(f'Inspect the existing {stage} execution in {runtime}')
+            report_stage(stage)
             gate.dispatch(config, 'run', stage)
             _, record = continuation.latest(runtime, plan['subject'], stage)
         if not continuation.completed(record):
             raise ValueError(f'{stage} did not complete successfully in {runtime}')
+        report_stage(stage + '_check')
         continuation.check_record(record, paths, plan, runtime / 'bids', config=cfg)
         continuation.output_evidence(runtime, plan['subject'], stage)
+    report_stage('verify')
     return publish_verified_pair(case)
 
 
@@ -142,7 +159,24 @@ def pending_preprocessing(folder, plans):
     return pending
 
 
-def run_case(plan, folder, receipt, prep, errors=None, *, cleanup_work=None, quiet=False):
+def run_observed(command, options, notify):
+    """Use a private pipe for stage changes, independent of the tool logs."""
+    reader, writer = os.pipe()
+    with os.fdopen(reader) as stream:
+        def listen():
+            for line in stream:
+                notify(line.strip())
+
+        observer = Thread(target=listen, daemon=True)
+        observer.start()
+        try:
+            subprocess.run([*command, '--status-fd', str(writer)], pass_fds=(writer,), **options)
+        finally:
+            os.close(writer)
+            observer.join()
+
+
+def run_case(plan, folder, receipt, prep, errors=None, *, cleanup_work=None, quiet=False, notify=None):
     # A fresh interpreter isolates the seeded backend and the per-case environment.
     link = pair_link(folder, plan)
     ident = dict(subject=plan['ptid'], epi=plan['epi_image_id'], t1=plan['t1_image_id'],
@@ -153,8 +187,12 @@ def run_case(plan, folder, receipt, prep, errors=None, *, cleanup_work=None, qui
         command.extend(['--cleanup-work', cleanup_work])
     try:
         # Worker diagnostics stay on stderr and container output stays in console.log.
-        subprocess.run(command, input=json.dumps(plan), text=True, cwd=LAB, check=True,
+        options = dict(input=json.dumps(plan), text=True, cwd=LAB, check=True,
                        stdout=subprocess.DEVNULL if quiet else None)
+        if notify is None:
+            subprocess.run(command, **options)
+        else:
+            run_observed(command, options, notify)
     except (OSError, subprocess.CalledProcessError) as exc:
         if errors is not None:
             errors.add(f'Preprocessing worker failed: {exc}', evidence=case, **ident)
@@ -346,7 +384,9 @@ def report_selection(args, record, plans, dry_run):
                f"SyN requested for {syn} · without correction {len(plans) - syn} "
                f"({missing} skipped for missing PhaseEncodingDirection)")
     if events and events.console:
-        events.emit('check', message)
+        events.emit('check', f'Step 3 inputs · {len(plans)} ready · {len(skipped)} skipped')
+        events.emit('check', f'EPI distortion correction · SyN {syn} · Off {len(plans) - syn}'
+                    + (f' · Missing phase direction {missing}' if missing else ''))
     else:
         print(message)
 
@@ -453,8 +493,14 @@ def preprocess(args, folder, selection=None):
     rich = events is not None and events.console is not None
     if rich:
         original = record['bids_root'] if record else plans[0]['epi']['BIDS_ROOT']
+        rows = plans + (record['skipped'] if record else [])
+        participants = sorted({p['ptid'] for p in rows})
+        scans = [dict(label=f"Session {p['session']} · BOLD I{p['epi_image_id']} · T1w I{p['t1_image_id']}",
+                      BOLD=p['epi']['BIDS_NIFTI_PATH'], T1w=p['t1']['BIDS_NIFTI_PATH']) for p in plans]
+        destination = folder.parents[1] if folder.parent.name == '.execution' else public_output(folder)
         events.emit('start', 'Preprocess pairs', study=str(args.study), original=original,
-                    destination=str(public_output(folder)), batch_id=args.study.name, binding=str(receipt))
+                    destination=str(destination), participant=', '.join(participants), scans=scans,
+                    work_folder=str(folder), binding=str(receipt))
         if not record:
             events.emit('check', f'✓ Recorded inputs verified · {len(plans):,} sessions')
     elif not record and receipt != saved:
@@ -562,8 +608,21 @@ def preprocess(args, folder, selection=None):
     errors = getattr(args, 'errors', None)
 
     def worker(plan):
-        return run_case(plan, folder, receipt, config, errors, cleanup_work=getattr(args, 'cleanup_work', None),
-                        quiet=rich)
+        def notify(stage):
+            display.transition(plan['epi_key'], stage)
+
+        if rich:
+            notify('prepare')
+        try:
+            result = run_case(plan, folder, receipt, config, errors, cleanup_work=getattr(args, 'cleanup_work', None),
+                              quiet=rich, notify=notify if rich else None)
+        except BaseException:
+            if rich:
+                notify('failed')
+            raise
+        if rich:
+            notify('published' if result is not None else 'held')
+        return result
 
     def progress(completed, total, published, held, active):
         events.emit('process', 'Processing sessions', completed=completed, total=total,
@@ -571,12 +630,22 @@ def preprocess(args, folder, selection=None):
 
     if rich:
         events.emit('check', '✓ Docker, pinned images and resource limits checked')
-    run_jobs('preprocess', folder, pending, allocation, worker,
-             job_path=lambda plan: case_path(folder, plan), job_storage=storage,
-             profile_ok=lambda result: result is not None,
-             progress=progress if rich else None, prepare_first=prepare_first,
-             **limits(args))
-    handoff = verified_handoff(folder)
+    display = None
+    if rich:
+        logs = {p['epi_key']: case_path(folder, p) / 'pair/processing/logs' for p in pending}
+        display = events.console.begin_sessions(pending, logs)
+    try:
+        run_jobs('preprocess', folder, pending, allocation, worker,
+                 job_path=lambda plan: case_path(folder, plan), job_storage=storage,
+                 profile_ok=lambda result: result is not None,
+                 progress=progress if rich else None, prepare_first=prepare_first,
+                 on_wait=display.waiting if rich else None, **limits(args))
+        if rich:
+            display.final_check = time.monotonic()
+        handoff = verified_handoff(folder)
+    finally:
+        if rich:
+            events.console.stop_progress()
     report_handoff(events, folder, plans, handoff)
 
 
@@ -586,5 +655,7 @@ if __name__ == '__main__':
     parser.add_argument('receipt', type=Path)
     parser.add_argument('config', type=Path)
     parser.add_argument('--cleanup-work', nargs='?', const='all', choices=('fmriprep', 'all'))
+    parser.add_argument('--status-fd', type=int)
     args = parser.parse_args()
+    status_fd = args.status_fd
     publish_case(json.load(sys.stdin), args.folder, args.receipt, args.config, cleanup_work=args.cleanup_work)

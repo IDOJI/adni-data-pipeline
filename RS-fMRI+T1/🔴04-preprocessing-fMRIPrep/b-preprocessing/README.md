@@ -74,6 +74,12 @@ PREVIOUS_STEP="Step03_BIDS"
 )
 ```
 
+### 🟨 Read live progress
+
+In an interactive terminal, check the participant ID, BOLD and T1w image paths, work folder and results folder before processing. Cyan rules mark the pipeline title. Purple rules separate sessions and the final summary.
+
+The live display shows the reason for a resource wait, input preparation, intake checks, MRIQC, fMRIPrep and result verification. Each row shows its own elapsed time. The latest tool log line carries a UTC timestamp and can stay unchanged during a long computation. A running clock measures elapsed time only. The percentage counts completed sessions, so a single session can stay at 0% until it finishes. Previously completed tools are checked without rerunning them.
+
 ### 🟨 Choose options
 
 - `--bids` reads the pairs from the Step 3 participant mappings. Step 3 reports unmatched EPIs separately in `Step03_BIDS_❌fail/`.
