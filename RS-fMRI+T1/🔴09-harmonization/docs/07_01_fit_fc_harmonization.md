@@ -2,35 +2,55 @@
 
 [Run Step 9](../README.md#run) · [Study design and evidence](07_02_fc_harmonization_evidence.md)
 
+<a id="run-options"></a>
+
+## Run options
+
+Set absolute paths for `REPO` and Step 8’s `ADNI_WORK_DIR`. Use the same inputs for `audit` and `fit`.
+
+| Option | Use |
+|---|---|
+| `--export-dir` | Set `PREVIOUS_STEP` to the recorded Step 8 folder. Step 9 checks for a manifest or BIDS description under `analysis/<config-id>/`. |
+| `--step-dir` | Set `STEP_NAME` for the Step 9 folder. Default · `Step09_harmonization` with separate `audit/` and `fit/`. |
+| `--inclusion` | Override the Step 7 `inclusion/` folder containing `inclusion_audit.tsv` and `artifact.json`. |
+| `--final-qc` | Override the master from `finalization.json` with a finalized `final_qc_master.tsv` beside `summary.json`. |
+| `--scanners` | Override `Step01_selection/1.clinical-data/scanners.tsv` with a reviewed map. |
+| `--output` | Choose a new directory for one command. Use a fresh path on every repeat. |
+| `--help` | Print usage and exit. |
+
+Uncomment optional inputs inside `harmonize_fc`. For a repeat, use the [Run block](../README.md#run) example `harmonize_fc audit --output "$ADNI_WORK_DIR/$STEP_NAME/audit-2"`.
+
 ## Prepare private inputs
 
-Set `PREVIOUS_STEP` to the folder name used for `STEP_NAME` in Step 8. The [Run block](../README.md#run) passes `$ADNI_WORK_DIR/$PREVIOUS_STEP` to `--export-dir`. Step 9 checks the recorded folder and looks for a table manifest or BIDS dataset description under `analysis/<config-id>/` for the final QC configuration. It reads the FC matrices and coverage from the verified XCP-D archives. The study command also supports omitting `--export-dir` when working directly from those archives.
+Use matching [imaging decisions](../../🔴07-quality-control/docs/06_00_review_cohort.md), [clinical eligibility](../../🔴07-quality-control/docs/06_05_audit_eligibility.md) and [XCP-D results](../../🔴05-postprocessing-XCP-D/docs/04_01_denoise_and_check_results.md#verify). Step 9 reads FC and coverage from the original archives. Direct CLI use can omit `--export-dir`.
 
-Save one reviewed row per BOLD scan, keyed by EPI Image ID, in `Step01_selection/1.clinical-data/scanners.tsv`. Use the [final imaging decisions](../../🔴07-quality-control/docs/06_00_review_cohort.md), [clinical eligibility](../../🔴07-quality-control/docs/06_05_audit_eligibility.md) and [verified XCP-D results](../../🔴05-postprocessing-XCP-D/docs/04_01_denoise_and_check_results.md#verify) from the same cohort.
+Save one reviewed row per BOLD scan in `scanners.tsv`, keyed by EPI Image ID.
 
 ```tsv
 image_id	ptid	date	site	scanner	review_ref	preprocessing_profile	pair_dir	tie_choice_ref
 I901	999_S_9999	2020-01-01	999	scanner-A	Step01_selection/1.clinical-data/log-001	surface-seed1123-omp1	/private/synthetic/pair-001	Step01_selection/1.clinical-data/tie-001
 ```
 
-- Keep leading zeros in `site`. Identify the physical scanner or scanner epoch from logs or validated acquisition metadata. Record that evidence in `review_ref`.
-- Use the same `preprocessing_profile` only after comparing fMRIPrep space, resolution and processing options. The program checks the runner hash, container digest and XCP-D configuration.
-- The last two columns are optional. Supply `pair_dir` for a moved native archive. For merged cohorts, leave it blank or give the exact result path in the merged study. Use `tie_choice_ref` on the chosen acquisition when two eligible scans tie for the earliest date.
+- Keep leading zeros in `site`. Identify the scanner or epoch from logs or validated metadata and cite it in `review_ref`.
+- Match `preprocessing_profile` only after checking space, resolution and options. Step 9 verifies runner hashes, image digests and XCP-D settings.
+- Optional · Use `pair_dir` for a moved archive. For merged cohorts, leave it blank or use the exact merged path. Use `tie_choice_ref` on the chosen scan in an earliest-date tie.
 
-Keep the scanner map under the same `ADNI_WORK_DIR` used in Steps 7 and 8. For a cohort [merged from participant ZIPs](../../🔴06-archive-merge/README.md), complete joint Step 7 review first. The joint master identifies the cohort with `config_id` and each original run with `source_config_id`. Step 9 checks the finalization record, merge receipt, session mapping and archived pair records. It compares the original XCP-D settings with the merged policy, including the thread count. Host paths may differ. The program uses the verified source ID to locate each FC matrix and coverage table, and records the source configuration IDs in `artifact.json`.
+For [merged cohorts](../../🔴06-archive-merge/README.md), use joint Step 7 decisions. Step 9 checks the merge receipt, mapping and source records against the common policy, including thread count. The master links `config_id` to each `source_config_id`. See `artifact.json` for source IDs.
 
 ## Review the audit
 
-1. **Identity** — Match participant, Image ID and date to the archived run, even for older session labels. Check `decisions.tsv` for clinical, imaging, identity or file verification failures.
-2. **Connectivity** — Require the 256 labels in order, adequate archived coverage, symmetry, a unit diagonal and finite correlations. An off-diagonal value of ±1 blocks the Fisher transform and holds the observation.
-3. **Selection** — Check the earliest eligible acquisition per participant. Unresolved date ties hold the participant. Resolve ambiguous runs for the same Image ID at the source.
-4. **Design** — Require at least two site/scanner groups with at least five selected participants each. Inspect age ranges and sex and diagnosis counts in `batch_design.tsv`. Check design rank, residual degrees of freedom, covariate variation and edge variance. A full-rank model can still have poor overlap.
+| Check | Review |
+|---|---|
+| Identity | Match PTID, Image ID and date. Inspect `decisions.tsv` for eligibility, identity or file failures. |
+| Connectivity | Check 256 ordered labels, coverage, finite values, symmetry and unit diagonal. Off-diagonal ±1 blocks Fisher transformation. |
+| Selection | Confirm the earliest eligible scan per participant. Resolve ambiguous runs at the source. Unresolved ties stay held. |
+| Design | Check `batch_design.tsv` for age overlap, sex and diagnosis counts. Require at least two groups and five participants per group. Check rank, residual degrees of freedom, covariate variation and edge variance. |
 
-A blocked audit records the reasons in `artifact.json`. Use `--inclusion`, `--final-qc` or `--scanners` to change input locations. Use the same inputs for `audit` and `fit`. For every repeated audit or fit, select a fresh destination, for example `audit --output "$ADNI_WORK_DIR/Step09_harmonization/audit-2"`.
+Check `summary.status` in `audit/artifact.json`. If `blocked`, resolve the listed problems and repeat the audit. Run `fit` only after `audit_passed` and manual approval of the groups.
 
 ## Outputs and interpretation
 
-The cross-sectional model fits parametric empirical-Bayes ComBat to 32,640 unique Fisher-z edges per participant. It models scanner location and scale while preserving continuous age and categorical sex and diagnosis. [Prediction and repeated visits](07_02_fc_harmonization_evidence.md#adni-batch-and-covariate-design) need separate designs.
+Parametric empirical Bayes ComBat adjusts scanner location and scale across 32,640 Fisher-z edges while preserving age, sex and diagnosis. [Prediction and repeated visits](07_02_fc_harmonization_evidence.md#adni-batch-and-covariate-design) need separate designs.
 
 | File | Check |
 |---|---|
@@ -41,18 +61,18 @@ The cross-sectional model fits parametric empirical-Bayes ComBat to 32,640 uniqu
 | `diagnostics.json`, `edge_coefficients.npz` | Batch and biological coefficients before and after adjustment, and within-batch residual dispersion. |
 | `artifact.json` | Status, blocking reasons, cohort design, versions, source revision and file hashes. |
 
-To reconstruct a correlation matrix, mirror the edges and set its diagonal to 1. Check for negative eigenvalues before using a method that requires a positive semidefinite matrix. [Evaluate the fit](07_02_fc_harmonization_evidence.md#harmonization-evaluation-and-acceptance) against the study aims.
+Mirror the edges and set the diagonal to 1. Check eigenvalues if the next method requires positive semidefiniteness. [Evaluate the fit](07_02_fc_harmonization_evidence.md#harmonization-evaluation-and-acceptance)
 
 ## Run a standalone configuration
 
-For the optional standalone command, copy the [example JSON](../code/fc_harmonization.example.json) outside Git. Use absolute paths. Prepare `audit.json` and `fit.json` with matching inputs and separate, new `output_dir` folders outside the inputs and pair archives.
+Copy the [example JSON](../code/fc_harmonization.example.json) outside Git. Use absolute paths and matching inputs in `audit.json` and `fit.json`. Choose separate new `output_dir` folders outside inputs and archives.
 
 | Field | Value |
 |---|---|
 | `inclusion_dir` | Folder containing `inclusion_audit.tsv` and its `artifact.json`. |
 | `final_qc` | Finalized `final_qc_master.tsv` beside `summary.json` with matching counts. |
 | `config_id` | Configuration ID in the final QC master. For merged cohorts use the joint review ID. |
-| `merged_study` | For merged cohorts only, the absolute `ADNI_WORK_DIR` used in Step 7. The command follows the registered Step 6 cohort or reads a standalone merged cohort directly. |
+| `merged_study` | For merged cohorts, use Step 7’s `ADNI_WORK_DIR` for a registered or standalone merge. |
 | `scanner_map` | Path to the reviewed scanner TSV. |
 | `min_batch_size` | Five in the study command. Standalone configurations require a justified minimum of at least two. |
 
@@ -62,7 +82,7 @@ From `RS-fMRI+T1/` in the [Step 0 environment](../../🔴00-installation/README.
 python support/workflow/00_03_inspect_pipeline.py harmonize-fc --config /private/study/audit.json --audit-only
 ```
 
-Inspect `summary.status` in `artifact.json`. If `blocked`, resolve the reported evidence or design issues. Continue only after `audit_passed` and manual review.
+Check `summary.status` in `artifact.json`. Proceed only after `audit_passed` and manual approval.
 
 ```sh
 python support/workflow/00_03_inspect_pipeline.py harmonize-fc --config /private/study/fit.json
