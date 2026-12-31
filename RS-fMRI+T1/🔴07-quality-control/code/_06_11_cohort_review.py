@@ -179,7 +179,7 @@ def review_inputs(folder, xcpd):
 
 def report_cross_dates(folder, identities, events):
     """Summarize the verified review cohort once, before any imaging exclusions."""
-    from support.workflow._study_archive import check_pair, mapped_row
+    from support.workflow._archive_inputs import check_pair, mapped_row
 
     rows = []
     seen = set()

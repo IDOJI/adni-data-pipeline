@@ -54,13 +54,10 @@
 | [_subject_outputs.py](start/_subject_outputs.py) | Publish and verify each participant’s Step 4B and Step 5 files. | [Participant folders](docs/00_18_study_folder_by_stage.md#stage-05) |
 | [_study.py](start/_study.py) | Parse study paths and lock stage outputs. | [Steps 1–9 · study commands](../🔴03-bids/code/02_00_prepare_bids.py) |
 | [_imaging_resources.py](workflow/_imaging_resources.py) | Measure Docker, host and filesystem limits. | [Steps 4B–5 · resource planning](workflow/_imaging_scheduler.py) |
-| [_study_archive.py](workflow/_study_archive.py) | Discover current and legacy study files by participant. | [Archive commands](../🔴06-archive-merge/code/06_00_archive.py) |
 | [_clinical_identity.py](pipeline/_clinical_identity.py) | Check participant IDs and confirmed slice timing absence. | [Step 7](../🔴07-quality-control/README.md) |
 | [_archive_clinical.py](workflow/_archive_clinical.py) | Select and verify optional participant-specific clinical records. | [Step 6](../🔴06-archive-merge/README.md) |
-| [_archive_batch.py](workflow/_archive_batch.py) | Bind processing settings and original files to each participant. | [Step 6](../🔴06-archive-merge/README.md) |
-| [_archive_subjects.py](workflow/_archive_subjects.py) | Compare participant mappings with scan identities and hashes. | [Step 6](../🔴06-archive-merge/README.md) |
+| [_archive_inputs.py](workflow/_archive_inputs.py) | Check participant and scan identities and recover selection evidence from merged archives. | [Steps 6–7 · archive inputs](../🔴06-archive-merge/code/internal/README.md) |
 | [_archive_files.py](workflow/_archive_files.py) | Stream and verify ZIP64 payloads. | [Archive commands](../🔴06-archive-merge/code/06_00_archive.py) |
-| [_archive_merge.py](workflow/_archive_merge.py) | Check identities and rebuild the BIDS cohort. | [Archive commands](../🔴06-archive-merge/code/06_00_archive.py) |
 | [_archive_review.py](workflow/_archive_review.py) | Verify relocated evidence for joint imaging review. | [Step 7](../🔴07-quality-control/README.md) |
 | [_imaging_scheduler.py](workflow/_imaging_scheduler.py) | Reserve capacity and admit independent acquisitions. | [Steps 4B–5 · acquisition scheduling](../🔴04-preprocessing-fMRIPrep/b-preprocessing/code/internal/sessionwise_preprocessing/_03_01_imaging.py) |
 | [_compute_slots.py](workflow/_compute_slots.py) | Count occupied participant slots for the legacy queue. | [Steps 4B–5 · legacy queue](workflow/_00_07_queue_service.py) |

@@ -6,7 +6,8 @@ import json
 import os
 import re
 
-from support.workflow._archive_batch import add_profiles, load_mapping, record_versions
+from ._06_03_batch import add_profiles, load_mapping, record_versions
+from support.workflow._archive_inputs import check_pair, mapped_row, ptid
 from support.workflow._archive_files import Bundle, PTID, SHARED, SUBJECT_FORMAT, checked, destination, digest, require
 from support.pipeline._shared import archiving_step3, read, write
 from support.pipeline._participant_metadata import VERIFICATION, mapping_path, read_participant, step3_subject, subject_filename, subject_path
@@ -18,16 +19,6 @@ from support.start._study import STEP2_DIRS, STEP3_DIRS, bids_state_dir, read_ha
 OPTIONAL_BIDS_FILES = ('participants.tsv', 'task-rest_bold.json')
 MAPPING_FIELDS = _selection_identity.MAPPING_FIELDS
 image_id = _selection_identity.image_id
-pair_session_id = _selection_identity.pair_session_id
-scan_date = _selection_identity.scan_date
-
-
-def ptid(label):
-    if PTID.fullmatch(label):
-        return label
-    match = re.fullmatch(r'(?:sub-)?(?:ADNI)?(\d{3})S(\d{4,})', label)
-    require(match, f'Unsupported ADNI participant: {label}')
-    return '_S_'.join(match.groups())
 
 
 def load(path, default=None):
@@ -63,28 +54,6 @@ def tree(bundle, source, prefix, *, skip=(), include_work=False, allowed=None):
                 continue
             visit(child, name / child.name, ancestors | {real})
     visit(source, Path(prefix), set())
-
-
-def check_pair(row, subject, sub):
-    require(row['subject_id'] == subject and row['bids_subject_id'] == sub and ptid(sub) == subject,
-            'Mapping participant conflict.')
-    epi, t1 = (image_id(row[k]) for k in ('epi_image_id', 't1_image_id'))
-    ses = row['bids_session_id']
-    require(epi != t1 and re.fullmatch(r'ses-[a-zA-Z0-9]+', ses), 'Invalid pair identity.')
-    if ses.startswith('ses-EPII'):
-        require(ses == pair_session_id(epi, t1), 'Session differs from the Image IDs.')
-    for field in ('epi_date', 't1_date'):
-        scan_date(row[field])
-
-
-def mapped_row(meta):
-    from datetime import date
-    epi, t1 = scan_date(meta['epi_date']), scan_date(meta['mt1_date'])
-    return dict(subject_id=meta['ptid'], bids_subject_id='sub-' + meta['subject'],
-                bids_session_id='ses-' + meta['execution_session_label'],
-                epi_image_id='I' + image_id(meta['epi_image_id']), t1_image_id='I' + image_id(meta['mt1_image_id']),
-                epi_date=epi, t1_date=t1, interval_days=str((date.fromisoformat(t1) - date.fromisoformat(epi)).days),
-                epi_visit='', t1_visit='')
 
 
 def study_inputs(root, original=None, dataset=None, *, selected=None):

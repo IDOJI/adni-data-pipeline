@@ -12,9 +12,9 @@ from support.pipeline._scan_contract import pair_mapping, selected_rows
 from support.workflow._archive_inputs import add_inputs
 from support.start._derivatives import publish
 from support.workflow._archive_files import Bundle, FORMAT, SHARED, encoded
-from support.workflow._archive_merge import process
+process = import_module('🔴06-archive-merge.code.internal._06_02_merge').process
 from support.workflow._archive_review import capture, relocated_fmriprep_report
-from support.workflow._study_archive import pack
+pack = import_module('🔴06-archive-merge.code.internal._06_01_pack').pack
 
 SUBJECT = '999_S_9999'
 SUB = 'sub-999S9999'
@@ -291,7 +291,7 @@ def test_capture_binds_frozen_preprocessing_artifacts(tmp_path, monkeypatch):
     from test_analysis_export import study_fixture
     from support.pipeline import _preprocessed_pairs
     from support.start import _imaging
-    from support.workflow._study_archive import tree
+    tree = import_module('🔴06-archive-merge.code.internal._06_01_pack').tree
 
     study = tmp_path / 'study'
     ses = 'ses-EPII200T1I100'

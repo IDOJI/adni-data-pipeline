@@ -1,4 +1,5 @@
 import csv
+from importlib import import_module
 import json
 from pathlib import Path
 
@@ -154,7 +155,7 @@ def test_duplicate_visit_coalesces_and_conflicting_t1_fails(tmp_path, monkeypatc
 
 def portable_fixture(tmp_path, monkeypatch):
     from test_longitudinal_merge import package
-    from support.workflow._archive_merge import process
+    process = import_module('🔴06-archive-merge.code.internal._06_02_merge').process
     from support.workflow._archive_files import encoded
     from support.pipeline._participant_metadata import mapping_files
 
@@ -237,8 +238,8 @@ def test_repack_verified_reprocessed_dataset_with_subject_scoped_evidence(tmp_pa
     from zipfile import ZipFile
     from test_longitudinal_merge import package
     from support.pipeline._participant_metadata import verification_record
-    from support.workflow._archive_merge import process
-    from support.workflow._study_archive import pack
+    process = import_module('🔴06-archive-merge.code.internal._06_02_merge').process
+    pack = import_module('🔴06-archive-merge.code.internal._06_01_pack').pack
 
     first = package(tmp_path / 'source-a', epi='200', portable=True)
     second = package(tmp_path / 'source-b', epi='201', portable=True)

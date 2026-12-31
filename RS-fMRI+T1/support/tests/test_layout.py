@@ -32,7 +32,8 @@ STEP_LABELS = dict(zip(ALL_STAGES, ('0', '1', '2', '3', '4A', '4B', '5', '6', '7
 STEP4A = '🔴04-preprocessing-fMRIPrep/a-preparation'
 STEP4B = '🔴04-preprocessing-fMRIPrep/b-preprocessing'
 STEP5 = '🔴05-postprocessing-XCP-D'
-SPLIT_INDEX_STAGES = {'🔴03-bids', STEP4A, STEP4B, STEP5}
+STEP6 = '🔴06-archive-merge'
+SPLIT_INDEX_STAGES = {'🔴03-bids', STEP4A, STEP4B, STEP5, STEP6}
 
 
 def tracked_paths(root):
@@ -630,7 +631,7 @@ def test_numbered_layout_and_current_paths():
         STEP4A: {'optional', 'internal'},
         STEP4B: {'config', 'optional', 'internal'},
         STEP5: {'config', 'optional', 'internal', 'atlas_bold', 'slurm'},
-        '🔴06-archive-merge': set(), '🔴07-quality-control': set(), '🔴08-export': set(),
+        STEP6: {'internal'}, '🔴07-quality-control': set(), '🔴08-export': set(),
         '🔴09-harmonization': {'fc_harmonization'},
     }
     for name, script in STAGES.items():
@@ -673,6 +674,11 @@ def test_numbered_layout_and_current_paths():
                 code / 'internal/metadata/_02_27_restore_phase_encoding.py',
                 code / 'internal/metadata/_02_28_recover_timing.py',
                 code / 'internal/metadata/_02_29_prepare_metadata.py'}
+        if name == STEP6:
+            assert {p for p in members if p.is_relative_to(code / 'internal')} == {
+                code / 'internal/README.md',
+                code / 'internal/_06_01_pack.py', code / 'internal/_06_02_merge.py',
+                code / 'internal/_06_03_batch.py', code / 'internal/_06_04_subjects.py'}
         if name == STEP5:
             assert {p for p in members if p.is_relative_to(code / 'slurm')} == {
                 code / 'slurm/04_04_slurm_task.py'}
@@ -846,7 +852,7 @@ def test_stage_guides_credit_the_pinned_protocol_and_identify_script_origins(scr
             links = list(local_links(code / 'README.md'))
             assert code / 'internal/README.md' in links
             assert code / 'README.md' in set(local_links(code / 'internal/README.md'))
-            if stage == STEP4A:
+            if stage in (STEP4A, STEP6):
                 _, *groups = (code / 'internal/README.md').read_text().split('\n\n## 🟩 ')
                 assert groups
                 for group in groups:
@@ -931,12 +937,14 @@ def diagram_script_ids(diagram, classes_by_script):
 
 
 def test_code_relationship_diagrams_cover_the_script_index(script_origins):
-    # Retired Clinica files can have the same script numbers as active QC scripts.
-    classes = {p.name.lstrip('_')[:5]: 'statmind' if origin == '🟢' else 'project'
-               for p, origin in script_origins.items() if not p.is_relative_to(ROOT / 'legacy')}
     for stage in STAGES:
         guide = script_guide(stage)
-        scripts = {p.name.lstrip('_')[:5] for p in script_origins if p.is_relative_to(ROOT / stage / 'code')}
+        # Steps 6 and 7 reuse script numbers, so resolve each diagram against its own stage.
+        code = ROOT / stage / 'code'
+        scripts = {p.name.lstrip('_')[:5] for p in script_origins if p.is_relative_to(code)}
+        classes = {p.name.lstrip('_')[:5]: 'statmind' if origin == '🟢' else 'project'
+                   for p, origin in script_origins.items()
+                   if p.is_relative_to(code) or p.is_relative_to(ROOT / 'support')}
         if stage == '🔴01-selection':
             diagram = REPO / '.github/diagrams/01_selection.mmd'
             links = set(local_links(ROOT / stage / 'README.md'))
@@ -958,6 +966,15 @@ def test_code_relationship_diagrams_cover_the_script_index(script_origins):
                 assert diagram_script_ids(diagram, classes) <= scripts, diagram
             continue
         assert diagrams, guide
+        if stage == STEP6:
+            # The archive diagram follows the three subcommands of the public entry point.
+            diagram, = diagrams
+            flow = diagram.read_text()
+            assert all(action in flow for action in ('Pack', 'Verify', 'Merge'))
+            assert diagram_script_ids(diagram, classes) == {STAGES[stage][:5]}
+            assert diagram.with_suffix('.png') in links
+            assert diagram.with_suffix('.png').read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
+            continue
         if stage == '🔴04-preprocessing-fMRIPrep/a-preparation':
             diagram, = diagrams
             flow = diagram.read_text()
