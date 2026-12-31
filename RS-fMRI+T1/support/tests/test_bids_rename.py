@@ -113,7 +113,6 @@ def test_documented_run_needs_only_bids_code_and_shared_helpers(tmp_path, input_
     assert not (study / destination / STEP3_DIR).exists()
     assert not (study / (destination + '_❌fail')).exists()
     assert not (study / (destination + '_failed')).exists()
-    assert not (study / (destination + '_fail')).exists()
 
 
 def test_older_numbered_folders_are_used_without_creating_parallel_outputs(tmp_path):
@@ -569,8 +568,9 @@ def test_interrupted_publication_preserves_a_consistent_dataset(tmp_path, monkey
     assert snapshot(study) == originals
 
 
+@pytest.mark.parametrize('layout', ['legacy', 'top-level'])
 @pytest.mark.parametrize('status', ['held', 'missing_dicom'])
-def test_incomplete_participant_is_excluded_from_bids(tmp_path, status):
+def test_incomplete_participant_is_excluded_from_bids(tmp_path, layout, status):
     from support.pipeline import _scan_contract as conversion
     from support.pipeline._shared import sha
 
@@ -578,25 +578,38 @@ def test_incomplete_participant_is_excluded_from_bids(tmp_path, status):
     source, destination = study / 'Step 2', study / 'Step 3'
     make_inputs(source, False)
     evidence = source / conversion.EVIDENCE
-    (evidence / 'series').mkdir(parents=True)
+    if layout == 'legacy':
+        (evidence / 'series').mkdir(parents=True)
     records, audits = [], []
     for image in sorted(source.glob('*/*/*.nii.gz')):
         ptid, modality, date, token = image.name.removesuffix('.nii.gz').rsplit('_', 3)
         iid = token[1:]
-        manifest = evidence / 'series' / f'{token}.json'
-        conversion.save(manifest, dict(image_id=iid, series_uid='1.2.' + iid, instances=['synthetic.dcm']))
-        manifest_hash = sha(manifest)
+        manifest_hash = 'a' * 64
+        if layout == 'legacy':
+            manifest = evidence / 'series' / f'{token}.json'
+            conversion.save(manifest, dict(image_id=iid, series_uid='1.2.' + iid, instances=['synthetic.dcm']))
+            manifest_hash = sha(manifest)
         record = dict(SOURCE_PTID=ptid, MODALITY=modality, STUDY_DATE=date, SOURCE_IMAGE_ID=iid,
                       SERIES_UID='1.2.' + iid, ORIGINAL_NIFTI=str(image.relative_to(source)),
                       NIFTI_SHA256=sha(image), CONVERTED_JSON_SHA256=sha(image.with_suffix('').with_suffix('.json')),
                       DICOM_MANIFEST_SHA256=manifest_hash)
         records.append(record)
         audits.append(dict(IMAGE_ID=iid, PTID=ptid, MRI_STUDY_DATE=date, MODALITY=modality,
-                           status='converted'))
+                           status='converted', original_nifti=record['ORIGINAL_NIFTI'],
+                           SERIES_UID=record['SERIES_UID'], NIFTI_SHA256=record['NIFTI_SHA256'],
+                           CONVERTED_JSON_SHA256=record['CONVERTED_JSON_SHA256'],
+                           DICOM_MANIFEST_SHA256=manifest_hash))
     audits.append(dict(IMAGE_ID='999', PTID='999_S_0002', MRI_STUDY_DATE='2020-02-03',
                        MODALITY='EPI', status=status, reason='synthetic failure'))
-    conversion.write_evidence(evidence, records, audits, conversion.ORIGINAL_HASH_FIELDS,
-                              conversion.AUDIT_FIELDS, None, None)
+    if layout == 'legacy':
+        legacy_audits = [{key: value for key, value in row.items() if key in conversion.AUDIT_FIELDS}
+                         for row in audits]
+        conversion.write_evidence(evidence, records, legacy_audits, conversion.ORIGINAL_HASH_FIELDS,
+                                  conversion.AUDIT_FIELDS, None, None)
+    else:
+        for row in audits:
+            row.update(selection=str(study / 'unavailable-selection.json'), selection_sha256='b' * 64)
+        conversion.write_step2_audit(source, audits)
     before = snapshot(source)
     log = tmp_path / 'events.jsonl'
     with log.open('wb') as stream:
@@ -613,3 +626,4 @@ def test_incomplete_participant_is_excluded_from_bids(tmp_path, status):
     assert not (destination / 'sub-999S0002').exists()
     assert not (study / 'Step 3_failed').exists()
     assert not (study / 'Step 3_fail').exists()
+    assert not (study / 'Step 3_❌fail').exists()

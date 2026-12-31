@@ -2,7 +2,7 @@
 
 ## Use the recorded pairs
 
-Step 3 reads the Step 1 selection receipt and checks each participant, modality, Image ID and acquisition date against the Step 2 files. It keeps the selected EPI–T1w pairs, including pairs acquired on different days. Each participant mapping records the selected pairs and the selection receipt path and hash for Step 4A.
+If the Step 2 folder contains `conversion-audit.tsv`, Step 3 uses it to check conversion status and file hashes. Older batches retain their original conversion records. When a Step 1 mapping is available, Step 3 checks each participant, modality, Image ID and acquisition date against the Step 2 files. It keeps the selected EPI–T1w pairs, including pairs acquired on different days. Each participant mapping records the selected pairs and the selection receipt path and hash for Step 4A.
 
 ## Incomplete participants
 

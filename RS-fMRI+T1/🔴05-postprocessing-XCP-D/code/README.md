@@ -27,7 +27,7 @@
 
 ## 🟩 [04_00_postprocess.py](04_00_postprocess.py)
 
-Verified Step 4B derivatives → XCP-D results and QC.
+Read the Step 4B handoff and run XCP-D on the verified fMRIPrep dataset. Use `--preprocessing-dir` to specify the study’s Step 4B folder and `--dry-run` to inspect the schedule.
 
 <a id="script-04-17"></a>
 

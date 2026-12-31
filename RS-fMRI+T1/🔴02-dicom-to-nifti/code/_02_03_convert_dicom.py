@@ -1,5 +1,6 @@
 """Convert selected DICOM series and preserve dcm2niix sidecars byte for byte."""
 from collections import Counter, defaultdict
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -10,13 +11,13 @@ from tempfile import TemporaryDirectory
 
 import pydicom
 
-from support.pipeline._scan_contract import (
-    AUDIT_FIELDS, EVIDENCE, ORIGINAL_HASH_FIELDS, PARTICIPANT, HeldSeries,
-    image_id, original_stem, pair_mapping, save, scan_date, selected_rows, validate_image, write_evidence,
-)
-from support.pipeline._shared import new_output, proof_files, read, read_json, sha
-from support.start._error_log import append_errors, new_error_sheet
 from support.start._step_paths import study_folders
+from support.pipeline._scan_contract import (
+    AUDIT_FIELDS, PARTICIPANT, STEP2_AUDIT, HeldSeries, image_id, original_stem, pair_mapping,
+    read_step2_audit, scan_date, selected_rows, validate_image, write_step2_audit,
+)
+from support.pipeline._shared import new_output, proof_files, sha
+from support.start._error_log import append_errors, failure_folder, new_error_sheet
 from support.start._events import ExecutionEvents
 from support.start._study import selection_receipt
 
@@ -108,15 +109,14 @@ def reject_nonfinite(value):
     raise ValueError(f'Non-finite JSON number: {value}')
 
 
-def convert_one(exe, src, row, work, logs, dataset, stem):
+def convert_one(exe, src, row, work, dataset, stem, options):
     inputs, products = work / 'inputs', work / 'outputs'
     files = snapshot_series(src, inputs, row)
     products.mkdir()
-    options = ['-g', 'i', '-b', 'y', '-ba', 'y', '-z', 'y', '-w', '2', '-f', '%j']
-    with (logs / ('I' + row['IMAGE_ID'] + '.log')).open('w') as log:
-        result = subprocess.run([exe, *options, '-o', products, inputs], stdout=log, stderr=subprocess.STDOUT)
+    result = subprocess.run([exe, *options, '-o', products, inputs], stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True, errors='replace')
     if result.returncode:
-        lines = (logs / ('I' + row['IMAGE_ID'] + '.log')).read_text(errors='replace').splitlines()
+        lines = result.stdout.strip().splitlines()
         detail = next((line for line in reversed(lines) if 'error' in line.lower()), '')
         reason = f'dcm2niix exited with code {result.returncode}'
         raise HeldSeries(f'{reason} — {detail[:300]}' if detail else reason)
@@ -134,17 +134,16 @@ def convert_one(exe, src, row, work, logs, dataset, stem):
     except ValueError as exc:
         raise HeldSeries('Invalid converter sidecar JSON') from exc
     validate_image(nii, meta, row)
-    source_record = logs / ('I' + row['IMAGE_ID'] + '.json')
-    save(source_record, dict(image_id=row['IMAGE_ID'], source_dir=str(src), series_uid=row['SERIES_UID'],
-                             options=options, instances=files))
+    # Hash the same DICOM manifest as older batches without publishing it.
+    source = dict(image_id=row['IMAGE_ID'], source_dir=str(src), series_uid=row['SERIES_UID'],
+                  options=options, instances=files)
+    digest = hashlib.sha256((json.dumps(source, indent=2, allow_nan=False) + '\n').encode()).hexdigest()
     output = dataset / (str(stem) + '.nii.gz')
     output.parent.mkdir(parents=True, exist_ok=True)
     nii.rename(output)
     json_output = sidecar.rename(dataset / (str(stem) + '.json'))
-    return dict(ORIGINAL_NIFTI=str(output.relative_to(dataset)),
-                SOURCE_PTID=row['PTID'], STUDY_DATE=row['MRI_STUDY_DATE'], MODALITY=row['MODALITY'],
-                SOURCE_IMAGE_ID=row['IMAGE_ID'], SERIES_UID=row['SERIES_UID'],
-                NIFTI_SHA256=sha(output), CONVERTED_JSON_SHA256=sha(json_output), DICOM_MANIFEST_SHA256=sha(source_record))
+    return dict(original_nifti=str(output.relative_to(dataset)), NIFTI_SHA256=sha(output),
+                CONVERTED_JSON_SHA256=sha(json_output), DICOM_MANIFEST_SHA256=digest)
 
 
 def failed_pairs(audits, pairs):
@@ -169,10 +168,6 @@ def failed_pairs(audits, pairs):
             yield row['PTID'], epi, t1, errors[token]
 
 
-def failure_folder(destination):
-    return destination.with_name(destination.name + '_❌fail')
-
-
 def convert(receipt, dicom, destination, *, events=None):
     if events is None:
         events = ExecutionEvents()
@@ -193,18 +188,18 @@ def convert(receipt, dicom, destination, *, events=None):
     events.emit('discovery', 'Selected DICOM series', participants=len({row['PTID'] for row in rows}),
                 epi=epi, t1=len(rows) - epi, version=match.group())
     uids = Counter(r['SERIES_UID'] for r in rows)
-    audit_fields = [*AUDIT_FIELDS[:-1], 'original_nifti', 'dicom_source_dirs']
-    evidence, audits = [], []
+    options = ['-g', 'i', '-b', 'y', '-ba', 'y', '-z', 'y', '-w', '2', '-f', '%j']
+    converted, audits = 0, []
     destination.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=destination.parent, prefix='.adni-convert-') as tmp:
         dataset = Path(tmp) / 'dataset'
-        logs = dataset / EVIDENCE / 'series'
-        logs.mkdir(parents=True)
+        dataset.mkdir()
         events.emit('convert', 'Converting DICOM series', completed=0, total=len(rows), converted=0)
         for row in rows:
             iid = row['IMAGE_ID']
             report = {key: row[key] for key in AUDIT_FIELDS[:5]}
-            report.update(status='held', reason='', original_nifti='')
+            report.update(status='held', reason='', SERIES_UID=row['SERIES_UID'], dcm2niix_version=match.group(),
+                          options=json.dumps(options), selection=str(receipt), selection_sha256=selection_hash)
             matches = locations[iid]
             report['dicom_source_dirs'] = json.dumps([str(p) for p in sorted(matches)], ensure_ascii=False)
             audits.append(report)
@@ -219,18 +214,15 @@ def convert(receipt, dicom, destination, *, events=None):
                 if not row['SERIES_UID'] or uids[row['SERIES_UID']] != 1:
                     raise HeldSeries('Stage 1 series UID missing or ambiguous')
                 with TemporaryDirectory(dir=tmp) as work:
-                    record = convert_one(exe, src, row, Path(work), logs, dataset, original_stem(row))
+                    record = convert_one(exe, src, row, Path(work), dataset, original_stem(row), options)
             except HeldSeries as exc:
                 report['reason'] = str(exc)
             else:
-                evidence.append(record)
-                report.update(status='converted', original_nifti=record['ORIGINAL_NIFTI'])
+                converted += 1
+                report.update(status='converted', **record)
             events.emit('convert', 'Converting DICOM series', completed=len(audits), total=len(rows),
-                        converted=len(evidence))
-        write_evidence(dataset / EVIDENCE, evidence, audits, ORIGINAL_HASH_FIELDS, audit_fields,
-                       receipt, selection_hash,
-                       executable=exe, version=match.group(), session_scheme=None)
-        converted = len(evidence)
+                        converted=converted)
+        write_step2_audit(dataset, audits)
         report = Path(tmp) / 'report'
         if converted < len(rows):
             target = failure_folder(destination)
@@ -264,10 +256,8 @@ def convert_images(args, destination, selection):
                 destination=str(destination), batch_id=args.study.name, selection=str(selection))
     receipt, _ = selection_receipt(args.study, selection)
     done, total = convert(receipt, dicom, destination, events=events)
-    audit = destination / EVIDENCE / 'conversion-audit.tsv'
-    rows = read(audit, ('IMAGE_ID', 'MODALITY', 'PTID', 'status', 'reason'))
-    if sha(audit) != read_json(audit.with_name('conversion.json'))['audit_sha256']:
-        raise ValueError('Published conversion audit differs from the recorded checksum.')
+    audit = destination / STEP2_AUDIT
+    rows = read_step2_audit(destination)
     counts = Counter(row['status'] for row in rows)
     if (len(rows) != total or counts['converted'] != done
             or counts['held'] + counts['missing_dicom'] != total - done):

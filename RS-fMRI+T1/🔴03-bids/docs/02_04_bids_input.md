@@ -16,4 +16,4 @@ The [folder tree](../README.md#input) shows the folders for two synthetic partic
 
 ## 🟩 EPI–T1w pairing
 
-Step 3 keeps verified EPI–T1w pairs from the selection records. Without those records, it uses the acquisition dates in the filenames. See the [pairing rules](02_00_prepare_bids.md#pair-scans-by-filename) for scans acquired on different days or sessions that share a T1w scan.
+Step 3 keeps verified pairs from the selection records. **Without a verified mapping**, it matches each EPI to the same participant’s closest T1w within **28 days before or after** the EPI, including day 28. A T1w can serve multiple EPIs. If no T1w qualifies or the closest scans tie, Step 3 warns you and skips that EPI. [Pairing rules and options](02_00_prepare_bids.md#pair-scans-by-filename)

@@ -19,7 +19,7 @@
 
 ## 🟩 [06_00_review_cohort.py](06_00_review_cohort.py)
 
-Cohort derivatives and reviews → QC and inclusion records.
+Use `--input-dir` to specify the merged Step 6 cohort or the Step 5 folder for a single study. Run `iqms` for the full cohort, `preview` for each review cycle, `finalize` for imaging decisions and `clinical` for eligibility.
 
 <a id="script-06-11"></a>
 

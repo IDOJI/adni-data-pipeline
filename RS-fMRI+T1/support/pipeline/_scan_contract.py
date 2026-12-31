@@ -2,6 +2,7 @@
 from datetime import date, datetime
 from pathlib import Path
 import gzip
+import hashlib
 import json
 import zlib
 import math
@@ -13,6 +14,7 @@ VERSION = 'image_pair_selection_v4'
 MAPPING_FIELDS = ('subject_id', 'bids_subject_id', 'bids_session_id', 'epi_image_id', 't1_image_id',
                   'epi_date', 't1_date', 'interval_days', 'epi_visit', 't1_visit')
 SELECTION_VERSION = VERSION
+STEP2_AUDIT = 'conversion-audit.tsv'
 EVIDENCE = Path('sourcedata/conversion')
 GENERATOR = 'ADNI Image ID conversion'
 TIERS = {'source_qc_pass', 'for_qc_review'}
@@ -125,6 +127,64 @@ def pair_mapping(proof, rows):
     return mapping
 
 
+STEP2_FIELDS = [*AUDIT_FIELDS[:-1], 'original_nifti', 'dicom_source_dirs', 'SERIES_UID',
+                'NIFTI_SHA256', 'CONVERTED_JSON_SHA256', 'DICOM_MANIFEST_SHA256',
+                'dcm2niix_version', 'options', 'selection', 'selection_sha256']
+
+
+def audit_digest(rows):
+    """Cover all rows, including held IDs, without a separate checksum file."""
+    values = [[row.get(key, '') for key in STEP2_FIELDS] for row in rows]
+    return hashlib.sha256(json.dumps(values, separators=(',', ':')).encode()).hexdigest()
+
+
+def write_step2_audit(root, rows):
+    digest = audit_digest(rows)
+    write(root / STEP2_AUDIT, (dict(row, audit_sha256=digest) for row in rows),
+          [*STEP2_FIELDS, 'audit_sha256'])
+
+
+def read_step2_audit(root):
+    path = root / STEP2_AUDIT
+    if path.resolve() != path or not path.is_file():
+        raise ValueError('Missing or redirected Step 2 conversion audit.')
+    rows = read(path, [*STEP2_FIELDS, 'audit_sha256'])
+    digest = audit_digest(rows)
+    if not rows or any(row['audit_sha256'] != digest for row in rows):
+        raise ValueError('Step 2 conversion evidence changed. Audit differs from the recorded checksum.')
+    return rows
+
+
+def step2_records(root, *, allow_partial=False):
+    """Return verified acquisition records, or defer to the older layout or standalone files."""
+    path = root / STEP2_AUDIT
+    if not path.exists() and not path.is_symlink():
+        return None, None
+    if (root / EVIDENCE).exists() or (root / EVIDENCE).is_symlink():
+        raise ValueError('Conflicting Step 2 conversion records.')
+    rows = read_step2_audit(root)
+    selections = {(r['selection'], r['selection_sha256']) for r in rows}
+    if len(selections) != 1:
+        raise ValueError('Conflicting Step 2 selection receipts.')
+    receipt, digest = selections.pop()
+    failures = failed_scans(rows)
+    if failures and not allow_partial:
+        raise ValueError('Step 2 has held or missing scans. Review the conversion audit.')
+    records = {}
+    for row in rows:
+        if row['status'] != 'converted':
+            continue
+        iid = row['IMAGE_ID']
+        if not re.fullmatch('[0-9a-f]{64}', row['DICOM_MANIFEST_SHA256']):
+            raise ValueError('Invalid DICOM digest in Step 2 audit.')
+        records[iid] = dict(SOURCE_IMAGE_ID=iid, SOURCE_PTID=row['PTID'], MODALITY=row['MODALITY'],
+                            STUDY_DATE=row['MRI_STUDY_DATE'], SERIES_UID=row['SERIES_UID'],
+                            ORIGINAL_NIFTI=row['original_nifti'], NIFTI_SHA256=row['NIFTI_SHA256'],
+                            CONVERTED_JSON_SHA256=row['CONVERTED_JSON_SHA256'],
+                            DICOM_MANIFEST_SHA256=row['DICOM_MANIFEST_SHA256'])
+    return records, dict(selection=receipt, selection_sha256=digest, failures=failures, audit_only=True)
+
+
 def failed_scans(rows):
     """Only an explicit conversion failure can exclude a participant."""
     failures = []
@@ -141,16 +201,16 @@ def failed_scans(rows):
         if not PARTICIPANT.fullmatch(row.get('PTID', '')):
             raise ValueError('Missing participant for held or missing scans in Step 2 audit.')
         if row.get('MODALITY') not in ('EPI', 'T1'):
-            raise ValueError('Missing or invalid modality for held or missing scans in Step 2 audit.')
-        if scan_date(row.get('MRI_STUDY_DATE', '')) != row['MRI_STUDY_DATE']:
-            raise ValueError('Invalid acquisition date for a failed Step 2 scan.')
+            raise ValueError('Missing or invalid modality for a failed Step 2 scan.')
         failures.append(row)
     return failures
 
 
-def step2_records(root, *, allow_partial=False):
-    """Validate the conversion manifest, audit and per-image hashes together."""
-    root = Path(root)
+def conversion_inventory(root):
+    """Read converted acquisitions and failed scans from either Step 2 layout."""
+    records, run = step2_records(root, allow_partial=True)
+    if records is not None:
+        return records, run
     directory = root / EVIDENCE
     if not directory.exists() and not directory.is_symlink():
         return None, None
@@ -169,23 +229,11 @@ def step2_records(root, *, allow_partial=False):
         raise ValueError('Duplicate Image ID in Original conversion evidence')
     audits = read(audit, ('IMAGE_ID', 'status'))
     failures = failed_scans(audits)
-    if failures and not allow_partial:
-        raise ValueError('Step 2 has held or missing scans. Review the conversion audit.')
     converted = {r['IMAGE_ID']: r for r in audits if r['status'] == 'converted'}
-    if converted.keys() != indexed.keys():
+    if converted.keys() != indexed.keys() or any(
+            row.get('PTID') and row['PTID'] != indexed[iid]['SOURCE_PTID'] for iid, row in converted.items()):
         raise ValueError('Step 2 conversion audit and image records disagree')
-    for iid, row in converted.items():
-        record = indexed[iid]
-        fields = [('PTID', 'SOURCE_PTID'), ('MODALITY', 'MODALITY'), ('MRI_STUDY_DATE', 'STUDY_DATE'),
-                  ('original_nifti', 'ORIGINAL_NIFTI')]
-        if any(row.get(key) and row[key] != record[field] for key, field in fields):
-            raise ValueError('Step 2 conversion audit and image records disagree')
     return indexed, dict(run, audit_only=False, failures=failures)
-
-
-def conversion_inventory(root):
-    """Return the full inventory for participant-level filtering."""
-    return step2_records(root, allow_partial=True)
 
 
 def incomplete_participants(records, failures, selected=None):

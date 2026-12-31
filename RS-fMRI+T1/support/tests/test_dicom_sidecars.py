@@ -1,4 +1,5 @@
 """Exercise the Step 2 command with only its own code and the shared utilities."""
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -98,24 +99,25 @@ def run_conversion(tmp_path, modality, payload, folder_date='2020-01-01'):
 def test_step2_preserves_sidecar_and_provenance(tmp_path, modality, payload):
     result, dicom, output = run_conversion(tmp_path, modality, payload)
     assert result.returncode == 0, result.stderr
-    evidence = output / 'sourcedata/conversion'
-    row, = read(evidence / 'conversion-hashes.csv')
+    assert {p.name for p in output.iterdir()} == {'999_S_9999', 'conversion-audit.tsv'}
+    row, = read(output / 'conversion-audit.tsv')
     stem = f'999_S_9999/{modality}/999_S_9999_{modality}_2020-01-01_I100'
-    assert row['ORIGINAL_NIFTI'] == stem + '.nii.gz'
-    assert row['STUDY_DATE'] == '2020-01-01'
+    assert row['original_nifti'] == stem + '.nii.gz'
+    assert row['MRI_STUDY_DATE'] == '2020-01-01'
     assert (output / (stem + '.json')).read_bytes() == payload
     assert row['CONVERTED_JSON_SHA256'] == sha(tmp_path / '1.2.100.json')
-    assert row['NIFTI_SHA256'] == sha(output / row['ORIGINAL_NIFTI'])
-    manifest = evidence / 'series/I100.json'
-    assert row['DICOM_MANIFEST_SHA256'] == sha(manifest)
-    assert json.loads(manifest.read_text())['instances'] == [
-        dict(file=dicom.name, sop_instance_uid='1.2.100.1', sha256=sha(dicom))]
+    assert row['NIFTI_SHA256'] == sha(output / row['original_nifti'])
+    assert {str(p.relative_to(output)) for p in output.rglob('*') if p.is_file()} == {
+        'conversion-audit.tsv', stem + '.nii.gz', stem + '.json'}
+    source = dict(image_id='100', source_dir=str(dicom.parent), series_uid='1.2.100',
+                  options=json.loads(row['options']),
+                  instances=[dict(file=dicom.name, sop_instance_uid='1.2.100.1', sha256=sha(dicom))])
+    assert row['DICOM_MANIFEST_SHA256'] == hashlib.sha256((json.dumps(source, indent=2) + '\n').encode()).hexdigest()
     assert not (output.parent / '02-bids').exists()
     assert not (output.parent / 'metadata/nifti.json').exists()
-    receipt = json.loads((evidence / 'conversion.json').read_text())
-    assert receipt['evidence_sha256'] == sha(evidence / 'conversion-hashes.csv')
-    assert receipt['audit_sha256'] == sha(evidence / 'conversion-audit.tsv')
-    assert result.stdout == f'Converted 1/1 Image IDs. See {evidence}/conversion-audit.tsv\n'
+    assert row['selection_sha256'] == sha(Path(row['selection']))
+    assert row['dcm2niix_version'] == 'v1.0.20240101'
+    assert result.stdout == f'Converted 1/1 Image IDs. See {output}/conversion-audit.tsv\n'
     assert not (output.parent / (STEP2_DIR + '_❌fail')).exists()
 
 
@@ -127,7 +129,7 @@ def test_step2_terminal_distinguishes_checked_from_converted(tmp_path, monkeypat
     payload = b'{"RepetitionTime": 0}' if scenario == 'held' else b'{"RepetitionTime": 2}'
     study, _ = prepare_conversion(tmp_path, 'EPI', payload, '2020-01-01')
     output = study / STEP2_DIR
-    audit = output / 'sourcedata/conversion/conversion-audit.tsv'
+    audit = output / 'conversion-audit.tsv'
     monkeypatch.setenv('PATH', str(tmp_path))
     monkeypatch.setenv('TERM', 'xterm-256color')
     monkeypatch.setattr(sys.stdout, 'isatty', lambda: True)
@@ -182,9 +184,8 @@ def test_step2_reports_unpaired_failures_beside_the_audit_folder(tmp_path, failu
                             env={'PATH': str(tmp_path)}, capture_output=True, text=True)
     assert result.returncode == 1
     output = study / STEP2_DIR
-    evidence = output / 'sourcedata/conversion'
-    assert not read(evidence / 'conversion-hashes.csv')
-    row, = read(evidence / 'conversion-audit.tsv')
+    assert list(output.iterdir()) == [output / 'conversion-audit.tsv']
+    row, = read(output / 'conversion-audit.tsv')
     assert row['status'] == ('missing_dicom' if failure == 'missing' else 'held')
     if failure == 'converter':
         assert 'test failure' in row['reason']
@@ -208,9 +209,9 @@ def test_step2_reports_unpaired_failures_beside_the_audit_folder(tmp_path, failu
 def test_step2_holds_invalid_sources_without_handoff(tmp_path, payload, folder_date, reason):
     result, _, output = run_conversion(tmp_path, 'EPI', payload, folder_date)
     assert result.returncode == 1, result.stderr
-    evidence = output / 'sourcedata/conversion'
-    row, = read(evidence / 'conversion-audit.tsv')
+    row, = read(output / 'conversion-audit.tsv')
     assert row['status'] == 'held'
     assert reason in row['reason']
-    assert not read(evidence / 'conversion-hashes.csv')
+    assert list(output.iterdir()) == [output / 'conversion-audit.tsv']
+    assert not row['NIFTI_SHA256'] and not row['DICOM_MANIFEST_SHA256']
     assert not (output.parent / 'metadata/nifti.json').exists()

@@ -2,28 +2,26 @@
 
 ## Review source and conversion evidence
 
-Open `sourcedata/conversion/conversion-audit.tsv` in the NIfTI output folder. The [converter](../code/_02_03_convert_dicom.py) checks the participant, acquisition date and series UID of every instance against the selection.
+Open `conversion-audit.tsv` in the NIfTI output folder. The [converter](../code/_02_03_convert_dicom.py) checks the participant, acquisition date and series UID of every instance against the selection.
 
 - `converted` — Check `original_nifti` and the matching JSON file.
 - `missing_dicom` — Locate the selected ID under the [download root](02_02_download_images.md) and verify the `--dicom` path.
 - `held` — Read `reason` and `dicom_source_dirs`. Check for conflicting identities, ambiguous dates or multiple matching directories.
 
-Incomplete conversion returns a nonzero exit status and keeps successful outputs. Step 3 can process participants whose selected scans all converted. Correct the input and retry failed scans in a [fresh output folder](02_00_convert_dicom.md#choose-the-input-and-output-folders).
+If some scans fail, Step 2 returns a nonzero exit status and keeps the successful outputs. Once the audit is saved, you can run Step 3 for participants whose selected scans all converted. To recover the others, correct the input and retry in a [fresh output folder](02_00_convert_dicom.md#choose-the-input-and-output-folders).
 
 ## Review failed pairs in Excel
 
-When a scan is `held` or `missing_dicom`, Step 2 creates `<STEP_NAME>_❌fail/failed_scans.xlsx` beside the conversion folder. Each row gives the Subject ID, EPI Image ID, T1 Image ID and error message for an affected pair. If two EPIs share a failed T1w scan, both pairs appear. If both scans in a pair failed, the error message includes both reasons. For older selections without a pairing table, the report lists each failed scan and leaves the unknown partner ID blank.
+Step 2 creates `<STEP_NAME>_❌fail/failed_scans.xlsx` beside the conversion folder only when scans fail. With the default settings, open `Step02_dicom-to-nifti_❌fail/failed_scans.xlsx`. The folder contains just the workbook.
+
+The report uses the pairs selected in Step 1. If two EPIs share a failed T1w scan, both pairs appear. If both scans in a pair failed, the error cell includes both reasons. For older selections without a pairing table, the report lists each failed scan and leaves the unknown partner ID blank.
 
 ## Inspect conversion records
 
-Look under `sourcedata/conversion/`. If a series failed before dcm2niix ran, only the audit row may exist.
+Each batch has one audit at the top of its Step 2 folder. Filter by `IMAGE_ID` or `status` to review results. Keep the original TSV unchanged. Step 3 checks the rows and compares the NIfTI and JSON hashes with the files on disk.
 
-| File | What it records |
-|---|---|
-| `conversion-audit.tsv` | One outcome per selected Image ID. The `dicom_source_dirs` column lists matching folders. |
-| `series/I<number>.log` | dcm2niix output, available if the converter ran for this series. |
-| `series/I<number>.json` | The source folder, series UID, converter options and individual DICOM instance hashes for a successful conversion. |
-| `conversion-hashes.csv` | The source Image ID and hashes of the converted image, JSON and DICOM record. |
-| `conversion.json` | The selection receipt, converter version and hashes of the audit and conversion tables. |
+The columns after `original_nifti` record source folders, series UID, checksums, dcm2niix version and options, and the Step 1 selection receipt. `DICOM_MANIFEST_SHA256` summarizes the source series, including the individual DICOM file hashes. Step 2 does not save individual entries or converter logs. Keep the original DICOMs if you need to inspect them later.
+
+Keep each batch separate through Step 5. Step 6 archives each audit with its batch. For older batches, leave the existing `sourcedata/conversion/` folder intact.
 
 [dcm2niix](https://github.com/rordenlab/dcm2niix) · [BIDS MRI specification](https://bids-specification.readthedocs.io/en/stable/modality-specific-files/magnetic-resonance-imaging-data.html) · [Stage evidence](../../support/docs/00_09_stage_evidence.md#stage-4)

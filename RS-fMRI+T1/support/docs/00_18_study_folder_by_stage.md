@@ -60,6 +60,8 @@ Pass a common download folder or a single participant folder with `--dicom /path
 
 ### 🟨 Convert DICOM to participant folders
 
+Steps 2, 3 and 4B create `<STEP_NAME>_❌fail/failed_scans.xlsx` beside their output only when there are failures to report. [Step 2](../../🔴02-dicom-to-nifti/docs/02_04_convert_dicom.md#review-failed-pairs-in-excel) lists conversion failures. [Step 3](../../🔴03-bids/docs/02_00_prepare_bids.md#review-unmatched-epis-in-excel) lists EPIs without a unique T1w match.
+
 `dcm2niix` converts each verified series into one compressed NIfTI image and a JSON sidecar. Both filenames retain the participant ID, modality, acquisition date and ADNI Image ID. The audit lists which series converted and which need review.
 
 ```text
@@ -71,17 +73,14 @@ $ADNI_WORK_DIR/Step02_dicom-to-nifti/
 │   └── T1/
 │       ├── 999_S_9999_T1_2020-01-04_I902345.nii.gz
 │       └── 999_S_9999_T1_2020-01-04_I902345.json
-└── sourcedata/conversion/
-    ├── conversion-audit.tsv
-    ├── conversion-hashes.csv
-    └── series/
+└── conversion-audit.tsv
 ```
 
 <a id="stage-03"></a>
 
 ## 🟩 Step 3 · Convert NIfTI to BIDS
 
-Step 3 [checks the selected pairs](../../🔴03-bids/docs/02_00_prepare_bids.md#use-the-recorded-pairs) against the Step 1 selection receipt, copies NIfTI images independently and reads the original JSON files directly from Step 2. New sidecars include `ADNISubjectID`, `ImageID` and `StudyDate`, with `TaskName: rest` for BOLD only. BOLD and T1w sidecars record their matching Image IDs. Per-participant mappings include `BatchID`, set to the study folder name, and retain the Step 1 receipt path and hash.
+Step 3 [keeps the verified Step 1 pairs](../../🔴03-bids/docs/02_00_prepare_bids.md#use-the-recorded-pairs) when available. Otherwise it pairs each EPI with the closest T1w from the same participant within 28 days in either direction and skips ties. It copies NIfTI images independently and reads the original JSON files directly from Step 2. New sidecars include `ADNISubjectID`, `ImageID` and `StudyDate`, with `TaskName: rest` for BOLD only. BOLD and T1w sidecars record their matching Image IDs. Per-participant mappings include `BatchID`, set to the study folder name, and retain the Step 1 receipt path and hash when available.
 
 ```text
 $ADNI_WORK_DIR/
