@@ -346,12 +346,17 @@ def test_phase_review_from_bound_json_to_final_inclusion(cohort, review_module, 
         review.update(phase_review_status=decision, phase_review_reason='Reviewed acquisition evidence')
         xcpd.tsv(visual, [review])
     if direction == 'PA':
-        original = mayo.read_bytes()
-        mayo.write_bytes(original + b'\n')
+        # The binding pins participant evidence, not the original Mayo CSV.
+        mayo.unlink()
+        run('preview')
+        pairing = Path(json.loads(receipt.read_text())['inputs']['pairing_receipt']['path'])
+        record = Path(json.loads(pairing.read_text())['inputs']['verification']['path'])
+        original = record.read_bytes()
+        record.write_bytes(original + b'\n')
         with pytest.raises(SystemExit):
             run('finalize', '--cohort-complete')
         assert not pointer.exists()
-        mayo.write_bytes(original)
+        record.write_bytes(original)
     flags = ['--allow-pending'] if decision == 'pending' else []
     run('finalize', '--cohort-complete', *flags)
     master = Path(json.loads(pointer.read_text())['final_qc'])
