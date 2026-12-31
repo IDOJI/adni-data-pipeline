@@ -11,7 +11,8 @@ import nibabel as nib
 import numpy as np
 
 from support.pipeline import _scan_contract, _scanner_evidence as scanner
-from support.pipeline._participant_metadata import participant_rows
+from support.pipeline._participant_metadata import (SUBJECT, mapping_files, participant_rows, read_participant,
+                                                    read_subject, step3_selection)
 from support.pipeline._scan_contract import SELECTION_VERSION, pair_session_id
 from support.pipeline._shared import proof_files, read_json, resident, resident_sha as sha, true
 
@@ -154,6 +155,22 @@ def inspect_file(root, sidecar, by_uid, expected, *, prepared=None):
     return record
 
 
+def participant_descriptions(root):
+    """Verify rootless Step 3 imports even when selection is supplied separately."""
+    mappings = mapping_files(root)
+    if not mappings or {p.parent for p in mappings} != set(root.glob('sub-*')):
+        return False
+    for path in mappings:
+        if not resident(path) or not resident(path.parent / SUBJECT):
+            return False
+        mapping = read_participant(path)
+        record = read_subject(path.parent, 'Step03', mapping['SubjectID'])
+        if 'dataset_description' not in record:
+            return False
+        step3_selection(record, mapping, sha(path))
+    return True
+
+
 def bind(images, epis, roots, expected, *, prepared=None, participant_only=False):
     image_ids = [iid(r['IMAGE_ID']) for r in images]
     if len(set(image_ids)) != len(image_ids):
@@ -166,8 +183,10 @@ def bind(images, epis, roots, expected, *, prepared=None, participant_only=False
     audit = []
     for root in roots:
         root = Path(root).resolve()
-        if not participant_only and not resident(root / 'dataset_description.json'):
-            continue
+        description = root / 'dataset_description.json'
+        if not participant_only and not resident(description):
+            if description.is_symlink() or description.exists() or not participant_descriptions(root):
+                continue
         for sidecar in sorted(root.glob('sub-*/ses-*/*/*.json')):
             if sidecar.name.endswith(('_T1w.json', '_bold.json')):
                 audit.append(inspect_file(root, sidecar, by_uid, expected, prepared=prepared))
