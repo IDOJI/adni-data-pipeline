@@ -22,6 +22,8 @@ Use XCP-D to denoise Step 4B BOLD runs and compute regional signals and connecti
 
 Start Docker and set absolute paths for `REPO` and `ADNI_WORK_DIR`. Remove `#` from the options you need. **Cleanup permanently deletes new work files.**
 
+Step 5 shares CPU, memory and job limits across participants. Leave the resource options commented for automatic scheduling. After the first run passes validation, XCP-D can process several participants at once. Use `--dry-run` to preview the plan or `--max-jobs 2` to limit the whole study to two concurrent runs.
+
 ```sh
 REPO="/path/to/adni-data-pipeline"
 ADNI_WORK_DIR="/path/to/adni-work"

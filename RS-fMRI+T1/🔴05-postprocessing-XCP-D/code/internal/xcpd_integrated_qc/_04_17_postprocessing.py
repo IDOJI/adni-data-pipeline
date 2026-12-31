@@ -1,7 +1,10 @@
 """Run XCP-D using the completed preprocessing inventory and publish its outputs."""
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, deque
+from contextlib import ExitStack
+from dataclasses import dataclass, field
 import fcntl
 from importlib import import_module
+from itertools import zip_longest
 import json
 import os
 from pathlib import Path
@@ -10,6 +13,7 @@ import shutil
 import subprocess
 import sys
 from threading import Lock
+from typing import Callable
 import yaml
 
 from support.pipeline._shared import read, sha
@@ -20,7 +24,7 @@ from support.start._derivatives import publish as publish_derivatives
 from support.start._study import LAB, PIPELINE, existing, settings, template
 from support.start._imaging import ensure_docker_ready, limits, preview, writable_paths
 from support.workflow import _imaging_resources as imaging_resources
-from support.workflow._imaging_scheduler import allocate_stage, run_jobs
+from support.workflow._imaging_scheduler import allocate_stage, frozen_limits, run_jobs
 
 
 def planned_xcpd_work(app, row):
@@ -153,20 +157,51 @@ def xcpd_cleanup_worker(app, prepared, pending, worker):
     return run
 
 
-def postprocess(args, folder):
-    xcpd = import_module('🔴05-postprocessing-XCP-D.code.optional.xcpd_integrated_qc.04_01_seeded_xcpd')
+@dataclass
+class PendingPostprocessing:
+    folder: Path
+    expected: list
+    cfg: dict
+    fixed: dict | None
+    pair_count: int
+    mounts: list
+    cache: list
+    pending: deque = field(default_factory=deque)
+    app: object = field(init=False)
+    prepared: list = field(init=False)
+    worker: Callable = field(init=False)
 
+    @property
+    def config(self):
+        return self.folder / 'xcpd.json'
+
+    @property
+    def pilot(self):
+        return self.app.hub / 'pilot_success.json'
+
+
+def xcpd_command(config, action, quiet):
+    script = LAB / '🔴05-postprocessing-XCP-D/code/optional/xcpd_integrated_qc/04_01_seeded_xcpd.py'
+    subprocess.run([sys.executable, script, '--config', config, action], check=True,
+                   stdout=subprocess.DEVNULL if quiet else None)
+
+
+def postprocess(args, folder):
+    postprocess_batch(args, [(folder, processing_path(args.study, 'Step04B'))])
+
+
+def prepare_participant(args, folder, inputs, xcpd, *, multiple):
     dry_run = getattr(args, 'dry_run', False)
     events = getattr(args, 'events', None)
     rich = events is not None and events.console is not None
-    inputs = processing_path(args.study, 'Step04B')
     scoped = inputs.parent.name == '.execution'
 
     def banner(participant):
+        destination = folder.parents[1] if folder.parent.name == '.execution' else public_output(folder)
         events.emit('start', 'Postprocess fMRIPrep outputs', study=str(args.study),
                     participant=participant, input_label='Step 4B', work_folder=str(folder),
                     original=str(inputs.parents[1] if scoped else public_output(inputs)),
-                    destination=str(folder.parents[1] if folder.parent.name == '.execution' else public_output(folder)),
+                    destination=str(destination.parent if multiple else destination),
                     binding=str(inputs / 'preprocessed-pairs.json'))
 
     if rich and scoped:
@@ -219,7 +254,6 @@ def postprocess(args, folder):
     existing(license_file)
     if tf.exists() and not tf.is_dir():
         raise ValueError(f'XCP-D TemplateFlow path must be a directory: {tf}')
-    cli = [sys.executable, LAB / '🔴05-postprocessing-XCP-D/code/optional/xcpd_integrated_qc/04_01_seeded_xcpd.py', '--config', config]
     cache_mounts = writable_paths([tf, folder / 'postprocessing/cache'])
     remaining = list(expected)
     mounts = [postprocessing_pair(folder, pair) / 's10' for pair in remaining]
@@ -253,126 +287,196 @@ def postprocess(args, folder):
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             if rich:
                 events.emit('work', 'Collecting completed XCP-D runs')
-            subprocess.run([*cli, 'collect'], check=True, stdout=subprocess.DEVNULL if rich else None)
+            xcpd_command(config, 'collect', rich)
             report_processed(completed, expected, app, events)
         return
-    if not dry_run:
+    return PendingPostprocessing(folder, expected, cfg, stored and stored['resources'], len(remaining),
+                                 writable_paths(mounts), cache_mounts)
+
+
+def postprocess_batch(args, participants):
+    xcpd = import_module('🔴05-postprocessing-XCP-D.code.optional.xcpd_integrated_qc.04_01_seeded_xcpd')
+    groups = {}
+    for folder, inputs in participants:
+        if inputs.parent.name == '.execution':
+            args.error_subject = inputs.parents[1].name
+        run = prepare_participant(args, folder, inputs, xcpd, multiple=len(participants) > 1)
+        if run is not None:
+            quota = frozen_limits(run.fixed) if run.fixed else None
+            groups.setdefault(quota, []).append(run)
+    args.error_subject = ''
+    if not groups:
+        return
+    events = getattr(args, 'events', None)
+    rich = events is not None and events.console is not None
+    if not getattr(args, 'dry_run', False):
         if rich:
             events.emit('work', 'Checking Docker and XCP-D resources')
         ensure_docker_ready()
-    allocation = allocate_stage('postprocess', folder, len(remaining), fixed_resources=stored and stored['resources'],
-                                scratch=writable_paths(mounts), cache=cache_mounts, **limits(args))
-    if dry_run:
+    for runs in groups.values():
+        run_queue(args, runs, xcpd)
+
+
+def run_queue(args, runs, xcpd):
+    events = getattr(args, 'events', None)
+    rich = events is not None and events.console is not None
+    folder = runs[0].folder
+    count = sum(run.pair_count for run in runs)
+    mounts = [path for run in runs for path in run.mounts]
+    cache_mounts = list(dict.fromkeys(path for run in runs for path in run.cache))
+    allocation = allocate_stage('postprocess', folder, count, fixed_resources=runs[0].fixed,
+                                scratch=mounts, cache=cache_mounts, **limits(args))
+    if getattr(args, 'dry_run', False):
         if rich:
-            events.emit('plan', f"Pending pairs {len(remaining):,} · Jobs {allocation['concurrent_jobs']} · "
+            events.emit('plan', f"Pending pairs {count:,} · Jobs {allocation['concurrent_jobs']} · "
+                        f"Available now {allocation.get('available_jobs', 1)} · "
                         f"{allocation['cpus_per_job']} CPUs and {allocation['memory_gib_per_job']} GiB per job")
         else:
             preview('postprocess', allocation)
         return
-    tf.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if not stored:
+    with ExitStack() as locks:
+        for run in runs:
+            args.error_subject = run.folder.parents[1].name if run.folder.parent.name == '.execution' else ''
+            prepare_runs(args, run, allocation, xcpd, locks)
+        args.error_subject = ''
+        schedule_runs(args, runs, allocation, cache_mounts)
+        for run in runs:
+            args.error_subject = run.folder.parents[1].name if run.folder.parent.name == '.execution' else ''
+            if rich:
+                events.emit('work', 'Verifying XCP-D session outputs and QC')
+            for pair, rows in run.prepared:
+                if not (run.app.stage_dir(pair) / 'archive_ready.json').exists() and not run.app.mark_ready(pair, rows):
+                    raise ValueError(f'XCP-D or QC is incomplete: {pair}. See {run.app.hub / "events.jsonl"}')
+            if rich:
+                events.emit('work', 'Collecting XCP-D reports and QC tables')
+            xcpd_command(run.config, 'collect', rich)
+            report_processed(run.folder / 'processed-pairs.json', run.expected, run.app, events)
+        args.error_subject = ''
+
+
+def prepare_runs(args, run, allocation, xcpd, locks):
+    events = getattr(args, 'events', None)
+    rich = events is not None and events.console is not None
+    cfg = run.cfg
+    Path(cfg['templateflow']).mkdir(mode=0o700, parents=True, exist_ok=True)
+    if not run.fixed:
         cfg['resources'].update(imaging_resources.tool_resources(allocation, 'mem_mb'))
-    settings(config, cfg)
-    app = xcpd.Pipeline(config)
+    settings(run.config, cfg)
+    app = run.app = xcpd.Pipeline(run.config)
     app.quiet = rich
-    if app.pairs() != expected:
+    if app.pairs() != run.expected:
         raise ValueError('XCP-D inputs differ from the completed preprocessing cohort.')
-    with (app.hub / 'worker.lock').open('a') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        if rich:
-            events.emit('work', 'Checking runs against pre-XCP-D quality criteria')
-        prepared = [(pair, app.prepare(pair)) for pair in expected]
-        if rich:
-            events.console.inputs(prepared, app)
-            events.emit('work', 'Checking pre-QC decisions and previous attempts')
-        app.aggregate()
-        app.scheduled_batch = True
-        pending = []
-        errors = getattr(args, 'errors', None)
-        for pair, rows in prepared:
-            if (app.stage_dir(pair) / 'archive_ready.json').exists():
+    lock = locks.enter_context((app.hub / 'worker.lock').open('a'))
+    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    if rich:
+        events.emit('work', 'Checking runs against pre-XCP-D quality criteria')
+    prepared = run.prepared = [(pair, app.prepare(pair)) for pair in run.expected]
+    if rich:
+        events.console.inputs(prepared, app)
+        events.emit('work', 'Checking pre-QC decisions and previous attempts')
+    app.aggregate()
+    app.scheduled_batch = True
+    pending = run.pending
+    errors = getattr(args, 'errors', None)
+    for pair, rows in prepared:
+        if (app.stage_dir(pair) / 'archive_ready.json').exists():
+            continue
+        for row in rows:
+            if not row['candidate']:
+                if errors is not None:
+                    errors.add(row['pre_xcpd_reason'], status='Held', subject=row['ptid'],
+                               epi=row['epi_image_id'], t1=row['mt1_image_id'], session=row['ses'],
+                               evidence=app.stage_dir(pair) / 'pre_qc.json')
                 continue
-            for row in rows:
-                if not row['candidate']:
-                    if errors is not None:
-                        errors.add(row['pre_xcpd_reason'], status='Held', subject=row['ptid'],
-                                   epi=row['epi_image_id'], t1=row['mt1_image_id'], session=row['ses'],
-                                   evidence=app.stage_dir(pair) / 'pre_qc.json')
-                    continue
-                attempt, record = app.latest(row)
-                status = record['status'] if record else None
-                if status == 'success':
-                    app.verify_final_output_files(dict(row, xcpd_attempt=str(attempt), xcpd_status='success'))
-                    app.run_one(row)  # Recover the pilot receipt from the validated cached attempt.
-                elif status != 'skipped_insufficient_time':
-                    pending.append(row)
-        if pending:
-            if rich:
-                events.emit('work', 'Checking XCP-D image and command options')
-            subprocess.run([*cli, 'preflight'], check=True, stdout=subprocess.DEVNULL if rich else None)
-            if rich:
-                events.emit('check', f"✓ XCP-D {cfg['xcpd_version']} verified · {len(pending):,} runs pending")
+            attempt, record = app.latest(row)
+            status = record['status'] if record else None
+            if status == 'success':
+                app.verify_final_output_files(dict(row, xcpd_attempt=str(attempt), xcpd_status='success'))
+                app.run_one(row)  # Recover the pilot receipt from the validated cached attempt.
+            elif status != 'skipped_insufficient_time':
+                pending.append(row)
+    if pending:
+        if rich:
+            events.emit('work', 'Checking XCP-D image and command options')
+        xcpd_command(run.config, 'preflight', rich)
+        if rich:
+            events.emit('check', f"✓ XCP-D {cfg['xcpd_version']} verified · {len(pending):,} runs pending")
 
-        worker = app.run_one if errors is None else lambda row: run_xcpd_case(app, row, errors)
-        if getattr(args, 'cleanup_xcpd_work', False):
-            worker = xcpd_cleanup_worker(app, prepared, pending, worker)
+    run.worker = app.run_one if errors is None else lambda row: run_xcpd_case(app, row, errors)
+    if getattr(args, 'cleanup_xcpd_work', False):
+        run.worker = xcpd_cleanup_worker(app, prepared, pending, run.worker)
 
-        total = len(pending)
-        previous = Counter()
-        display = None
-        if rich and pending:
-            display = events.console.begin_runs(pending)
-            app.observe = display.observe
-            run = worker
 
-            def worker(row):
-                display.observe(row, 'prepare')
-                try:
-                    status = run(row)
-                except BaseException:
-                    display.observe(row, 'failed')
-                    raise
-                display.observe(row, status if status in display.terminal else 'pending')
-                return status
+def schedule_runs(args, runs, allocation, cache_mounts):
+    events = getattr(args, 'events', None)
+    rich = events is not None and events.console is not None
+    total = sum(len(run.pending) for run in runs)
+    if not total:
+        return
+    previous = Counter()
+    display = None
+    if rich:
+        display = events.console.begin_runs([row for run in runs for row in run.pending])
+        for run in runs:
+            run.app.observe = display.observe
 
-        # The pilot and the remaining jobs are scheduled separately but share one progress bar.
-        def progress(done, _, validated, skipped, active):
-            events.emit('process', 'Processing runs', completed=sum(previous.values()) + done, total=total,
-                        validated=previous['success'] + validated,
-                        skipped=previous['skipped_insufficient_time'] + skipped, active=active)
-
-        def execute(rows):
-            results = run_jobs('postprocess', folder, rows, allocation, worker,
-                               job_path=app.attempt_root, job_storage=lambda row: postprocess_storage(app, row),
-                               cache=cache_mounts, progress=progress if rich else None,
-                               on_wait=display.waiting if display else None,
-                               profile_ok=lambda row: row == 'success', **limits(args))
-            if rich:
-                previous.update(results)
+    def worker(job):
+        run, row = job
+        if display:
+            display.observe(row, 'prepare')
         try:
-            pilot = app.hub / 'pilot_success.json'
-            while pending and not pilot.exists():
-                row = pending.pop(0)
-                execute([row])
-                if not pilot.exists():
-                    _, rec = app.latest(row)
-                    if not rec or rec['status'] != 'skipped_insufficient_time':
-                        raise ValueError(f'XCP-D pilot awaits validation. See {app.hub / "events.jsonl"}')
-            if pending:
-                execute(pending)
-        finally:
+            status = run.worker(row)
+        except BaseException:
             if display:
-                app.observe = None
-                events.console.stop_progress()
-        if rich:
-            events.emit('work', 'Verifying XCP-D session outputs and QC')
-        for pair, rows in prepared:
-            if not (app.stage_dir(pair) / 'archive_ready.json').exists() and not app.mark_ready(pair, rows):
-                raise ValueError(f'XCP-D or QC is incomplete: {pair}. See {app.hub / "events.jsonl"}')
-        if rich:
-            events.emit('work', 'Collecting XCP-D reports and QC tables')
-        subprocess.run([*cli, 'collect'], check=True, stdout=subprocess.DEVNULL if rich else None)
-        report_processed(completed, expected, app, events)
+                display.observe(row, 'failed')
+            raise
+        if display:
+            display.observe(row, status if status in display.terminal else 'pending')
+        return status
+
+    def progress(done, _, validated, skipped, active):
+        events.emit('process', 'Processing runs', completed=sum(previous.values()) + done, total=total,
+                    validated=previous['success'] + validated,
+                    skipped=previous['skipped_insufficient_time'] + skipped, active=active)
+
+    def execute(jobs):
+        results = run_jobs('postprocess', runs[0].folder, jobs, allocation, worker,
+                           job_path=lambda job: job[0].app.attempt_root(job[1]),
+                           job_storage=lambda job: postprocess_storage(job[0].app, job[1]),
+                           cache=cache_mounts, progress=progress if rich else None,
+                           on_wait=display.waiting if display else None,
+                           profile_ok=lambda result: result == 'success', **limits(args))
+        previous.update(results)
+        for run, row in jobs:
+            if not run.pilot.exists():
+                _, record = run.app.latest(row)
+                if not record or record['status'] != 'skipped_insufficient_time':
+                    raise ValueError(f'XCP-D pilot awaits validation. See {run.app.hub / "events.jsonl"}')
+
+    try:
+        # The first validated run calibrates the shared queue. A duration skip
+        # leaves the pilot gate closed and the next participant gets a turn.
+        waiting = deque(run for run in runs if run.pending)
+        while waiting and not any(run.pilot.exists() for run in runs):
+            run = waiting.popleft()
+            execute([(run, run.pending.popleft())])
+            if run.pending:
+                waiting.append(run)
+        while waiting:
+            # A participant without a pilot can start only one run. This keeps
+            # concurrent workers from racing to write the same pilot receipt.
+            eligible = [run.pending if run.pilot.exists() else [run.pending[0]] for run in waiting]
+            jobs = [(run, row) for wave in zip_longest(*eligible)
+                    for run, row in zip(waiting, wave) if row is not None]
+            for run, _ in jobs:
+                run.pending.popleft()
+            execute(jobs)
+            waiting = [run for run in waiting if run.pending]
+    finally:
+        if display:
+            for run in runs:
+                run.app.observe = None
+            events.console.stop_progress()
 
 
 def verified_xcpd_rows(app, pair):

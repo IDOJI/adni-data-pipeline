@@ -1,7 +1,10 @@
 """Run and publish an isolated MRIQC/fMRIPrep case or a cohort of bound pairs."""
 import argparse
+from copy import deepcopy
+from dataclasses import dataclass, field
 import fcntl
 from importlib import import_module
+from itertools import zip_longest
 import json
 import os
 from pathlib import Path
@@ -10,7 +13,7 @@ import shutil
 import subprocess
 import sys
 import time
-from threading import Thread
+from threading import Lock, Thread
 from tempfile import NamedTemporaryFile
 
 import yaml
@@ -26,7 +29,7 @@ from support.start._imaging import (
     case_path, check_bids_root, ensure_docker_ready, intake_status, limits, preparation_receipt, preview, writable_paths,
 )
 from support.workflow import _imaging_resources as imaging_resources
-from support.workflow._imaging_scheduler import allocate_stage, run_jobs
+from support.workflow._imaging_scheduler import allocate_stage, frozen_limits, run_jobs
 
 _publish_pairs = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.optional.sessionwise.03_06_publish_pairs')
 archive_id = _publish_pairs.archive_id
@@ -468,7 +471,51 @@ def participant_inputs(args, public, previous):
             yield ptid, (None, selected, scoped, {name: files[name] for name in names})
 
 
-def preprocess(args, folder, selection=None):
+@dataclass
+class PendingPreprocessing:
+    folder: Path
+    receipt: Path
+    plans: list
+    pending: list
+    previous: dict
+    fixed: dict | None
+    unstarted: bool
+    correction: str
+    timing: str
+    prep: dict
+    config_lock: Lock = field(default_factory=Lock)
+
+    @property
+    def config(self):
+        return self.folder / 'preprocessing.yaml'
+
+    def storage(self, plan):
+        return preprocess_storage(self.folder, plan, self.prep.get('work_revision', 'v1'))
+
+    def save_allocation(self, resources):
+        # A queued participant may never start if another worker fails. Freeze its
+        # settings only at admission, once even when two sessions start together.
+        with self.config_lock:
+            if self.config.exists() and not self.unstarted:
+                return
+            self.prep['resources'].update(resources)
+            self.write_config()
+            self.unstarted = False
+
+    def write_config(self):
+        content = yaml.safe_dump(self.prep)
+        if self.unstarted:
+            # Replace only the provisional quota, after validating every saved setting.
+            if self.previous != yaml.safe_load(self.config.read_text()):
+                raise ValueError('Preprocessing settings changed while waiting for memory.')
+            with NamedTemporaryFile(mode='w', dir=self.folder, delete=False) as stream:
+                stream.write(content)
+            Path(stream.name).replace(self.config)
+        else:
+            fixed_text(self.config, content)
+
+
+def prepare_participant(args, folder, selection, *, multiple):
     dry_run = getattr(args, 'dry_run', False)
     prior = json.loads((folder / 'cohort.json').read_text()) if (folder / 'cohort.json').is_file() else {}
     config = folder / 'preprocessing.yaml'
@@ -498,6 +545,8 @@ def preprocess(args, folder, selection=None):
         scans = [dict(label=f"Session {p['session']} · BOLD I{p['epi_image_id']} · T1w I{p['t1_image_id']}",
                       BOLD=p['epi']['BIDS_NIFTI_PATH'], T1w=p['t1']['BIDS_NIFTI_PATH']) for p in plans]
         destination = folder.parents[1] if folder.parent.name == '.execution' else public_output(folder)
+        if multiple:
+            destination = destination.parent
         events.emit('start', 'Preprocess pairs', study=str(args.study), original=original,
                     destination=str(destination), participant=', '.join(participants), scans=scans,
                     work_folder=str(folder), binding=str(receipt))
@@ -541,6 +590,53 @@ def preprocess(args, folder, selection=None):
             report_handoff(events, folder, plans, handoff)
         return
     license_file = existing(args.license or previous.get('freesurfer_license') or args.study / 'license.txt')
+    fixed = previous.get('resources')
+    if fixed is None and (folder / 'resources.json').exists():
+        fixed = json.loads((folder / 'resources.json').read_text())
+    jobs = getattr(args, 'jobs', None)
+    unstarted = bool(prior and fixed and jobs is None and waiting_for_memory(folder))
+    return PendingPreprocessing(folder, receipt, plans, pending, previous, fixed, unstarted, correction, timing,
+                                {'freesurfer_license': str(license_file)})
+
+
+def prepare_settings(run, template_settings):
+    folder, previous, fixed = run.folder, run.previous, run.fixed
+    prep = deepcopy(template_settings)
+    prep.update(run.prep)
+    if not previous or 'epi_correction' in previous:
+        prep['epi_correction'] = run.correction
+    if not previous or 'slice_timing_correction' in previous:
+        prep['slice_timing_correction'] = run.timing
+    if run.plans[0].get('session_scheme') == 'image_ids':
+        prep['work_root'] = str(work_area(folder))
+    if run.config.exists():
+        prep['resources'] = fixed.copy()
+        fixed_text(run.config, yaml.safe_dump(prep))
+    run.prep = prep
+    settings(folder / 'cohort.json', dict(receipt=str(run.receipt), sha256=sha(run.receipt),
+                                          epi_keys=[p['epi_key'] for p in run.plans]))
+
+
+def preprocess(args, folder, selection=None):
+    preprocess_batch(args, [(folder, selection)])
+
+
+def preprocess_batch(args, participants):
+    """Share one resource budget across participants with compatible saved quotas."""
+    groups = {}
+    for folder, selection in participants:
+        if folder.parent.name == '.execution':
+            args.error_subject = folder.parents[1].name
+        run = prepare_participant(args, folder, selection, multiple=len(participants) > 1)
+        if run is not None:
+            quota = frozen_limits(run.fixed) if run.fixed and not run.unstarted else None
+            groups.setdefault(quota, []).append(run)
+    args.error_subject = ''
+    if not groups:
+        return
+    events = getattr(args, 'events', None)
+    rich = events is not None and events.console is not None
+    dry_run = getattr(args, 'dry_run', False)
     if not dry_run:
         if rich:
             events.emit('work', 'Checking Docker and the installed imaging tools')
@@ -548,18 +644,37 @@ def preprocess(args, folder, selection=None):
     batch = template('local_batch.seeded.example.json')
     if batch['pinned_images'] != PINNED_IMAGES:
         raise ValueError('Preprocessing template and shared image digests disagree.')
-    fixed = previous.get('resources')
-    if fixed is None and (folder / 'resources.json').exists():
-        fixed = json.loads((folder / 'resources.json').read_text())
+    if not dry_run:
+        for stage, expected in batch['pinned_images'].items():
+            if gate.backend().image_record(batch['preprocessing_template']['images'][stage])['resolved'] != expected:
+                raise ValueError(f'Load the pinned {stage} image from the installation guide.')
+    for quota, runs in groups.items():
+        run_queue(args, runs, runs[0].fixed if quota else None, batch['preprocessing_template'])
+
+
+def run_queue(args, runs, fixed, template_settings):
+    events = getattr(args, 'events', None)
+    rich = events is not None and events.console is not None
     jobs = getattr(args, 'jobs', None)
-    unstarted = bool(prior and fixed and jobs is None and waiting_for_memory(folder))
-    revision = previous.get('work_revision') or batch['preprocessing_template'].get('work_revision', 'v1')
+    # Give each participant a turn before taking a second session from anyone.
+    pending = [plan for wave in zip_longest(*(run.pending for run in runs)) for plan in wave if plan is not None]
+    owners = {p['epi_key']: run for run in runs for p in run.pending}
+    if len(owners) != len(pending):
+        raise ValueError('Multiple preprocessing sessions share an EPI key.')
+
     def storage(plan):
-        return preprocess_storage(folder, plan, revision)
+        return owners[plan['epi_key']].storage(plan)
+
+    def case(plan):
+        return case_path(owners[plan['epi_key']].folder, plan)
+
+    for run in runs:
+        run.prep['work_revision'] = run.previous.get('work_revision') or template_settings.get('work_revision', 'v1')
     mounts = [path for plan in pending for path in storage(plan)]
-    allocation = allocate_stage('preprocess', folder, len(pending), fixed_resources=None if unstarted else fixed,
+    folder = runs[0].folder
+    allocation = allocate_stage('preprocess', folder, len(pending), fixed_resources=fixed,
                                 scratch=mounts, jobs=jobs, **limits(args))
-    if dry_run:
+    if getattr(args, 'dry_run', False):
         if rich:
             message = (f"Pending {len(pending):,} · Jobs {allocation['concurrent_jobs']} · "
                        f"{allocation['cpus_per_job']} CPUs and {allocation['memory_gib_per_job']} GiB per job")
@@ -570,41 +685,23 @@ def preprocess(args, folder, selection=None):
         else:
             preview('preprocess', allocation)
         return
-    prep = batch['preprocessing_template']
-    prep['freesurfer_license'] = str(license_file)
-    if not previous or 'epi_correction' in previous:
-        prep['epi_correction'] = correction
-    if not previous or 'slice_timing_correction' in previous:
-        prep['slice_timing_correction'] = timing
-    if plans[0].get('session_scheme') == 'image_ids':
-        prep['work_root'] = str(work_area(folder))
-    if config.exists():
-        prep['resources'] = fixed.copy()
-    for stage, expected in batch['pinned_images'].items():
-        if gate.backend().image_record(prep['images'][stage])['resolved'] != expected:
-            raise ValueError(f'Load the pinned {stage} image from the installation guide.')
+    for run in runs:
+        args.error_subject = run.plans[0]['ptid'] if run.folder.parent.name == '.execution' else ''
+        prepare_settings(run, template_settings)
+    args.error_subject = ''
 
-    def save_allocation(plan):
-        prep['resources'].update(imaging_resources.tool_resources(plan, 'workflow_memory_mb'))
-        content = yaml.safe_dump(prep)
-        if unstarted:
-            # Replace only the provisional quota, after validating every saved setting.
-            if previous != yaml.safe_load(config.read_text()):
-                raise ValueError('Preprocessing settings changed while waiting for memory.')
-            with NamedTemporaryFile(mode='w', dir=folder, delete=False) as stream:
-                stream.write(content)
-            Path(stream.name).replace(config)
-        else:
-            fixed_text(config, content)
+    resources = {}
+
+    def set_resources(plan):
+        resources.update(imaging_resources.tool_resources(plan, 'workflow_memory_mb'))
+        if len(runs) == 1:
+            runs[0].save_allocation(resources)
 
     prepare_first = None
-    if config.exists():
-        fixed_text(config, yaml.safe_dump(prep))
-    if unstarted or (fixed is None and jobs is None):
-        prepare_first = save_allocation
-    elif not config.exists():
-        save_allocation(allocation)
-    settings(folder / 'cohort.json', dict(receipt=str(receipt), sha256=sha(receipt), epi_keys=keys))
+    if fixed is None and jobs is None:
+        prepare_first = set_resources
+    else:
+        set_resources(allocation)
     errors = getattr(args, 'errors', None)
 
     def worker(plan):
@@ -614,7 +711,10 @@ def preprocess(args, folder, selection=None):
         if rich:
             notify('prepare')
         try:
-            result = run_case(plan, folder, receipt, config, errors, cleanup_work=getattr(args, 'cleanup_work', None),
+            run = owners[plan['epi_key']]
+            run.save_allocation(resources)
+            result = run_case(plan, run.folder, run.receipt, run.config, errors,
+                              cleanup_work=getattr(args, 'cleanup_work', None),
                               quiet=rich, notify=notify if rich else None)
         except BaseException:
             if rich:
@@ -632,21 +732,26 @@ def preprocess(args, folder, selection=None):
         events.emit('check', '✓ Docker, pinned images and resource limits checked')
     display = None
     if rich:
-        logs = {p['epi_key']: case_path(folder, p) / 'pair/processing/logs' for p in pending}
+        logs = {p['epi_key']: case(p) / 'pair/processing/logs' for p in pending}
         display = events.console.begin_sessions(pending, logs)
     try:
         run_jobs('preprocess', folder, pending, allocation, worker,
-                 job_path=lambda plan: case_path(folder, plan), job_storage=storage,
+                 job_path=case, job_storage=storage,
                  profile_ok=lambda result: result is not None,
                  progress=progress if rich else None, prepare_first=prepare_first,
                  on_wait=display.waiting if rich else None, **limits(args))
         if rich:
             display.final_check = time.monotonic()
-        handoff = verified_handoff(folder)
+        handoffs = []
+        for run in runs:
+            args.error_subject = run.plans[0]['ptid'] if run.folder.parent.name == '.execution' else ''
+            handoffs.append(verified_handoff(run.folder))
+        args.error_subject = ''
     finally:
         if rich:
             events.console.stop_progress()
-    report_handoff(events, folder, plans, handoff)
+    for run, handoff in zip(runs, handoffs):
+        report_handoff(events, run.folder, run.plans, handoff)
 
 
 if __name__ == '__main__':

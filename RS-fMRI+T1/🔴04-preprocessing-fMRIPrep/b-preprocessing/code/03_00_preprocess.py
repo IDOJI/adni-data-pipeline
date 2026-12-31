@@ -1,4 +1,5 @@
 """Run MRIQC and fMRIPrep using a matching Step 4A receipt or the Step 3 dataset."""
+from contextlib import ExitStack
 from importlib import import_module
 from pathlib import Path
 import sys
@@ -21,9 +22,14 @@ def process(args):
         with processing_folder(args) as folder:
             runner.preprocess(args, folder)
         return
-    for ptid, selection in runner.participant_inputs(args, public, previous):
-        with processing_subject(ptid), processing_folder(args) as folder:
-            runner.preprocess(args, folder, selection)
+    # Keep the participant locks until the shared scheduler has drained its workers.
+    with ExitStack() as locks:
+        participants = []
+        for ptid, selection in runner.participant_inputs(args, public, previous):
+            with processing_subject(ptid):
+                folder = locks.enter_context(processing_folder(args, track_subject=False))
+            participants.append((folder, selection))
+        runner.preprocess_batch(args, participants)
 
 
 def main():
@@ -36,7 +42,8 @@ def main():
                      help='Require SliceTiming for correction or ignore slice timing (default: on for new runs)')
     cli.add_argument('--epi-correction', choices=('on', 'off'),
                      help='SyN distortion correction when PhaseEncodingDirection is present (default: on for new runs)')
-    resource_options(cli).add_argument('--jobs', type=int, metavar='N', help='Run N pairs concurrently')
+    resource_options(cli).add_argument('--jobs', type=int, metavar='N',
+                                       help='Run N pairs concurrently across the selected participants')
     cleanup = cli.add_mutually_exclusive_group()
     cleanup.add_argument('--cleanup-fmriprep-work', dest='cleanup_work', action='store_const', const='fmriprep',
                          help='Delete fMRIPrep work only for verified and published sessions in this run')
