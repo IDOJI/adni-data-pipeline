@@ -2296,6 +2296,7 @@ def test_step4b_live_timer_and_log_are_session_specific(tmp_path, monkeypatch):
 
 
 def test_xcpd_live_independent_runs(monkeypatch):
+    pytest.importorskip('rich')
     from support.start import _console
     clock = [100]
     monkeypatch.setattr(_console, 'time', SimpleNamespace(monotonic=lambda: clock[0]))
