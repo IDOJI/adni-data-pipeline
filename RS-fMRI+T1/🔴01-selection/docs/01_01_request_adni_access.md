@@ -8,7 +8,7 @@
 
 ## Export the collections
 
-After approval, save resting-state scans to `01-collections/EPI.csv` and T1w scans to `01-collections/T1.csv`. Keep all candidate T1w scans.
+After approval, save the list of resting-state BOLD fMRI scans to `01-collections/EPI.csv` and the list of T1w scans to `01-collections/T1.csv`. Keep all candidate T1w scans.
 
 - Include the Image ID, participant, acquisition date, phase and series description. Typical IDA headers are `Image Data ID`, `Subject`, `Acq Date`, `Phase` and `Description`.
 - Each selected scan needs a unique `SeriesInstanceUID` from its collection or `MRIQC.csv`. Keep age, visit labels and scanner details. Record the search criteria and export date.

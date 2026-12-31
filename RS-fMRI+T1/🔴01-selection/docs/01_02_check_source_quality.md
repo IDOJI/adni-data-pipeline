@@ -2,10 +2,10 @@
 
 ## Match the tables
 
-Use `MRIQC.csv` to identify the acquisition. Selection requires passing Mayo grades for both images and a passing NFQ grade for EPI. Missing grade tables allow the audit to run but leave affected scans without selection evidence.
+Use `MRIQC.csv` to identify the acquisition. Selection requires passing Mayo grades for both images and a passing NFQ grade for the BOLD scan. Missing grade tables allow the audit to run but leave affected scans without selection evidence.
 
 - For GO/2, use `MAYO_GO2.csv` (`--go2-qc`). For ADNI3, use `MAYO_ADNI3.csv` (`--adni3-qc`). ADNI4 stays under review.
-- For EPI, supply `NFQ.csv`. Use `--nfq FILE` once per export if there are several.
+- For BOLD scans, supply `NFQ.csv`. Use `--nfq FILE` once per export if there are several.
 
 ## Read the scan record
 
@@ -13,7 +13,7 @@ Find the Image ID in `Step01_selection/source-qc/image_qc.tsv`. Check `QC_REASON
 
 - **MRIQC** — Check series type and scanner against the ADNI Study File. MRIQC software reports are separate.
 - **Mayo** grades 1–3 pass. Grade 4 fails, −1 falls outside the passing range and `STUDY_OVERALLPASS=0` requires review. Check the assessment dates in GO/2 exports.
-- **NFQ** adds the EPI `OVERALLQC` grade. Grades 1–3 pass and 4 fails. Check ambiguous matches separately from missing, blank or unrecognized grades.
+- **NFQ** adds the `OVERALLQC` grade for the BOLD scan. Grades 1–3 pass and 4 fails. Check ambiguous matches separately from missing, blank or unrecognized grades.
 
 ## Optional exclusions
 

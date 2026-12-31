@@ -4,7 +4,7 @@ Nine studies used fMRIPrep and XCP-D for resting-state data, sometimes in a repl
 
 ## Study profile
 
-The verified ADNI EPI–T1w workflow uses fMRIPrep 25.2.7 and XCP-D 26.2.0. Sessionwise preprocessing uses anatomy-based SyN, ignores acquired field maps and generates FreeSurfer surfaces and 91k CIFTI. XCP-D selects the 2 mm MNI152NLin6Asym NIfTI.
+The verified ADNI BOLD–T1w workflow uses fMRIPrep 25.2.7 and XCP-D 26.2.0. Sessionwise preprocessing uses anatomy-based SyN, ignores acquired field maps and generates FreeSurfer surfaces and 91k CIFTI. XCP-D selects the 2 mm MNI152NLin6Asym NIfTI.
 
 The profile uses 36P with global signal regression (GSR), despiking and automatic non-steady-state removal. Run screening uses mean framewise displacement (FD) above 0.5 mm or more than 30% of frames above 0.5 mm. Frame censoring uses FD above 0.3 mm, unfiltered motion, a 50 mm radius and a minimum retained duration of 240 seconds.
 

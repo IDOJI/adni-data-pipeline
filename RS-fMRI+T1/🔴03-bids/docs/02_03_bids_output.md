@@ -7,12 +7,12 @@ The [Step 3 output example](../README.md#output) shows two participants. Each se
 | Field | Step 2 | BIDS name or location |
 |---|---|---|
 | Subject ID | `999_S_0001` | `sub-999S0001` |
-| Session | EPI `I801449` + T1w `I902451` | `ses-EPII801449T1I902451` |
-| Resting-state fMRI | `EPI/` | `func/…_task-rest_bold` |
+| Session | BOLD scan `I801449` + T1w `I902451` | `ses-EPII801449T1I902451` |
+| Resting-state BOLD fMRI | `EPI/` | `func/…_task-rest_bold` |
 | T1-weighted MRI | `T1/` | `anat/…_T1w` |
 | Scan date | `2020-01-01` | Recorded as `StudyDate` in each sidecar |
 
-If two EPIs share a T1w, each session contains its own copy of that T1w image. The session names differ because they include the EPI Image ID.
+If two BOLD scans share a T1w, each session contains its own copy of that T1w image. The session names differ because they include the BOLD scan’s Image ID.
 
 ## 🟩 Image JSON files
 
@@ -49,8 +49,8 @@ Each participant has one mapping file, such as `sub-999S0001_mapping.json`. It l
 
 ## 🟩 Missing scans and participants
 
-If an EPI has no unique T1w match, open [`Step03_BIDS_❌fail/failed_scans.xlsx`](02_00_prepare_bids.md#review-unmatched-epis-in-excel) beside the BIDS folder. Each row shows one skipped EPI, its nearest T1w candidates, the acquisition dates, the signed gaps in days and the reason. A custom `STEP_NAME="Step03"` gives you `Step03_❌fail/failed_scans.xlsx`.
+If a BOLD scan has no unique T1w match, open [`Step03_BIDS_❌fail/failed_scans.xlsx`](02_00_prepare_bids.md#review-unmatched-epis-in-excel) beside the BIDS folder. Each row shows one skipped BOLD scan, its nearest T1w candidates, the acquisition dates, the signed gaps in days and the reason. A custom `STEP_NAME="Step03"` gives you `Step03_❌fail/failed_scans.xlsx`.
 
-Step 3 creates this folder only for unmatched EPIs. If every EPI fails to match, Step 3 saves the workbook and stops without publishing BIDS. Otherwise, matched pairs proceed. [Step 7](../../🔴07-quality-control/docs/06_00_review_cohort.md#cross-date-pairs) reports successful pairs acquired on different dates.
+Step 3 creates this folder only for unmatched BOLD scans. If every BOLD scan fails to match, Step 3 saves the workbook and stops without publishing BIDS. Otherwise, matched pairs proceed. [Step 7](../../🔴07-quality-control/docs/06_00_review_cohort.md#cross-date-pairs) reports successful pairs acquired on different dates.
 
 If a participant is missing from BIDS, check the [Step 2 failure report](../../🔴02-dicom-to-nifti/docs/02_04_convert_dicom.md#review-failed-pairs-in-excel). A single `held` or `missing_dicom` scan excludes all visits for that participant.

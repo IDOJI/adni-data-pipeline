@@ -15,6 +15,8 @@ Relative paths start in the current working directory. Use `--selection PATH` if
 
 ## Participant folders
 
+Each participant’s `EPI/` folder holds resting-state BOLD fMRI scans acquired with echo-planar imaging (EPI). The `T1/` folder holds T1-weighted structural scans (T1w).
+
 The [Step 2 Run command](../README.md#run) writes to `$ADNI_WORK_DIR/Step02_dicom-to-nifti/`. In the [Step 3 command](../../🔴03-bids/README.md#run), set `PREVIOUS_STEP` to the folder name you used for `STEP_NAME` here. Filenames retain the acquisition date and Image ID, including for repeat scans on the same day.
 
 ```text

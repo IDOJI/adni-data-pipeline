@@ -2,7 +2,7 @@
 
 ## Read the inclusion table
 
-Match `Step07_quality-control/inclusion/inclusion_audit.tsv` to final imaging decisions by EPI Image ID. Use `INCLUSION_STATUS=eligible` only for runs included by imaging review. `retained_sessions.tsv` also includes pending rows.
+Match `Step07_quality-control/inclusion/inclusion_audit.tsv` to final imaging decisions by the BOLD scan’s Image ID (EPI Image ID). Use `INCLUSION_STATUS=eligible` only for runs included by imaging review. `retained_sessions.tsv` also includes pending rows.
 
 Review `pending_qc.tsv`, `held_sessions.tsv` and `excluded_sessions.tsv` for unresolved evidence and exclusions. Metadata review leaves `ANALYSIS_READY=False`.
 

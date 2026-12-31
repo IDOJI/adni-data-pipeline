@@ -1,8 +1,8 @@
-# 🟥 Step 3 · EPI–T1w pairing rules
+# 🟥 Step 3 · BOLD–T1w pairing rules
 
 ## Use the recorded pairs
 
-If the Step 2 folder contains `conversion-audit.tsv`, Step 3 uses it to check conversion status and file hashes. Older batches retain their original conversion records. When a Step 1 mapping is available, Step 3 checks each participant, modality, Image ID and acquisition date against the Step 2 files. It keeps the selected EPI–T1w pairs, including pairs acquired on different days. Each participant mapping records the selected pairs and the selection receipt path and hash for Step 4A.
+If the Step 2 folder contains `conversion-audit.tsv`, Step 3 uses it to check conversion status and file hashes. Older batches retain their original conversion records. When a Step 1 mapping is available, Step 3 checks each participant, modality, Image ID and acquisition date against the Step 2 files. It keeps the selected BOLD–T1w pairs, including pairs acquired on different days. Each participant mapping records the selected pairs and the selection receipt path and hash for Step 4A.
 
 ## Incomplete participants
 
@@ -12,19 +12,21 @@ If every participant is excluded, Step 3 stops before creating a BIDS dataset. R
 
 ## Pair scans by filename
 
-Without a verified Step 1 mapping, Step 3 uses the participant ID and acquisition dates in the filenames. For each EPI it considers only T1w scans from that participant in the current input folder.
+Without a verified Step 1 mapping, Step 3 uses the participant ID and acquisition dates in the filenames. For each BOLD scan, it considers only T1w scans from that participant in the current input folder.
 
 1. Find the smallest absolute difference in calendar days. A same-day T1w takes priority.
-2. Accept a unique closest T1w up to 28 days earlier or later, including when only one T1w exists. Several EPIs can share it.
-3. Skip the EPI if no T1w qualifies or two or more T1w scans tie for the closest date. The terminal lists the Image ID and reason. Other EPIs from that participant can still proceed.
+2. Accept a unique closest T1w up to 28 days earlier or later, including when only one T1w exists. Several BOLD scans can share it.
+3. Skip the BOLD scan if no T1w qualifies or two or more T1w scans tie for the closest date. The terminal lists the Image ID and reason. Other BOLD scans from that participant can still proceed.
 
-For an EPI on January 29, both January 1 and February 26 are 28 days away. Either alone qualifies. If both are present and there is no closer T1w, Step 3 skips the EPI.
+For a BOLD scan acquired on January 29, both January 1 and February 26 are 28 days away. Either alone qualifies. If both are present and there is no closer T1w, Step 3 skips the BOLD scan.
 
 To change the window, append `--max-pair-days N` to the [Step 3 command](../README.md#run). Use a nonnegative integer. Zero allows same-day pairs only. This option never changes verified Step 1 pairs. Step 6 preserves the batch’s pairings when combining studies.
 
-## Review unmatched EPIs in Excel
+<a id="review-unmatched-epis-in-excel"></a>
 
-Open `<STEP_NAME>_❌fail/failed_scans.xlsx` beside the BIDS output. The workbook has one row per EPI that Step 3 could not pair by date. Step 3 leaves the original files in place.
+## Review unmatched BOLD scans in Excel
+
+Open `<STEP_NAME>_❌fail/failed_scans.xlsx` beside the BIDS output. `EPI Image ID` and `EPI Date` identify the BOLD scan and its acquisition date. The workbook has one row per BOLD scan that Step 3 could not pair by date. Step 3 leaves the original files in place.
 
 | Subject ID | EPI Image ID | EPI Date | Candidate T1 ID | T1 Date | Δ Days | Error Message |
 |---|---|---|---|---|---|---|
@@ -32,7 +34,7 @@ Open `<STEP_NAME>_❌fail/failed_scans.xlsx` beside the BIDS output. The workboo
 | 999_S_0002 | I801450 | 2020-03-01 | | | | No T1w available for this participant. |
 | 999_S_0003 | I801451 | 2020-05-10 | I902453, I902454 | 2020-05-09, 2020-05-11 | -1, +1 | Tied nearest T1w scans at 1 day: I902453, I902454. |
 
-**Δ Days** equals the T1w date minus the EPI date. The closest T1w appears even when it falls outside the window. Tied IDs, dates and intervals appear in matching order. If the participant has no T1w, all three candidate cells are empty.
+**Δ Days** equals the T1w date minus the BOLD acquisition date. The closest T1w appears even when it falls outside the window. Tied IDs, dates and intervals appear in matching order. If the participant has no T1w, all three candidate cells are empty.
 
 The workbook omits participants already excluded by the Step 2 conversion audit. Step 3 keeps that [Step 2 report](../../🔴02-dicom-to-nifti/docs/02_04_convert_dicom.md#review-failed-pairs-in-excel) separate. Choose a fresh output name for a retry to preserve earlier reports.
 
@@ -44,9 +46,9 @@ Each NIfTI image needs a JSON file with the same filename stem. The filename mus
 
 ## BIDS sessions
 
-Each pair gets its own session. When two EPIs share a T1w, each session gets a copy of the same T1w image. The T1w JSON in each session records that session’s EPI Image ID.
+Each pair gets its own session. When two BOLD scans share a T1w, each session gets a copy of the same T1w image. The T1w JSON in each session records that session’s BOLD scan ID.
 
-[![Step 3 copies each EPI–T1w pair into a BIDS session and records the paths and hashes for each participant.](../../../.github/diagrams/02_00_code_conversion.png)](../../../.github/diagrams/02_00_code_conversion.png)
+[![Step 3 copies each BOLD–T1w pair into a BIDS session and records the paths and hashes for each participant.](../../../.github/diagrams/02_00_code_conversion.png)](../../../.github/diagrams/02_00_code_conversion.png)
 
 [Mermaid source](../../../.github/diagrams/02_00_code_conversion.mmd) · [Step 3 output](../README.md#output)
 

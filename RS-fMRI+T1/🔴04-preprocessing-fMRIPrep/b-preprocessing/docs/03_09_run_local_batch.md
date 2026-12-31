@@ -6,7 +6,7 @@ For [Step 1 selections](../../../🔴01-selection/docs/01_03_pair_epi_t1w.md), [
 
 ## Prepare the configuration
 
-The handoff needs `_handoff/batch_manifest.json`, `_handoff/participants.tsv`, four hashed EPI/T1w NIfTI and JSON files per pair, and source-review evidence. Start Docker with the required images loaded. From `RS-fMRI+T1/` after [setup](../../../🔴00-installation/README.md), choose new private folders outside Git and cloud storage.
+The handoff needs `_handoff/batch_manifest.json`, `_handoff/participants.tsv`, the four hashed NIfTI and JSON files for each BOLD–T1w pair, and source-review evidence. Start Docker with the required images loaded. From `RS-fMRI+T1/` after [setup](../../../🔴00-installation/README.md), choose new private folders outside Git and cloud storage.
 
 ```sh
 CONFIG="/absolute/path/to/new-private-config"
