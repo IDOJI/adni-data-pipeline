@@ -8,7 +8,7 @@ import nibabel as nib
 from support.pipeline import _bound_plans as bound
 from support.pipeline._participant_metadata import (SUBJECT, VERIFICATION, mapping_files, read_participant,
                                                     step3_subject, verification_record)
-from support.pipeline._shared import read_json, resident_sha
+from support.pipeline._shared import omitted_description, read_json, resident_sha
 from support.start._step_paths import public_output
 from support.start._subject_outputs import participant
 
@@ -192,8 +192,10 @@ def verified_plans(receipt, keys=None):
     if record.get('version') != VERSION:
         return bound.verified_plans(receipt, keys)
     image_records(Path(receipt).parent, record, keys=keys)
-    for source in record['inputs'].values():
+    for name, source in record['inputs'].items():
         path = Path(source['path'])
+        if omitted_description(name, path):
+            continue
         if path.resolve() != path or resident_sha(path) != source['sha256']:
             raise ValueError(f'Step 3 input changed: {path}')
     plans = [p for p in record['plans'] if keys is None or p['epi_key'] in keys]

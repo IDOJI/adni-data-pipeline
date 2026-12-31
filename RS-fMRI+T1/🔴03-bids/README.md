@@ -67,7 +67,7 @@ PREVIOUS_STEP="Step02_dicom-to-nifti"
 
 ### 🟨 Folder Tree
 
-`Step03_BIDS/` contains one folder per participant. The `subject.json` records that participant’s files and available Step 1 evidence. Each `_mapping.json` links the original scans to their BIDS sessions. Step 3 copies the BOLD image from `EPI/` to `func/` as `*_bold.nii.gz` and the T1w image from `T1/` to `anat/` as `*_T1w.nii.gz`.
+`Step03_BIDS/` contains one folder per participant. The checksummed `subject.json` records that participant’s files, available Step 1 evidence and the complete root dataset description. Each `_mapping.json` links the original scans to their BIDS sessions. Step 3 copies the BOLD image from `EPI/` to `func/` as `*_bold.nii.gz` and the T1w image from `T1/` to `anat/` as `*_T1w.nii.gz`.
 
 ```text
 $ADNI_WORK_DIR/

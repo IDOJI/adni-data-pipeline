@@ -3,7 +3,7 @@ from datetime import date
 from pathlib import Path
 
 from support.pipeline._participant_metadata import validate_participant
-from support.workflow._archive_files import SUBJECT_FORMAT, require
+from support.workflow._archive_files import SUBJECT_FORMATS, require
 
 
 def validate_archive_participant(data, participant, batch, hashes):
@@ -12,7 +12,7 @@ def validate_archive_participant(data, participant, batch, hashes):
     subject, sub = data['subject'], data['bids_subject']
     require((participant['SubjectID'], participant['BIDSSubjectID']) == (subject, sub),
             'Participant mapping differs from the archive identity.')
-    if data['format'] != SUBJECT_FORMAT:
+    if data['format'] not in SUBJECT_FORMATS:
         require(isinstance(batch, dict) and batch.get('BatchID'), 'Missing archive BatchID.')
     sessions = {s['SessionID']: s for s in participant['Sessions']}
     pairs = {r['bids_session_id']: r for r in data['pairs']}
@@ -23,7 +23,7 @@ def validate_archive_participant(data, participant, batch, hashes):
     expected_bids = set()
     for ses, session in sessions.items():
         row = pairs[ses]
-        if data['format'] != SUBJECT_FORMAT:
+        if data['format'] not in SUBJECT_FORMATS:
             require(session['BatchID'] == batch['BatchID'], f'BatchID mismatch: {ses}')
         require((row['subject_id'], row['bids_subject_id']) == (subject, sub), 'Mapping participant conflict.')
         for role, field in [('FMRI', 'epi'), ('T1', 't1')]:

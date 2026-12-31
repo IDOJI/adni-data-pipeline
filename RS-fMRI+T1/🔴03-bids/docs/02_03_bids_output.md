@@ -30,6 +30,10 @@ Step 3 reads three fields from each Step 2 filename and stores them as strings i
 
 The image JSON holds acquisition metadata, including the series UID when available. Step 4A uses the selection and QC records carried forward in `subject.json` to prepare separate JSON copies for scans with verified repairs. The Step 3 participant mapping retains the original BIDS hashes. Without verified selection records, Step 3 can organize scans, but Step 4A cannot approve them.
 
+## 🟩 Dataset description
+
+Step 3 saves the full contents of `dataset_description.json` in the `dataset_description` field of each participant’s `subject.json`. The participant checksum covers the dataset name, BIDS version, dataset type and generator. These fields travel with the participant folder even when you leave the root file behind.
+
 ## 🟩 Participant mapping
 
 Each participant has one mapping file, such as `sub-999S0001_mapping.json`. It links each BIDS session to the original scans and records the file hashes used to verify the copies.
@@ -49,7 +53,7 @@ Each participant has one mapping file, such as `sub-999S0001_mapping.json`. It l
 
 ## 🟩 Checks before publication
 
-Step 3 reads each staged session back from disk. It compares the NIfTI SHA-256 with the original Step 2 file, checks the BIDS path against the expected participant, session and modality, and compares the sidecar with the original metadata plus the expected BIDS fields. It also checks the reciprocal Image IDs, participant mapping and file inventory. A missing, extra, altered or incorrectly paired file stops publication.
+Step 3 reads each staged session back from disk. It compares the NIfTI SHA-256 with the original Step 2 file, checks the BIDS path against the expected participant, session and modality, and compares the sidecar with the original metadata plus the expected BIDS fields. It also checks the root and participant dataset descriptions, reciprocal Image IDs, participant mapping and file inventory. A missing, extra, altered or incorrectly paired file stops publication.
 
 ## 🟩 Missing scans and participants
 

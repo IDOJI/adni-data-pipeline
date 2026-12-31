@@ -291,9 +291,13 @@ def source_files(original, rows, events, managed, step2):
     return files, sources, sidecars
 
 
+def dataset_description():
+    return dict(Name='ADNI resting-state study', BIDSVersion='1.10.0',
+                DatasetType='raw', GeneratedBy=[{'Name': conversion.GENERATOR}])
+
+
 def write_bids_metadata(dataset):
-    conversion.save(dataset / 'dataset_description.json', dict(Name='ADNI resting-state study', BIDSVersion='1.10.0',
-         DatasetType='raw', GeneratedBy=[{'Name': conversion.GENERATOR}]))
+    conversion.save(dataset / 'dataset_description.json', dataset_description())
     (dataset / '.bidsignore').write_text(MAPPING_IGNORE + 'sub-*/subject.json\n')
 
 
@@ -317,6 +321,9 @@ def verify_layout(dataset, pairs, sources, sidecars, participants, events):
                 raise ValueError(f'Duplicate or mismatched BIDS session: {session}')
             expected[path] = scan, partner
 
+    description = dataset_description()
+    if read_json(dataset / 'dataset_description.json') != description:
+        raise ValueError('Staged BIDS dataset description differs from the expected metadata.')
     inventory = {Path('dataset_description.json'), Path('.bidsignore')}
     for sub, data in participants.items():
         mapping = mapping_path(sub)
@@ -325,6 +332,7 @@ def verify_layout(dataset, pairs, sources, sidecars, participants, events):
         subject = read_subject(path.parent, 'Step03', data['SubjectID'])
         files = {path.name: sha(path)}
         if (read_participant(path) != data or subject['sessions'] != data['Sessions']
+                or subject.get('dataset_description') != description
                 or subject['mapping_sha256'] != files[path.name]):
             raise ValueError(f'Staged participant mapping differs for {sub}.')
         for record in participant_rows(path):
@@ -404,7 +412,7 @@ def prepare_layout(original, dataset, pairs, sources, sidecars, step2, batch_id,
                 files[stem + '.nii.gz'] = scan['NiftiSHA256']
                 files[stem + '.json'] = scan['BIDSJSONSHA256']
         write_subject(path.parent, 'Step03', ptid, sessions=data['Sessions'], selection=evidence,
-                      files_sha256=files, mapping_sha256=sha(path))
+                      files_sha256=files, mapping_sha256=sha(path), dataset_description=dataset_description())
     return participants
 
 

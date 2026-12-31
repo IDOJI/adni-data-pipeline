@@ -6,7 +6,8 @@ Back up each participant in one ZIP and combine selected ZIPs for cohort review.
 
 ## 🟩 Input
 
-- To pack, use the original study with its verified Step 4B and Step 5 participant outputs. Keep the study intact until you have verified the backup.
+- For a processed backup, set `SOURCE_STUDY` to the study containing the Step 3, Step 4B and Step 5 participant folders. Keep the files until you have verified the ZIPs.
+- For an input-only backup, use a copy of the desired Step 3 participant folders or a single `sub-*` folder containing the mapping and scans. The participant's `subject.json` carries the original BIDS description and selection evidence when available. Packing and verifying do not require the Step 3 root `dataset_description.json`.
 - To merge, use individual `<PTID>.zip` files or a directory containing them. A new analysis workspace can be on a different computer.
 
 <a id="run"></a>
@@ -28,12 +29,15 @@ PYTHON="$REPO/RS-fMRI+T1/.venv/bin/python"
 ARCHIVE="$REPO/RS-fMRI+T1/🔴06-archive-merge/code/06_00_archive.py"
 
 (
+  export PYTHON ARCHIVE ADNI_WORK_DIR STEP_NAME SOURCE_STUDY PREVIOUS_STEP ARCHIVE_DIR
+  /bin/sh <<'ADNI_STEP6'
   pack_study() {
-    test -d "$SOURCE_STUDY/$PREVIOUS_STEP" || { printf 'Check the Step 5 folder\n' >&2; return 1; }
+    # Optional check when you expect results from the default Step 5 folder
+    # test -d "$SOURCE_STUDY/$PREVIOUS_STEP" || { printf 'Check the Step 5 folder\n' >&2; return 1; }
     "$PYTHON" "$ARCHIVE" pack "$SOURCE_STUDY" "$@"
   }
 
-  # Choose a preview or pack the completed study
+  # Choose a preview or pack the study or participant folder
   set --
   # set -- "$@" --subject 999_S_0001
   # set -- "$@" --original "$SOURCE_STUDY/Step02_dicom-to-nifti"
@@ -56,6 +60,7 @@ ARCHIVE="$REPO/RS-fMRI+T1/🔴06-archive-merge/code/06_00_archive.py"
   # "$PYTHON" "$ARCHIVE" pack --help
   # "$PYTHON" "$ARCHIVE" verify --help
   # "$PYTHON" "$ARCHIVE" merge --help
+ADNI_STEP6
 )
 ```
 
@@ -73,14 +78,34 @@ $ADNI_WORK_DIR/
     │   └── 999_S_0002.zip
     └── cohort/                              # merge --step-dir
         ├── bids/
+        │   ├── dataset_description.json     # Generated at merge
+        │   ├── adni_verification.json       # With complete Step 4A evidence
+        │   ├── .bidsignore
+        │   ├── README
+        │   └── sub-999S0001/
+        │       ├── subject.json             # Original or rebuilt from verified visits
+        │       ├── sub-999S0001_mapping.json
+        │       └── ses-EPII200T1I100/
+        │           ├── anat/
+        │           │   ├── sub-999S0001_ses-EPII200T1I100_T1w.nii.gz
+        │           │   └── sub-999S0001_ses-EPII200T1I100_T1w.json
+        │           └── func/
+        │               ├── sub-999S0001_ses-EPII200T1I100_task-rest_bold.nii.gz
+        │               └── sub-999S0001_ses-EPII200T1I100_task-rest_bold.json
         ├── 03-imaging/
-        ├── archive-records/<PTID>/subject.json
+        ├── archive-records/<PTID>/
+        │   ├── subject.json
+        │   └── source-0001/
+        │       ├── manifest.json
+        │       └── evidence/Step03/subject.json
         ├── archived-clinical/               # If every ZIP includes clinical records
+        ├── bids_session_mapping.tsv
         ├── processing_master.xlsx
         └── archive-merge.json
 ```
 
 - `archives/` contains [one ZIP per PTID](docs/06_00_archive.md#batch-records). Compare the verified participant count with your intended selection. Existing names are protected.
+- Both merge modes create one `bids/dataset_description.json` for the restored BIDS dataset. Source descriptions stay with the participant records.
 - `cohort/` contains the merged BIDS data, results, `processing_master.xlsx` and `archive-merge.json`. Check for `pending_review` before Step 7.
 - `Reprocess/bids/` holds the selected scans and evidence for a fresh run when you use the reprocessing option.
 

@@ -9,15 +9,14 @@ from support.workflow._archive_files import digest, require
 from support.workflow._archive_subjects import validate_archive_participant, validate_sidecars
 
 
-def load_mapping(dataset, people, *, selected=False):
+def load_mapping(dataset, people, *, selected=False, isolated=False):
     """Resolve acquisition names even when the study started with Step 2 files."""
     folder = dataset / 'sourcedata'
     receipt = folder / 'conversion/conversion.json'
-    conversion = json.loads(receipt.read_text()) if receipt.is_file() else {}
+    conversion = json.loads(receipt.read_text()) if not isolated and receipt.is_file() else {}
     signed = conversion.get('participant_hashes', {})
     description = dataset / 'dataset_description.json'
-    if (dataset / VERIFICATION).is_file() or (description.is_file() and
-            'ADNIVerificationSHA256' in json.loads(description.read_text())):
+    if not isolated and (dataset / VERIFICATION).is_file() and description.is_file():
         if selected:
             record = dataset / VERIFICATION
             require(record.resolve() == record and digest(record) == json.loads(description.read_text()).get(
@@ -25,8 +24,11 @@ def load_mapping(dataset, people, *, selected=False):
             signed = json.loads(record.read_text())['mappings']
         else:
             signed = verification_record(dataset)['mappings']
-    paths = {path.stem.removesuffix('_mapping'): path for path in mapping_files(dataset)}
     subjects = {b.meta['bids_subject']: b for b in people.values() if b.meta['bids_subject']}
+    if isolated:
+        paths = {sub: dataset / mapping_path(sub) for sub in subjects}
+    else:
+        paths = {path.stem.removesuffix('_mapping'): path for path in mapping_files(dataset)}
     if selected:
         paths = {sub: path for sub, path in paths.items() if sub in subjects}
         signed = {sub: fingerprint for sub, fingerprint in signed.items() if sub in subjects}
