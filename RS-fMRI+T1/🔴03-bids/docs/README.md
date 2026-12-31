@@ -4,7 +4,7 @@
 
 Check the Step 2 folder path, match each image to its JSON file and read the scan identifiers.
 
-## 🟩 [EPI–T1w pairing rules](02_00_prepare_bids.md)
+## 🟩 [BOLD–T1w pairing rules](02_00_prepare_bids.md)
 
 See how Step 3 checks the selected pairs and when it can use acquisition dates to organize scans.
 

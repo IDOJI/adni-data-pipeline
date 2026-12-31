@@ -14,7 +14,7 @@ If some scans fail, Step 2 returns a nonzero exit status and keeps the successfu
 
 Step 2 creates `<STEP_NAME>_❌fail/failed_scans.xlsx` beside the conversion folder only when scans fail. With the default settings, open `Step02_dicom-to-nifti_❌fail/failed_scans.xlsx`. The folder contains just the workbook.
 
-The report uses the pairs selected in Step 1. If two EPIs share a failed T1w scan, both pairs appear. If both scans in a pair failed, the error cell includes both reasons. For older selections without a pairing table, the report lists each failed scan and leaves the unknown partner ID blank.
+The report uses the pairs selected in Step 1. If two BOLD scans share a failed T1w scan, both pairs appear. If both scans in a pair failed, the error cell includes both reasons. For older selections without a pairing table, the report lists each failed scan and leaves the unknown partner ID blank.
 
 ## Inspect conversion records
 

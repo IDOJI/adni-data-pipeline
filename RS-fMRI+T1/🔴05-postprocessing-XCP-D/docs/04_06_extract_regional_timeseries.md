@@ -4,7 +4,7 @@ Use this optional route to extract mean signals with another atlas after imaging
 
 ## Prepare a reviewed run
 
-[Install the atlas](04_03_choose_atlas.md) and [map the run and retained frames](04_05_map_frames_and_runs.md). Use the frame map for censored data and the run link for rewritten audit session labels. The inclusion gate accepts a unique retained EPI record. Pending records stay pending. Held and excluded records cannot pass this gate.
+[Install the atlas](04_03_choose_atlas.md) and [map the run and retained frames](04_05_map_frames_and_runs.md). Use the frame map for censored data and the run link for rewritten audit session labels. The inclusion gate accepts a unique retained record for the BOLD run. Pending records stay pending. Held and excluded records cannot pass this gate.
 
 ## Extract signals
 
@@ -38,7 +38,7 @@ python 🔴05-postprocessing-XCP-D/code/atlas_bold/_04_11_extract_atlas_signals.
 
 Review `timeseries.tsv` with `labels.tsv` for parcel names and `frames.tsv` for acquisition indices. Inspect `atlas_on_bold_grid.nii.gz` and `roi_coverage.tsv`. The 0.5 threshold applies to both mask coverage on the BOLD grid and the masked fraction of the source parcel volume.
 
-Check `artifact.json` for `extracted_qc_pass` and the separate `inclusion_status`. A `failed_qc` result writes evidence and exits with code 2. For low coverage, [compare EPI and anatomical masks](../code/atlas_bold/04_12_diagnose_coverage.py) on the same grid. The diagnostic preserves the original QC decision.
+Check `artifact.json` for `extracted_qc_pass` and the separate `inclusion_status`. A `failed_qc` result writes evidence and exits with code 2. For low coverage, [compare BOLD and anatomical masks](../code/atlas_bold/04_12_diagnose_coverage.py) on the same grid. The diagnostic preserves the original QC decision.
 
 ## Evidence
 
