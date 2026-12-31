@@ -58,46 +58,29 @@ PREVIOUS_STEP="Step04B_preprocessing-fMRIPrep"
 
 ### 🟨 Folder Tree
 
-This example follows the same visit through one successful XCP-D run with the default NIfTI and 4S256Parcels settings. The run key ends in a hash of the run identity. The tree shows the files used for QC and export. XCP-D can also write figures, logs, sidecars and other derivatives. The location of `xcp_d.toml` can vary. [Print the full output tree for your participant](../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_13_participant_output_tree.md#local-tree) using `STEP_NAME="Step05_postprocessing-XCP-D"`.
-
 ```text
-$ADNI_WORK_DIR/
-└── Step05_postprocessing-XCP-D/
-    └── 999_S_0001/
-        ├── subject.json
-        └── sessions/
-            └── EPII801449T1I902451/
-                ├── archive_ready.json
-                ├── pre_qc.json
-                └── runs/
-                    └── sub-999S0001_ses-EPII801449T1I902451_task-rest-8cc784e232/
-                        └── xcp_d/
-                            ├── dataset_description.json
-                            ├── sub-999S0001.html
-                            ├── sub-999S0001_ses-EPII801449T1I902451_executive_summary.html
-                            ├── xcp_d.toml
-                            ├── sourcedata/
-                            │   └── atlases/
-                            │       └── tpl-MNI152NLin6Asym/
-                            │           └── tpl-MNI152NLin6Asym_atlas-4S256Parcels_dseg.tsv
-                            └── sub-999S0001/
-                                └── ses-EPII801449T1I902451/
-                                    └── func/
-                                        ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_desc-linc_qc.tsv
-                                        ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_desc-preproc_design.tsv
-                                        ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_motion.tsv
-                                        ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_outliers.tsv
-                                        ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_space-MNI152NLin6Asym_atlas-4S256Parcels_stat-alff_bold.tsv
-                                        ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_space-MNI152NLin6Asym_atlas-4S256Parcels_stat-coverage_bold.tsv
-                                        ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_space-MNI152NLin6Asym_atlas-4S256Parcels_stat-mean_timeseries.tsv
-                                        ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_space-MNI152NLin6Asym_atlas-4S256Parcels_stat-pearsoncorrelation_relmat.tsv
-                                        ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_space-MNI152NLin6Asym_atlas-4S256Parcels_stat-reho_bold.tsv
-                                        ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_space-MNI152NLin6Asym_desc-denoised_bold.nii.gz
-                                        ├── sub-999S0001_ses-EPII801449T1I902451_task-rest_space-MNI152NLin6Asym_stat-alff_boldmap.nii.gz
-                                        └── sub-999S0001_ses-EPII801449T1I902451_task-rest_space-MNI152NLin6Asym_stat-reho_boldmap.nii.gz
+$ADNI_WORK_DIR/Step05_postprocessing-XCP-D/
+└── 999_S_0001/
+    ├── subject.json
+    └── sessions/EPII801449T1I902451/
+        ├── pre_qc.json
+        ├── archive_ready.json
+        └── runs/<run-key>/xcp_d/
+            ├── sub-999S0001.html
+            ├── …_executive_summary.html
+            ├── sourcedata/atlases/
+            └── sub-999S0001/ses-<pair>/func/
+                ├── …_desc-denoised_bold.nii.gz
+                ├── …_desc-linc_qc.tsv
+                ├── …_stat-mean_timeseries.tsv
+                └── …_stat-pearsoncorrelation_relmat.tsv
 ```
 
-Check `subject.json` in each `Step05_postprocessing-XCP-D/<PTID>/` folder. For each successful pair, review `sessions/<pair>/pre_qc.json`, `archive_ready.json` and the output under `runs/<run-key>/xcp_d/`. Held or skipped runs have no successful XCP-D output. Step 5 receipts, logs, locks, execution derivatives and review records stay under `$ADNI_WORK_DIR/shared-metadata/imaging/Step05/` (older studies may use `metadata/`).
+Check `subject.json` for each run’s status. Only successful runs have an `xcp_d/` folder. The last two tables contain regional time series and the connectivity matrix.
+
+[Detailed example](../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_13_participant_output_tree.md#step5-tree) · [Print your full tree](../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_13_participant_output_tree.md#local-tree)
+
+Step 5 receipts, logs, locks, execution derivatives and review records stay under `$ADNI_WORK_DIR/shared-metadata/imaging/Step05/` (older studies may use `metadata/`).
 
 ## 🟩 Next
 
