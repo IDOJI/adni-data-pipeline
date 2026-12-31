@@ -33,7 +33,7 @@ For a working copy with date-labelled sessions, preview the changes and inspect 
 
 ```sh
 "$REPO/RS-fMRI+T1/.venv/bin/python" \
-  "$REPO/RS-fMRI+T1/🔴04-preprocessing-fMRIPrep/a-preparation/code/_02_04_insert_philips_slicetiming.py" --dry-run \
+  "$REPO/RS-fMRI+T1/🔴04-preprocessing-fMRIPrep/a-preparation/code/internal/metadata/_02_04_insert_philips_slicetiming.py" --dry-run \
   --bids-dir "$ADNI_WORK_DIR/02-bids/rawdata" \
   --metadata-csv "$ADNI_WORK_DIR/LONI_download/clindata/NFQ.csv" \
   --report-tsv "$ADNI_WORK_DIR/review/philips-slice-timing.tsv"

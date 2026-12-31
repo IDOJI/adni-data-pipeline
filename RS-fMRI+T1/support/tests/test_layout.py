@@ -29,9 +29,10 @@ STAGES = {
 }
 ALL_STAGES = ('🔴00-installation', *STAGES)
 STEP_LABELS = dict(zip(ALL_STAGES, ('0', '1', '2', '3', '4A', '4B', '5', '6', '7', '8', '9')))
+STEP4A = '🔴04-preprocessing-fMRIPrep/a-preparation'
 STEP4B = '🔴04-preprocessing-fMRIPrep/b-preprocessing'
 STEP5 = '🔴05-postprocessing-XCP-D'
-SPLIT_INDEX_STAGES = {'🔴03-bids', STEP4B, STEP5}
+SPLIT_INDEX_STAGES = {'🔴03-bids', STEP4A, STEP4B, STEP5}
 
 
 def tracked_paths(root):
@@ -532,7 +533,7 @@ sys.path.insert(0, str(root))
 module = import_module(sys.argv[2])
 assert Path(module.__file__).resolve() == root.joinpath(*sys.argv[2].split('.')).with_suffix('.py')
 '''
-    for module in ('🔴04-preprocessing-fMRIPrep.a-preparation.code._02_27_restore_phase_encoding', '🔴02-dicom-to-nifti.code._02_03_convert_dicom',
+    for module in ('🔴04-preprocessing-fMRIPrep.a-preparation.code.internal.metadata._02_27_restore_phase_encoding', '🔴02-dicom-to-nifti.code._02_03_convert_dicom',
                    '🔴03-bids.code.internal._02_25_original_to_bids', '🔴01-selection.code.image_selection._01_06_series_evidence'):
         subprocess.run([sys.executable, '-I', '-B', '-c', probe, root, module], cwd=tmp_path, check=True)
     # Neither selection nor BIDS conversion may import the preparation stage.
@@ -624,7 +625,7 @@ def test_numbered_layout_and_current_paths():
     method_directories = {
         '🔴01-selection': {'image_selection', 'source_qc'},
         '🔴02-dicom-to-nifti': set(), '🔴03-bids': {'optional', 'internal'},
-        '🔴04-preprocessing-fMRIPrep/a-preparation': {'bids_identity'},
+        STEP4A: {'optional', 'internal'},
         STEP4B: {'config', 'optional', 'internal'},
         STEP5: {'config', 'optional', 'internal', 'atlas_bold', 'slurm'},
         '🔴06-archive-merge': set(), '🔴07-quality-control': set(), '🔴08-export': set(),
@@ -659,6 +660,17 @@ def test_numbered_layout_and_current_paths():
                 code / 'optional/02_01_create_dicom_dir_csv.sh'}
             assert {p for p in members if p.is_relative_to(code / 'internal')} == {
                 code / 'internal/README.md', code / 'internal/_02_25_original_to_bids.py'}
+        if name == STEP4A:
+            assert {p for p in members if p.is_relative_to(code / 'optional')} == {
+                code / 'optional/02_19_validate_handoff.py'}
+            assert {p for p in members if p.is_relative_to(code / 'internal')} == {
+                code / 'internal/README.md',
+                code / 'internal/bids_identity/_02_20_bind_images.py',
+                code / 'internal/bids_identity/_02_26_bind_pairs.py',
+                code / 'internal/metadata/_02_04_insert_philips_slicetiming.py',
+                code / 'internal/metadata/_02_27_restore_phase_encoding.py',
+                code / 'internal/metadata/_02_28_recover_timing.py',
+                code / 'internal/metadata/_02_29_prepare_metadata.py'}
         if name == STEP5:
             assert {p for p in members if p.is_relative_to(code / 'slurm')} == {
                 code / 'slurm/04_04_slurm_task.py'}
@@ -768,12 +780,18 @@ def assert_simple_script_tables(index, expected, *, column="Script"):
     assert '🟢' not in text and '🟡' not in text and 'Origin<br>' not in text, index
 
 
-def test_step4b_relocated_sources_keep_protocol_identity():
+def test_step4_relocated_sources_keep_protocol_identity():
     source_layout = runpy.run_path(str(ROOT / 'support/workflow/_protocol_source.py'))['source_layout']
     names = source_layout(ROOT)
+    preparation = ROOT / STEP4A / 'code'
     slurm = ROOT / STEP4B / 'slurm'
     volume = ROOT / 'legacy/volume_workflow'
     expected = {
+        preparation / 'optional/02_19_validate_handoff.py': 's5c_validate_handoff/run.py',
+        preparation / 'internal/bids_identity/_02_20_bind_images.py': 's5d_bids_identity/02_20_bind_images.py',
+        preparation / 'internal/bids_identity/_02_26_bind_pairs.py': 's5d_bids_identity/binding.py',
+        preparation / 'internal/metadata/_02_04_insert_philips_slicetiming.py': 's4b_slice_timing/insert_philips_slicetiming.py',
+        preparation / 'internal/metadata/_02_27_restore_phase_encoding.py': 's4_dcm2niix/phase_encoding.py',
         slurm / '03_07_mriqc_participant.slurm': 's6_mriqc/adni_mriqc.slurm',
         slurm / '03_08_mriqc_group.slurm': 's6_mriqc/mriqc_group.slurm',
         slurm / '03_10_make_bids_filters.py': 's7_fmriprep/make_bids_filters.py',
@@ -826,6 +844,13 @@ def test_stage_guides_credit_the_pinned_protocol_and_identify_script_origins(scr
             links = list(local_links(code / 'README.md'))
             assert code / 'internal/README.md' in links
             assert code / 'README.md' in set(local_links(code / 'internal/README.md'))
+            if stage == STEP4A:
+                _, *groups = (code / 'internal/README.md').read_text().split('\n\n## 🟩 ')
+                assert groups
+                for group in groups:
+                    heading, usage, table = group.split('\n\n', 2)
+                    assert heading.strip() and re.fullmatch(r'[^\n]+\.', usage)
+                    assert table.startswith('| Script | Description |\n')
             if stage == STEP4B:
                 for folder in (directory / 'slurm', ROOT / 'legacy/volume_workflow'):
                     assert folder in links or folder / 'README.md' in links, (code, folder)

@@ -33,7 +33,7 @@ sidecar, otherwise it is reported as ``validation_failed`` and left untouched.
 From the RS-fMRI+T1 directory, preview changes and write the TSV report.
 The dry run leaves all JSON sidecars untouched.
 
-    python 🔴04-preprocessing-fMRIPrep/a-preparation/code/_02_04_insert_philips_slicetiming.py --dry-run
+    python 🔴04-preprocessing-fMRIPrep/a-preparation/code/internal/metadata/_02_04_insert_philips_slicetiming.py --dry-run
 """
 
 from __future__ import annotations
@@ -52,9 +52,9 @@ from datetime import datetime
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 if not __package__:
-    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
 
-REPO_ROOT = (Path(__file__).resolve().parents[3] / 'support/pipeline')
+REPO_ROOT = (Path(__file__).resolve().parents[5] / 'support/pipeline')
 
 _config_tools = import_module('support.pipeline.utils._00_02_config_tools')
 load_config = _config_tools.load_config

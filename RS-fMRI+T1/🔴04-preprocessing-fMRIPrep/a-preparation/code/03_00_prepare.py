@@ -18,8 +18,8 @@ from support.pipeline._scan_contract import VERSION as SELECTION_VERSION
 from support.pipeline import _scan_contract as _convert_dicom
 EVIDENCE = _convert_dicom.EVIDENCE
 GENERATOR = _convert_dicom.GENERATOR
-metadata = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code._02_29_prepare_metadata')
-binding = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_26_bind_pairs')
+metadata = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.internal.metadata._02_29_prepare_metadata')
+binding = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.internal.bids_identity._02_26_bind_pairs')
 
 
 def binding_folder(folder, dataset):

@@ -13,8 +13,8 @@ from support.pipeline._shared import sha, unchanged
 
 from support.pipeline import _qc_tables as qc
 from support.pipeline._qc_tables import timing_index as _index, timing_sources as _sources
-timing = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code._02_04_insert_philips_slicetiming')
-binding = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_26_bind_pairs')
+timing = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.internal.metadata._02_04_insert_philips_slicetiming')
+binding = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.internal.bids_identity._02_26_bind_pairs')
 
 UID_FIELDS = ('SeriesInstanceUID', 'SERIESINSTANCEUID', 'SERIES_UID')
 DATE_FIELDS = ('StudyDate', 'STUDYDATE', 'SERIESDATE', 'SCANDATE', 'MRI_STUDY_DATE', 'Scan_Date')

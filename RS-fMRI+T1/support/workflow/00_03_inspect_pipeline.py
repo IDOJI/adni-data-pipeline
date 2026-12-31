@@ -222,7 +222,7 @@ def commands(config, session_handoff=None, archive_root=None, metrics_status=Non
     stages = shlex.quote(str(ROOT))
     plans = {
         '3': f'{base} bash {stages}/🔴03-bids/code/optional/02_01_create_dicom_dir_csv.sh --config {c}',
-        '4b': f'{base} python {stages}/🔴04-preprocessing-fMRIPrep/a-preparation/code/_02_04_insert_philips_slicetiming.py --config {c} --dry-run',
+        '4b': f'{base} python {stages}/🔴04-preprocessing-fMRIPrep/a-preparation/code/internal/metadata/_02_04_insert_philips_slicetiming.py --config {c} --dry-run',
         '6': f'{base} bash {stages}/🔴04-preprocessing-fMRIPrep/b-preprocessing/slurm/03_07_mriqc_participant.slurm --config {c} --dry-run',
         '7': f'{base} bash {stages}/🔴04-preprocessing-fMRIPrep/b-preprocessing/slurm/03_11_run_fmriprep_bids_filter_array_all.sh --config {c} --dry-run',
     }

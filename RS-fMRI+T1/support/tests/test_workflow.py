@@ -81,7 +81,7 @@ def test_overrides_cannot_send_outputs_back_into_source(tmp_path):
 
 
 def test_handoff_config_and_actual_upstream_mriqc_dry_run(tmp_path):
-    custom_spec = importlib.util.spec_from_file_location('handoff_integration', ROOT / '🔴04-preprocessing-fMRIPrep/a-preparation/code/02_19_validate_handoff.py')
+    custom_spec = importlib.util.spec_from_file_location('handoff_integration', ROOT / '🔴04-preprocessing-fMRIPrep/a-preparation/code/optional/02_19_validate_handoff.py')
     custom = importlib.util.module_from_spec(custom_spec); custom_spec.loader.exec_module(custom)
     source = tmp_path / 'final.tsv'
     source.write_text('Subject_ID\tVISCODE\n999_S_9999\tbl\n999_S_9999\tm12\n')

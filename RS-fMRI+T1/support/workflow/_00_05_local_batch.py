@@ -197,7 +197,7 @@ def prepare(path, *, configure_resources=None):
     bcfg = {**cfg['binding_inputs'], 'hash_evidence': [str(root / 'source_mapping.json')],
             'bids_roots': [str(root / 'inputs/bids')], 'output_dir': str(root / 'validation/binding')}
     save(root / 'config/binding.json', bcfg)
-    binding = module('binding', '🔴04-preprocessing-fMRIPrep/a-preparation/code/bids_identity/_02_26_bind_pairs.py')
+    binding = module('binding', '🔴04-preprocessing-fMRIPrep/a-preparation/code/internal/bids_identity/_02_26_bind_pairs.py')
     binding.run(root / 'config/binding.json')
     receipt = root / 'validation/binding/07.binding-receipt.json'
     plans = {p['subject']: p for p in read(root / 'validation/binding/05.execution-plans.json')}

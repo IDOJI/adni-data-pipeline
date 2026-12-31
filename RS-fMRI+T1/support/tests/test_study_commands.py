@@ -284,7 +284,7 @@ def bound_session(tmp_path, imaging):
                    epi_manifest=str(selected / selection.NAMES['epi']),
                    pairing_receipt=str(selected / selection.NAMES['receipt']))
     path.write_text(json.dumps(binding))
-    bind = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_26_bind_pairs')
+    bind = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.internal.bids_identity._02_26_bind_pairs')
     bind.run(path)
     receipt = Path(binding['output_dir']) / bind.NAMES['receipt']
     plan, = imaging.cohort_plans(receipt, None)

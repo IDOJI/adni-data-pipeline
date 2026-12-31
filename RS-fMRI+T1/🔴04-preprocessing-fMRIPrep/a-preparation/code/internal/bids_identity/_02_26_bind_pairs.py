@@ -9,9 +9,9 @@ from datetime import datetime, timezone
 import json
 
 if not __package__:
-    sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
 
-legacy = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_20_bind_images')
+legacy = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.internal.bids_identity._02_20_bind_images')
 from support.pipeline import _bound_plans
 from support.pipeline._bound_plans import (VERSION, NAMES, SELECTION_VERSION, _check_pair, bind,
                                            identity_fields, iid, inspect_file, inspect_header, load_expected,
@@ -219,7 +219,7 @@ def _run(config, rollback, *, progress=None):
     inputs.update({f'hash_evidence_{i}': Path(p).resolve() for i, p in enumerate(cfg['hash_evidence'])})
     from support.pipeline import _scan_contract as _convert_dicom
     EVIDENCE = _convert_dicom.EVIDENCE
-    metadata = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code._02_29_prepare_metadata')
+    metadata = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.internal.metadata._02_29_prepare_metadata')
     prior = proof_files(inputs['pairing_receipt'])
     prepared = {}
     if cfg.get('prepare_metadata') and len(cfg['bids_roots']) != 1:

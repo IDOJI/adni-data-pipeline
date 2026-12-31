@@ -11,8 +11,8 @@ from support.pipeline._shared import proof_files, read, sha, write
 from test_direct_conversion import mapped_selection
 from test_source_qc import spine, step
 
-metadata = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code._02_29_prepare_metadata')
-philips_repairs = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code._02_28_recover_timing').philips_repairs
+metadata = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.internal.metadata._02_29_prepare_metadata')
+philips_repairs = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.internal.metadata._02_28_recover_timing').philips_repairs
 
 
 def nfq_row(**changes):
@@ -210,7 +210,7 @@ def test_independent_timing_evidence_never_supplies_missing_phase_direction(tmp_
     assert set(result['repairs']) == {'200'}
     meta = json.loads(target.read_text())
     assert meta['PhaseEncodingDirection'] is None and meta['SliceTiming'] == [0, 1, .5, 1.5]
-    binder = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_26_bind_pairs')
+    binder = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.internal.bids_identity._02_26_bind_pairs')
     with pytest.raises(ValueError, match='Phase encoding direction unverified'):
         binder.inspect_header(tmp_path / 'bids' / record['BIDS_NIFTI'], meta, 'EPI')
 
