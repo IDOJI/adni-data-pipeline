@@ -10,8 +10,8 @@ import warnings
 import nibabel as nib
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "🔴04-preprocessing-fMRIPrep/b-preprocessing/code/volume_workflow"))
-qc_images = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.volume_workflow.03_22_qc_images')
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "legacy/volume_workflow/code"))
+qc_images = import_module('legacy.volume_workflow.code.03_22_qc_images')
 
 
 class StreamQCTests(unittest.TestCase):

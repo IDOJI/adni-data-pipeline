@@ -13,8 +13,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 b = import_module('🔴04-preprocessing-fMRIPrep.a-preparation.code.bids_identity._02_26_bind_pairs')
-g = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.bids_identity._02_21_prepare_pair')
-seeded = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.bids_identity._02_22_prepare_seeded_pair')
+g = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.internal.bids_identity._02_21_prepare_pair')
+seeded = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.optional.sessionwise.02_22_prepare_seeded_pair')
 
 
 def csvwrite(p, rows):
@@ -374,6 +374,6 @@ def test_non_k_slice_axis_used_consistently_by_binding_and_preflight(tmp_path):
     assert b.run(cp)['preprocessing_ready'] == 1
     path = prepare_bound(tmp_path, seeded, cfg, epi)
     settings = yaml.safe_load(path.read_text())
-    preflight = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.sessionwise_preprocessing._03_02_make_source_manifest')
+    preflight = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.internal.sessionwise_preprocessing._03_02_make_source_manifest')
     _, visit = preflight.inspect(settings)
     assert visit[0]['slice_axis'] == 'i'

@@ -14,7 +14,7 @@ import json, os, yaml
 from pathlib import Path
 
 data, out = Path(os.environ["DATA"]), Path(os.environ["RESULTS"])
-example = Path("🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json")
+example = Path("🔴04-preprocessing-fMRIPrep/b-preprocessing/code/config/local_batch.seeded.example.json")
 cfg = json.loads(example.read_text())["preprocessing_template"]
 cfg["freesurfer_license"] = str(data / "license.txt")
 with (out / "preprocessing.yaml").open("x") as stream:
@@ -22,13 +22,13 @@ with (out / "preprocessing.yaml").open("x") as stream:
 PY
 ```
 
-The [pair runner](../code/bids_identity/_02_22_prepare_seeded_pair.py) checks hashes and isolates the pair. Set `CFG` to `$RESULTS/pair/verified-config.yaml` and `CASE` to `$RESULTS/pair/processing`.
+The [pair runner](../code/optional/sessionwise/02_22_prepare_seeded_pair.py) checks hashes and isolates the pair. Set `CFG` to `$RESULTS/pair/verified-config.yaml` and `CASE` to `$RESULTS/pair/processing`.
 
 ```sh
-python 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/bids_identity/_02_22_prepare_seeded_pair.py prepare \
+python 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/optional/sessionwise/02_22_prepare_seeded_pair.py prepare \
   --receipt "$RECEIPT" --epi-key "$EPI_KEY" --runtime "$RESULTS/pair" \
   --template "$RESULTS/preprocessing.yaml" &&
-python 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/bids_identity/_02_22_prepare_seeded_pair.py intake --config "$CFG"
+python 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/optional/sessionwise/02_22_prepare_seeded_pair.py intake --config "$CFG"
 ```
 
 Proceed only if `strict_upstream_eligible` is true for the intended session in `$CASE/results/step5/intake_decisions.tsv`. Otherwise inspect `phase_supported_upstream` and `failed_checks`.
@@ -38,11 +38,11 @@ Proceed only if `strict_upstream_eligible` is true for the intended session in `
 Preview the Docker command. Confirm the participant, session and both modalities before running it.
 
 ```sh
-python 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/bids_identity/_02_22_prepare_seeded_pair.py dry-run --stage mriqc --config "$CFG"
+python 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/optional/sessionwise/02_22_prepare_seeded_pair.py dry-run --stage mriqc --config "$CFG"
 ```
 
 ```sh
-python 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/bids_identity/_02_22_prepare_seeded_pair.py run --stage mriqc --config "$CFG"
+python 🔴04-preprocessing-fMRIPrep/b-preprocessing/code/optional/sessionwise/02_22_prepare_seeded_pair.py run --stage mriqc --config "$CFG"
 ```
 
 Before [fMRIPrep](03_04_process_sessionwise.md), review `$CASE/derivatives/mriqc/` and verify the latest `run.json` under `$CASE/logs/` shows `execution_completed_QC_required`, `exit_code: 0` and `input_unchanged: true`. For a separate YAML, use the [standalone runner](03_04_process_sessionwise.md#standalone-configuration).

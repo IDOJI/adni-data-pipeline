@@ -1,0 +1,13 @@
+#!/usr/bin/env python3
+"""Export per-stage and overall processing times without changing a calculation."""
+from importlib import import_module
+import sys
+from pathlib import Path
+
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
+
+main = import_module('support.workflow._00_12_processing_time').main
+
+if __name__ == '__main__':
+    main()

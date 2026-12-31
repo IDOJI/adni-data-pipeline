@@ -44,7 +44,7 @@
 | [_scan_age.py](pipeline/_scan_age.py) | Restore scan age and source QC across batches. | [Step 7](../🔴07-quality-control/README.md) |
 | [_export_selection.py](pipeline/_export_selection.py) | Verify final eligibility and copy selected BIDS sessions. | [Step 8](../🔴08-export/README.md) |
 | [_session_mapping.py](pipeline/_session_mapping.py) | Check session labels, Image IDs and dates against the selected pairs. | [Steps 4B–9 · session checks](../🔴08-export/code/_05_01_analysis_tables.py) |
-| [_completed_pair.py](pipeline/_completed_pair.py) | Verify recorded inputs, execution receipts and published pair identities. | [Steps 4B–5 · completion checks](../🔴04-preprocessing-fMRIPrep/b-preprocessing/code/bids_identity/_02_23_verify_continuation.py) |
+| [_completed_pair.py](pipeline/_completed_pair.py) | Verify recorded inputs, execution receipts and published pair identities. | [Steps 4B–5 · completion checks](../🔴04-preprocessing-fMRIPrep/b-preprocessing/code/internal/bids_identity/_02_23_verify_continuation.py) |
 | [_preprocessed_pairs.py](pipeline/_preprocessed_pairs.py) | Verify the preprocessing receipt, archive links and derivative hashes. | [Steps 4B–5 · handoff verification](../🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/_04_17_postprocessing.py) |
 | [_imaging_metrics.py](pipeline/_imaging_metrics.py) | Calculate motion and assess Euler numbers by session. | [Steps 5 and 7 · imaging metrics](../🔴07-quality-control/code/_06_04_finalize_inclusion.py) |
 | [_xcpd_contract.py](pipeline/_xcpd_contract.py) | Read run identities, configuration hashes and derivative tables. | [Steps 5–9 · XCP-D records](../🔴05-postprocessing-XCP-D/code/xcpd_integrated_qc/_04_02_run_xcpd.py) |
@@ -62,11 +62,11 @@
 | [_archive_files.py](workflow/_archive_files.py) | Stream and verify ZIP64 payloads. | [Archive commands](../🔴06-archive-merge/code/06_00_archive.py) |
 | [_archive_merge.py](workflow/_archive_merge.py) | Check identities and rebuild the BIDS cohort. | [Archive commands](../🔴06-archive-merge/code/06_00_archive.py) |
 | [_archive_review.py](workflow/_archive_review.py) | Verify relocated evidence for joint imaging review. | [Step 7](../🔴07-quality-control/README.md) |
-| [_imaging_scheduler.py](workflow/_imaging_scheduler.py) | Reserve capacity and admit independent acquisitions. | [Steps 4B–5 · acquisition scheduling](../🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_01_imaging.py) |
+| [_imaging_scheduler.py](workflow/_imaging_scheduler.py) | Reserve capacity and admit independent acquisitions. | [Steps 4B–5 · acquisition scheduling](../🔴04-preprocessing-fMRIPrep/b-preprocessing/code/internal/sessionwise_preprocessing/_03_01_imaging.py) |
 | [_compute_slots.py](workflow/_compute_slots.py) | Count occupied participant slots for the legacy queue. | [Steps 4B–5 · legacy queue](workflow/_00_07_queue_service.py) |
 | [_duration_display.py](workflow/_duration_display.py) | Format durations for execution reports. | [Steps 4B–5 · timing reports](workflow/_00_12_processing_time.py) |
 | [_protocol_source.py](workflow/_protocol_source.py) | Verify source identity, upstream attribution and Git pins. | [Setup · source checks](workflow/00_03_inspect_pipeline.py) |
-| [_seed_policy.py](workflow/_seed_policy.py) | Map numbered runners to historical seed receipt paths. | [Steps 4B–5 · seeded execution](../🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_03_run_seeded_session.py) |
+| [_seed_policy.py](workflow/_seed_policy.py) | Map numbered runners to historical seed receipt paths. | [Steps 4B–5 · seeded execution](../🔴04-preprocessing-fMRIPrep/b-preprocessing/code/optional/sessionwise/03_03_run_seeded_session.py) |
 | [fixed_seed_v1/seed_policy.py](workflow/fixed_seed_v1/seed_policy.py) | Freeze seed settings and build seeded container commands. | [Steps 4B–5 · fixed-seed implementation](workflow/_seed_policy.py) |
 | [_source_review.py](workflow/_source_review.py) | Read and apply documented source-review exclusions. | [Steps 4B–6 · source review](workflow/00_20_source_review_metrics.py) |
 | [_derivatives.py](start/_derivatives.py) | Publish and verify the cohort derivative dataset. | [Steps 4B–5 · derivative publication](pipeline/_preprocessed_pairs.py) |

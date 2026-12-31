@@ -13,7 +13,7 @@ from support.start._imaging import resource_options
 
 
 def process(args):
-    runner = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.sessionwise_preprocessing._03_01_imaging')
+    runner = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.internal.sessionwise_preprocessing._03_01_imaging')
     public = step_path(args.study, args.step, args.step_dir)
     previous = processing_subjects(args.study, args.step, args.step_dir)
     if not previous and (processing_path(args.study, args.step, args.step_dir) != public

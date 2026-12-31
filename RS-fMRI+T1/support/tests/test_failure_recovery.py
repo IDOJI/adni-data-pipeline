@@ -73,7 +73,7 @@ def test_effective_execution_is_recorded_separately_from_cache_command(tmp_path)
     assert proof['effective_resource_argv'][3]=='16g' and proof['LLM_calls']==0
 
 def test_technical_retry_retains_review_and_rejects_other_blockers():
-    review = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.bids_identity._02_24_review_continuation')
+    review = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.internal.bids_identity._02_24_review_continuation')
     row={'EPI_KEY':'TEST:2000-01-01:I1','PTID':'TEST','EPI_IMAGE_ID':'1',
          'PROPOSED_T1_IMAGE_ID':'2','REVIEW_FLAGS':'epi_source:protocol_status_review:2',
          'READINESS_BLOCKERS':'pairing_review_pending','BIDS_IDENTITY_STATUS':'verified'}

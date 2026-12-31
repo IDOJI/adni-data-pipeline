@@ -135,7 +135,7 @@ def docker_names():
 def execute_container(argv, log, expected_image, experiment, threads, logging=False):
     log = Path(log)
     log.parent.mkdir(parents=True, exist_ok=True)
-    effective = module("🔴04-preprocessing-fMRIPrep/b-preprocessing/code/diagnostics/_03_17_log_registration.py").augment(argv, log.parent) if logging else argv
+    effective = module("🔴04-preprocessing-fMRIPrep/b-preprocessing/code/optional/diagnostics/03_17_log_registration.py").augment(argv, log.parent) if logging else argv
     name = effective[effective.index("--name") + 1]
     expected_cpus = round(float(effective[effective.index("--cpus") + 1]) * 10**9)
     expected_memory = int(effective[effective.index("--memory") + 1][:-1]) * 2**30
@@ -251,7 +251,7 @@ def run_trial(root, plan, case, threads, repeat):
                    random_seed=plan["random_seed"])
         cfg["resources"] = {"cpus": plan["workflow_cpus"], "omp_nthreads": threads,
                             "workflow_memory_mb": plan["workflow_memory_mb"], "docker_memory": plan["docker_memory"]}
-        backend = module("🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/_03_04_run_session.py")
+        backend = module("🔴04-preprocessing-fMRIPrep/b-preprocessing/code/internal/sessionwise_preprocessing/_03_04_run_session.py")
         backend.prepare(cfg)
         backend.intake(cfg)
         image = plan["images"]["fmriprep"]

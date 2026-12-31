@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-FMRIPREP_DIR = REPO_ROOT.parents[1] / '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/slurm'
+FMRIPREP_DIR = REPO_ROOT.parents[1] / '🔴04-preprocessing-fMRIPrep/b-preprocessing/slurm'
 
 _mbf_spec = importlib.util.spec_from_file_location(
     "make_bids_filters", FMRIPREP_DIR / "03_10_make_bids_filters.py")
@@ -335,7 +335,7 @@ def test_rerun_fmriprep_creates_rerun_list(tmp_path: Path, monkeypatch: pytest.M
 
 
 def test_failure_report_from_logs_and_crash_file(tmp_path):
-    script = FMRIPREP_DIR.parent / "diagnostics/03_12_fmriprep_error_report.py"
+    script = FMRIPREP_DIR.parent / "code/optional/diagnostics/03_12_fmriprep_error_report.py"
     logs = tmp_path / "job logs"
     logs.mkdir()
     (logs / "ants.err").write_text(

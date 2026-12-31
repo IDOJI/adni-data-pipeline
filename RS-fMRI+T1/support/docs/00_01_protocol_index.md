@@ -51,7 +51,6 @@ This reference includes manual portal tasks, optional analyses and historical me
 | 5.D | Verify both selected Image IDs, their individual acquisition dates, file fingerprints and scanner consistency | Binding receipt and pair decisions | [BIDS identity](../../🔴04-preprocessing-fMRIPrep/a-preparation/docs/02_08_verify_image_pairs.md) |
 | 6 | Measure image quality | IQM tables and HTML reports | [MRIQC](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_02_measure_image_quality.md) |
 | 7 | Preprocess T1w and BOLD | Aligned images, confounds and reports | [Choose the fMRIPrep profile](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_03_choose_fmriprep_profile.md) |
-| 7.A | Run the alternative volume/aCompCor profile | Volume derivatives and denoised BOLD | [Volume workflow](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_06_run_volume_profile.md) |
 | 7.B | Run sessionwise preprocessing and deliver the pair | Validated `derivatives/fmriprep/`, including volume, surface/CIFTI and FreeSurfer outputs | [Sessionwise preprocessing](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_04_process_sessionwise.md) |
 | 7.C | Record ANTs registration progress | Iteration logs and progress.json | [ANTs logging](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_05_log_ants_iterations.md) |
 | 7.D | Summarize processing time | attempts.tsv, cases.tsv, summary.json | [Processing times](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_10_summarize_processing_times.md) |
@@ -72,15 +71,11 @@ The protocol method IDs above preserve historical numbering and do not name curr
 
 Start with [installation and your two paths](../../🔴00-installation/docs/00_02_manual_setup.md#paths-for-a-manual-run). Run each stage from the `RS-fMRI+T1/` directory in the same terminal. The stage pages contain the commands, the settings to change and the files to check before continuing.
 
-### Route A — Verified ADNI pair
+### Verified ADNI pair
 
 [4A · prepare and verify each pair](../../🔴04-preprocessing-fMRIPrep/a-preparation/README.md) → [6 · run MRIQC](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_02_measure_image_quality.md) → [7.B · run fMRIPrep](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_04_process_sessionwise.md) (or [7.C · run it with registration logs](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_05_log_ants_iterations.md)) → [8 · inspect motion and surfaces](../../🔴07-quality-control/docs/06_02_review_imaging_quality.md) → [8.A · check retained time](../../🔴07-quality-control/docs/06_01_check_retained_duration.md) → [7.B · publish the completed pair locally](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_04_process_sessionwise.md#publish-the-completed-pair) → [10 · denoise and verify outputs](../../🔴05-postprocessing-XCP-D/docs/04_01_denoise_and_check_results.md).
 
 Use this route for surface-enabled preprocessing and 36P denoising with global signal regression. See [how method 7.B corrects distortion and builds surfaces](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_04_process_sessionwise.md#what-the-fmriprep-options-do) and [how method 10 models noise, censors frames and computes connectivity](../../🔴05-postprocessing-XCP-D/docs/04_01_denoise_and_check_results.md#what-the-xcp-d-options-do). For new DICOM downloads, begin at [Step 1 · Select scans](../../🔴01-selection/README.md). An existing managed cohort uses its [batch controller](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_09_run_local_batch.md).
-
-### Route B — One-session BIDS dataset
-
-Follow [7.A · volume-only fMRIPrep and aCompCor XCP-D](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_06_run_volume_profile.md) for a BIDS session with T1w and resting BOLD. The preview guides cover [fMRIPrep volume preprocessing](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_06_run_volume_profile.md#what-the-volume-fmriprep-options-do) and [XCP-D aCompCor denoising](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_06_run_volume_profile.md#what-the-volume-xcp-d-options-do).
 
 Use the optional [thread reproducibility experiment](00_21_compare_thread_settings.md)
 to measure other OMP/ITK limits in isolated runs before changing production.
@@ -95,9 +90,8 @@ Keep data, private configuration and results outside this repository, for exampl
 | Task | Configuration / guide |
 |---|---|
 | Collection metadata and date-based T1 proposals | [Step 1 code index](../../🔴01-selection/code/README.md) · [policy and evidence](../../🔴01-selection/docs/01_04_pairing_criteria.md) |
-| New local batch: preprocessing + XCP-D | [local_batch.seeded.example.json](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json) · [commands](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_09_run_local_batch.md) |
+| New local batch: preprocessing + XCP-D | [local_batch.seeded.example.json](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/code/config/local_batch.seeded.example.json) · [commands](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/docs/03_09_run_local_batch.md) |
 | XCP-D for completed pairs | [xcpd_linc.seeded.example.json](../../🔴05-postprocessing-XCP-D/code/xcpd_linc.seeded.example.json) |
-| Alternative volume profile | [config.seeded.example.json](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/code/volume_workflow/config.seeded.example.json) |
 | Post-XCP-D FC harmonization | [fc_harmonization.example.json](../../🔴09-harmonization/code/fc_harmonization.example.json) · [methods and sources](../../🔴09-harmonization/docs/07_02_fc_harmonization_evidence.md) |
 | Optional thread/tolerance experiment | [thread_reproducibility.example.json](../reproducibility/thread_trials/thread_reproducibility.example.json) |
 | Shared paths for optional utilities | [lab_config.example.yaml](../config/lab_config.example.yaml) · [generate YAML](../../🔴00-installation/docs/00_02_manual_setup.md#configuration) |

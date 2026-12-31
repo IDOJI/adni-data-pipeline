@@ -9,7 +9,7 @@ docker info &&
 .venv/bin/python 🔴00-installation/code/00_01_load_images.py --stage step4
 ```
 
-Check for two `Verified` lines. The loader checks the `linux/amd64` images against the [pinned preprocessing configuration](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json). Next, [load XCP-D for Step 5](step5_xcpd.md).
+Check for two `Verified` lines. The loader checks the `linux/amd64` images against the [pinned preprocessing configuration](../../🔴04-preprocessing-fMRIPrep/b-preprocessing/code/config/local_batch.seeded.example.json). Next, [load XCP-D for Step 5](step5_xcpd.md).
 
 ## 🟩 Prepare for the first run
 

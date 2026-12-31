@@ -60,7 +60,7 @@ def main():
     p.add_argument('--runner', required=True, type=Path)
     p.add_argument('runner_args', nargs=argparse.REMAINDER)
     args = p.parse_args()
-    spec = importlib.util.spec_from_file_location('recovery_iteration_logging', LAB/'🔴04-preprocessing-fMRIPrep/b-preprocessing/code/diagnostics/_03_17_log_registration.py')
+    spec = importlib.util.spec_from_file_location('recovery_iteration_logging', LAB/'🔴04-preprocessing-fMRIPrep/b-preprocessing/code/optional/diagnostics/03_17_log_registration.py')
     logging = importlib.util.module_from_spec(spec); spec.loader.exec_module(logging)
     path = args.runner.resolve()
     spec = importlib.util.spec_from_file_location('recovery_frozen_backend', path)

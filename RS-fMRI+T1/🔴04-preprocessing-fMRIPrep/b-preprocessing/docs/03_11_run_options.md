@@ -10,7 +10,7 @@ The preview shows the planned job count and the CPUs and GiB per job. On a first
 
 ## 🟩 Preview up to two concurrent pairs
 
-Enable both lines in the Run block. Check the selected pairs and memory per job. The limit applies to concurrent pairs across the full selection. Comment out only `--dry-run` and rerun the block to start processing.
+Enable both lines in the Run block. Check the selected pairs and memory per job. The limit applies to the current participant’s sessions. Step 4B processes participants in sequence. Comment out only `--dry-run` and rerun the block to start processing.
 
 ```sh
 set -- "$@" --dry-run
@@ -29,7 +29,7 @@ set -- "$@" --max-jobs 2
 | `--max-cpus 8` | Cap total CPU use at 8 cores. |
 | `--max-memory-gib 32` | Cap total memory at 32 GiB. |
 | `--max-jobs 2` | Cap [automatic scheduling](03_12_script_reference.md#resource-limits) at two pairs. |
-| `--jobs 2` | Request two pairs from the first batch. Each worker needs at least one CPU and 8 GiB. |
+| `--jobs 2` | Request two concurrent pairs for the current participant. Each worker needs at least one CPU and 8 GiB. |
 | `--dry-run` | Preview inputs and resources without starting imaging jobs. |
 | `--help` | Print usage and exit. |
 | `--cleanup-fmriprep-work` | Delete fMRIPrep work only. |

@@ -11,7 +11,7 @@ import yaml
 
 LAB = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(LAB / 'support/workflow'))
-gate = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.bids_identity._02_23_verify_continuation')
+gate = import_module('🔴04-preprocessing-fMRIPrep.b-preprocessing.code.internal.bids_identity._02_23_verify_continuation')
 queue = import_module('support.workflow._00_07_queue_service')
 watchdog = import_module('support.workflow.00_14_queue_watchdog')
 

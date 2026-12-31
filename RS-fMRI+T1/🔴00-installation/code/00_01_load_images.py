@@ -25,7 +25,7 @@ def verify(reference: str, label: str) -> None:
 
 
 def load_step4() -> None:
-    batch_path = ROOT / "🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing/local_batch.seeded.example.json"
+    batch_path = ROOT / "🔴04-preprocessing-fMRIPrep/b-preprocessing/code/config/local_batch.seeded.example.json"
     batch = json.loads(batch_path.read_text())
     for reference in batch["pinned_images"].values():
         subprocess.run(

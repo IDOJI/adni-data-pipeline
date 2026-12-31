@@ -93,7 +93,7 @@ def test_handoff_config_and_actual_upstream_mriqc_dry_run(tmp_path):
     assert config['paths']['fmriprep_heuristics_csv'] == str(handoff_dir / 'retained_subjects.csv')
     Path(config['mriqc']['bids_dir']).mkdir(parents=True)
     env = dict(os.environ, PYTHONPATH=str(lab.PIPELINE), PATH=str(Path(sys.executable).parent) + os.pathsep + os.environ['PATH'])
-    child = subprocess.run(['bash', str(ROOT / '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/slurm/03_07_mriqc_participant.slurm'), '--config', result['config'], '--dry-run'],
+    child = subprocess.run(['bash', str(ROOT / '🔴04-preprocessing-fMRIPrep/b-preprocessing/slurm/03_07_mriqc_participant.slurm'), '--config', result['config'], '--dry-run'],
                            cwd=tmp_path, env=env, capture_output=True, text=True)
     assert child.returncode == 0, child.stdout + child.stderr
     assert '1 array entries' in child.stderr

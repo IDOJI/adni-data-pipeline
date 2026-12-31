@@ -45,13 +45,14 @@ core.docker = docker
 
 def session_backend(entry):
     entry = Path(entry).resolve()
-    backend = core.load_backend(entry.with_name('_03_04_run_session.py'), 'seeded_session_backend')
+    runner = entry.parents[2] / 'internal/sessionwise_preprocessing/_03_04_run_session.py'
+    backend = core.load_backend(runner, 'seeded_session_backend')
     original_command, original_load = backend.command, backend.load
 
     def command(cfg, stage, case, image):
         seed = core.require(cfg)
         argv, work = original_command(cfg, stage, case, image)
-        sources = [entry, entry.with_name('_03_04_run_session.py')]
+        sources = [entry, runner]
         if cfg.get('work_root'):
             relative = work.relative_to(Path(cfg['runtime']) / 'work')
             managed_work = Path(cfg['work_root']) / relative

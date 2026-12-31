@@ -269,7 +269,7 @@ def settings(path, values):
 
 def template(name):
     templates = {
-        'local_batch.seeded.example.json': '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/sessionwise_preprocessing',
+        'local_batch.seeded.example.json': '🔴04-preprocessing-fMRIPrep/b-preprocessing/code/config',
         'xcpd_linc.seeded.example.json': '🔴05-postprocessing-XCP-D/code',
     }
     return json.loads((LAB / templates[name] / name).read_text())
