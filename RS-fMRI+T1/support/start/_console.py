@@ -137,9 +137,9 @@ class Terminal:
             self.milestone(event, clock)
 
     def summary(self, status, elapsed_seconds, style, *, errors=0):
-        self.console.rule(characters='━', style='#A78BFA' if self.step == '4B' else 'rule.line')
+        self.console.rule(characters='━', style='#A78BFA' if self.step in ('4B', '05') else 'rule.line')
         self.console.print(f' {status}', style=style)
-        self.console.rule(characters='━', style='#A78BFA' if self.step == '4B' else 'rule.line')
+        self.console.rule(characters='━', style='#A78BFA' if self.step in ('4B', '05') else 'rule.line')
         if self.participants is not None:
             self.console.print(f' 📊 Participants  {self.participants:>8,}', style='body')
         self.console.print(f' ⚠️ Warnings      {self.warnings:>8,}', style='running' if self.warnings else 'body')
@@ -147,7 +147,7 @@ class Terminal:
         self.console.print(f' ⏱️ Elapsed       {duration(elapsed_seconds)}', style='body')
         if style == 'success' and self.destination is not None:
             self.console.print(f' 📦 Saved to      {self.destination}', style='body', soft_wrap=True)
-        self.console.rule(characters='━', style='#A78BFA' if self.step == '4B' else 'rule.line')
+        self.console.rule(characters='━', style='#A78BFA' if self.step in ('4B', '05') else 'rule.line')
 
     def finish(self, elapsed_seconds):
         self.summary(f'✅ Success · {self.operation} completed', elapsed_seconds, 'success')
@@ -199,46 +199,58 @@ class ProcessingTerminal(ImagingTerminal):
             super().finish(elapsed_seconds)
 
 
-class PreprocessingTerminal(ProcessingTerminal):
-    step = '4B'
-    title = 'MRIQC and fMRIPrep'
-    operation = 'Preprocessing'
-    phases = {'process': ('Preprocessing', 'sessions')}
-    empty_status = '⚠️ All sessions held by intake'
+class LiveProcessingTerminal(ProcessingTerminal):
     live = None
 
     def banner(self, event):
         self.destination = event['destination']
         self.console.rule(characters='━')
-        self.console.print(' 🧠 ADNI Pipeline | Step 4B · MRIQC and fMRIPrep', style='heading')
+        self.console.print(f' 🧠 ADNI Pipeline | Step {self.step} · {self.title}', style='heading')
         self.console.rule(characters='━')
         self.console.print(f" Participant  {event['participant']}", style='bold #FBBF24')
-        for label, path in [('Workspace', event['study']), ('BIDS input', event['original']),
+        for label, path in [('Workspace', event['study']), (event.get('input_label', 'BIDS input'), event['original']),
                             ('Work folder', event['work_folder']), ('Results', self.destination)]:
             self.console.print(f' {label:<12} {path}', style='body')
-        for pair in event['scans']:
-            self.console.rule(pair['label'], style='#A78BFA', align='left')
-            for role in ('BOLD', 'T1w'):
-                self.console.print(f" {role:<12} {pair[role]}", style='body')
-        self.console.print(f" Input record  {event['binding']}", style='stamp', soft_wrap=True)
+        self.show_scans(event.get('scans', ()))
+        if event.get('binding'):
+            self.console.print(f" Input record  {event['binding']}", style='stamp', soft_wrap=True)
         self.console.rule(style='#64748B')
 
-    def begin_sessions(self, plans, logs):
+    def show_scans(self, scans):
+        for pair in scans:
+            self.console.rule(pair['label'], style='#A78BFA', align='left')
+            for role in ('BOLD', 'T1w', 'Confounds', 'Run output'):
+                if pair.get(role):
+                    self.console.print(f" {role:<12} {pair[role]}", style='body')
+
+    def begin_display(self, display):
         from rich.live import Live
 
-        self.sessions = SessionDisplay(plans, logs)
+        self.stop_progress()
+        self.sessions = display
         self.live = Live(console=self.console, get_renderable=self.sessions.render, refresh_per_second=2)
         self.live.start(refresh=True)
         return self.sessions
-
-    def show_progress(self, event, clock):
-        self.sessions.counts = (event['completed'], event['published'], event['held'])
-        self.live.refresh()
 
     def stop_progress(self):
         if self.live is not None:
             self.live.stop()
             self.live = None
+
+
+class PreprocessingTerminal(LiveProcessingTerminal):
+    step = '4B'
+    title = 'MRIQC and fMRIPrep'
+    operation = 'Preprocessing'
+    phases = {'process': ('Preprocessing', 'sessions')}
+    empty_status = '⚠️ All sessions held by intake'
+
+    def begin_sessions(self, plans, logs):
+        return self.begin_display(SessionDisplay(plans, logs))
+
+    def show_progress(self, event, clock):
+        self.sessions.counts = (event['completed'], event['published'], event['held'])
+        self.live.refresh()
 
 
 class SessionDisplay:
@@ -250,7 +262,12 @@ class SessionDisplay:
         'verify': 'Verifying results', 'published': 'Published', 'held': 'Held by intake', 'failed': 'Failed',
     }
 
-    def __init__(self, plans, logs):
+    unit = 'sessions'
+    accepted = 'Published'
+    excluded = 'Held'
+    terminal = ('published', 'held', 'failed')
+
+    def __init__(self, plans, logs, *, names=None):
         from threading import Lock
         self.lock = Lock()
         self.logs = logs
@@ -259,9 +276,9 @@ class SessionDisplay:
         self.wait_reason = 'Checking capacity'
         self.final_check = None
         self.launched = {}
-        self.history = {plan['epi_key']: [('wait', self.started)] for plan in plans}
-        self.names = {p['epi_key']: f"{p['ptid']} · BOLD I{p['epi_image_id']} · T1w I{p['t1_image_id']}"
+        self.names = names if names is not None else {p['epi_key']: f"{p['ptid']} · BOLD I{p['epi_image_id']} · T1w I{p['t1_image_id']}"
                       for p in plans}
+        self.history = {key: [('wait', self.started)] for key in self.names}
 
     def transition(self, key, stage):
         with self.lock:
@@ -303,10 +320,11 @@ class SessionDisplay:
         done, published, held = self.counts
         total = len(rows)
         output = Text()
-        output.append(f' {done}/{total} sessions ({100 * done // total}%)', style='bold #A78BFA')
-        output.append(f'   Published {published} · Held {held}   Total {duration(int(now - self.started))}', style='body')
+        output.append(f' {done}/{total} {self.unit} ({100 * done // total}%)', style='bold #A78BFA')
+        output.append(f'   {self.accepted} {published} · {self.excluded} {held}   Total {duration(int(now - self.started))}', style='body')
         # Keep active sessions above queued and completed ones on narrow terminals.
-        order = {'wait': 1, 'held': 2, 'failed': 0, 'published': 3}
+        order = dict.fromkeys(self.terminal, 2)
+        order.update(wait=1, failed=0, partial=0)
         rows.sort(key=lambda item: order.get(item[1][-1][0], 0))
         waiting = sum(history[-1][0] == 'wait' for _, history in rows)
         if waiting:
@@ -318,33 +336,117 @@ class SessionDisplay:
             output.append('\n ' + self.names[key], style='bold #C4B5FD')
             for index, (stage, start) in enumerate(history):
                 current = index == len(history) - 1
-                terminal = stage in ('published', 'held', 'failed')
+                terminal = stage in self.terminal
                 label = self.labels[stage]
                 end = now if current else history[index + 1][1]
                 elapsed = duration(int(end - start)) if not terminal else ''
                 marker = '›' if current else '·'
-                style = {'published': 'success', 'failed': 'failure'}.get(stage, 'running') if current else 'stamp'
+                style = 'stamp'
+                if current:
+                    style = ('success' if stage in ('published', 'success') else
+                             'failure' if stage in ('failed', 'partial') else 'running')
                 output.append(f'\n   {marker} {elapsed}  {label}', style=style)
-                if current and stage in ('mriqc', 'fmriprep'):
+                if current and stage in ('mriqc', 'fmriprep', 'container'):
                     detail = self.tool_detail(key, stage)
                     if detail:
                         output.append('\n     ' + detail, style='stamp')
         return output
 
 
-class PostprocessingTerminal(ProcessingTerminal):
+class XcpdDisplay(SessionDisplay):
+    unit = 'runs'
+    accepted = 'Validated'
+    excluded = 'Skipped'
+    terminal = ('success', 'skipped_insufficient_time', 'failed', 'partial', 'pending')
+    labels = {
+        'wait': 'Waiting for resources', 'prepare': 'Preparing XCP-D inputs',
+        'launch': 'Starting or reconnecting to Docker', 'container': 'XCP-D · processing',
+        'check': 'Checking input hashes', 'validate': 'Validating outputs and QC',
+        'manifest': 'Recording derivative checksums', 'cleanup': 'Checking and cleaning work files',
+        'success': 'Validated', 'skipped_insufficient_time': 'Skipped · insufficient time',
+        'failed': 'Failed', 'partial': 'Incomplete outputs', 'pending': 'Awaiting retry',
+    }
+
+    def __init__(self, rows):
+        from support.pipeline._xcpd_contract import run_key
+        self.run_key = run_key
+        self.details = {}
+        self.nodes = {}
+        super().__init__((), {}, names={run_key(row): self.label(row) for row in rows})
+
+    @staticmethod
+    def label(row):
+        fields = [row.get('ptid') or row['sub'], row['ses']]
+        fields.extend(row[k] for k in ('task', 'run') if row.get(k))
+        fields.extend(f'{k}-{row[k]}' for k in ('acq', 'dir', 'echo', 'rec') if row.get(k))
+        if row.get('epi_image_id'):
+            fields.append(f"BOLD I{row['epi_image_id']}")
+        return ' · '.join(map(str, fields))
+
+    def observe(self, row, stage, tail=None):
+        key = self.run_key(row)
+        if tail is None:
+            self.transition(key, stage)
+            return
+        # Parallel Nipype nodes can overlap. Report the latest observed node
+        # event without turning log lines into a percentage or a completion flag.
+        lines = re.sub(r'\x1b\[[0-9;]*m', '', tail[-8192:]).strip().splitlines()
+        if lines:
+            message = ' '.join(''.join(c for c in lines[-1] if c.isprintable()).split())[:140]
+            with self.lock:
+                if message and self.details.get(key, (None,))[0] != message:
+                    self.details[key] = message, time.monotonic()
+                    if '[Node]' in message:
+                        self.nodes[key] = self.details[key]
+
+    def tool_detail(self, key, stage):
+        with self.lock:
+            detail = self.details.get(key)
+            node = self.nodes.get(key)
+        if not detail:
+            return 'Waiting for XCP-D log output'
+        lines = []
+        for label, entry in [('Node update', node), ('Log update', detail if detail != node else None)]:
+            if entry:
+                message, observed = entry
+                lines.append(f'{label} {duration(int(time.monotonic() - observed))} ago · {message}')
+        return '\n     '.join(lines)
+
+
+class PostprocessingTerminal(LiveProcessingTerminal):
     step = '05'
     title = 'XCP-D Denoising and Connectivity'
     operation = 'XCP-D postprocessing'
     phases = {'process': ('Running XCP-D', 'runs')}
     empty_status = '⚠️ All runs skipped · No derivatives published'
 
-    def show_progress(self, event, clock):
-        event['details'] = f"Active {event['active']} · Validated {event['validated']} · Skipped {event['skipped']}"
-        super().show_progress(event, clock)
+    def milestone(self, event, clock):
+        if event['kind'] != 'work':
+            return super().milestone(event, clock)
+        from rich.live import Live
+        from rich.text import Text
 
-    def phase_completed(self, event, clock):
-        self.log(clock, 'Checking XCP-D outputs and QC records', 'running')
+        started = time.monotonic()
+
+        def current():
+            elapsed = duration(int(time.monotonic() - started))
+            return Text(f"   › {elapsed}  {event['message']}", style='running')
+
+        self.live = Live(console=self.console, get_renderable=current, refresh_per_second=2)
+        self.live.start(refresh=True)
+
+    def inputs(self, prepared, app):
+        self.stop_progress()
+        self.show_scans([{'label': XcpdDisplay.label(row), 'BOLD': row.get('source_bold_file'),
+                          'Confounds': row.get('source_confounds_file'), 'Run output': app.stage_dir(pair)}
+                         for pair, rows in prepared for row in rows])
+
+    def begin_runs(self, rows):
+        return self.begin_display(XcpdDisplay(rows))
+
+    def show_progress(self, event, clock):
+        self.sessions.counts = (event['completed'], event['validated'], event['skipped'])
+        self.live.refresh()
 
     def result(self, event):
         self.console.print(f" 🗂️ Completed    {event['accepted']:,}  ·  Pre-QC held {event['held']:,}  ·  "

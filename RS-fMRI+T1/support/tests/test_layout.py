@@ -313,7 +313,9 @@ def test_stage_readme_is_a_complete_default_route(stage):
         else:
             assert f'  # set -- "$@" {input_option} "$ADNI_WORK_DIR/$PREVIOUS_STEP"' in command.splitlines()
             assert '  # set -- "$@" --step-dir "$ADNI_WORK_DIR/$STEP_NAME"' in command.splitlines()
-            assert '"$ADNI_WORK_DIR" "$@"' in command.splitlines()[-2]
+            assert "  /bin/sh -c '" in active.splitlines()
+            assert '<<' not in command
+            assert active.splitlines()[-3:] == ['    "$ADNI_WORK_DIR" "$@"', "  '", ')']
             assert not re.search(r'^- .*?`--', run, re.M)
             assert optional == options
             assert not re.search(r'--[a-z]', active)

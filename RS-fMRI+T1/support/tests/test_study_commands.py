@@ -621,8 +621,15 @@ def test_xcpd_work_cleanup_cli(postprocessing, tmp_path, monkeypatch, capsys, sc
 
     def prepare(app, pair):
         row = dict.fromkeys(xcpd.KEYS, '')
+        bold = pair / 'fmriprep/func/synthetic_bold.nii.gz'
+        confounds = pair / 'fmriprep/func/synthetic_confounds.tsv'
+        bold.parent.mkdir(parents=True, exist_ok=True)
+        bold.touch()
+        confounds.touch()
         row.update(candidate=True, pre_xcpd_qc_status='pass', config_id=app.config_id, source_pair=str(pair),
-                   sub='sub-999S9999', ses='ses-' + pair.name, task='task-rest')
+                   sub='sub-999S9999', ses='ses-' + pair.name, task='task-rest', ptid='999_S_9999',
+                   epi_image_id=pair.name[4:7], mt1_image_id='101',
+                   source_bold_file=str(bold), source_confounds_file=str(confounds))
         if scenario == 'all-held':
             row.update(candidate=False, pre_xcpd_qc_status='fail', pre_xcpd_reason='synthetic hold',
                        ptid='999_S_9999', epi_image_id=pair.name[4:7], mt1_image_id='101')
@@ -639,6 +646,9 @@ def test_xcpd_work_cleanup_cli(postprocessing, tmp_path, monkeypatch, capsys, sc
         return [row]
 
     def execute(app, row):
+        if callable(getattr(app, 'observe', None)):
+            app.observe(row, 'container')
+            app.observe(row, 'validate')
         # Use the seeded Docker command and the actual per-pair report, receipt and publication code.
         if work:
             assert work[0].exists() != clean_first
@@ -726,6 +736,16 @@ def test_xcpd_work_cleanup_cli(postprocessing, tmp_path, monkeypatch, capsys, sc
     if rich:
         text = capsys.readouterr().out
         assert 'ADNI Pipeline | Step 05' in text
+        if scenario not in ('dry-run', 'all-held'):
+            plain = re.sub(r'\x1b\[[0-9;]*m', '', text)
+            compact = re.sub(r'\s+', '', plain)
+            for label in ('Participant', '999_S_9999', 'Workspace', 'Work folder', 'Results',
+                          'XCP-D', 'Validating outputs'):
+                assert re.sub(r'\s+', '', label) in compact
+            for pair in pairs:
+                for name in ('synthetic_bold.nii.gz', 'synthetic_confounds.tsv'):
+                    path = pair / 'fmriprep/func' / name
+                    assert re.sub(r'\s+', '', str(path)) in compact
         if scenario in ('dry-run', 'all-held'):
             assert 'Success' not in text and 'Saved to' not in text
         else:
@@ -2273,3 +2293,57 @@ def test_step4b_live_timer_and_log_are_session_specific(tmp_path, monkeypatch):
     assert 'Processing BOLD' in output and 'old message' not in output and '\x1b' not in output
     display.transition('200', 'fmriprep')
     assert 'Processing BOLD' not in display.render().plain
+
+
+def test_xcpd_live_independent_runs(monkeypatch):
+    from support.start import _console
+    clock = [100]
+    monkeypatch.setattr(_console, 'time', SimpleNamespace(monotonic=lambda: clock[0]))
+    row = dict(sub='sub-999S9999', ptid='999_S_9999', ses='ses-01', task='task-rest', run='run-01')
+    other = dict(row, run='run-02')
+    view = _console.XcpdDisplay([row, other])
+    view.waiting(['memory'])
+    assert 'memory' in view.render().plain
+    clock[0] += 3
+    for item in [row, other]:
+        view.observe(item, 'container')
+    node = '\x1b[32m[Node] Executing "denoise"\x1b[0m'
+    view.observe(row, 'container', node)
+    view.observe(other, 'container', '[Node] Executing "filter"')
+    clock[0] += 12
+    view.observe(row, 'container', node)
+    view.observe(row, 'container', 'processing volumes')
+    detail = view.tool_detail(view.run_key(row), 'container')
+    assert '00:00:12 ago' in detail and 'denoise' in detail and 'processing volumes' in detail
+    assert 'filter' not in detail and '\x1b' not in detail
+    screen = view.render().plain
+    assert all(label in screen for label in ('999_S_9999', 'run-01', 'run-02', 'filter', 'denoise'))
+    view.observe(row, 'validate')
+    screen = view.render().plain
+    assert 'denoise' not in screen and 'filter' in screen and 'Validating outputs' in screen
+
+
+def test_xcpd_live_log_reader_cleanup(monkeypatch):
+    from threading import Event
+    module = import_module('🔴05-postprocessing-XCP-D.code.internal.xcpd_integrated_qc._04_02_run_xcpd')
+    ready = Event()
+    clients = []
+    popen = subprocess.Popen
+
+    def launch(command, **kwargs):
+        assert command == ['docker', 'logs', '--follow', '--tail', '1', 'synthetic']
+        clients.append(popen([sys.executable, '-u', '-c', 'import time; print("[Node] test"); time.sleep(15)'], **kwargs))
+        return clients[-1]
+
+    def observe(row, stage, line):
+        if row == {} and stage == 'container' and '[Node] test' in line:
+            ready.set()
+
+    monkeypatch.setattr(module.subprocess, 'Popen', launch)
+    with module.follow_logs('synthetic', {}, None):
+        assert not clients
+    with pytest.raises(ValueError, match='cancel'):
+        with module.follow_logs('synthetic', {}, observe):
+            assert ready.wait(4)
+            raise ValueError('cancel')
+    assert clients[0].poll() is not None and clients[0].stdout.closed

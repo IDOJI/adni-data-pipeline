@@ -17,6 +17,7 @@ import re
 import shlex
 import shutil
 import subprocess
+from threading import Thread
 import time
 import tomllib
 
@@ -493,6 +494,40 @@ def validate_outputs(attempt, row, cfg, exit_code):
     return clean(out)
 
 
+@contextlib.contextmanager
+def follow_logs(name, row, observe):
+    """Mirror Docker output for an interactive terminal without controlling the container."""
+    if not observe:
+        yield
+        return
+    try:
+        client = subprocess.Popen(['docker', 'logs', '--follow', '--tail', '1', name],
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')
+    except OSError:
+        yield
+        return
+
+    def read_lines():
+        for line in client.stdout:
+            observe(row, 'container', line)
+
+    reader = Thread(target=read_lines, daemon=True)
+    reader.start()
+    try:
+        yield
+    finally:
+        # Only terminate the read-only logs client, including on cancellation.
+        if client.poll() is None:
+            client.terminate()
+        try:
+            client.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            client.kill()
+            client.wait()
+        reader.join()
+        client.stdout.close()
+
+
 class Pipeline(XcpdReview):
     def __init__(self, path):
         self.config_path = Path(path).resolve()
@@ -607,6 +642,9 @@ class Pipeline(XcpdReview):
         if record['config_id'] != self.config_id:
             raise ValueError('Attempt from another configuration')
         name = record['container']
+        observe = getattr(self, 'observe', None)
+        if observe:
+            observe(row, 'launch')
         result = subprocess.run(['docker', 'inspect', name], capture_output=True, text=True)
         if result.returncode:
             if record['status'] != 'prepared':
@@ -631,7 +669,12 @@ class Pipeline(XcpdReview):
         record.update(status='running', started_at=record.get('started_at', now()))
         save(attempt / 'execution.json', record)
         save(self.status_file(row), {'at': now(), 'status': 'xcpd_running', 'run': run_key(row), 'container': name, 'LLM_calls': 0})
-        exit_code = self.wait_container(name, row)
+        if observe:
+            observe(row, 'container')
+        with follow_logs(name, row, observe):
+            exit_code = self.wait_container(name, row)
+        if observe:
+            observe(row, 'check')
         record['container_ended_at'] = now()
         try:
             state = load_json_command(['docker', 'inspect', name])[0]['State']
@@ -645,12 +688,16 @@ class Pipeline(XcpdReview):
         with (attempt / 'container.log').open('w') as f:
             subprocess.run(['docker', 'logs', name], stdout=f, stderr=subprocess.STDOUT)
         unchanged = all(sha(p) == expected for p, expected in row.get('input_files', {}).items())
+        if observe:
+            observe(row, 'validate')
         qc = validate_outputs(attempt, row, self.cfg, exit_code)
         if not unchanged:
             qc.update(xcpd_status='partial', functional_outputs_valid=False)
             qc['xcpd_errors'].append('Read-only input hash changed')
         save(attempt / 'output_validation.json', qc)
         if qc['xcpd_status'] == 'success':
+            if observe:
+                observe(row, 'manifest')
             save(attempt / 'output_manifest.json', {str(p.relative_to(attempt / 'derivatives')): sha(p) for p in sorted((attempt / 'derivatives').rglob('*')) if p.is_file()})
         record.update(status=qc['xcpd_status'], exit_code=exit_code, finished_at=now(), input_unchanged=unchanged)
         add_timing(record)
