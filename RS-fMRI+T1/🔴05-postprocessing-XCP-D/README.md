@@ -29,6 +29,8 @@ STEP_NAME="Step05_postprocessing-XCP-D"
 PREVIOUS_STEP="Step04B_preprocessing-fMRIPrep"
 
 (
+  export REPO ADNI_WORK_DIR STEP_NAME PREVIOUS_STEP
+  /bin/sh -c '
   set --
 
   # Input and output folders
@@ -53,8 +55,15 @@ PREVIOUS_STEP="Step04B_preprocessing-fMRIPrep"
   "$REPO/RS-fMRI+T1/.venv/bin/python" \
     "$REPO/RS-fMRI+T1/🔴05-postprocessing-XCP-D/code/04_00_postprocess.py" \
     "$ADNI_WORK_DIR" "$@"
+  '
 )
 ```
+
+### 🟨 Read live progress
+
+The cyan heading identifies Step 5. Check the participant ID, Step 4B input, work folder and results folder. After pre-QC, each purple session heading shows the selected fMRIPrep BOLD image, confounds TSV and run output folder. The final summary links to the review table, receipt and published derivatives.
+
+The terminal times resource waits, preparation, container execution, input checks, output validation and publication. During XCP-D processing it shows the latest reported workflow node and log activity for each run. The time beside a log update measures how long ago the message changed. Several nodes can run at once. The percentage counts finished runs, so one long run can remain at 0% until it finishes.
 
 <a id="output"></a>
 

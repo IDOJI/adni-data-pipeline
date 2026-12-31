@@ -142,6 +142,8 @@ def xcpd_cleanup_worker(app, prepared, pending, worker):
             successes = completed.pop(pair)
         if app.mark_ready(pair, sessions[pair]):
             verified = verified_xcpd_rows(app, pair)
+            if getattr(app, 'observe', None):
+                app.observe(row, 'cleanup')
             try:
                 cleanup_xcpd_work(app, pair, successes, verified)
             except (OSError, ValueError, RuntimeError) as exc:
@@ -158,12 +160,22 @@ def postprocess(args, folder):
     events = getattr(args, 'events', None)
     rich = events is not None and events.console is not None
     inputs = processing_path(args.study, 'Step04B')
-    if rich:
+    scoped = inputs.parent.name == '.execution'
+
+    def banner(participant):
         events.emit('start', 'Postprocess fMRIPrep outputs', study=str(args.study),
-                    original=str(public_output(inputs)), destination=str(public_output(folder)),
-                    batch_id=args.study.name)
+                    participant=participant, input_label='Step 4B', work_folder=str(folder),
+                    original=str(inputs.parents[1] if scoped else public_output(inputs)),
+                    destination=str(folder.parents[1] if folder.parent.name == '.execution' else public_output(folder)),
+                    binding=str(inputs / 'preprocessed-pairs.json'))
+
+    if rich and scoped:
+        banner(inputs.parents[1].name)
+        events.emit('work', 'Verifying Step 4B inputs')
     handoff = verified_handoff(inputs)
     expected = list(map(Path, handoff['pairs']))
+    if rich and not scoped:
+        banner(', '.join(sorted({pair.parent.name for pair in expected})) or 'No published pairs')
     if not expected:
         raise ValueError('All bound acquisitions were held by intake. No published fMRIPrep inputs for XCP-D.')
     if rich:
@@ -193,6 +205,8 @@ def postprocess(args, folder):
             raise ValueError('Completed XCP-D receipt lacks its configuration.')
         app = xcpd.Pipeline.completed_study(config)
         app.quiet = rich
+        if rich:
+            events.emit('work', 'Checking saved XCP-D results')
         if dry_run:
             verify_processed(completed, expected, app, persist=False)
             if rich:
@@ -237,6 +251,8 @@ def postprocess(args, folder):
         app.quiet = rich
         with (app.hub / 'worker.lock').open('a') as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if rich:
+                events.emit('work', 'Collecting completed XCP-D runs')
             subprocess.run([*cli, 'collect'], check=True, stdout=subprocess.DEVNULL if rich else None)
             report_processed(completed, expected, app, events)
         return
@@ -266,6 +282,9 @@ def postprocess(args, folder):
         if rich:
             events.emit('work', 'Checking runs against pre-XCP-D quality criteria')
         prepared = [(pair, app.prepare(pair)) for pair in expected]
+        if rich:
+            events.console.inputs(prepared, app)
+            events.emit('work', 'Checking pre-QC decisions and previous attempts')
         app.aggregate()
         app.scheduled_batch = True
         pending = []
@@ -288,6 +307,8 @@ def postprocess(args, folder):
                 elif status != 'skipped_insufficient_time':
                     pending.append(row)
         if pending:
+            if rich:
+                events.emit('work', 'Checking XCP-D image and command options')
             subprocess.run([*cli, 'preflight'], check=True, stdout=subprocess.DEVNULL if rich else None)
             if rich:
                 events.emit('check', f"✓ XCP-D {cfg['xcpd_version']} verified · {len(pending):,} runs pending")
@@ -298,6 +319,21 @@ def postprocess(args, folder):
 
         total = len(pending)
         previous = Counter()
+        display = None
+        if rich and pending:
+            display = events.console.begin_runs(pending)
+            app.observe = display.observe
+            run = worker
+
+            def worker(row):
+                display.observe(row, 'prepare')
+                try:
+                    status = run(row)
+                except BaseException:
+                    display.observe(row, 'failed')
+                    raise
+                display.observe(row, status if status in display.terminal else 'pending')
+                return status
 
         # The pilot and the remaining jobs are scheduled separately but share one progress bar.
         def progress(done, _, validated, skipped, active):
@@ -309,22 +345,32 @@ def postprocess(args, folder):
             results = run_jobs('postprocess', folder, rows, allocation, worker,
                                job_path=app.attempt_root, job_storage=lambda row: postprocess_storage(app, row),
                                cache=cache_mounts, progress=progress if rich else None,
+                               on_wait=display.waiting if display else None,
                                profile_ok=lambda row: row == 'success', **limits(args))
             if rich:
                 previous.update(results)
-        pilot = app.hub / 'pilot_success.json'
-        while pending and not pilot.exists():
-            row = pending.pop(0)
-            execute([row])
-            if not pilot.exists():
-                _, rec = app.latest(row)
-                if not rec or rec['status'] != 'skipped_insufficient_time':
-                    raise ValueError(f'XCP-D pilot awaits validation. See {app.hub / "events.jsonl"}')
-        if pending:
-            execute(pending)
+        try:
+            pilot = app.hub / 'pilot_success.json'
+            while pending and not pilot.exists():
+                row = pending.pop(0)
+                execute([row])
+                if not pilot.exists():
+                    _, rec = app.latest(row)
+                    if not rec or rec['status'] != 'skipped_insufficient_time':
+                        raise ValueError(f'XCP-D pilot awaits validation. See {app.hub / "events.jsonl"}')
+            if pending:
+                execute(pending)
+        finally:
+            if display:
+                app.observe = None
+                events.console.stop_progress()
+        if rich:
+            events.emit('work', 'Verifying XCP-D session outputs and QC')
         for pair, rows in prepared:
             if not (app.stage_dir(pair) / 'archive_ready.json').exists() and not app.mark_ready(pair, rows):
                 raise ValueError(f'XCP-D or QC is incomplete: {pair}. See {app.hub / "events.jsonl"}')
+        if rich:
+            events.emit('work', 'Collecting XCP-D reports and QC tables')
         subprocess.run([*cli, 'collect'], check=True, stdout=subprocess.DEVNULL if rich else None)
         report_processed(completed, expected, app, events)
 
@@ -356,6 +402,8 @@ def verified_xcpd_rows(app, pair):
 
 
 def report_processed(output, pairs, app, events):
+    if events is not None and events.console is not None:
+        events.emit('work', 'Verifying results and publishing derivatives')
     participants, counts = verify_processed(output, pairs, app)
     review = app.hub / 'visual_review.tsv'
     held = counts['skipped_pre_qc_fail']
