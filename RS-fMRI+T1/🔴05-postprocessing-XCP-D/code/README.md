@@ -2,11 +2,15 @@
 
 ## 🟩 Default
 
+Start here to process the participants whose Step 4B outputs are ready for XCP-D.
+
 | Script | Description |
 |---|---|
 | [04_00_postprocess.py](04_00_postprocess.py) | Run XCP-D on verified fMRIPrep derivatives. |
 
 ## 🟩 Optional XCP-D commands
+
+Use these tools when you manage XCP-D runs manually or need to free up local storage after processing.
 
 | Script | Description |
 |---|---|
@@ -14,6 +18,8 @@
 | [04_06_offload_completed.py](optional/xcpd_integrated_qc/04_06_offload_completed.py) | Verify and move completed pairs to external storage. |
 
 ## 🟩 Optional atlas commands
+
+Use these tools to extract regional time series with an atlas other than the default 4S256 or to investigate low parcel coverage.
 
 | Script | Description |
 |---|---|
@@ -24,6 +30,8 @@
 | [04_12_diagnose_coverage.py](optional/atlas_bold/04_12_diagnose_coverage.py) | Compare parcel coverage with EPI and anatomical masks. |
 
 ## 🟩 Configuration
+
+Consult these files to check which XCP-D settings and atlas versions the pipeline uses.
 
 | File | Description |
 |---|---|
